@@ -632,10 +632,11 @@ void main() {
     await tester.tap(find.text('Everyone'));
     await tester.pumpAndSettle();
 
-    // The Cook tab: 1¾ portions of a serves-2 recipe is ×0.88, and the
-    // whole-batch nudge speaks the quarter left over (P-D4). Monday's
-    // override (3) and Wednesday's lone eater (1) are untouched by Jun's
-    // factor, so that session still says 4.
+    // The Cook tab: 1¾ portions of a serves-2 recipe is ×0.88, said as
+    // its portions on the switch, never the factor; the whole-batch nudge
+    // speaks the quarter left over (P-D4). Monday's override (3) and
+    // Wednesday's lone eater (1) are untouched by Jun's factor, so that
+    // session still says 4.
     await tapTab(tester, FLucideIcons.cookingPot);
     await pumpUntilFound(tester, find.byKey(CookView.rootKey));
     await scrollTo(
@@ -643,7 +644,8 @@ void main() {
       find.text('covers Mon + Wed breakfast · 4 portions'),
     );
     await scrollTo(tester, find.text('covers Sat breakfast · 1¾ portions'));
-    expect(find.text('×⅞ exact'), findsWidgets);
+    expect(find.text('1¾ portions'), findsWidgets);
+    expect(find.textContaining('×⅞'), findsNothing);
     expect(find.text('×1 whole batch'), findsWidgets);
     await scrollTo(tester, find.text('covers Sun breakfast · 1¾ portions'));
     expect(
@@ -651,5 +653,6 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('1.75'), findsNothing);
+    expect(find.textContaining('0.88'), findsNothing);
   });
 }

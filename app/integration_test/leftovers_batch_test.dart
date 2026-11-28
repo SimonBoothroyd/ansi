@@ -71,8 +71,8 @@ void main() {
     );
     await stack.waitForSyncRoundTrip(tester);
 
-    // Cook: ×½ exact or ×1 whole batch. The whole batch, which births the
-    // pot.
+    // Cook: its portions exact, or ×1 whole batch. The whole batch, which
+    // births the pot.
     await _openCook(tester);
     final whole = find.text('×1 whole batch');
     await scrollTo(tester, whole);
