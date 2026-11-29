@@ -57,11 +57,7 @@ operator statement is owed there.
 
 ## On main, not yet tagged
 
-- **Cook says a part batch in portions, never its factor.** The exact side of
-  the whole-batch switch reads `1¾ portions`, not `×0.44 exact`; a cooked
-  tile's head and the wide sheet's tick say portions too, and only whole
-  batches read `×2`. No migration, no deploy: the tag alone ships it
-  (`v0.42.1`).
+Nothing.
 
 ## Shipped
 
@@ -155,6 +151,7 @@ rows below, in that order.)
 | — | Optional ingredients as ordinary rows — where a week owns the recipe page an optional line stays in its own group, its `optional` pill the switch. No migrations | `v0.42.0` | [0063](./active/0063-optional-items.md) |
 | — | A step's own amount — the can of water as an `amount` step token that scales with the servings and is never bought or counted, marked with *To amount* or *＋ amount* in the method editor; import never marks one, and an unknown token reads as its words. No migrations | `v0.42.0` | — |
 | — | Recipe import on Claude Haiku 5.5, thinking off — the prompt retuned on corrected gold (line-F1 about 99% against 98%, fewer dangerous errors, a seventh of the cost), a printed lemon volume winning when the zest is used too, a mixture's later name never a chip; receipts and labels stay on Haiku 4.5. The household's cleaned vocabulary as the seed (327 ingredients). No migrations | `v0.42.0` | — |
+| — | Cook says a part batch in portions, never its factor — the whole-batch switch reads `1¾ portions`, not `×0.44 exact`; a cooked tile's head and the wide sheet's tick say portions too, and only whole batches read `×2`. No migrations | `v0.42.1` | — |
 
 ## Stretch
 
