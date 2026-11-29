@@ -146,6 +146,55 @@ final class HouseholdCacheProvider
 
 String _$householdCacheHash() => r'2e24f43025c30067c2c90a8104d8e5ce353e755b';
 
+/// How long [SessionController.switchHousehold] waits for this phone's writes
+/// to upload before refusing. A provider so tests can shorten it.
+
+@ProviderFor(switchUploadWait)
+const switchUploadWaitProvider = SwitchUploadWaitProvider._();
+
+/// How long [SessionController.switchHousehold] waits for this phone's writes
+/// to upload before refusing. A provider so tests can shorten it.
+
+final class SwitchUploadWaitProvider
+    extends $FunctionalProvider<Duration, Duration, Duration>
+    with $Provider<Duration> {
+  /// How long [SessionController.switchHousehold] waits for this phone's writes
+  /// to upload before refusing. A provider so tests can shorten it.
+  const SwitchUploadWaitProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'switchUploadWaitProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$switchUploadWaitHash();
+
+  @$internal
+  @override
+  $ProviderElement<Duration> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  Duration create(Ref ref) {
+    return switchUploadWait(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(Duration value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Duration>(value),
+    );
+  }
+}
+
+String _$switchUploadWaitHash() => r'f0493d00aac32c52056fc133d5fb08998ae3a54f';
+
 @ProviderFor(SessionController)
 const sessionControllerProvider = SessionControllerProvider._();
 
@@ -178,7 +227,7 @@ final class SessionControllerProvider
   }
 }
 
-String _$sessionControllerHash() => r'738bb25a4d76efca367b7ff182e0f8e95d87f9eb';
+String _$sessionControllerHash() => r'c8568c7c739be44e101a0fe59a7c75d838a2f498';
 
 abstract class _$SessionController extends $Notifier<SessionState> {
   SessionState build();

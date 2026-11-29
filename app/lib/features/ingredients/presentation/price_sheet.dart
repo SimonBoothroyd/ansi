@@ -246,7 +246,7 @@ class PriceEditor extends HookConsumerWidget {
                   .resolve(Directionality.of(context))
                   .left,
             ),
-            child: Text(r'$', style: ansiMono(size: 15)),
+            child: Text(moneyCurrency.symbol, style: ansiMono(size: 15)),
           ),
           // The decimal pad, not the text keyboard the amount fields take: a
           // sum of money is never typed as a fraction.

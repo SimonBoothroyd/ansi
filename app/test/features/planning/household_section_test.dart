@@ -4,6 +4,7 @@
 /// household's week starts on.
 library;
 
+import 'package:ansi/core/money.dart';
 import 'package:ansi/core/sync/sync_health.dart';
 import 'package:ansi/core/theme/ansi_theme.dart';
 import 'package:ansi/core/week_shape.dart';
@@ -44,6 +45,15 @@ class _FakeHouseholdRepository implements HouseholdRepository {
     flips.add(startsOn);
     if (fails) throw StateError('no');
   }
+
+  /// Every currency the control wrote, in order.
+  final currencies = <Currency>[];
+
+  @override
+  Stream<Currency> watchCurrency() => Stream.value(Currency.usd);
+
+  @override
+  Future<void> setCurrency(Currency currency) async => currencies.add(currency);
 }
 
 /// The section with a household repository behind it, and the two facts the

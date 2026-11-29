@@ -53,7 +53,13 @@ void main() {
     await _pump(tester);
 
     expect(find.text('Account'), findsOneWidget);
-    expect(find.text('HOUSEHOLD'), findsOneWidget);
+    expect(find.text('HOUSEHOLDS'), findsOneWidget);
+    expect(find.text('THIS HOUSEHOLD'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('SESSION'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('THIS DEVICE'), findsOneWidget);
     expect(find.text('SESSION'), findsOneWidget);
   });
@@ -72,6 +78,11 @@ void main() {
   ) async {
     await _pump(tester);
 
+    await tester.scrollUntilVisible(
+      find.text('Sign out'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
 

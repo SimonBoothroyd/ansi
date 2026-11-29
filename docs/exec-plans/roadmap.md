@@ -50,6 +50,11 @@ The detail is in the plan; the landing dates are in the
     (Spend and Stores) on one price ruling; both are drawn as proposed and
     unbuilt.
 
+11. [Plan 0066](./active/0066-households.md): a household of one's own,
+    invite codes, moving a phone between households, and a currency per
+    household. Built on a branch with migration `0062`; the simulator gate,
+    cloud and a phone are still to come.
+
 The web app is served from GitHub Pages ([release.md §6.1](../release.md#61-the-host));
 one browser sign-in on it is still to be walked.
 The seed is the owner's own vocabulary and a reseed follows his rows, so no

@@ -12,7 +12,10 @@
 ///   during onboarding still clears local data;
 /// - an offline refresh error on the auth stream is noted, never reported:
 ///   no uncaught error, the session and the member id stand, and an expired
-///   session still signs out.
+///   session still signs out;
+/// - switching household waits for this phone's uploads, lets the server
+///   choose first, and only then clears and re-syncs; a token that names
+///   another household moves the phone the same way.
 library;
 
 import 'dart:async';
@@ -40,6 +43,13 @@ class _FakeDb extends Fake implements PowerSyncDatabase {
   _FakeDb(this.log);
 
   final List<String> log;
+
+  /// Whether a write is still queued for upload.
+  bool pending = false;
+
+  @override
+  Future<CrudTransaction?> getNextCrudTransaction() async =>
+      pending ? _FakeCrud() : null;
 
   @override
   Future<void> connect({
@@ -85,6 +95,8 @@ class _FakeDb extends Fake implements PowerSyncDatabase {
   }
 }
 
+class _FakeCrud extends Fake implements CrudTransaction {}
+
 class _MemoryCache implements HouseholdCache {
   final Map<String, String> values = {};
 
@@ -95,6 +107,9 @@ class _MemoryCache implements HouseholdCache {
   Future<void> write(String userId, String householdId) async {
     values[userId] = householdId;
   }
+
+  @override
+  Future<void> forget(String userId) async => values.remove(userId);
 
   @override
   Future<void> clear() async => values.clear();
@@ -112,13 +127,17 @@ Session _session(String userId) => Session(
   ),
 );
 
-/// A session whose access token carries the `member_id` claim.
-Session _memberSession(String userId, String memberId) {
+/// A session whose access token carries the `member_id` claim, and the
+/// `household_id` one when [householdId] is given.
+Session _memberSession(String userId, String memberId, {String? householdId}) {
   String part(Map<String, Object> json) =>
       base64Url.encode(utf8.encode(jsonEncode(json))).replaceAll('=', '');
-  final token =
-      '${part({'alg': 'none'})}.'
-      '${part({'sub': userId, 'member_id': memberId})}.sig';
+  final claims = {
+    'sub': userId,
+    'member_id': memberId,
+    'household_id': ?householdId,
+  };
+  final token = '${part({'alg': 'none'})}.${part(claims)}.sig';
   return Session(
     accessToken: token,
     tokenType: 'bearer',
@@ -187,6 +206,7 @@ void main() {
         powerSyncDatabaseProvider.overrideWithValue(db),
         householdCacheProvider.overrideWithValue(cache),
         ensureOnboardedProvider.overrideWithValue(() => onboard()),
+        switchUploadWaitProvider.overrideWithValue(Duration.zero),
         crashSinkProvider.overrideWithValue(crashes),
         // Env is unconfigured under test, so the provider's own body yields
         // null; drive the real stream over the fake auth instead.
@@ -342,9 +362,13 @@ void main() {
       expect(log, isNot(contains('ensureDefaultBook')));
     });
 
-    test('background reconcile heals a drifted household id', () async {
+    test('background reconcile moves a phone whose household drifted, '
+        "clearing the other household's copy", () async {
       cache.values['u1'] = 'hh-stale';
-      onboard = () async => 'hh-1';
+      onboard = () async {
+        log.add('rpc');
+        return 'hh-1';
+      };
       when(() => auth.currentSession).thenReturn(_session('u1'));
 
       final c = container();
@@ -358,6 +382,7 @@ void main() {
           'hh-1',
         ),
       );
+      expect(log, containsAllInOrder(['rpc', 'disconnectAndClear', 'connect']));
       expect(cache.values, {'u1': 'hh-1'});
     });
   });
@@ -402,6 +427,124 @@ void main() {
       expect(c.read(sessionControllerProvider), isA<SessionSignedOut>());
       expect(log, contains('disconnectAndClear'));
       expect(cache.values, isEmpty);
+    });
+  });
+
+  group('switching household', () {
+    Future<ProviderContainer> ready() async {
+      final c = container();
+      signIn('u1');
+      await _settle();
+      expect(c.read(currentHouseholdIdProvider), 'hh-1');
+      log.clear();
+      return c;
+    }
+
+    test(
+      'the server chooses first, then the phone clears and re-syncs',
+      () async {
+        final c = await ready();
+        onboard = () async {
+          log.add('rpc');
+          return 'hh-2';
+        };
+
+        await c.read(sessionControllerProvider.notifier).switchHousehold(
+          () async {
+            log.add('choose');
+            return 'hh-2';
+          },
+        );
+        await _settle();
+
+        expect(log, [
+          'choose',
+          'disconnectAndClear',
+          'refresh',
+          'rpc',
+          'refresh',
+          'connect',
+          'waitForFirstSync',
+          'ensureDefaultBook',
+        ]);
+        expect(c.read(currentHouseholdIdProvider), 'hh-2');
+        expect(cache.values, {'u1': 'hh-2'});
+      },
+    );
+
+    test('writes still queued refuse the switch and change nothing', () async {
+      final c = await ready();
+      db.pending = true;
+
+      await expectLater(
+        c.read(sessionControllerProvider.notifier).switchHousehold(() async {
+          log.add('choose');
+          return 'hh-2';
+        }),
+        throwsA(isA<PendingUploadsException>()),
+      );
+
+      expect(log, isEmpty, reason: 'nothing asked of the server or the db');
+      expect(c.read(currentHouseholdIdProvider), 'hh-1');
+      expect(cache.values, {'u1': 'hh-1'});
+    });
+
+    test('a refused choice is rethrown and the phone stays put', () async {
+      final c = await ready();
+
+      await expectLater(
+        c
+            .read(sessionControllerProvider.notifier)
+            .switchHousehold(
+              () async => throw Exception('You already have a household'),
+            ),
+        throwsA(isA<Exception>()),
+      );
+
+      expect(log, isNot(contains('disconnectAndClear')));
+      expect(c.read(currentHouseholdIdProvider), 'hh-1');
+    });
+
+    test('a failed move lands as an error whose retry finishes it', () async {
+      final c = await ready();
+      onboard = () async => throw Exception('network down');
+
+      await c
+          .read(sessionControllerProvider.notifier)
+          .switchHousehold(() async => 'hh-2');
+      await _settle();
+
+      expect(c.read(sessionControllerProvider), isA<SessionError>());
+      expect(cache.values, isEmpty, reason: 'retry must take the full path');
+
+      onboard = () async => 'hh-2';
+      await c.read(sessionControllerProvider.notifier).retry();
+      await _settle();
+      expect(c.read(currentHouseholdIdProvider), 'hh-2');
+    });
+
+    test('a token naming another household moves the phone', () async {
+      final c = await ready();
+      onboard = () async => 'hh-2';
+
+      final moved = _memberSession('u1', 'm2', householdId: 'hh-2');
+      when(() => auth.currentSession).thenReturn(moved);
+      authEvents.add(AuthState(AuthChangeEvent.tokenRefreshed, moved));
+      await _settle();
+
+      expect(log, contains('disconnectAndClear'));
+      expect(c.read(currentHouseholdIdProvider), 'hh-2');
+    });
+
+    test('a token naming the same household is a routine refresh', () async {
+      final c = await ready();
+
+      final same = _memberSession('u1', 'm1', householdId: 'hh-1');
+      authEvents.add(AuthState(AuthChangeEvent.tokenRefreshed, same));
+      await _settle();
+
+      expect(log, isEmpty);
+      expect(c.read(currentHouseholdIdProvider), 'hh-1');
     });
   });
 

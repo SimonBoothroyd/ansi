@@ -170,7 +170,7 @@ supabase start            # local stack
 supabase db reset         # re-run migrations + seed
 supabase db lint
 supabase test db          # pgTAP tests — every suite in tests/ (RLS + the
-                          #   usda server-only boundary, onboarding, the token
+                          #   usda server-only boundary, onboarding and households, the token
                           #   hook, unit admission, nested recipes, ingredient
                           #   measures and a recipe's own measures, BOTH
                           #   operator rollouts, portion factor, template seed,

@@ -1,5 +1,6 @@
-/// "Household": a section of `/account` stating each member's usual portion and
-/// the household's first day of the week.
+/// "This household": a section of `/account` stating each member's usual
+/// portion, the household's first day of the week, and the currency its money
+/// is in.
 ///
 /// A portion factor is set once here and read wherever demand is counted; an
 /// entry's override is the exception. Either member may set either's, and every
@@ -23,6 +24,7 @@ import '../../../shared/ansi_micro_label.dart';
 import '../../../shared/ansi_modals.dart';
 import '../../../shared/write.dart';
 import '../../account/data/household_providers.dart';
+import '../../account/presentation/households_section.dart';
 import '../data/planning_providers.dart';
 import '../domain/planning.dart';
 import 'week_view_models.dart';
@@ -81,7 +83,44 @@ class HouseholdSection extends ConsumerWidget {
         const AnsiMicroLabel('Week'),
         const SizedBox(height: 6),
         const WeekStartControl(),
+        const SizedBox(height: 14),
+        const AnsiMicroLabel('Money in'),
+        const SizedBox(height: 6),
+        const CurrencyControl(),
       ],
+    );
+  }
+}
+
+/// The household's currency: one chip per offered currency, and a confirm,
+/// because a change converts nothing. A local write, so it works offline.
+class CurrencyControl extends ConsumerWidget {
+  const CurrencyControl({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final current = ref.watch(householdCurrencyProvider);
+    return CurrencyChips(
+      value: current,
+      onChanged: (next) async {
+        if (next == current) return;
+        final container = ProviderScope.containerOf(context, listen: false);
+        final host = hostContextOf(context);
+        final repo = ref.read(householdRepositoryProvider);
+        final yes = await askAnsi(
+          context,
+          title: '${next.name} for this household?',
+          body:
+              'Prices already saved keep their numbers. Nothing is converted.',
+          confirm: 'Use ${next.symbol}',
+        );
+        if (!yes) return;
+        await container.writeOk(
+          host,
+          'change the currency',
+          () => repo.setCurrency(next),
+        );
+      },
     );
   }
 }

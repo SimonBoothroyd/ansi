@@ -4,6 +4,13 @@
 /// onboards, refreshes the token, connects, waits for first sync and caches
 /// the household; a relaunch with a cached household connects offline and
 /// reconciles in the background. Auth events are serialised, never dropped.
+///
+/// A phone is in one household at a time: the access token's `household_id`
+/// claim says which, and it is what PowerSync syncs. [SessionController.
+/// switchHousehold] moves the phone to another (0062): it waits for this
+/// phone's writes to upload, lets the server record the choice, re-issues the
+/// token, and re-syncs from empty. A token that arrives naming a different
+/// household than the phone holds moves it the same way.
 library;
 
 import 'dart:async';
@@ -40,7 +47,10 @@ final class SessionSignedOut extends SessionState {
 
 /// Signed in; onboarding and the PowerSync connect are in flight.
 final class SessionConnecting extends SessionState {
-  const SessionConnecting();
+  const SessionConnecting({this.moving = false});
+
+  /// The phone is changing household (`switchHousehold`), not signing in.
+  final bool moving;
 }
 
 /// Session establishment failed. The connecting screen shows [message] with
@@ -93,13 +103,16 @@ bool _isMissingAccount(Object e) =>
 
 /// Local user-id → household-id cache, so an offline relaunch reaches the
 /// Library without the onboarding RPC. Written only after a full first
-/// sign-in; cleared on sign-out.
+/// sign-in; forgotten while the phone changes household; cleared on sign-out.
 abstract interface class HouseholdCache {
   /// The household [userId] resolved to on this device, or null.
   Future<String?> read(String userId);
 
   /// Records [householdId] as [userId]'s household on this device.
   Future<void> write(String userId, String householdId);
+
+  /// Forgets [userId]'s household, so the next launch takes the full path.
+  Future<void> forget(String userId);
 
   /// Forgets the cached households and everything in
   /// [DevicePrefs.sweptOnSignOut].
@@ -123,6 +136,12 @@ class SharedPrefsHouseholdCache implements HouseholdCache {
   }
 
   @override
+  Future<void> forget(String userId) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('$_prefix$userId');
+  }
+
+  @override
   Future<void> clear() async {
     final prefs = await SharedPreferences.getInstance();
     final stale = prefs.getKeys().where(
@@ -136,6 +155,35 @@ class SharedPrefsHouseholdCache implements HouseholdCache {
 
 @Riverpod(keepAlive: true)
 HouseholdCache householdCache(Ref ref) => SharedPrefsHouseholdCache();
+
+/// How long [SessionController.switchHousehold] waits for this phone's writes
+/// to upload before refusing. A provider so tests can shorten it.
+@Riverpod(keepAlive: true)
+Duration switchUploadWait(Ref ref) => const Duration(seconds: 15);
+
+/// [SessionController.switchHousehold] refused because this phone still holds
+/// writes the server has not seen. Moving would clear them.
+class PendingUploadsException implements Exception {
+  const PendingUploadsException();
+
+  static const message =
+      'Some changes on this phone haven’t reached the server yet. Try again '
+      'once they have.';
+
+  @override
+  String toString() => message;
+}
+
+/// [SessionController.switchHousehold] was asked while the session is not
+/// established, or while it is busy with other session work.
+class SessionBusyException implements Exception {
+  const SessionBusyException();
+
+  static const message = 'This phone is busy syncing. Try again in a moment.';
+
+  @override
+  String toString() => message;
+}
 
 @Riverpod(keepAlive: true)
 class SessionController extends _$SessionController {
@@ -170,17 +218,23 @@ class SessionController extends _$SessionController {
       _hasQueued = true;
       return;
     }
+    await _exclusive(() => _process(session));
+  }
+
+  /// Runs [body] holding the session lock, then the auth event that arrived
+  /// meanwhile, if any.
+  Future<T> _exclusive<T>(Future<T> Function() body) async {
     _busy = true;
     try {
-      await _process(session);
+      return await body();
     } finally {
       _busy = false;
-    }
-    if (_hasQueued) {
-      final next = _queued;
-      _queued = null;
-      _hasQueued = false;
-      await _handle(next);
+      if (_hasQueued) {
+        final next = _queued;
+        _queued = null;
+        _hasQueued = false;
+        await _handle(next);
+      }
     }
   }
 
@@ -204,7 +258,15 @@ class SessionController extends _$SessionController {
     if (state case SessionReady(
       session: final active,
     ) when active.userId == userId) {
-      return; // already connected (e.g. a routine token refresh)
+      // A routine token refresh. If the new token names another household
+      // (this sign-in has none of its own choice yet and followed one made on
+      // another phone), PowerSync would start syncing it under this phone's
+      // old household id, so the phone moves there properly.
+      final claimed = householdIdFromAccessToken(session.accessToken);
+      if (claimed != null && claimed != active.householdId) {
+        await _move(userId);
+      }
+      return;
     }
 
     state = const SessionConnecting();
@@ -218,35 +280,99 @@ class SessionController extends _$SessionController {
         unawaited(_reconcile(userId));
         return;
       }
-
-      final householdId = await ref.read(ensureOnboardedProvider)();
-      // A fresh sign-up's token lacks the `household_id` claim the sync rules
-      // bucket on, and connecting with it yields an empty first sync that
-      // wipes local optimistic rows. Refresh first.
-      await ref.read(supabaseClientProvider).auth.refreshSession();
-      await _connect(db);
-      // Let an existing household's books arrive before seeding one, so a
-      // second device does not create a duplicate default book.
-      await db.waitForFirstSync();
-      // Built directly: `bookRepositoryProvider` reads `currentHouseholdId`,
-      // which throws until this method sets the state. A failure here lands
-      // as a SessionError.
-      await SqliteBookRepository(
-        db,
-        householdId: householdId,
-      ).ensureDefaultBook();
-      // Cache last: the fast path skips first-sync and default-book, so it
-      // must only run on a device that completed them.
-      await cache.write(userId, householdId);
-      state = SessionReady((userId: userId, householdId: householdId));
+      await _establish(userId);
     } on Exception catch (e) {
-      state = _isMissingAccount(e)
-          ? const SessionError(
-              SessionError.accountMissingMessage,
-              accountMissing: true,
-            )
-          : SessionError('$e');
+      state = _failure(e);
     }
+  }
+
+  /// The full path: resolve the household, connect, wait for the first sync,
+  /// seed the default book, cache. [refreshFirst] when the token in hand may
+  /// name a household this phone is leaving.
+  Future<void> _establish(String userId, {bool refreshFirst = false}) async {
+    final db = ref.read(powerSyncDatabaseProvider);
+    final auth = ref.read(supabaseClientProvider).auth;
+    if (refreshFirst) await auth.refreshSession();
+    final householdId = await ref.read(ensureOnboardedProvider)();
+    // A fresh sign-up's token lacks the `household_id` claim the sync rules
+    // bucket on, and connecting with it yields an empty first sync that
+    // wipes local optimistic rows. Refresh first.
+    await auth.refreshSession();
+    await _connect(db);
+    // Let an existing household's books arrive before seeding one, so a
+    // second device does not create a duplicate default book.
+    await db.waitForFirstSync();
+    // Built directly: `bookRepositoryProvider` reads `currentHouseholdId`,
+    // which throws until this method sets the state. A failure here lands
+    // as a SessionError.
+    await SqliteBookRepository(
+      db,
+      householdId: householdId,
+    ).ensureDefaultBook();
+    // Cache last: the fast path skips first-sync and default-book, so it
+    // must only run on a device that completed them.
+    await ref.read(householdCacheProvider).write(userId, householdId);
+    state = SessionReady((userId: userId, householdId: householdId));
+  }
+
+  SessionError _failure(Exception e) => _isMissingAccount(e)
+      ? const SessionError(
+          SessionError.accountMissingMessage,
+          accountMissing: true,
+        )
+      : SessionError('$e');
+
+  /// Moves this phone to the household its next token names: forget the
+  /// cache (so a failure retries on the full path), clear the local copy, and
+  /// take the full path. Runs under the session lock.
+  Future<void> _move(String userId) async {
+    final db = ref.read(powerSyncDatabaseProvider);
+    state = const SessionConnecting(moving: true);
+    try {
+      await ref.read(householdCacheProvider).forget(userId);
+      await db.disconnectAndClear();
+      await _establish(userId, refreshFirst: true);
+    } on Exception catch (e) {
+      state = _failure(e);
+    }
+  }
+
+  /// Waits for this phone's queued writes to upload, up to
+  /// [switchUploadWaitProvider]; throws [PendingUploadsException] if some
+  /// remain. Clearing the local copy would lose them.
+  Future<void> _awaitUploads(PowerSyncDatabase db) async {
+    final deadline = DateTime.now().add(ref.read(switchUploadWaitProvider));
+    while (await db.getNextCrudTransaction() != null) {
+      if (!DateTime.now().isBefore(deadline)) {
+        throw const PendingUploadsException();
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+  }
+
+  /// Moves this phone into another household.
+  ///
+  /// [choose] is the server call that records the choice for this sign-in
+  /// (switch, create or join) and returns the household. It runs only once
+  /// this phone's writes have uploaded, and the phone moves only once it has
+  /// succeeded, so a refused choice changes nothing here: its error is
+  /// rethrown. The move itself never throws; a failure lands as a
+  /// [SessionError] whose retry finishes it.
+  ///
+  /// Online-only. Throws [SessionBusyException] unless a session is
+  /// established and no other session work is running.
+  Future<void> switchHousehold(Future<String> Function() choose) async {
+    final current = state;
+    if (current is! SessionReady || _busy) {
+      throw const SessionBusyException();
+    }
+    final userId = current.session.userId;
+    await _exclusive(() async {
+      await _awaitUploads(ref.read(powerSyncDatabaseProvider));
+      final householdId = await choose();
+      if (householdId == current.session.householdId) return;
+      await _move(userId);
+    });
   }
 
   Future<void> _connect(PowerSyncDatabase db) => db.connect(
@@ -258,17 +384,26 @@ class SessionController extends _$SessionController {
   );
 
   /// Re-runs `ensure_onboarded` behind a cached session, to heal drift.
+  ///
+  /// The server answers with the household this phone's token acts in. If it
+  /// is not the cached one (the phone left it elsewhere, or the token
+  /// followed a choice made on another phone), the local copy belongs to the
+  /// wrong household, so the phone moves rather than relabelling it.
   Future<void> _reconcile(String userId) async {
+    final String householdId;
     try {
-      final householdId = await ref.read(ensureOnboardedProvider)();
-      await ref.read(householdCacheProvider).write(userId, householdId);
-      if (state case SessionReady(
-        session: final active,
-      ) when active.userId == userId && active.householdId != householdId) {
-        state = SessionReady((userId: userId, householdId: householdId));
-      }
+      householdId = await ref.read(ensureOnboardedProvider)();
     } on Exception {
       // Offline or transient: the cached household stands.
+      return;
+    }
+    if (state case SessionReady(
+      session: final active,
+    ) when active.userId == userId) {
+      if (active.householdId == householdId) return;
+      // Busy means an auth event is being handled; the next launch heals.
+      if (_busy) return;
+      await _exclusive(() => _move(userId));
     }
   }
 
@@ -315,15 +450,23 @@ String currentHouseholdId(Ref ref) {
 /// The `member_id` claim of a Supabase access token: the household member the
 /// signed-in person is (0055). Null for a token issued before the claim
 /// existed, or one that cannot be read.
-String? memberIdFromAccessToken(String? token) {
+String? memberIdFromAccessToken(String? token) => _claimOf(token, 'member_id');
+
+/// The `household_id` claim of a Supabase access token: the household the
+/// phone syncs (0007, per sign-in since 0062). Null before onboarding, or for
+/// a token that cannot be read.
+String? householdIdFromAccessToken(String? token) =>
+    _claimOf(token, 'household_id');
+
+String? _claimOf(String? token, String key) {
   final parts = token?.split('.');
   if (parts == null || parts.length != 3) return null;
   try {
     final payload = jsonDecode(
       utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
     );
-    final id = payload is Map ? payload['member_id'] : null;
-    return id is String && id.isNotEmpty ? id : null;
+    final value = payload is Map ? payload[key] : null;
+    return value is String && value.isNotEmpty ? value : null;
   } on FormatException {
     return null;
   }

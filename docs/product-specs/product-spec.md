@@ -62,18 +62,54 @@ which facts are load-bearing; where the two disagree, the generated file is
 right.
 
 ### Household & members
-- `household: id · name · week_starts_on`
+- `household: id · name · week_starts_on · currency`
   - `week_starts_on` is the ISO weekday the household's week begins on
     (1 = Monday … 7 = Sunday, Monday by default). It decides which seven days a
     week **is**, so it is a household fact rather than a device one: two phones
     disagreeing about it would not disagree about a view, they would file meals
-    into two different weeks. Set from the Household section of `/account`,
-    and the phone only ever reads it — see *Meal plan* below.
+    into two different weeks. Set from the *This household* section of
+    `/account`, and the phone only ever reads it — see *Meal plan* below.
+  - `currency` is the ISO 4217 code every price in the household is in (USD
+    by default, migration 0062). Money is integer minor units, so only
+    two-decimal currencies are offered: USD, EUR, GBP, CHF, SEK, NOK, DKK,
+    CAD, AUD. A figure prints under the currency's sign (`$3.49`, `€3.49`,
+    `£3.49`, `CHF 3.49`), and under one unit as cents or pence where people
+    say so (`77¢`, `77p`) and with both places otherwise (`€0.77`). A price
+    field takes any offered sign at either end and a comma as the decimal
+    point. Set from *This household* on `/account`, offline, behind a confirm:
+    a change converts nothing.
 - `household_member: id · household_id · display_name · auth_user_id ·
   portion_factor` — the two named people. `eaters[]` on a meal references
   these. `portion_factor` is that person's usual portion (¼–3, ×1 by
   default), set from the household roster on `/account`; it is what makes
   demand fractional.
+- **A person owns at most one household and may be in others**
+  ([ADR-0019](../decisions/0019-a-household-is-chosen-per-sign-in.md)). A
+  first sign-in gets a household of its own; nobody is ever seated in
+  someone else's automatically. A household still seats two.
+  - **Invite.** A member of a household with a free seat makes a code
+    (`K7QM-3XPA`): one use, two days, and a new code retires the old one. The
+    other person types it under *Join with a code* (any case, dashes and
+    spaces ignored). Their own household stays, and the phone moves to the one
+    joined. Someone who left and comes back gets their old member row, so the
+    meals they were an eater of know them again.
+  - **Start your own.** Offered while the person owns none: a name, a
+    currency, and *Bring [this household]'s recipes and ingredients* (on by
+    default). The copy takes the vocabulary (ingredients, aliases, measures)
+    and the recipes (books, sections, groups, lines, a recipe's own words,
+    favourites), keeps what was deleted as deleted, and carries the week
+    start and the person's usual portion. Weeks, shopping, receipts,
+    leftovers and share links start empty, and a base price crosses only
+    when the currency is the same. Off, the household starts with the
+    starter vocabulary, as a first sign-in does. Either way the phone moves
+    there. The two copies then drift apart: nothing syncs between them.
+  - **Move.** Each phone is in one household at a time, and choosing another
+    moves only that phone; a new sign-in starts where the person chose last.
+    Moving waits for this phone's changes to upload (refusing if they do not
+    within seconds), then re-syncs the other household from empty behind the
+    connecting screen. Online-only.
+  - **Leave.** Any household but the person's last. Their own only while
+    nobody else is in it, and then it is deleted with everything in it.
 
 ### Unit system (build FIRST — everything depends on it)
 - Families: `mass`, `volume`, `count`, `imprecise` (pinch, dash, to taste)

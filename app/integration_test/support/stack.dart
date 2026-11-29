@@ -268,49 +268,37 @@ class SmokeStack {
 typedef _Household = ({String email, String partnerEmail, String id});
 
 /// Creates a fresh two-person household ("Ada" + "Jun") and returns both
-/// emails with the household's id. `ensure_onboarded` joins ANY household with
-/// room before creating one, so stray one-member households left by earlier
-/// runs are filled with plug users until a sign-up lands in a genuinely fresh
-/// (and therefore clean) household; the partner then deterministically joins
-/// it.
+/// emails with the household's id.
 ///
-/// Two files provisioning at the same moment (parallel lanes, each on its
-/// own simulator, one shared backend) can PAIR: each Ada creates a fresh
-/// household and the other's Ada joins it, both read two members, both try
-/// again ~200 ms later — in lock-step, until the cap (observed 2026-09-03:
-/// eight "Ada, Ada" households, stamps 1–60 ms apart, no Jun anywhere). A
-/// random pause after a full household breaks the lock-step within an
-/// attempt or two; the cap is generous because each attempt is cheap.
+/// Since 0062 a sign-up is never seated in someone else's household, so this
+/// is deterministic: Ada onboards into a household of her own, makes an
+/// invite code, and Jun joins with it. Jun never onboards first, so he owns
+/// nothing and is in Ada's household alone. Parallel lanes cannot pair.
 Future<_Household> _provisionHousehold() async {
-  final jitter = Random();
-  for (var attempt = 0; attempt < 24; attempt++) {
-    final stamp = DateTime.now().millisecondsSinceEpoch;
-    // NOTE: example.com is on the cloud blocklist — use the app's own domain.
-    final email = 'smoke$stamp.ada@ansi.app';
-    final token = await _signUp(email, fullName: 'Ada');
-    final household = await _ensureOnboarded(token);
-    if (await _memberCount(token, household) > 1) {
-      // Filled a stray, or paired with another lane's Ada (see above).
-      await Future<void>.delayed(
-        Duration(milliseconds: 50 + jitter.nextInt(450)),
-      );
-      continue;
-    }
-    final partnerEmail = 'smoke$stamp.jun@ansi.app';
-    final partnerToken = await _signUp(partnerEmail, fullName: 'Jun');
-    final partnerHousehold = await _ensureOnboarded(partnerToken);
-    if (partnerHousehold != household) {
-      throw StateError(
-        'partner landed in $partnerHousehold, not $household — '
-        'another client raced the provisioning?',
-      );
-    }
-    return (email: email, partnerEmail: partnerEmail, id: household);
+  final stamp =
+      '${DateTime.now().millisecondsSinceEpoch}${Random().nextInt(1000)}';
+  // NOTE: example.com is on the cloud blocklist — use the app's own domain.
+  final email = 'smoke$stamp.ada@ansi.app';
+  final token = await _signUp(email, fullName: 'Ada');
+  final household = await _ensureOnboarded(token);
+  final invite =
+      await _post('/rest/v1/rpc/create_household_invite', {}, bearer: token)
+          as Map;
+
+  final partnerEmail = 'smoke$stamp.jun@ansi.app';
+  final partnerToken = await _signUp(partnerEmail, fullName: 'Jun');
+  final joined =
+      await _post('/rest/v1/rpc/join_household', {
+            'p_code': invite['code'],
+          }, bearer: partnerToken)
+          as Map;
+  if (joined['household_id'] != household) {
+    throw StateError('Jun could not join $household: $joined');
   }
-  throw StateError(
-    'no fresh household after 24 sign-ups — too many strays, or another '
-    'file provisioning in lock-step?',
-  );
+  if (await _memberCount(token, household) != 2) {
+    throw StateError('$household does not hold exactly Ada and Jun');
+  }
+  return (email: email, partnerEmail: partnerEmail, id: household);
 }
 
 Future<String> _signUp(String email, {required String fullName}) async {

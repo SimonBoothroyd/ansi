@@ -385,6 +385,8 @@ const schema = Schema([
   Table('household', [
     Column.text('name'),
     Column.integer('week_starts_on'),
+    // ISO 4217; every money figure is in it (0062). Null reads as USD.
+    Column.text('currency'),
     ..._audit,
   ]),
 ]);

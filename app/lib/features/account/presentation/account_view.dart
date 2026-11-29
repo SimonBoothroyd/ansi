@@ -1,5 +1,5 @@
-/// `/account`: the household, this device's sync health, and the session. A
-/// pushed page, not a fifth tab.
+/// `/account`: the households this person is in, this household, this
+/// device's sync health, and the session. A pushed page, not a fifth tab.
 library;
 
 import 'dart:async';
@@ -17,6 +17,7 @@ import '../../../shared/sync_health_row.dart';
 import '../../health/data/health_providers.dart';
 import '../../health/presentation/health_section.dart';
 import '../../planning/presentation/household_section.dart';
+import 'households_section.dart';
 
 /// The route the Library header's household control opens.
 const kAccountRoute = '/account';
@@ -38,7 +39,12 @@ class AccountView extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          const _Eyebrow('Household'),
+          // Online-only: which households, and the doors between them.
+          const _Eyebrow('Households'),
+          const HouseholdsSection(),
+          const SizedBox(height: 26),
+
+          const _Eyebrow('This household'),
           const HouseholdSection(),
           const SizedBox(height: 26),
 

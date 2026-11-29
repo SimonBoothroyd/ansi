@@ -12,11 +12,21 @@ assertions in `begin … rollback` so runs leave no residue.
 - `density_as_said.sql` — a density's sentence (0053): the four columns are
   nullable, whole or absent and never zero, and a bare `density_g_per_ml`
   write (what an older build sends) still lands over a row that holds one.
-- `onboarding.sql` — `ensure_onboarded()` (0007, hardened in 0008): advisory
-  lock taken; the template household is never joinable and stays member-less;
-  join fills the open seat; a third user gets a fresh household; the template
-  clone excludes `source='manual'` ingredients and `'import_correction'`
-  aliases; no template → clean no-op (empty vocab); idempotency.
+- `onboarding.sql` — `ensure_onboarded()` (0007, hardened in 0008, 0062):
+  advisory lock taken; the template household is never joinable and stays
+  member-less; a second user is never seated in the first one's household
+  (each gets their own, owned); the template clone excludes `source='manual'`
+  ingredients and `'import_correction'` aliases; no template → clean no-op
+  (empty vocab); idempotency.
+- `households.sql` — a household of one's own (0062): one owned per person;
+  a fork copies the vocabulary and recipes with every reference remapped (a
+  step's ref chips, a component line, a recipe's word, a book and section),
+  keeps tombstones, carries the week start, leaves weeks behind, and crosses a
+  base price only in the same currency; the hook stamps each sign-in's own
+  choice and pins one that never chose; RLS trusts a member's claim and
+  ignores any other; invite codes' shape, one live code, one use, the four
+  refusals and the miss pause; a returning member's old row; leaving; the
+  currency column.
 - `unit_admission.sql` — ADR-0008 unit admission (0012) as amended by
   [ADR-0009](../../docs/decisions/0009-density-unlocks-both-families.md)
   (0014), [ADR-0014](../../docs/decisions/0014-all-to-all-admission.md) (0037,

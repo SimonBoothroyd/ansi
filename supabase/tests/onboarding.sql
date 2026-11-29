@@ -4,9 +4,10 @@
 -- concurrent onboards on an advisory lock; never join a template household;
 -- give a first user a fresh household with the template vocab cloned in
 -- (EXCLUDING `source = 'manual'` ingredients and `'import_correction'`
--- aliases — a household's private typed-in data); let a second user fill the
--- open seat; give a third a fresh clone; and cleanly no-op the clone (empty
--- vocab) when no template exists. Idempotent throughout.
+-- aliases — a household's private typed-in data); never seat a second user in
+-- someone else's household (0062: only an invite does that); and cleanly
+-- no-op the clone (empty vocab) when no template exists. Idempotent
+-- throughout.
 --
 -- Runs against the seeded local DB (the template "Home" household 0000…aa
 -- holds the starter vocab and its aliases). Run by `supabase test db`.
@@ -82,15 +83,13 @@ select throws_ok(
   'macros_basis rejects values outside g/ml (0011 check)'
 );
 
--- Five authenticated users; no user_metadata, so display_name falls back to
--- the email local-part (the dev email/password path). e5… is a filler used to
--- close the last open seat before the no-template case.
+-- Four authenticated users; no user_metadata, so display_name falls back to
+-- the email local-part (the dev email/password path).
 insert into auth.users (instance_id, id, aud, role, email) values
  ('00000000-0000-0000-0000-000000000000','a1111111-1111-1111-1111-111111111111','authenticated','authenticated','ada@x.com'),
  ('00000000-0000-0000-0000-000000000000','b2222222-2222-2222-2222-222222222222','authenticated','authenticated','jun@x.com'),
  ('00000000-0000-0000-0000-000000000000','c3333333-3333-3333-3333-333333333333','authenticated','authenticated','carol@x.com'),
- ('00000000-0000-0000-0000-000000000000','d4444444-4444-4444-4444-444444444444','authenticated','authenticated','dee@x.com'),
- ('00000000-0000-0000-0000-000000000000','e5555555-5555-5555-5555-555555555555','authenticated','authenticated','eve@x.com');
+ ('00000000-0000-0000-0000-000000000000','d4444444-4444-4444-4444-444444444444','authenticated','authenticated','dee@x.com');
 
 set local role authenticated;
 
@@ -125,25 +124,25 @@ select is(
   'display_name falls back to the email local-part'
 );
 
--- User B fills the open seat in A's household.
+-- User B is never seated in A's household, open seat or not (0062).
 set local request.jwt.claims = '{"sub":"b2222222-2222-2222-2222-222222222222","role":"authenticated","email":"jun@x.com"}';
-select is(
+select isnt(
   ensure_onboarded(),
   current_setting('test.hh_a')::uuid,
-  'B fills the open seat in A''s household'
+  'B gets a household of their own, not A''s open seat'
 );
 select is(
-  (select sort_order from household_member where auth_user_id = 'b2222222-2222-2222-2222-222222222222'),
-  1,
-  'the second member gets sort_order 1'
+  (select sort_order || ':' || owns from household_member where auth_user_id = 'b2222222-2222-2222-2222-222222222222'),
+  '0:true',
+  'B is its first member and owns it'
 );
 
--- User C: A's household is full, so C gets another fresh clone.
+-- User C: another fresh clone.
 set local request.jwt.claims = '{"sub":"c3333333-3333-3333-3333-333333333333","role":"authenticated","email":"carol@x.com"}';
 select isnt(
   ensure_onboarded(),
   current_setting('test.hh_a')::uuid,
-  'a third user gets a fresh household (A''s is full)'
+  'a third user gets a fresh household too'
 );
 select isnt(
   ensure_onboarded(),
@@ -156,8 +155,8 @@ reset role;
 select is(
   (select count(*)::int from household_member
      where household_id = current_setting('test.hh_a')::uuid and deleted_at is null),
-  2,
-  'A''s household has exactly two members'
+  1,
+  'A''s household still has only A'
 );
 select is(
   (select count(*)::int from household_member
@@ -401,12 +400,7 @@ select ok(
 );
 
 -- No template at all (the empty-cloud case): the clone cleanly no-ops.
--- Close C's open seat with a filler member so D must take the create path,
--- and soft-delete the template (just clearing is_template would instead turn
--- the member-less Home into an open, joinable household).
-insert into household_member (household_id, display_name, auth_user_id)
-select household_id, 'Eve', 'e5555555-5555-5555-5555-555555555555'
-from household_member where auth_user_id = 'c3333333-3333-3333-3333-333333333333';
+-- Soft-delete the template, so D's create path has nothing to clone.
 update household set deleted_at = now() where is_template;
 
 set local role authenticated;

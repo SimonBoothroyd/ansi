@@ -26,6 +26,9 @@ const _cannotCollide = {
   // Rows are made by the server's claim and join functions; a phone only
   // patches its own member's portion factor, which never touches the key.
   'household_member(household_id,auth_user_id)',
+  // One owned household per person (0062): `owns` is set only by the
+  // server's create and onboarding functions, and is not a synced column.
+  'household_member(auth_user_id)',
   // Partial indexes over the template household's rows, which RLS lets no
   // phone write.
   'ingredient(match_text)',

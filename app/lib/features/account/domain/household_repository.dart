@@ -1,7 +1,8 @@
-/// The household row's standing facts: which day the week begins on (pure
-/// Dart).
+/// The household row's standing facts: which day the week begins on, and the
+/// currency its money is in (pure Dart).
 library;
 
+import '../../../core/money.dart';
 import '../../../core/week_shape.dart';
 
 abstract interface class HouseholdRepository {
@@ -16,4 +17,11 @@ abstract interface class HouseholdRepository {
   /// column reaches the device by sync. Idempotent. Throws when the server
   /// cannot be reached or refuses; the household is then unchanged.
   Future<void> setWeekStart(int startsOn);
+
+  /// The household's currency, live. USD until the row arrives.
+  Stream<Currency> watchCurrency();
+
+  /// Sets the household's currency. A local write that syncs; prices already
+  /// saved keep their numbers (nothing is converted).
+  Future<void> setCurrency(Currency currency);
 }

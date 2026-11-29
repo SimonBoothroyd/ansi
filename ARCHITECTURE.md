@@ -55,6 +55,9 @@ Auth gates the whole app (step 7): sign in (Google OAuth, or dev email/password
 locally) → `ensure_onboarded` resolves or creates the household → an access-token
 hook stamps `household_id` into the JWT → PowerSync `.connect()` scopes every
 synced bucket to it ([ADR-0006](./docs/decisions/0006-sync-auth-and-onboarding.md)).
+A person owns one household and joins others by invite code; each sign-in
+(each phone) is in one, and moving it re-syncs from empty
+([ADR-0019](./docs/decisions/0019-a-household-is-chosen-per-sign-in.md)).
 `core/sync/session.dart` drives this; the router holds the user on a
 `/connecting` screen until the household is ready. Standing up real cloud
 infra: [`docs/cloud-setup.md`](./docs/cloud-setup.md).
