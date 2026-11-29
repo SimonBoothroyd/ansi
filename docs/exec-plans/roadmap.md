@@ -57,7 +57,11 @@ operator statement is owed there.
 
 ## On main, not yet tagged
 
-Nothing.
+- **Cook says a part batch in portions, never its factor.** The exact side of
+  the whole-batch switch reads `1¾ portions`, not `×0.44 exact`; a cooked
+  tile's head and the wide sheet's tick say portions too, and only whole
+  batches read `×2`. No migration, no deploy: the tag alone ships it
+  (`v0.42.1`).
 
 ## Shipped
 
