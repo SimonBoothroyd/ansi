@@ -81,7 +81,10 @@ Full rules: [`board/README.md`](./docs/product-specs/board/README.md).
   rule. If you keep repeating a correction, promote it into tooling.
 - **Boring, legible dependencies.** Favour what an agent can fully reason about
   in-repo. Secrets via `--dart-define`/env, never committed.
-- **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`…).
+- **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`…) — enforced
+  (`commits.yml`, the `commit-msg` hook): the release bump is read off them.
+- **Releases are one button, Actions → ship** — an agent uses the `/ship`
+  skill. Never push a tag by hand from an agent session; it cannot.
 - **No pull requests: work lands by pushing to `main`.** Commit on a branch in
   a worktree, then `git push origin <branch>:main`; fetch first, since local
   `main` lags `origin/main`.

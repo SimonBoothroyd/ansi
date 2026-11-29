@@ -9,7 +9,8 @@ name: deploy-supabase
 # revert away. So CI's job here is to make that act ONE BUTTON with the right
 # order and the right credentials — not to make it automatic on merge.
 #
-# Run it: Actions → deploy-supabase → Run workflow. Setup: docs/release.md §4.
+# Run it: Actions → deploy-supabase → Run workflow, or tick the deploy box on
+# Actions → ship, which runs this before it tags. Setup: docs/release.md §4.
 #
 # The sync-streams leg exists because of a real outage (2026-09-01): the cloud
 # DB was rebuilt, the streams were never re-pasted into the dashboard, and every
@@ -39,6 +40,15 @@ on:
           the promote-to-template leg of the cloud → seed direction. Touches
           the member-less template household only; re-runnable since 0020.
           Existing households still need the §2b rollout by hand.
+        type: boolean
+        default: false
+  # ship.yml calls this before it tags, when the commits since the last tag
+  # touch what this deploys (scripts/ship.sh deploy). Still a deliberate act:
+  # a person dispatches ship.yml and ticks the box.
+  workflow_call:
+    inputs:
+      reseed_template:
+        description: Also reseed the TEMPLATE vocabulary (see the dispatch input).
         type: boolean
         default: false
 

@@ -1,0 +1,228 @@
+name: ship
+
+# Cut a release from main in one button: Actions → ship → Run workflow.
+# docs/release.md §3 is the runbook; the /ship skill drives it for an agent.
+#
+#   plan    the version from the commit types since the last tag (or the
+#           override), the docs say it shipped, the cloud work it owes is
+#           ticked, and main's CI is green
+#   sim     the whole simulator suite, on the commit about to be tagged
+#   deploy  deploy-supabase, when ticked — before the tag, never after
+#   tag     the annotated tag, its GitHub Release with the §3d row as notes,
+#           then release.yml started on the tag, and watched to the end
+#
+# Why a workflow makes the tag: agent sessions may push branches but not tags,
+# and a tag pushed with this run's GITHUB_TOKEN starts no other workflow. So
+# the run starts release.yml on the tag itself (a dispatch is the one event
+# that token may start), which leaves release.yml's own run number — the
+# Play versionCode — counting as it always has.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: >-
+          Leave blank to take the version the commits say (feat is minor, ! is
+          breaking, the rest patch). vX.Y.Z to override it.
+        required: false
+        default: ""
+      deploy_supabase:
+        description: >-
+          Run deploy-supabase before tagging (migrations, edge functions, sync
+          streams, the share Worker). Required when the release touches them.
+        type: boolean
+        default: false
+      reseed_template:
+        description: Also reseed the template vocabulary in that deploy.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ship # one release at a time
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      notes: ${{ steps.docs.outputs.notes }}
+    steps:
+      - name: From main only
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::ship releases main; this run is on ${GITHUB_REF_NAME}. Land the work on main first."
+          exit 1
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # every tag and commit since the last one
+          filter: blob:none
+
+      - name: The version
+        id: version
+        env:
+          OVERRIDE: ${{ inputs.version }}
+        run: |
+          computed="$(scripts/ship.sh version)"
+          last="$(scripts/ship.sh last-tag)"
+          version="${OVERRIDE:-$computed}"
+          if ! [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::version '$version' is not vX.Y.Z"; exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/$version" > /dev/null; then
+            echo "::error::$version is already a tag"; exit 1
+          fi
+          if [ "$(printf '%s\n%s\n' "$last" "$version" | sort -V | tail -n1)" != "$version" ]; then
+            echo "::error::$version is not after the last tag, $last"; exit 1
+          fi
+          if [ "$version" != "$computed" ]; then
+            echo "::warning::$version overrides $computed, which the commits since $last say"
+          fi
+          if git log --no-merges --format=%s "$last..HEAD" | grep -qE '^[a-z]+(\([^()]+\))?!: '; then
+            echo "::warning::a breaking change since $last — say what it breaks in the §3d row"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "### Shipping $version (last tag $last)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Every subject since the last tag has a type
+        run: scripts/ship.sh lint "$(scripts/ship.sh last-tag)..HEAD"
+
+      - name: The docs say it shipped
+        id: docs
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          scripts/ship.sh docs-ready "$VERSION"
+          notes="$(scripts/ship.sh notes "$VERSION")"
+          echo "notes=$notes" >> "$GITHUB_OUTPUT"
+          printf '\n%s\n' "$notes" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: The cloud work it owes is ticked
+        env:
+          DEPLOY: ${{ inputs.deploy_supabase }}
+          RESEED: ${{ inputs.reseed_template }}
+        run: |
+          owes="$(scripts/ship.sh deploy | tr '\n' ' ')"
+          echo "owes: ${owes:-nothing (app-only)}"
+          bad=0
+          if [[ "$owes" == *deploy* ]] && [ "$DEPLOY" != "true" ]; then
+            echo "::error::the commits since the last tag touch what deploy-supabase deploys: tick deploy_supabase"; bad=1
+          fi
+          if [[ "$owes" == *reseed* ]] && [ "$RESEED" != "true" ]; then
+            echo "::error::the commits since the last tag change the template seed: tick reseed_template"; bad=1
+          fi
+          if [ "$RESEED" = "true" ] && [ "$DEPLOY" != "true" ]; then
+            echo "::error::reseed_template rides the deploy: tick deploy_supabase too"; bad=1
+          fi
+          exit "$bad"
+
+      # The latest push run of each, on main. One still running is waited for
+      # (the docs commit that precedes a ship starts docs.yml), up to 20 min.
+      - name: Main's CI is green
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bad=0
+          for wf in app backend docs commits; do
+            for _ in $(seq 40); do
+              run="$(gh run list -R "$GITHUB_REPOSITORY" --workflow "$wf.yml" --branch main \
+                --event push --limit 1 --json status,conclusion,url)"
+              status="$(jq -r '.[0].status // "none"' <<< "$run")"
+              [ "$status" = "completed" ] || [ "$status" = "none" ] && break
+              echo "$wf is $status — waiting"
+              sleep 30
+            done
+            conclusion="$(jq -r '.[0].conclusion // ""' <<< "$run")"
+            url="$(jq -r '.[0].url // ""' <<< "$run")"
+            if [ "$status" = "none" ]; then
+              echo "::notice::$wf has no push run on main yet"
+            elif [ "$status" != "completed" ]; then
+              echo "::error::$wf is still $status after 20 min: $url"; bad=1
+            elif [ "$conclusion" != "success" ]; then
+              echo "::error::$wf is $conclusion on main: $url"; bad=1
+            else
+              echo "✓ $wf"
+            fi
+          done
+          exit "$bad"
+
+  sim:
+    needs: plan
+    uses: ./.github/workflows/sim.yml
+
+  deploy:
+    needs: [plan, sim]
+    if: inputs.deploy_supabase
+    uses: ./.github/workflows/deploy-supabase.yml
+    with:
+      reseed_template: ${{ inputs.reseed_template }}
+    secrets: inherit
+
+  tag:
+    needs: [plan, sim, deploy]
+    if: >-
+      !cancelled() &&
+      needs.plan.result == 'success' &&
+      needs.sim.result == 'success' &&
+      (needs.deploy.result == 'success' || needs.deploy.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90 # the release run it watches takes ~30
+    permissions:
+      contents: write # the tag and the GitHub Release
+      actions: write # start release.yml
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      NOTES: ${{ needs.plan.outputs.notes }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Re-runnable: a tag already on this commit is kept, one elsewhere stops.
+      - name: Tag the tested commit
+        run: |
+          remote="$(git ls-remote origin "refs/tags/$VERSION^{}" | cut -f1)"
+          if [ -n "$remote" ]; then
+            if [ "$remote" != "$GITHUB_SHA" ]; then
+              echo "::error::$VERSION already tags $remote, not $GITHUB_SHA"; exit 1
+            fi
+            echo "$VERSION already tags $GITHUB_SHA"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$VERSION" "$GITHUB_SHA" -m "$VERSION" -m "$NOTES"
+          git push origin "refs/tags/$VERSION"
+
+      # Made here so its notes are the §3d row; release.yml then finds it and
+      # only uploads the APK and AAB.
+      - name: The GitHub Release
+        run: |
+          if gh release view "$VERSION" > /dev/null 2>&1; then
+            echo "the Release exists"
+          else
+            gh release create "$VERSION" --verify-tag --title "$VERSION" --notes "$NOTES"
+          fi
+
+      - name: Start release.yml on the tag, and watch it
+        run: |
+          since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          gh workflow run release.yml --ref "$VERSION"
+          id=""
+          for _ in $(seq 30); do
+            sleep 5
+            id="$(gh run list --workflow release.yml --branch "$VERSION" --event workflow_dispatch \
+              --created ">=$since" --limit 1 --json databaseId --jq '.[0].databaseId // ""')"
+            [ -n "$id" ] && break
+          done
+          if [ -z "$id" ]; then
+            echo "::error::release.yml did not start on $VERSION"; exit 1
+          fi
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id"
+          echo "release run: $url"
+          echo "release run: $url" >> "$GITHUB_STEP_SUMMARY"
+          gh run watch "$id" --exit-status --interval 30 > /dev/null
+          echo "✓ $VERSION released: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$VERSION" >> "$GITHUB_STEP_SUMMARY"

@@ -13,11 +13,21 @@ name: sim
 # their own household, so nothing is shared at run time. Inside a job the slow
 # parts overlap: the backend starts and the debug build runs in the
 # background while the emulator boots from a cached snapshot.
+#
+# Also called by ship.yml as the release's gate, every file at once, on the
+# commit it is about to tag.
 on:
   workflow_dispatch:
     inputs:
       file:
         description: "One file to run, e.g. week (app/integration_test/week_test.dart). Blank runs all."
+        required: false
+        default: ""
+  workflow_call:
+    inputs:
+      file:
+        description: "One file to run; blank runs all."
+        type: string
         required: false
         default: ""
 

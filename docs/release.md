@@ -5,12 +5,16 @@ schema and functions running on Supabase Cloud. Companion to
 [`cloud-setup.md`](./cloud-setup.md), which is about *standing the cloud up*;
 this file is about *shipping to it repeatedly*.
 
-Two workflows do the mechanical parts:
+Three workflows do the mechanical parts:
 
+- [`.github/workflows/ship.yml`](../.github/workflows/ship.yml) — **the
+  button that cuts a release** (§3): works out the version, runs the
+  simulator suite, runs the deploy below when ticked, makes the tag, and
+  starts the build.
 - [`.github/workflows/release.yml`](../.github/workflows/release.yml) — app
-  builds, triggered by pushing a `v*` tag.
+  builds on a `v*` tag; `ship` starts it on the tag it makes.
 - [`.github/workflows/deploy-supabase.yml`](../.github/workflows/deploy-supabase.yml)
-  — migrations + edge function, triggered by a manual button.
+  — migrations + edge functions, run by `ship` or by its own manual button.
 
 > **Where this stands (2026-09-01).** The one-time setup below is **done**, and
 > this file is a runbook, not a status page — read the setup sections to
@@ -38,10 +42,10 @@ mutate live household data stays a human act.
 
 | What | How it ships | Trigger |
 |------|--------------|---------|
-| Android APK + AAB | `release.yml` → GitHub Release assets | `git push origin v0.1.0` |
-| The phones | Play's internal track (`play-internal`, §3b); the Play Store installs the update in the background, or at once from *Manage apps & device* | same tag push |
-| iOS build | `release.yml` → unsigned `.app` **artifact** (compile proof only, see §3) | same tag push |
-| Migrations (`supabase/migrations/`) | `deploy-supabase.yml` → `supabase db push` | Actions → Run workflow |
+| Android APK + AAB | `release.yml` → GitHub Release assets | Actions → **ship** (§3), which makes the tag |
+| The phones | Play's internal track (`play-internal`, §3b); the Play Store installs the update in the background, or at once from *Manage apps & device* | same run |
+| iOS build | `release.yml` → unsigned `.app` **artifact** (compile proof only, see §3) | same run |
+| Migrations (`supabase/migrations/`) | `deploy-supabase.yml` → `supabase db push` | **ship** with `deploy_supabase` ticked, or Actions → deploy-supabase → Run workflow |
 | `import-recipe` edge function | `deploy-supabase.yml` → `supabase functions deploy` | same run |
 | `import-receipt` edge function | `deploy-supabase.yml` → `supabase functions deploy` (same step, deployed by name beside it) | same run |
 | `read-label` edge function | `deploy-supabase.yml` → `supabase functions deploy` (same step, deployed by name beside them) | same run |
@@ -56,7 +60,7 @@ mutate live household data stays a human act.
 reaches a device — a client writing a column the cloud schema lacks gets
 `PGRST204`, and PowerSync then retries that upload forever, wedging sync
 entirely rather than failing one row (cloud-setup §3b). So: deploy Supabase
-first, tag the app second.
+first, tag the app second — `ship` runs them in that order.
 
 ---
 
@@ -172,12 +176,44 @@ guard prints a notice saying so and pointing at §3a. With the key set, a skippe
 
 ## 3. Cut a release
 
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
+**Actions → ship → Run workflow**, from `main`. An agent does it with the
+[`/ship` skill](../.claude/skills/ship/SKILL.md), which writes the docs rows
+first and then dispatches it. Three inputs:
 
-That runs four jobs:
+| Input | Meaning |
+|-------|---------|
+| `version` | Blank: the version the commits say. `vX.Y.Z` overrides it. |
+| `deploy_supabase` | Run deploy-supabase (§4.2) before the tag. Required when the release touches migrations, edge functions, the sync streams or the share Worker. |
+| `reseed_template` | Tick the reseed on that deploy. Required when the seed changed. |
+
+**The version is read off the commit subjects** since the last tag
+([`scripts/ship.sh version`](../scripts/ship.sh)): any `feat` is a minor bump,
+a `!` after the type (or a `BREAKING CHANGE:` footer) is breaking — a minor
+before 1.0 — and anything else is a patch. Every subject therefore starts with
+its type (`fix(cook): …`); [`commits.yml`](../.github/workflows/commits.yml)
+fails a push that does not, and `make hooks` installs a `commit-msg` hook that
+stops it sooner.
+
+`ship` runs four jobs, and stops at the first that fails:
+
+| Job | Does |
+|-----|------|
+| `plan` | the version (never an existing tag, never behind the last); every subject since the last tag typed; **the docs say it shipped** — a §3d row for the version, and the roadmap's *On main, not yet tagged* reading `Nothing.`; the cloud work the commits owe is ticked ([`ship.sh deploy`](../scripts/ship.sh) reads it off the paths); the latest `app`, `backend`, `docs` and `commits` runs on `main` green (it waits up to 20 min for one still running) |
+| `sim` | the whole simulator suite ([`sim.yml`](../.github/workflows/sim.yml)) on the commit about to be tagged |
+| `deploy` | [`deploy-supabase.yml`](../.github/workflows/deploy-supabase.yml), when ticked |
+| `tag` | the annotated tag on that commit, the GitHub Release with the §3d row as its notes, then `release.yml` started **on the tag** and watched to the end |
+
+Why a workflow makes the tag: agent sessions may push branches but not tags,
+and a tag pushed with a run's `GITHUB_TOKEN` starts no other workflow. A
+dispatch is the one event that token may start, so `ship` starts `release.yml`
+on the tag, and `release.yml`'s own run number stays the versionCode (§3c).
+Every job is re-runnable: the tag job keeps a tag already on the commit and
+a Release that exists.
+
+A tag pushed by hand (`git push origin vX.Y.Z`) still runs `release.yml` as
+it always did, with none of `ship`'s checks.
+
+`release.yml` then runs four jobs:
 
 | Job | Runner | Does | Output |
 |-----|--------|------|--------|
@@ -354,11 +390,7 @@ one Google asks for):
 
 ### 3b. The recurring flow
 
-From here on it is the same one command as everything else:
-
-```bash
-git tag v0.2.0 && git push origin v0.2.0
-```
+From here on every release is the same button, Actions → **ship** (§3):
 
 → `guard` → `android` builds and signs → `play-internal` uploads the AAB to the
 internal track as release `v0.2.0`, status `completed` → **Play notifies the
@@ -620,11 +652,15 @@ record the run in cloud-setup's ledger.
 
 ## 5. Full ship checklist
 
-1. `make ci` green locally.
-2. Migrations or the edge function changed? Actions → deploy-supabase → Run
-   workflow (§4.2).
-3. Seed changed? Tick **`reseed_template`** on that same run (§4.2 step 5),
-   then do cloud-setup §2b (§4.4) by hand if existing households need it.
+The [`/ship` skill](../.claude/skills/ship/SKILL.md) walks this for an agent.
+
+1. `scripts/ship.sh version` and `scripts/ship.sh deploy` say what the release
+   is and what cloud work it owes.
+2. Write the docs on `main`: the version's row in §3d, and the roadmap's
+   untagged rows moved into Shipped, leaving `Nothing.`. `ship` refuses to run
+   without both.
+3. Seed changed? `reseed_template` on the run (§4.2 step 5), then cloud-setup
+   §2b (§4.4) by hand if existing households need it.
    **The reseed handles renames, re-weighs and deletions itself.** The template on cloud
    is long-lived and the seed upserts by `match_text`, so a renamed row still
    arrives under its new key — but the generated file then soft-deletes every
@@ -633,16 +669,16 @@ record the run in cloud-setup's ledger.
    adds the new one. Read that notice: a count far off what you changed means
    the snapshot, not the template, is wrong. (Renames used to need a hand-run
    statement first; six of them once left five orphans to tombstone by hand.)
-4. `scripts/cloud_verify.sh` clean.
-5. `git tag vX.Y.Z && git push origin vX.Y.Z`. (No pubspec bump needed — the
-   tag is the version of record, §3c.)
-6. Watch the run: `guard` · `android` · `web` · `ios` · `play-internal`
-   green, and `pages` deployed — it skips itself where no host
-   exists, and fails the whole run where the `github-pages` environment will
-   not admit the tag (§6.1).
+4. Actions → **ship** → Run workflow, ticking what step 1 said. (No pubspec
+   bump — the tag is the version of record, §3c.)
+5. Watch it: `plan` · `sim` · `deploy` · `tag`, and the release run `tag`
+   links: `guard` · `android` · `web` · `ios` · `play-internal` green, and
+   `pages` deployed — it skips itself where no host exists, and fails the
+   whole run where the `github-pages` environment will not admit the tag
+   (§6.1).
+6. After a deploy: `scripts/cloud_verify.sh` clean, and the deploy appended to
+   cloud-setup's ledger.
 7. Update each phone from the Play Store (§3b). Confirm sync.
-8. Add the tag's row to §3d, append the deploy to cloud-setup's ledger if
-   there was one, and move the roadmap's untagged rows into Shipped.
 
 ## 6. Web — the browser build and its host
 

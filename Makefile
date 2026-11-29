@@ -37,7 +37,7 @@ bootstrap: ## Check tooling + install deps
 	./scripts/bootstrap.sh
 
 .PHONY: hooks
-hooks: ## Use the repo's git hooks (pre-commit: dart format on staged Dart files)
+hooks: ## Use the repo's git hooks (pre-commit: dart format on staged Dart files; commit-msg: a typed subject)
 	git config core.hooksPath scripts/hooks
 
 .PHONY: deps
@@ -169,8 +169,9 @@ seed-test: ## Seed-generator tests (collision detection, the miner)
 # These scripts read the Supabase CLI's output back, and the CLI is free to
 # change how it talks to a human between releases; the deploy's readback is the
 # one place where a misread answer decides whether to seed.
-scripts-test: ## Shell-script tests (the deploy's CLI readback helper)
+scripts-test: ## Shell-script tests (the deploy's CLI readback helper, the release bump)
 	./scripts/tests/db_query_value_test.sh
+	./scripts/tests/ship_test.sh
 
 share-bundle: ## Rebuild the share page's JS bundle beside share-recipe, and render the fixture with it in Deno
 	./scripts/share_bundle.sh

@@ -1,0 +1,43 @@
+name: commits
+
+# Every commit subject pushed starts with its type (`fix(cook): …`), because
+# the ship workflow reads the release bump off them: feat is minor, ! is
+# breaking, the rest patch (scripts/ship.sh, docs/release.md §3). An untyped
+# subject on main would make a release silently miscount, so it fails here.
+# The fixtures for the script ride along: they are what the bump stands on.
+on:
+  push:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: commits-${{ github.ref }}
+  cancel-in-progress: true # a newer push supersedes this run
+
+jobs:
+  subjects:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none # every commit, no file contents: subjects are all this reads
+
+      - name: Every pushed subject has a type
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # A new branch has no `before`; judge what it adds over main.
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] \
+            || ! git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then
+            range="origin/main..$GITHUB_SHA"
+          else
+            range="$BEFORE..$GITHUB_SHA"
+          fi
+          echo "checking $range"
+          scripts/ship.sh lint "$range"
+
+      - name: The release-bump fixtures
+        run: ./scripts/tests/ship_test.sh

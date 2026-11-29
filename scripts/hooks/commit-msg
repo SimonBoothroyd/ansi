@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# The repo's commit-msg hook; `make hooks` points git here. A subject starts
+# with its type — `fix(cook): …`, `feat: …` — because the release bump is read
+# off them (scripts/ship.sh version: feat is minor, ! is breaking, the rest
+# patch). CI (commits.yml) is still the enforcement; this only moves the red
+# from a push to the commit.
+exec "$(git rev-parse --show-toplevel)/scripts/ship.sh" lint-message "$1"
