@@ -45,6 +45,7 @@ const _readVerbs = {
   'lastIngredientAmount',
   'lastTopUp',
   'lastWeekFor',
+  'households',
 };
 
 /// Deliberate exceptions, keyed `<path>:<method>`, each with its reason.
@@ -52,6 +53,31 @@ const _readVerbs = {
 /// Keyed by method rather than by line so an edit above it does not silently
 /// move the exemption onto a different call.
 const _allowed = <String, String>{
+  'lib/features/account/presentation/households_section.dart:chooseHousehold':
+      'the households door (0062) is online-only and its refusals carry a '
+      'reason the person can act on (a bad code, a household already '
+      'owned, writes not yet uploaded), so it shows that reason in a '
+      'refusal dialog or under the field instead of the generic toast.',
+  'lib/features/account/presentation/households_section.dart:leaveHousehold':
+      'the households door (0062) is online-only and its refusals carry a '
+      'reason the person can act on (a bad code, a household already '
+      'owned, writes not yet uploaded), so it shows that reason in a '
+      'refusal dialog or under the field instead of the generic toast.',
+  'lib/features/account/presentation/households_section.dart:makeInvite':
+      'the households door (0062) is online-only and its refusals carry a '
+      'reason the person can act on (a bad code, a household already '
+      'owned, writes not yet uploaded), so it shows that reason in a '
+      'refusal dialog or under the field instead of the generic toast.',
+  'lib/features/account/presentation/households_section.dart:joinWithCode':
+      'the households door (0062) is online-only and its refusals carry a '
+      'reason the person can act on (a bad code, a household already '
+      'owned, writes not yet uploaded), so it shows that reason in a '
+      'refusal dialog or under the field instead of the generic toast.',
+  'lib/features/account/presentation/households_section.dart:createHousehold':
+      'the households door (0062) is online-only and its refusals carry a '
+      'reason the person can act on (a bad code, a household already '
+      'owned, writes not yet uploaded), so it shows that reason in a '
+      'refusal dialog or under the field instead of the generic toast.',
   'lib/features/ask/presentation/ask_controller.dart:turn':
       'not a write — the ask relay reads and writes nothing. The controller '
       'catches every AskException and shows the reason under the question.',

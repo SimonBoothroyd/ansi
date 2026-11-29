@@ -107,4 +107,58 @@ void main() {
       }
     });
   });
+
+  group("the household's currency", () {
+    tearDown(() => setMoneyCurrency(Currency.usd));
+
+    test('dollars are the default, and print as they always have', () {
+      expect(moneyCurrency, Currency.usd);
+      expect(formatMoney(77), '77¢');
+      expect(formatMoney(349), r'$3.49');
+    });
+
+    test('euros lead with their sign and keep both places under one', () {
+      setMoneyCurrency(Currency.eur);
+      expect(formatMoney(349), '€3.49');
+      expect(formatMoney(77), '€0.77');
+      expect(formatMoney(-349), '-€3.49');
+      expect(formatMoneyWhole(7134), '€71');
+      expect(formatMoneyRounded(76.872), '€0.77');
+    });
+
+    test('pounds say pence under one', () {
+      setMoneyCurrency(Currency.gbp);
+      expect(formatMoney(77), '77p');
+      expect(formatMoney(1205), '£12.05');
+    });
+
+    test('a word sign is spaced from the figure', () {
+      expect(formatMoney(349, Currency.chf), 'CHF 3.49');
+      expect(formatMoneyWhole(7134, Currency.sek), 'SEK 71');
+    });
+
+    test("a passed currency wins over the household's", () {
+      setMoneyCurrency(Currency.eur);
+      expect(formatMoney(349, Currency.usd), r'$3.49');
+    });
+
+    test('a code is looked up, and one the app does not know prints as '
+        'itself', () {
+      expect(Currency.of('eur'), Currency.eur);
+      expect(Currency.of(null), Currency.usd);
+      expect(Currency.of(''), Currency.usd);
+      expect(formatMoney(349, Currency.of('ISK')), 'ISK 3.49');
+    });
+
+    test('a typed price takes any offered sign at either end', () {
+      setMoneyCurrency(Currency.eur);
+      expect(parseMoney('€3,49'), 349);
+      expect(parseMoney('3,49 €'), 349);
+      expect(parseMoney('3.49 EUR'), 349);
+      expect(parseMoney('£3.49'), 349);
+      expect(parseMoney('CHF 3.49'), 349);
+      expect(parseMoney('-3.49'), isNull);
+      expect(parseMoney('€'), isNull);
+    });
+  });
 }

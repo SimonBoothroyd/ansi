@@ -7,6 +7,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:ansi/core/money.dart';
 import 'package:ansi/core/week_shape.dart';
 import 'package:ansi/features/account/data/household_repository_impl.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -122,5 +123,20 @@ void main() {
     );
     expect(row['week_starts_on'], isNull);
     expect(await repo.watchWeekShape().first, WeekShape.monday);
+  });
+
+  test('a household with no currency says dollars', () async {
+    await _insertHousehold(db, 'h');
+    expect(await repo.watchCurrency().first, Currency.usd);
+  });
+
+  test('setting the currency writes the row, and the watch follows', () async {
+    await _insertHousehold(db, 'h');
+    await repo.setCurrency(Currency.eur);
+    expect(await repo.watchCurrency().first, Currency.eur);
+    final row = await db.get('SELECT currency FROM household WHERE id = ?', [
+      'h',
+    ]);
+    expect(row['currency'], 'EUR');
   });
 }

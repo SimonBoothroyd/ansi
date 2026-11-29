@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — do not edit. Regenerate with `make docs` (scripts/gen_docs.sh). -->
 # Database schema (generated)
 
-Parsed from `supabase/migrations/*.sql` (62 migrations, 29 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
+Parsed from `supabase/migrations/*.sql` (63 migrations, 32 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
 
 **Limitations (honest 90% parse):** indexes, RLS policy bodies, grants,
 functions, triggers, and seed data are not listed — read the migration for
@@ -22,6 +22,7 @@ introduced in `0001_household.sql` · RLS enabled · in the `powersync` publicat
 | `is_template` | `boolean` | no | not null default false *(added in `0008_onboarding_hardening.sql`)* |
 | `backfilled_at` | `timestamptz` | yes | *(added in `0011_picker_uplift.sql`)* |
 | `week_starts_on` | `smallint` | no | not null default 1 check (week_starts_on between 1 and 7) *(added in `0043_household_week_start.sql`)* |
+| `currency` | `text` | no | not null default 'USD' constraint household_currency_code check (currency ~ '^[A-Z]{3}$') *(added in `0062_households.sql`)* |
 
 ## `household_member`
 
@@ -38,6 +39,8 @@ introduced in `0001_household.sql` · RLS enabled · in the `powersync` publicat
 | `deleted_at` | `timestamptz` | yes |  |
 | `sort_order` | `int` | no | not null default 0 *(added in `0007_sync.sql`)* |
 | `portion_factor` | `numeric(4,2)` | no | not null default 1 constraint household_member_portion_factor_range check (portion_factor >= 0.25 and portion_factor <= 3) *(added in `0026_portion_factor.sql`)* |
+| `owns` | `boolean` | no | not null default false *(added in `0062_households.sql`)* |
+| `chosen_at` | `timestamptz` | yes | *(added in `0062_households.sql`)* |
 
 Table constraints: `unique (household_id, auth_user_id)`
 
@@ -545,3 +548,38 @@ introduced in `0061_cooking.sql` · RLS enabled · in the `powersync` publicatio
 | `created_at` | `timestamptz` | no | not null default now() |
 | `updated_at` | `timestamptz` | no | not null default now() |
 | `deleted_at` | `timestamptz` | yes |  |
+
+## `household_session`
+
+introduced in `0062_households.sql` · RLS enabled
+
+| Column | Type | Nullable | Details |
+|---|---|---|---|
+| `session_id` | `uuid` | no | primary key |
+| `auth_user_id` | `uuid` | no | not null references auth.users(id) on delete cascade |
+| `household_id` | `uuid` | no | not null references household(id) |
+| `chosen_at` | `timestamptz` | no | not null default clock_timestamp() |
+
+## `household_invite`
+
+introduced in `0062_households.sql` · RLS enabled
+
+| Column | Type | Nullable | Details |
+|---|---|---|---|
+| `id` | `uuid` | no | primary key default gen_random_uuid() |
+| `household_id` | `uuid` | no | not null references household(id) |
+| `code` | `text` | no | not null unique constraint household_invite_code_shape check (code ~ '^[A-Z2-9]{8}$') |
+| `created_by` | `uuid` | no | not null references auth.users(id) |
+| `created_at` | `timestamptz` | no | not null default now() |
+| `expires_at` | `timestamptz` | no | not null |
+| `used_at` | `timestamptz` | yes |  |
+| `used_by` | `uuid` | yes | references auth.users(id) |
+
+## `household_invite_miss`
+
+introduced in `0062_households.sql` · RLS enabled
+
+| Column | Type | Nullable | Details |
+|---|---|---|---|
+| `auth_user_id` | `uuid` | no | not null references auth.users(id) |
+| `at` | `timestamptz` | no | not null default now() |

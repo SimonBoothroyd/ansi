@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:forui/forui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import 'core/money.dart';
 import 'core/router/app_router.dart';
 import 'core/sync/session.dart';
 import 'core/theme/ansi_theme.dart';
+import 'features/account/data/household_providers.dart';
 import 'features/cook_plan/data/cook_plan_providers.dart';
 import 'features/health/presentation/health_sync.dart';
 import 'features/timers/presentation/timer_chrome.dart';
@@ -46,10 +48,41 @@ class AnsiApp extends ConsumerWidget {
           child: KeyedSubtree(
             key: ansiToastAnchor,
             // On the web the tab's title counts the soonest timer down.
-            child: TimerTabTitle(title: 'Ansi', child: child!),
+            child: TimerTabTitle(
+              title: 'Ansi',
+              child: _MoneyCurrencyScope(child: child!),
+            ),
           ),
         ),
       ),
     );
+  }
+}
+
+/// Copies the household's currency into [moneyCurrency], the one place it is
+/// set, and when it changes rebuilds everything below, so no screen (a pushed
+/// page under the top one included) keeps a figure in the old sign.
+class _MoneyCurrencyScope extends ConsumerWidget {
+  const _MoneyCurrencyScope({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currency = ref.watch(householdCurrencyProvider);
+    if (currency != moneyCurrency) {
+      setMoneyCurrency(currency);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        void dirty(Element element) {
+          element
+            ..markNeedsBuild()
+            ..visitChildren(dirty);
+        }
+
+        (context as Element).visitChildren(dirty);
+      });
+    }
+    return child;
   }
 }

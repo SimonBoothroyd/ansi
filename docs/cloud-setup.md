@@ -440,7 +440,8 @@ secrets list` shows the names (and a digest), not the values.
   project with a public sign-in surface: a caller with a valid JWT but a
   household outside the list is refused before any model call. Get the uuid from
   the JWT's `household_id` claim (or `select id from household where not
-  is_template`).
+  is_template`). The list is per household, so a household someone starts
+  (0062) cannot import until its id is added here.
 
 `SUPABASE_DB_URL` and the service-role key are injected by the platform — don't
 set them. The function reads the caller's `household_id` from the **verified

@@ -24,9 +24,10 @@ Hobby scale, but the basics are non-negotiable.
 - **Sign-in** (step 7): Google OAuth via Supabase Auth (ADR-0002) is the real
   path; a dev email/password sign-in also ships for local development. The
   router gates the whole app behind a session (`/sign-in`).
-- **Onboarding** (`ensure_onboarded`, migration 0007, hardened in 0008): a
-  `SECURITY DEFINER` RPC the app calls right after sign-in. It joins the user
-  to a household with room (v1 = two people) or creates one, cloning the
+- **Onboarding** (`ensure_onboarded`, migration 0007, hardened in 0008,
+  invite-only since 0062): a `SECURITY DEFINER` RPC the app calls right after
+  sign-in. It never seats a user in someone else's household: a first sign-in
+  gets a household of its own, cloning the
   starter vocab from the **template household** (`household.is_template`, the
   seeded "Home") — never from another user's household, and excluding
   `source='manual'` ingredients and `'import_correction'` aliases (private
@@ -35,7 +36,26 @@ Hobby scale, but the basics are non-negotiable.
   and the sync rules (both membership-resolved) never expose them. Concurrent
   onboards serialise on an advisory lock (no seat-race double-joins), and
   clients can't flip `is_template` (column-level UPDATE grant). Household /
-  member inserts have **no client policy** — they happen only here, privileged.
+  member inserts have **no client policy** — they happen only in the
+  privileged household functions.
+- **Households and invites** (0062, [ADR-0019](./decisions/0019-a-household-is-chosen-per-sign-in.md)):
+  a person owns at most one live household (`household_member.owns`, a
+  partial unique index) and enters any other only with an invite code. A code
+  is eight characters from a 32-letter alphabet (40 bits), drawn from
+  `gen_random_uuid()`'s random bytes, good once and for two days, one live per
+  household, and refused once both seats are taken. Ten codes that match
+  nothing in an hour pause that person's joins (`household_invite_miss`).
+  `household_invite`, `household_invite_miss` and `household_session` have RLS
+  on and **no client grant**: they are reached only through
+  `create_household_invite`, `join_household`, `switch_household`,
+  `create_household`, `leave_household` and `my_households`, which return
+  names and never account ids. A fork (`create_household` with
+  `p_fork_from`) copies only from a household the caller is a live member of.
+- **Which household a request acts in**: `current_household_id()` answers the
+  token's `household_id` claim while the caller is still a live member of it,
+  else the sign-in's own choice (`household_session`, by the token's
+  `session_id`), else the person's latest choice. A claim for a household the
+  caller has left is ignored, so leaving revokes access at once.
 - **The `household_id` JWT claim**: an access-token hook (`add_household_claim`,
   migration 0007, registered in `config.toml`) injects the caller's
   `household_id` into every issued token. PowerSync sync rules

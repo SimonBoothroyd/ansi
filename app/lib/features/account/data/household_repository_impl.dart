@@ -1,12 +1,14 @@
 /// [HouseholdRepository] over the local PowerSync SQLite, plus one RPC.
 ///
-/// The read is a watched one-row query. `setWeekStart` calls
-/// `set_household_week_start`, and the new value arrives back by sync;
-/// nothing here writes `household` locally.
+/// The reads are watched one-row queries. `setWeekStart` calls
+/// `set_household_week_start`, and the new value arrives back by sync.
+/// `setCurrency` is the one local write to `household` (0062 grants the
+/// column): a currency moves no rows, so it needs no server transaction.
 library;
 
 import 'package:sqlite_async/sqlite_async.dart';
 
+import '../../../core/money.dart';
 import '../../../core/week_shape.dart';
 import '../domain/household_repository.dart';
 
@@ -47,4 +49,24 @@ class SqliteHouseholdRepository implements HouseholdRepository {
 
   @override
   Future<void> setWeekStart(int startsOn) => _flip(_householdId, startsOn);
+
+  @override
+  Stream<Currency> watchCurrency() => _db
+      .watch(
+        'SELECT h.currency FROM household h '
+        'WHERE h.id = ? AND h.deleted_at IS NULL LIMIT 1',
+        parameters: [_householdId],
+      )
+      .map(
+        (rows) => Currency.of(
+          rows.isEmpty ? null : rows.first['currency'] as String?,
+        ),
+      )
+      .distinct();
+
+  @override
+  Future<void> setCurrency(Currency currency) => _db.execute(
+    'UPDATE household SET currency = ?, updated_at = ? WHERE id = ?',
+    [currency.code, DateTime.now().toUtc().toIso8601String(), _householdId],
+  );
 }

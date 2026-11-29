@@ -10,10 +10,11 @@
 #     step-7 empty-first-sync bug lived exactly there): expected to carry NO
 #     household_id before onboarding, which is why the app must refresh its
 #     session after ensure_onboarded.
-#   - whether the user JOINED an existing open-seat household or CREATED a
-#     fresh one (the canary for the open-seat model: on a shared instance a
-#     smoke user silently taking a real household's second seat is pollution —
-#     see the teardown block at the bottom).
+#   - whether the user JOINED an existing household or CREATED a fresh one.
+#     Since 0062 onboarding never seats anyone in another household (only an
+#     invite code does), so JOINED here is a regression, and on a shared
+#     instance a smoke user in a real household is pollution — see the
+#     teardown block at the bottom.
 #
 # Usage:
 #   SUPABASE_URL=... SUPABASE_ANON_KEY=... scripts/smoke_auth.sh
