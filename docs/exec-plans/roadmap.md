@@ -57,7 +57,10 @@ operator statement is owed there.
 
 ## On main, not yet tagged
 
-Nothing.
+- **Scaled step amounts read as said**: the step's own word agrees with its
+  figure (2 mugs, ½ can), a spoon amount from half a cup is said in cups, a
+  vague word never scales, and an amount with no word swaps only its number.
+  No migration; owes `deploy-supabase` (`share-recipe` page) with the tag.
 
 ## Shipped
 
