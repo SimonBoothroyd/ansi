@@ -25,12 +25,11 @@ alter table household
     constraint household_currency_code check (currency ~ '^[A-Z]{3}$');
 
 comment on column household.currency is
-  'The ISO 4217 code every money figure in this household is in, USD unless '
-  'set. Integer minor units throughout, so only two-decimal currencies are '
-  'offered. Changing it converts nothing.';
-
--- 0008 narrowed the client's UPDATE to name/updated_at/deleted_at.
-grant update (currency) on household to authenticated;
+  'The ISO 4217 code every money figure in this household is in: chosen when '
+  'the household is made (create_household), USD before 0062, and never '
+  'changed, because a price is the household''s and a new code would only '
+  'relabel it. Integer minor units, so only two-decimal currencies. No client '
+  'grant.';
 
 alter table household_member
   add column owns boolean not null default false,

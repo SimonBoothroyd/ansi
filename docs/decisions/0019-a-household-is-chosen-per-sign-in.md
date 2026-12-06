@@ -99,11 +99,14 @@ and that who a new meal is for follows where each person is:
    puts them back on, and moving it back takes them off. It is server-written
    and no one sets it by hand. A meal planned for a visit before the visitor
    arrives lists them only if added.
-9. **Money is in the household's currency.** `household.currency` (ISO 4217,
-   USD by default) is a synced column the app writes locally. Money stays
-   integer minor units, so only two-decimal currencies are offered. The app
-   prints every figure through one ambient value (`moneyCurrency`), set in one
-   place from the household row. A change converts nothing and says so.
+9. **Money is in the household's currency, chosen once.**
+   `household.currency` (ISO 4217; USD for every household made before) is
+   chosen when a household is started and never changed: no client grant, no
+   control. A new code would only relabel prices that were paid in the old
+   one (owner: *"we shouldn't give the option to change currency, just show
+   what currency is"*). Money stays integer minor units, so only two-decimal
+   currencies are offered. The app prints every figure through one ambient
+   value (`moneyCurrency`), set in one place from the household row.
 
 ## Consequences
 

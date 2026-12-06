@@ -130,13 +130,11 @@ void main() {
     expect(await repo.watchCurrency().first, Currency.usd);
   });
 
-  test('setting the currency writes the row, and the watch follows', () async {
+  test('the stored code is the currency', () async {
     await _insertHousehold(db, 'h');
-    await repo.setCurrency(Currency.eur);
-    expect(await repo.watchCurrency().first, Currency.eur);
-    final row = await db.get('SELECT currency FROM household WHERE id = ?', [
+    await db.execute("UPDATE household SET currency = 'EUR' WHERE id = ?", [
       'h',
     ]);
-    expect(row['currency'], 'EUR');
+    expect(await repo.watchCurrency().first, Currency.eur);
   });
 }

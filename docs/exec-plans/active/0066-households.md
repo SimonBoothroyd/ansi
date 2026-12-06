@@ -29,7 +29,8 @@ it: one of the two is moving abroad for a while and visits at Christmas.
 - [x] A new meal lists the members who are here (the add sheet and Ask): a
       person away is off it, and moving a phone home for a visit puts them
       back on.
-- [x] `household.currency`, chosen on Account and printed everywhere a price
+- [x] `household.currency`, chosen when a household is started, shown (not
+      changeable) on Account, and printed everywhere a price
       is.
 - [x] pgTAP (`households.sql`, `onboarding.sql`), Dart unit and widget tests
       (session, money, both repositories, the section), and the structure
@@ -80,6 +81,9 @@ it: one of the two is moving abroad for a while and visits at Christmas.
   abroad"*). Derived, not a setting: `household_member.here` follows the
   person's latest choice, so the phone's move is the only act. A switch
   built for an hour was taken out again.
+- 2026-12-06 — **The currency is chosen once and only shown after**
+  (owner: *"we shouldn't give the option to change currency, just show what
+  currency is"*). The Account chips and the column's client grant are gone.
 - 2026-12-06 — **No price crosses households** (owner: *"prices should not
   transfer countries, different countries will charge differently!"*).
   Already so: `ingredient_price` and receipts are per household.

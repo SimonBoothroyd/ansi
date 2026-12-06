@@ -429,15 +429,15 @@ select lives_ok(
   'with it gone he may make another');
 
 -- ---------------------------------------------------------------------------
--- 5 · The currency column.
+-- 5 · The currency column: chosen once, a three-letter code.
 -- ---------------------------------------------------------------------------
 
+set local role authenticated;
 set local request.jwt.claims = '{"sub":"52222222-2222-2222-2222-222222222222","role":"authenticated","household_id":"5aaaaaaa-0000-0000-0000-000000000001"}';
-update household set currency = 'GBP' where id = '5aaaaaaa-0000-0000-0000-000000000001';
+select throws_ok(
+  $$ update household set currency = 'GBP' where id = '5aaaaaaa-0000-0000-0000-000000000001' $$,
+  '42501', null, 'nobody changes a household''s currency: it is chosen when it is made');
 reset role;
-select is(
-  (select currency from household where id = '5aaaaaaa-0000-0000-0000-000000000001'),
-  'GBP', 'a member may set the household''s currency');
 select throws_ok(
   $$ update household set currency = 'eu' where id = '5aaaaaaa-0000-0000-0000-000000000001' $$,
   '23514', null, 'and it is always a three-letter code');

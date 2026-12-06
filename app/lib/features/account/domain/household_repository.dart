@@ -18,10 +18,7 @@ abstract interface class HouseholdRepository {
   /// cannot be reached or refuses; the household is then unchanged.
   Future<void> setWeekStart(int startsOn);
 
-  /// The household's currency, live. USD until the row arrives.
+  /// The household's currency, live. USD until the row arrives. Chosen when
+  /// the household is made and never changed, so there is no setter.
   Stream<Currency> watchCurrency();
-
-  /// Sets the household's currency. A local write that syncs; prices already
-  /// saved keep their numbers (nothing is converted).
-  Future<void> setCurrency(Currency currency);
 }

@@ -24,7 +24,6 @@ import '../../../shared/ansi_micro_label.dart';
 import '../../../shared/ansi_modals.dart';
 import '../../../shared/write.dart';
 import '../../account/data/household_providers.dart';
-import '../../account/presentation/households_section.dart';
 import '../data/planning_providers.dart';
 import '../domain/planning.dart';
 import 'week_view_models.dart';
@@ -96,41 +95,26 @@ class HouseholdSection extends ConsumerWidget {
         const SizedBox(height: 14),
         const AnsiMicroLabel('Money in'),
         const SizedBox(height: 6),
-        const CurrencyControl(),
+        const CurrencyLine(),
       ],
     );
   }
 }
 
-/// The household's currency: one chip per offered currency, and a confirm,
-/// because a change converts nothing. A local write, so it works offline.
-class CurrencyControl extends ConsumerWidget {
-  const CurrencyControl({super.key});
+/// The household's currency, said: `€ EUR · Euro`. Chosen when the household
+/// was made and never changed here, because prices belong to the household
+/// and a new code would only relabel them.
+class CurrencyLine extends ConsumerWidget {
+  const CurrencyLine({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final current = ref.watch(householdCurrencyProvider);
-    return CurrencyChips(
-      value: current,
-      onChanged: (next) async {
-        if (next == current) return;
-        final container = ProviderScope.containerOf(context, listen: false);
-        final host = hostContextOf(context);
-        final repo = ref.read(householdRepositoryProvider);
-        final yes = await askAnsi(
-          context,
-          title: '${next.name} for this household?',
-          body:
-              'Prices already saved keep their numbers. Nothing is converted.',
-          confirm: 'Use ${next.symbol}',
-        );
-        if (!yes) return;
-        await container.writeOk(
-          host,
-          'change the currency',
-          () => repo.setCurrency(next),
-        );
-      },
+    final c = ref.watch(householdCurrencyProvider);
+    final sign = c.symbol == c.code ? c.code : '${c.symbol} ${c.code}';
+    return Text(
+      '$sign · ${c.name}',
+      key: const ValueKey('household-currency'),
+      style: ansiMono(size: 13),
     );
   }
 }

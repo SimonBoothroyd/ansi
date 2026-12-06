@@ -76,8 +76,10 @@ right.
     `£3.49`, `CHF 3.49`), and under one unit as cents or pence where people
     say so (`77¢`, `77p`) and with both places otherwise (`€0.77`). A price
     field takes any offered sign at either end and a comma as the decimal
-    point. Set from *This household* on `/account`, offline, behind a confirm:
-    a change converts nothing.
+    point. It is chosen when a household is started and never changed:
+    prices belong to the household, so a new code would only relabel them.
+    *This household* on `/account` says it (`€ EUR · Euro`) and offers no
+    way to change it.
   - `cookbook_id` is the household whose **cookbook** this one uses: its
     recipes, books and sections, ingredients, aliases and measures. It is the
     household itself, or the one it was started from, and never changes, so

@@ -46,14 +46,8 @@ class _FakeHouseholdRepository implements HouseholdRepository {
     if (fails) throw StateError('no');
   }
 
-  /// Every currency the control wrote, in order.
-  final currencies = <Currency>[];
-
   @override
   Stream<Currency> watchCurrency() => Stream.value(Currency.usd);
-
-  @override
-  Future<void> setCurrency(Currency currency) async => currencies.add(currency);
 }
 
 /// The section with a household repository behind it, and the two facts the
@@ -112,6 +106,14 @@ Finder _chip(String name, String label) => find.descendant(
 );
 
 void main() {
+  testWidgets('the currency is said, never offered to change', (tester) async {
+    await _open(tester);
+
+    expect(find.byKey(const ValueKey('household-currency')), findsOneWidget);
+    expect(find.text(r'$ USD · US dollar'), findsOneWidget);
+    expect(find.text('€ EUR'), findsNothing, reason: 'no chips to pick from');
+  });
+
   testWidgets('someone away says so, and nobody can switch it by hand', (
     tester,
   ) async {

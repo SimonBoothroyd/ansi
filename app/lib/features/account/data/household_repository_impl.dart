@@ -2,8 +2,7 @@
 ///
 /// The reads are watched one-row queries. `setWeekStart` calls
 /// `set_household_week_start`, and the new value arrives back by sync.
-/// `setCurrency` is the one local write to `household` (0062 grants the
-/// column): a currency moves no rows, so it needs no server transaction.
+/// The currency is read only: it is chosen when the household is made.
 library;
 
 import 'package:sqlite_async/sqlite_async.dart';
@@ -63,10 +62,4 @@ class SqliteHouseholdRepository implements HouseholdRepository {
         ),
       )
       .distinct();
-
-  @override
-  Future<void> setCurrency(Currency currency) => _db.execute(
-    'UPDATE household SET currency = ?, updated_at = ? WHERE id = ?',
-    [currency.code, DateTime.now().toUtc().toIso8601String(), _householdId],
-  );
 }
