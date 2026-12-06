@@ -96,7 +96,7 @@ void main() {
     );
     expect(
       find.text(
-        'Doubled, it reads 2 can. Never on the Shop or in the '
+        'Doubled, it reads 2 cans. Never on the Shop or in the '
         'totals.',
       ),
       findsOneWidget,

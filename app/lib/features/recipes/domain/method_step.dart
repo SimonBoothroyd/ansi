@@ -332,7 +332,14 @@ String? _formatPortion(StepPortion portion, double factor) {
 
 /// A step's own amount as the page prints it: [text] as written at [factor]
 /// 1, otherwise the scaled figure in its word, rounded as a cook measures it
-/// (`⅞ can`, `2 tbsp`, `5–6 cup`), exactly as a line's amount is.
+/// exactly as a line's amount is.
+///
+/// - A vague word (`handful`, `pinch`) never scales: [text] as written.
+/// - From half a cup, a spoon amount is said in cups (`12–15 tbsp` is
+///   `¾–1 cup`).
+/// - The step's own word agrees with its figure (`2 mugs`, `½ can`,
+///   `1 tablespoon`); a catalog label stays as a chip prints it (`2 cup`).
+/// - With no word, only the number in [text] changes (`3 eggs` → `¾ eggs`).
 String stepAmountText(
   String text,
   double qty,
@@ -343,30 +350,122 @@ String stepAmountText(
   if (factor == 1) return text;
   final said = word?.trim() ?? '';
   final unit = said.isEmpty ? null : unitFromLabel(said) ?? unitFromWord(said);
-  String one(double amount) {
-    if (unit == null || unit.family == UnitFamily.imprecise) {
-      final n = kitchenAmount(amount);
-      return said.isEmpty ? n : '$n $said';
+  if (unit != null && unit.family == UnitFamily.imprecise) return text;
+  var low = qty * factor;
+  var high = qtyHigh == null ? null : qtyHigh * factor;
+  var measure = unit;
+  // From half a cup, a spoon is said in cups.
+  if (unit == tbsp || unit == tsp) {
+    final ratio = unit!.ratioToBase! / cup.ratioToBase!;
+    if (low * ratio >= 0.5) {
+      low *= ratio;
+      high = high == null ? null : high * ratio;
+      measure = cup;
     }
-    final k = kitchenAmountIn(amount, unit);
-    if (k.amount.isEmpty) return k.unit.label;
-    // Still the step's own word: keep the step's own spelling of it.
-    return '${k.amount} ${k.unit == unit ? said : k.unit.label}';
   }
 
-  if (qtyHigh == null) return one(qty * factor);
-  final low = qty * factor;
-  final high = qtyHigh * factor;
-  if (unit == null || unit.family == UnitFamily.imprecise) {
+  // The words after the figure: the step's own word, agreeing with it, or
+  // the catalog label of the unit the figure landed in.
+  String wordFor(Unit? landed, String figure) {
+    if (landed == null || landed == unit) {
+      if (said.isEmpty) return '';
+      final isLabel =
+          unit != null &&
+          unit.ratioToBase != null &&
+          (said.toLowerCase() == unit.label.toLowerCase() ||
+              said.toLowerCase() == unit.id.toLowerCase());
+      if (isLabel && measure == unit) return said;
+      if (measure != unit) return measure!.label;
+      return _agree(said, _figureValue(figure) > 1);
+    }
+    return landed.label;
+  }
+
+  String withWord(String figure, Unit? landed) {
+    final w = wordFor(landed, figure);
+    if (w.isNotEmpty) return '$figure $w';
+    // No word: put the figure where the step's number was.
+    return _replaceNumber(text, figure) ?? figure;
+  }
+
+  if (high == null) {
+    if (measure == null || measure.family == UnitFamily.imprecise) {
+      return withWord(kitchenAmount(low), null);
+    }
+    final k = kitchenAmountIn(low, measure);
+    if (k.amount.isEmpty) return k.unit.label;
+    return withWord(k.amount, k.unit == measure ? null : k.unit);
+  }
+  if (measure == null || measure.family == UnitFamily.imprecise) {
     final a = kitchenAmount(low);
     final b = kitchenAmount(high);
-    final figure = a == b ? a : '$a–$b';
-    return said.isEmpty ? figure : '$figure $said';
+    return withWord(a == b ? a : '$a–$b', null);
   }
-  final r = kitchenRangeIn(low, high, unit);
+  final r = kitchenRangeIn(low, high, measure);
   final figure = r.high == null ? r.low : '${r.low}–${r.high}';
-  // Still the step's own word: keep the step's own spelling of it.
-  return '$figure ${r.unit == unit ? said : r.unit.label}';
+  return withWord(figure, r.unit == measure ? null : r.unit);
+}
+
+const _fractionGlyphs = <String, double>{
+  '½': 1 / 2,
+  '¼': 1 / 4,
+  '¾': 3 / 4,
+  '⅓': 1 / 3,
+  '⅔': 2 / 3,
+  '⅛': 1 / 8,
+  '⅜': 3 / 8,
+  '⅝': 5 / 8,
+  '⅞': 7 / 8,
+};
+
+/// The largest number a printed figure says: `1½` is 1.5, `¾–1` is 1.
+double _figureValue(String figure) {
+  var best = 0.0;
+  for (final part in figure.split('–')) {
+    final m = RegExp(r'^\s*(\d+(?:\.\d+)?)?\s*([½¼¾⅓⅔⅛⅜⅝⅞])?').firstMatch(part);
+    final whole = double.tryParse(m?.group(1) ?? '') ?? 0;
+    final frac = _fractionGlyphs[m?.group(2)] ?? 0;
+    if (whole + frac > best) best = whole + frac;
+  }
+  return best;
+}
+
+/// [word] in the number [many] asks for: `mug`/`mugs`, `glass`/`glasses`. A
+/// phrase agrees on its last word.
+String _agree(String word, bool many) {
+  final space = word.lastIndexOf(' ');
+  final head = space < 0 ? '' : word.substring(0, space + 1);
+  final last = word.substring(space + 1);
+  final lower = last.toLowerCase();
+  String singular;
+  if (RegExp(r'(?:ss|x|z|ch|sh)es$').hasMatch(lower)) {
+    singular = last.substring(0, last.length - 2);
+  } else if (lower.length > 4 && lower.endsWith('ies')) {
+    singular = '${last.substring(0, last.length - 3)}y';
+  } else if (lower.endsWith('s') && !lower.endsWith('ss')) {
+    singular = last.substring(0, last.length - 1);
+  } else {
+    singular = last;
+  }
+  if (!many) return '$head$singular';
+  final s = singular.toLowerCase();
+  if (RegExp(r'(?:s|x|z|ch|sh)$').hasMatch(s)) return '$head${singular}es';
+  if (RegExp(r'[^aeiou]y$').hasMatch(s)) {
+    return '$head${singular.substring(0, singular.length - 1)}ies';
+  }
+  return '$head${singular}s';
+}
+
+/// [text] with its first printed number (`3`, `1 1/2`, `1½`, `½`, `one`)
+/// swapped for [figure], or null when it prints none.
+String? _replaceNumber(String text, String figure) {
+  final m = RegExp(
+    r'\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?(?:\s*[½¼¾⅓⅔⅛⅜⅝⅞])?|[½¼¾⅓⅔⅛⅜⅝⅞]|'
+    r'\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b',
+    caseSensitive: false,
+  ).firstMatch(text);
+  if (m == null) return null;
+  return text.replaceRange(m.start, m.end, figure);
 }
 
 /// A timer span: "6 min", "6–8 min", "2 h 30 min"; a sub-minute time keeps its

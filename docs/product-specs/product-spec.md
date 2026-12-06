@@ -656,7 +656,12 @@ recipe or synced — see [`features/timers`](../../app/lib/features/timers/READM
 counts. At the recipe's own servings it prints its words as written; scaled,
 it prints the scaled figure in its word, rounded as a cook measures it exactly
 as a line's amount is (`⅞ cup`, `1 can`), in the small mono pill an
-ingredient chip's amount wears, with no name beside it. It is never bought,
+ingredient chip's amount wears, with no name beside it. The step's own word
+agrees with its figure (`2 mugs`, `½ can`, `1 tablespoon`), while a catalog
+label stays as a chip prints it (`2 cup`); from half a cup a spoon amount is
+said in cups (`12–15 tbsp` is `¾–1 cup`); a vague word (`a handful`, `a
+pinch`) never scales; and an amount with no word changes only the number in
+its words (`3 eggs` → `¾ eggs`). It is never bought,
 costed or counted: no line, no Shop row, no macro. A token kind a build does
 not know reads as its words, so a step a newer build wrote never stops an
 older one opening the recipe. Import never marks one; the cook does, with

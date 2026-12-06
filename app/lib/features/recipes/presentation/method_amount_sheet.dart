@@ -84,6 +84,7 @@ class _AmountSheet extends HookWidget {
     final figure = amount.value;
     final ok = figure != null && figure > 0 && figure.isFinite;
     final said = word.text.trim();
+    final doubled = ok ? stepAmountText(words, figure, null, said, 2) : '';
     final offered = [
       if (unit.trim().isNotEmpty && !_offered.contains(unit.trim()))
         unit.trim(),
@@ -145,11 +146,13 @@ class _AmountSheet extends HookWidget {
         ),
         const SizedBox(height: 14),
         Text(
-          ok
-              ? 'Doubled, it reads '
-                    '${stepAmountText(words, figure, null, said, 2)}. '
+          !ok
+              ? 'Scales with the servings. Never on the Shop or in the totals.'
+              : doubled == words
+              ? 'A vague word stays as written at any servings. '
                     'Never on the Shop or in the totals.'
-              : 'Scales with the servings. Never on the Shop or in the totals.',
+              : 'Doubled, it reads $doubled. '
+                    'Never on the Shop or in the totals.',
           style: ansiSans(size: 13, color: AnsiColors.muted),
         ),
         const SizedBox(height: 16),

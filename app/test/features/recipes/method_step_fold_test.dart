@@ -342,12 +342,44 @@ void main() {
         // smaller one, whole.
         expect(amounts(water, 0.25), [
           '¼ can',
-          '1 tablespoons',
-          '½–¾ cups',
+          '1 tablespoon',
+          '½–¾ cup',
           '3–3¾ tsp',
         ]);
       },
     );
+
+    test("the step's own word agrees with its figure; a catalog label stays "
+        'as a chip prints it', () {
+      expect(stepAmountText('a mug', 1, null, 'mug', 2), '2 mugs');
+      expect(stepAmountText('a mug', 1, null, 'mug', 0.5), '½ mug');
+      expect(stepAmountText('2 cans', 2, null, 'cans', 0.5), '1 can');
+      expect(stepAmountText('a glass', 1, null, 'glass', 3), '3 glasses');
+      expect(stepAmountText('¾ to 1 cup', 0.75, 1, 'cup', 2), '1½–2 cup');
+    });
+
+    test('from half a cup, a spoon amount is said in cups', () {
+      const words = '60–80ml (4–5 tbsp)';
+      expect(stepAmountText(words, 4, 5, 'tbsp', 1.5), '6–7½ tbsp');
+      expect(stepAmountText(words, 4, 5, 'tbsp', 2), '½–⅔ cup');
+      expect(stepAmountText(words, 4, 5, 'tbsp', 3), '¾–1 cup');
+      expect(
+        stepAmountText('4 tablespoons', 4, null, 'tablespoons', 3),
+        '¾ cup',
+      );
+    });
+
+    test('a vague word never scales', () {
+      expect(stepAmountText('a handful', 1, null, 'handful', 3), 'a handful');
+      expect(stepAmountText('a pinch', 1, null, 'pinch', 0.25), 'a pinch');
+    });
+
+    test('with no word, only the number in the words changes', () {
+      expect(stepAmountText('3 eggs', 3, null, null, 0.25), '¾ eggs');
+      expect(stepAmountText('1 1/2 more', 1.5, null, null, 2), '3 more');
+      expect(stepAmountText('two more', 2, null, null, 1.5), '3 more');
+      expect(stepAmountText('some', 2, null, null, 2), '4');
+    });
 
     test('it is stored with its words, and a token this build does not know '
         'reads as its words rather than failing the recipe', () {
