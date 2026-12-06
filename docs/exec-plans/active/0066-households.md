@@ -98,10 +98,17 @@ it: one of the two is moving abroad for a while and visits at Christmas.
   changes. Threading a currency through 40-odd format calls was the
   alternative.
 
+- 2026-12-06 — **A receipt's date is read the household's way** (owner:
+  *"fix the european receipt dates next"*). A slashed date whose numbers
+  allow only one reading takes it; a dotted one is day-first; otherwise the
+  household's currency decides (month-first in USD and CAD, day-first
+  elsewhere), read by `import-receipt` with one more SELECT. Month names in
+  six European languages.
+
 ## Notes / open questions
 
-- European receipts print dates as `DD/MM` and `DD.MM`. The receipt reader's
-  date parser was written for US paper. Tracked in the tech-debt tracker.
+- European receipts print dates as `DD/MM` and `DD.MM`; the receipt reader
+  was written for US paper. Fixed after `v0.43.0` (decision log).
 - Health Connect's "what was sent" memory is per phone, not per member, so a
   phone that moves household may resend or skip a meal.
 - A price set on this build is not seen by a phone still on the last release

@@ -4,6 +4,7 @@
 import { assertEquals } from "@std/assert";
 import {
   canonicalWeightUnit,
+  dateOrderFor,
   parseCents,
   parseDiscountCents,
   parseReceiptDate,
@@ -88,6 +89,73 @@ Deno.test("date — the forms a till prints", () => {
     parseReceiptDate("TRADER JOE'S 09/13/26 05:42 PM LANE 3"),
     "2026-09-13T17:42:00",
   );
+});
+
+Deno.test("date — a European till: day first, in the household's order", () => {
+  assertEquals(
+    parseReceiptDate("03/09/2026 17:42", "day_first"),
+    "2026-09-03T17:42:00",
+  );
+  assertEquals(
+    parseReceiptDate("03-09-26", "day_first"),
+    "2026-09-03T00:00:00",
+  );
+  // The same paper in a dollar household reads as a US till would.
+  assertEquals(parseReceiptDate("03/09/2026"), "2026-03-09T00:00:00");
+});
+
+Deno.test("date — dots are day first wherever the household is", () => {
+  assertEquals(parseReceiptDate("03.09.2026 17:42"), "2026-09-03T17:42:00");
+  assertEquals(parseReceiptDate("06.12.26"), "2026-12-06T00:00:00");
+  assertEquals(
+    parseReceiptDate("LIDL 06.12.2026 09:15", "day_first"),
+    "2026-12-06T09:15:00",
+  );
+});
+
+Deno.test("date — numbers that can only be one way round are read that way", () => {
+  assertEquals(parseReceiptDate("13/09/2026"), "2026-09-13T00:00:00");
+  assertEquals(
+    parseReceiptDate("09/13/2026", "day_first"),
+    "2026-09-13T00:00:00",
+  );
+  assertEquals(
+    parseReceiptDate("31/12/26", "month_first"),
+    "2026-12-31T00:00:00",
+  );
+});
+
+Deno.test("date — month names in the languages a European till prints", () => {
+  const cases: [string, string][] = [
+    ["06 DIC 2026", "2026-12-06"],
+    ["6-DIC-2026", "2026-12-06"],
+    ["6 déc. 2026", "2026-12-06"],
+    ["6. Dez. 2026", "2026-12-06"],
+    ["6 dez 2026", "2026-12-06"],
+    ["6 juin 2026", "2026-06-06"],
+    ["6 juil. 2026", "2026-07-06"],
+    ["6 août 2026", "2026-08-06"],
+    ["6 mrt 2026", "2026-03-06"],
+    ["6 maart 2026", "2026-03-06"],
+    ["6 ago 2026", "2026-08-06"],
+    ["6 ott 2026", "2026-10-06"],
+  ];
+  for (const [printed, day] of cases) {
+    assertEquals(
+      parseReceiptDate(printed, "day_first"),
+      `${day}T00:00:00`,
+      printed,
+    );
+  }
+});
+
+Deno.test("date — the household's order comes from the currency it pays in", () => {
+  assertEquals(dateOrderFor("USD"), "month_first");
+  assertEquals(dateOrderFor("CAD"), "month_first");
+  assertEquals(dateOrderFor(null), "month_first");
+  for (const code of ["EUR", "GBP", "CHF", "SEK", "NOK", "DKK", "AUD", "eur"]) {
+    assertEquals(dateOrderFor(code), "day_first", code);
+  }
 });
 
 Deno.test("date — midnight and noon do not swap", () => {

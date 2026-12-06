@@ -21,6 +21,8 @@ import type {
   RecallMatchesFn,
   ReceiptMemory,
 } from "../_shared/receipt_memory.ts";
+import type { DateOrderFn } from "../_shared/receipt_household.ts";
+import type { DateOrder } from "../_shared/receipt_parse.ts";
 import { joinPhotoTranscripts } from "../_shared/receipt_join.ts";
 import {
   assembleReceipt,
@@ -51,6 +53,12 @@ export interface ReceiptDeps {
    * (`_shared/receipt_memory.ts`), pre-bound to the household.
    */
   recallMatches: RecallMatchesFn;
+  /**
+   * Which way round this household's tills print a slashed date
+   * (`_shared/receipt_household.ts`), pre-bound to the household. Absent, or
+   * failing, it is month-first.
+   */
+  dateOrder?: DateOrderFn;
 }
 
 /** Request to the pipeline: the photos of one receipt, in order, top to bottom. */
@@ -147,9 +155,24 @@ export async function importReceipt(
       transcript,
       matched,
       await recall(extraction, deps),
+      await dateOrderOf(deps),
     );
   } finally {
     deps.adapter.onProgress = previousProgress;
+  }
+}
+
+/** The household's date order. A failed read is logged and reads month-first. */
+async function dateOrderOf(deps: ReceiptDeps): Promise<DateOrder> {
+  if (!deps.dateOrder) return "month_first";
+  try {
+    return await deps.dateOrder();
+  } catch (e) {
+    console.error(
+      "import-receipt: could not read the household's date order",
+      e,
+    );
+    return "month_first";
   }
 }
 

@@ -11,6 +11,7 @@ import { importReceipt, type ReceiptDeps } from "./index.ts";
 import { matchLines } from "../_shared/match.ts";
 import { sqlVocabMatcher } from "../_shared/match_db.ts";
 import { sqlReceiptMemory } from "../_shared/receipt_memory.ts";
+import { sqlDateOrder } from "../_shared/receipt_household.ts";
 import type { ReceiptAdapter } from "../_shared/receipt_types.ts";
 
 const HH = "11111111-2222-3333-4444-555555555555";
@@ -81,11 +82,17 @@ Deno.test("no alias — every statement the function issues is a SELECT", async 
     matchLines: (lines) => matchLines(lines, matcher),
     // The real recall too: it must only read.
     recallMatches: sqlReceiptMemory(spy, HH),
+    // And the household's date order: one more read.
+    dateOrder: sqlDateOrder(spy, HH),
   };
 
   const payload = await importReceipt({ images: [new Uint8Array([1])] }, deps);
   assertEquals(payload.lines.length, 3);
   assert(issued.length > 0, "the cascade ran at all");
+  assert(
+    issued.some((sql) => sql.includes("from household h")),
+    "the date order was read",
+  );
 
   for (const sql of issued) {
     const lower = sql.toLowerCase();
@@ -115,6 +122,7 @@ Deno.test("no alias — nothing in this function's own sources can write one", a
     "_shared/receipt_parse.ts",
     "_shared/receipt_assemble.ts",
     "_shared/receipt_memory.ts",
+    "_shared/receipt_household.ts",
     "_shared/prompts/receipt.ts",
     "_shared/adapters/receipt_schema.ts",
     "_shared/adapters/claude_receipt.ts",

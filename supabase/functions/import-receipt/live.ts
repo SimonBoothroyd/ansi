@@ -4,7 +4,7 @@
 // service role), where the household comes only from the verified token; auth
 // (`auth.ts`); and a permissive CORS preflight.
 //
-// There is no recipe-title tier, and nothing writes: the only SQL is three
+// There is no recipe-title tier, and nothing writes: the only SQL is four
 // SELECTs (`no_alias.test.ts`). The app writes the receipt at Save.
 
 import postgres from "postgres";
@@ -13,6 +13,7 @@ import { ClaudeReceiptAdapter } from "../_shared/adapters/claude_receipt.ts";
 import { matchLines as matchCascade } from "../_shared/match.ts";
 import { type SqlExecutor, sqlVocabMatcher } from "../_shared/match_db.ts";
 import { sqlReceiptMemory } from "../_shared/receipt_memory.ts";
+import { sqlDateOrder } from "../_shared/receipt_household.ts";
 import { CORS_HEADERS, jsonResponse, withCors } from "../_shared/http_edge.ts";
 import { readCaller } from "./auth.ts";
 import { replayReceiptAdapterFromEnv } from "./replay.ts";
@@ -51,6 +52,7 @@ function buildDeps(householdId: string): ReceiptDeps {
     adapter,
     matchLines: (lines) => matchCascade(lines, matcher),
     recallMatches: sqlReceiptMemory(exec, householdId),
+    dateOrder: sqlDateOrder(exec, householdId),
   };
 }
 

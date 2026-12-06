@@ -110,21 +110,67 @@ export function parseDiscountCents(
 // The printed date → ISO-8601 local wall time
 // -----------------------------------------------------------------------------
 
+// A month's printed word, looked up by its first four letters and then its
+// first three: English, and the abbreviations a till prints in Spanish,
+// French, German, Italian, Portuguese and Dutch. `juin` and `juil` need their
+// fourth letter, because `jui` is both.
 const MONTHS: Record<string, number> = {
   jan: 1,
+  ene: 1,
+  gen: 1,
+  jän: 1,
   feb: 2,
+  fév: 2,
+  fev: 2,
   mar: 3,
+  mär: 3,
+  mrz: 3,
+  mrt: 3,
+  maa: 3,
   apr: 4,
+  abr: 4,
+  avr: 4,
   may: 5,
+  mai: 5,
+  mag: 5,
+  mei: 5,
   jun: 6,
+  juin: 6,
+  giu: 6,
   jul: 7,
+  juil: 7,
+  lug: 7,
   aug: 8,
+  ago: 8,
+  aoû: 8,
+  aout: 8,
   sep: 9,
   sept: 9,
+  set: 9,
   oct: 10,
+  okt: 10,
+  ott: 10,
+  out: 10,
   nov: 11,
   dec: 12,
+  dic: 12,
+  dez: 12,
+  déc: 12,
 };
+
+/** Which comes first in a slashed date nothing else settles. */
+export type DateOrder = "month_first" | "day_first";
+
+/**
+ * How a household's receipts write an ambiguous slashed date, from the
+ * currency it pays in (`household.currency`, 0062): month-first in dollars
+ * (the US, and Canada, whose tills mostly print it so), day-first everywhere
+ * else this app is used.
+ */
+export function dateOrderFor(currency: string | null | undefined): DateOrder {
+  const code = (currency ?? "USD").trim().toUpperCase();
+  return code === "USD" || code === "CAD" ? "month_first" : "day_first";
+}
 
 const pad = (n: number, width = 2) => String(n).padStart(width, "0");
 
@@ -165,13 +211,18 @@ function parseClock(s: string): { h: number; min: number; sec: number } | null {
  * zone, or `null` when it cannot be read. The paper states no offset, and a
  * receipt scanned in another zone must still land on the day it was printed.
  *
- * Reads the US forms a till prints (`09/13/26`, `9/13/2026`, `09-13-2026`,
- * `2026-09-13`, `SEP 13 2026`, `13 SEP 2026`), each with an optional 12- or
- * 24-hour time. A slashed or dashed date is read month-first; the review can
- * correct it.
+ * Reads the forms a till prints (`09/13/26`, `13/09/2026`, `13.09.26`,
+ * `09-13-2026`, `2026-09-13`, `SEP 13 2026`, `13 SEP 2026`, `13-DIC-2026`,
+ * `13 déc. 2026`), each with an optional 12- or 24-hour time.
+ *
+ * A slashed, dashed or dotted date is settled by its numbers when they can
+ * only be one way round (a first number over 12 is the day, a second over 12
+ * is the day); else a dotted one is day-first, because no US till prints dots;
+ * else it is read in [order], the household's way. The review can correct it.
  */
 export function parseReceiptDate(
   printed: string | null | undefined,
+  order: DateOrder = "month_first",
 ): string | null {
   if (!printed || printed.trim() === "") return null;
   const s = printed.trim();
@@ -185,17 +236,28 @@ export function parseReceiptDate(
   // so `2026-09-13` never reads here.
   const slashed = s.match(/\b(\d{1,2})([/.-])(\d{1,2})\2(\d{2,4})(?!\d)/);
   const monthFirst = s.match(
-    /\b([a-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{2,4})\b/i,
+    /(?<![\p{L}\d])(\p{L}{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{2,4})(?!\d)/iu,
   );
-  const dayFirst = s.match(/\b(\d{1,2})\s+([a-z]{3,9})\.?,?\s+(\d{2,4})\b/i);
+  const dayFirst = s.match(
+    /(?<!\d)(\d{1,2})[\s./-]+(\p{L}{3,9})\.?,?[\s./-]+(\d{2,4})(?!\d)/iu,
+  );
 
   if (iso) {
     y = Number(iso[1]);
     mo = Number(iso[2]);
     d = Number(iso[3]);
   } else if (slashed) {
-    mo = Number(slashed[1]);
-    d = Number(slashed[3]);
+    const a = Number(slashed[1]);
+    const b = Number(slashed[3]);
+    const dayLeads = a > 12 && b <= 12
+      ? true
+      : b > 12 && a <= 12
+      ? false
+      : slashed[2] === "."
+      ? true
+      : order === "day_first";
+    d = dayLeads ? a : b;
+    mo = dayLeads ? b : a;
     y = fullYear(slashed[4]);
   } else if (
     monthFirst && MONTHS[monthFirst[1].toLowerCase().slice(0, 4)] !== undefined

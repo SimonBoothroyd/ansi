@@ -256,6 +256,19 @@ Deno.test("the date is read off the paper, and an unreadable one is named", () =
   assertEquals(none.notes, []); // nothing printed is not a failure to read
 });
 
+Deno.test("the date is read the household's way round", () => {
+  const e = extraction([line()], { purchased_at_printed: "03/09/2026 17:42" });
+  const euro = assembleReceipt(
+    e,
+    flatTranscript(e),
+    unmatched(e),
+    new Map(),
+    "day_first",
+  );
+  assertEquals(euro.purchased_at, "2026-09-03T17:42:00");
+  assertEquals(assemble(e).purchased_at, "2026-03-09T17:42:00");
+});
+
 Deno.test("indexes are printed order across every kind", () => {
   const e = extraction([
     line({ printed_text: "A 1.00" }),

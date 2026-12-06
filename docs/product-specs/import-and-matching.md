@@ -1185,7 +1185,11 @@ nothing.
 payload (`import-receipt/__fixtures__/receipt_payload.golden.json`) and mirrored
 by hand in Dart — the same arrangement, and for the same reason, as
 `ReconciliationPayload` in §4.4. It carries the store and date as printed, the
-date parsed best-effort as local wall time with no zone, the paper's own
+date parsed best-effort as local wall time with no zone (a slashed date is
+settled by its numbers when only one reading is a date, a dotted one is
+day-first, and otherwise it is read the household's way: month-first in
+dollars, day-first in every other currency; month names are read in English,
+Spanish, French, German, Italian, Portuguese and Dutch), the paper's own
 subtotal / tax / total, the reconcile figure, every line in printed order with
 its cents, discount, kind, weight, match, up to three suggestions, its own doubt
 and which photo it came from, the seams, and the notes — "what we could not

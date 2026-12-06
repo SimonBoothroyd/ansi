@@ -21,6 +21,7 @@ import type { ReceiptMemory, RememberedAnswer } from "./receipt_memory.ts";
 import { recallKey } from "./receipt_memory.ts";
 import {
   canonicalWeightUnit,
+  type DateOrder,
   parseCents,
   parseDiscountCents,
   parseRateCents,
@@ -213,6 +214,7 @@ export function assembleReceipt(
   transcript: JoinedTranscript,
   matched: MatchedLine[],
   remembered: ReceiptMemory = new Map(),
+  dateOrder: DateOrder = "month_first",
 ): ReceiptPayload {
   // The join's notes lead: a missed seam explains most of what follows.
   const notes: string[] = [...transcript.notes, ...extraction.notes];
@@ -285,7 +287,7 @@ export function assembleReceipt(
   });
 
   const purchased_at_printed = extraction.purchased_at_printed;
-  const purchased_at = parseReceiptDate(purchased_at_printed);
+  const purchased_at = parseReceiptDate(purchased_at_printed, dateOrder);
   if (purchased_at_printed !== null && purchased_at === null) {
     notes.push(
       `We could not read the date on this receipt ("${purchased_at_printed}") ` +
