@@ -37,8 +37,9 @@ it: one of the two is moving abroad for a while and visits at Christmas.
       guards.
 - [x] ADR-0019, the spec, SECURITY, cloud-setup, the board and the generated
       schema.
-- [ ] Simulator gate (`sim.yml`) on the branch: provisioning now seats the
-      partner by invite code.
+- [x] Simulator gate (`sim.yml`) on the branch, all twelve files green on
+      `85e7e05` (run 47704030618). Provisioning now seats the partner by
+      invite code.
 - [ ] Migration `0062` on cloud, with the sync config deployed in the same
       run (the cookbook streams), then the second household's id added to
       `IMPORT_ALLOWED_HOUSEHOLDS`.
@@ -111,7 +112,7 @@ it: one of the two is moving abroad for a while and visits at Christmas.
 - [ ] Roadmap row updated.
 - [x] `ARCHITECTURE.md`'s standing table matches reality for every area
       touched.
-- [ ] Simulator gate recorded here.
+- [x] Simulator gate recorded here.
 - [x] Tech-debt rows added for corners knowingly cut.
 - [ ] Migration `0062` on cloud, with a ledger entry.
 - [ ] `make ci` green.
