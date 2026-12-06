@@ -61,7 +61,11 @@ operator statement is owed there.
 
 ## On main, not yet tagged
 
-Nothing.
+- **A European receipt's date reads day-first**: a slashed date whose
+  numbers allow one reading takes it, a dotted one is day-first, and any
+  other follows the household's currency (month-first in USD and CAD);
+  month names in six European languages. No migration; owes
+  `deploy-supabase` (`import-receipt`) with the tag.
 
 ## Shipped
 
