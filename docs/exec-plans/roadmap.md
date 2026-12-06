@@ -61,11 +61,7 @@ operator statement is owed there.
 
 ## On main, not yet tagged
 
-- **A European receipt's date reads day-first**: a slashed date whose
-  numbers allow one reading takes it, a dotted one is day-first, and any
-  other follows the household's currency (month-first in USD and CAD);
-  month names in six European languages. No migration; owes
-  `deploy-supabase` (`import-receipt`) with the tag.
+Nothing.
 
 ## Shipped
 
@@ -162,6 +158,7 @@ rows below, in that order.)
 | — | Cook says a part batch in portions, never its factor — the whole-batch switch reads `1¾ portions`, not `×0.44 exact`; a cooked tile's head and the wide sheet's tick say portions too, and only whole batches read `×2`. No migrations | `v0.42.1` | — |
 | — | Scaled step amounts read as said — the step's own word agrees with its figure (2 mugs, ½ can), a spoon amount from half a cup is said in cups, a vague word never scales, and an amount with no word swaps only its number. No migrations | `v0.43.0` | — |
 | — | Households — a household of one's own and one-use invite codes; each phone in one household, moved from Account; a household started from another shares its cookbook and keeps its own weeks, receipts, prices and currency (chosen once); a new meal lists who is here. Migration `0062`, with the sync config | `v0.43.0` | [0066](./active/0066-households.md) |
+| — | A European receipt's date reads day-first — a slashed date whose numbers allow one reading takes it, a dotted one is day-first, any other follows the household's currency (month-first in USD and CAD); month names in six European languages. No migrations | `v0.43.1` | [0066](./active/0066-households.md) |
 
 ## Stretch
 
