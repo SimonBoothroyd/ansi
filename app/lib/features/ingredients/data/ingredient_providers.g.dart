@@ -55,7 +55,7 @@ final class IngredientRepositoryProvider
 }
 
 String _$ingredientRepositoryHash() =>
-    r'6ec104f1657ed7cd7d01a390e09c88326da7825c';
+    r'a8e182d0ec6b9d39aef5922d01d994c961518bac';
 
 @ProviderFor(measureRepository)
 const measureRepositoryProvider = MeasureRepositoryProvider._();
@@ -102,7 +102,7 @@ final class MeasureRepositoryProvider
   }
 }
 
-String _$measureRepositoryHash() => r'808d26e7592bdca5737829dc22181cadd9e2b349';
+String _$measureRepositoryHash() => r'10050579c0e5102883dfd3c1196452080124d368';
 
 @ProviderFor(priceRepository)
 const priceRepositoryProvider = PriceRepositoryProvider._();
@@ -144,7 +144,7 @@ final class PriceRepositoryProvider
   }
 }
 
-String _$priceRepositoryHash() => r'906aea662a873206448aea86c0591a31d8753e08';
+String _$priceRepositoryHash() => r'eaaa255eaff7a96d4f1a63473bad4b33aa8989b4';
 
 /// The USDA probe. Talks to Supabase REST, because `usda_food` never syncs to a
 /// device (ADR-0005). With no backend configured it falls back to a probe that

@@ -37,7 +37,8 @@ import '../../ingredients/presentation/quantity_unit_sheet.dart';
 import '../../ingredients/presentation/usual_amount.dart';
 import '../../recipes/domain/recipe.dart';
 import '../data/planning_providers.dart';
-import '../domain/planning.dart' show Member, defaultMealSlot, eatersDemand;
+import '../domain/planning.dart'
+    show Member, defaultEaterIds, defaultMealSlot, eatersDemand;
 import 'meal_fields.dart';
 import 'optional_door.dart';
 import 'use_up_block.dart';
@@ -187,12 +188,13 @@ class _ConfirmMealSheet extends HookConsumerWidget {
 
     final members = ref.watch(membersProvider);
     final shape = ref.watch(weekShapeProvider);
-    // Everyone eats until told otherwise. The effect runs inside this build,
-    // so it comes before anything below reads the eaters.
+    // The members who eat here by default, until told otherwise. The effect
+    // runs inside this build, so it comes before anything below reads the
+    // eaters.
     useEffect(() {
       members.whenData((list) {
         if (eaters.value.isEmpty) {
-          eaters.value = {for (final m in list) m.id};
+          eaters.value = defaultEaterIds(list);
         }
       });
       return null;

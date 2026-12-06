@@ -33,8 +33,9 @@ export type SqlExecutor = <T = Record<string, unknown>>(
 // length.
 
 // Exact `match_text` equality across ingredient + alias, one row per distinct
-// (identity, ingredient). Household-scoped and soft-delete aware. The alias
-// branches scope on both `a.household_id` and `i.household_id`: this
+// (identity, ingredient). Scoped to the household's cookbook (`cookbook_of`,
+// 0062: the household itself unless it shares one) and soft-delete aware. The
+// alias branches scope on both `a.household_id` and `i.household_id`: this
 // connection is service-role, so RLS does not apply, and nothing in the schema
 // forces an alias to carry its ingredient's household.
 //
@@ -44,16 +45,17 @@ const EXACT_SQL = `
          1.0::float8 as score
   from unnest($2::text[]) as q(match_text)
   join ingredient i
-    on i.household_id = $1 and i.deleted_at is null
+    on i.household_id = cookbook_of($1) and i.deleted_at is null
    and i.match_text = q.match_text
   union
   select q.match_text, i.id::text, i.canonical_name, 1.0::float8
   from unnest($2::text[]) as q(match_text)
   join ingredient_alias a
-    on a.household_id = $1 and a.deleted_at is null
+    on a.household_id = cookbook_of($1) and a.deleted_at is null
    and a.match_text = q.match_text
   join ingredient i
-    on i.id = a.ingredient_id and i.deleted_at is null and i.household_id = $1
+    on i.id = a.ingredient_id and i.deleted_at is null
+   and i.household_id = cookbook_of($1)
   order by match_text asc, canonical_name asc, ingredient_id asc`;
 
 // Trigram similarity across ingredient + alias, best score per (identity,
@@ -79,18 +81,18 @@ const TRIGRAM_SQL = `
                similarity(i.match_text, q.match_text) as score
         from unnest($2::text[]) as q(match_text)
         join ingredient i
-          on i.household_id = $1 and i.deleted_at is null
+          on i.household_id = cookbook_of($1) and i.deleted_at is null
          and i.match_text % q.match_text
         union all
         select q.match_text, i.id::text, i.canonical_name,
                similarity(a.match_text, q.match_text)
         from unnest($2::text[]) as q(match_text)
         join ingredient_alias a
-          on a.household_id = $1 and a.deleted_at is null
+          on a.household_id = cookbook_of($1) and a.deleted_at is null
          and a.match_text % q.match_text
         join ingredient i
           on i.id = a.ingredient_id and i.deleted_at is null
-         and i.household_id = $1
+         and i.household_id = cookbook_of($1)
       ) s
       group by s.match_text, s.ingredient_id, s.canonical_name
     ) b
@@ -157,7 +159,7 @@ export function sqlVocabMatcher(
 const RECIPE_TITLES_SQL = `
   select r.id::text as recipe_id, r.title
   from recipe r
-  where r.household_id = $1 and r.deleted_at is null
+  where r.household_id = cookbook_of($1) and r.deleted_at is null
   order by r.title asc, r.id asc`;
 
 interface RecipeTitleRow {

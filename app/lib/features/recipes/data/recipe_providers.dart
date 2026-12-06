@@ -16,14 +16,14 @@ part 'recipe_providers.g.dart';
 @Riverpod(keepAlive: true)
 RecipeRepository recipeRepository(Ref ref) => SqliteRecipeRepository(
   ref.watch(databaseProvider),
-  householdId: ref.watch(currentHouseholdIdProvider),
+  householdId: ref.watch(currentCookbookIdProvider),
 );
 
 @Riverpod(keepAlive: true)
 RecipeMeasureRepository recipeMeasureRepository(Ref ref) =>
     SqliteRecipeMeasureRepository(
       ref.watch(databaseProvider),
-      householdId: ref.watch(currentHouseholdIdProvider),
+      householdId: ref.watch(currentCookbookIdProvider),
     );
 
 /// The live measures of one recipe, `sort_order` first. Watched, so a word

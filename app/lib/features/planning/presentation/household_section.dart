@@ -1,6 +1,6 @@
 /// "This household": a section of `/account` stating each member's usual
-/// portion, the household's first day of the week, and the currency its money
-/// is in.
+/// portion and whether new meals include them, the household's first day of
+/// the week, and the currency its money is in.
 ///
 /// A portion factor is set once here and read wherever demand is counted; an
 /// entry's override is the exception. Either member may set either's, and every
@@ -73,6 +73,24 @@ class HouseholdSection extends ConsumerWidget {
                       context,
                       'set ${m.displayName}’s usual portion',
                       () => repo.setPortionFactor(m.id, factor),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                // Off for someone in the household who usually eats
+                // elsewhere: new meals leave them out, and any meal can
+                // still add them.
+                FSwitch(
+                  key: ValueKey('eats-by-default-${m.id}'),
+                  label: Text('On new meals', style: ansiSans(size: 14)),
+                  value: m.eatsByDefault,
+                  onChange: (eats) => unawaited(
+                    ref.write(
+                      context,
+                      eats
+                          ? 'put ${m.displayName} on new meals'
+                          : 'take ${m.displayName} off new meals',
+                      () => repo.setEatsByDefault(m.id, eats: eats),
                     ),
                   ),
                 ),

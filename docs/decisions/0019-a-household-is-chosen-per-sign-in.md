@@ -1,4 +1,4 @@
-# ADR-0019 — A person owns one household, joins others by code, and each phone is in one
+# ADR-0019 — A person owns one household, joins others by code, each phone is in one, and households can share a cookbook
 
 - **Status:** accepted (2026-11-29, Simon — owner's ask; supersedes
   [ADR-0006](./0006-sync-auth-and-onboarding.md)'s "join an existing household
@@ -19,11 +19,18 @@ losing the shared one. The owner:
 > only one is mine, which the other person is a member of. We should make it
 > easy ish for people to swap."*
 
-Asked, the owner chose that a new household starts as a **copy of the
-recipes and the vocabulary**, that joining is by **invite code**, and that a
-household keeps its **two seats**. The same answer asked for **another
-currency**. Shops were already the household's own words (`receipt.store`, no
-store table), so a new shop needed nothing.
+Asked, the owner chose that joining is by **invite code** and that a
+household keeps its **two seats**, and asked for **another currency**. Shops
+were already the household's own words (`receipt.store`, no store table), so
+a new shop needed nothing. A first build copied the recipes into the new
+household; the owner then ruled that the two kitchens cook the same food:
+
+> *"we should both be able to edit everything, consider i.e. same cook book.
+> i don't think we'd ever want to bifurcate"*
+
+and that someone who visits must not be put on meals by default:
+
+> *"when she is here i don't want her to e.g. default to meals"*
 
 ## Decision
 
@@ -59,14 +66,33 @@ store table), so a new shop needed nothing.
    followed a choice made elsewhere) moves the phone the same way, and so
    does a reconcile that finds the cached household wrong. Moving is
    online-only, like the week-start flip.
-6. **A new household is a fork.** `create_household(name, currency,
-   fork_from)` copies ingredients, aliases, measures, books, sections,
-   recipes, groups, lines and recipe measures, tombstones included, under ids
-   derived from the new household and the old id (`md5`), so every reference
-   (including a step's ref chips inside `recipe.steps`) is remapped without a
-   lookup table. Weeks, shopping, receipts, leftovers and share links stay
-   behind. A base price crosses only when the currency matches.
-7. **Money is in the household's currency.** `household.currency` (ISO 4217,
+6. **Households can share one cookbook.** `household.cookbook_id` names the
+   household whose recipes, books, sections, groups, lines, recipe words,
+   ingredients, aliases and measures a household uses: itself, or, for a
+   household started from another (`create_household(.., p_share_from)`),
+   that one's. It is set once and never changes, so a cookbook never splits.
+   The nine cookbook tables keep their `household_id` column, which holds the
+   cookbook's id, and their RLS reads `current_cookbook_id()`. Both kitchens'
+   members read and write the whole cookbook. The sync rules ship cookbook
+   rows by `household_id IN (SELECT cookbook_id FROM household WHERE id = ..)`,
+   so no new claim is needed. The import and receipt functions match against
+   `cookbook_of(household)`. Weeks, meals, shopping, leftovers, receipts,
+   members and the currency stay the household's, and a week plans the
+   cookbook's recipes.
+7. **Prices are the household's.** A base price was a column on the
+   ingredient, which is now shared between currencies. It moves to
+   `ingredient_price` (household, ingredient, pack, store, `set_at`), one live
+   row per household and ingredient by convention, the latest `set_at`
+   winning, with no unique key (0011's doctrine). The last release still
+   writes `ingredient.base_price_*`, and a trigger turns each such write into
+   a price of the ingredient's own household.
+8. **Who a new meal lists is a member's setting.**
+   `household_member.eats_by_default` (on unless turned off) decides who a
+   new meal lists before anyone picks, in the add sheet and in Ask's
+   proposals. Someone who belongs to a household but eats elsewhere is off,
+   and is added to the meals they eat when they visit, so a visit needs no
+   setting changed.
+9. **Money is in the household's currency.** `household.currency` (ISO 4217,
    USD by default) is a synced column the app writes locally. Money stays
    integer minor units, so only two-decimal currencies are offered. The app
    prints every figure through one ambient value (`moneyCurrency`), set in one
@@ -76,9 +102,14 @@ store table), so a new shop needed nothing.
 
 - The import allowlist (`IMPORT_ALLOWED_HOUSEHOLDS`) is per household, so a
   new household cannot import until its id is added (cloud-setup §3b).
-- Switching costs a full re-sync of the household moved to. At this
-  household's size that is seconds, and it is the only state the phone can be
-  sure of.
+- Switching costs a full re-sync of the household moved to, cookbook
+  included. At this size that is seconds, and it is the only state the phone
+  can be sure of.
+- A household cannot leave a shared cookbook. If the household that owns it
+  is deleted, its cookbook rows stay and stay shared, because nothing reads
+  the owning household's liveness.
+- `ingredient.base_price_*` is read by nothing on this build and is dropped
+  by a later migration, once no phone runs the last release.
 - A sign-in opened before 0062 that the migration could not pin follows the
   person's latest choice at its next token. The app notices the claim change
   and moves, but writes still queued on that phone at that moment are refused

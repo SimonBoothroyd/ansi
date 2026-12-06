@@ -222,6 +222,7 @@ List<Override> receiptOverrides({
   // month's band as "so far" whatever the real date is.
   clockProvider.overrideWithValue(() => DateTime(2026, 9, 18, 12)),
   currentHouseholdIdProvider.overrideWithValue('h'),
+  currentCookbookIdProvider.overrideWithValue('h'),
   receiptImportRepositoryProvider.overrideWithValue(
     ReplayReceiptRepository(json: json, pace: pace),
   ),

@@ -51,6 +51,13 @@ Hobby scale, but the basics are non-negotiable.
   `create_household`, `leave_household` and `my_households`, which return
   names and never account ids. A fork (`create_household` with
   `p_fork_from`) copies only from a household the caller is a live member of.
+- **The cookbook**: the nine recipe, book and ingredient tables are scoped by
+  `current_cookbook_id()` (the current household's `cookbook_id`), not the
+  household. `cookbook_id` is set only by the server at creation and is not
+  client-writable, so a household reaches another's cookbook only by being
+  started from it by one of that household's members. `recipe_share` follows
+  its recipe. `ingredient_price` is the household's, and a trigger refuses a
+  price naming an ingredient outside its cookbook.
 - **Which household a request acts in**: `current_household_id()` answers the
   token's `household_id` claim while the caller is still a live member of it,
   else the sign-in's own choice (`household_session`, by the token's

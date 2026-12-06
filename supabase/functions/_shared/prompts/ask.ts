@@ -433,7 +433,7 @@ export const ASK_TOOLS: AskTool[] = [
       "Shows the member a card of changes to the plan and waits for them to " +
       "Confirm or Cancel; writes nothing itself. Returns the outcome. Each " +
       "change is one of: add (date, slot, and exactly one of recipe_id, " +
-      "ingredient_id or out_label; eaters default to everyone; quantity " +
+      "ingredient_id or out_label; eaters default to the members who usually eat here; quantity " +
       "and unit only with ingredient_id and only as said), remove " +
       "(entry_id), move (entry_id, and a new date and/or slot), set_eaters " +
       "(entry_id, eaters: member ids, possibly empty), had_instead " +

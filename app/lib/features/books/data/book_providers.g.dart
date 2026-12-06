@@ -48,7 +48,7 @@ final class BookRepositoryProvider
   }
 }
 
-String _$bookRepositoryHash() => r'102740de361a4c92b80aa74a53e175d6291673be';
+String _$bookRepositoryHash() => r'83dbe2927dbab4f27bcc5dad795bcf668749ec03';
 
 @ProviderFor(bookCollapseStore)
 const bookCollapseStoreProvider = BookCollapseStoreProvider._();

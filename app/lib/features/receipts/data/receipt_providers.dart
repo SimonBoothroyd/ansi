@@ -49,6 +49,7 @@ class _UnconfiguredReceiptReader implements ReceiptImportRepository {
 ReceiptRepository receiptRepository(Ref ref) => SqliteReceiptRepository(
   ref.watch(databaseProvider),
   householdId: ref.watch(currentHouseholdIdProvider),
+  cookbookId: ref.watch(currentCookbookIdProvider),
 );
 
 /// Every receipt the household has kept, newest first. A row costs the printed

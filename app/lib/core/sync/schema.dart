@@ -373,6 +373,8 @@ const schema = Schema([
     Column.text('display_name'),
     Column.integer('sort_order'),
     Column.real('portion_factor'), // a usual portion, ×1 by default (0026)
+    // Listed on a new meal before anyone picks (0062). Null reads as yes.
+    Column.integer('eats_by_default'),
     ..._audit,
   ]),
 
@@ -387,6 +389,25 @@ const schema = Schema([
     Column.integer('week_starts_on'),
     // ISO 4217; every money figure is in it (0062). Null reads as USD.
     Column.text('currency'),
+    // The household whose recipes, books and ingredients this one uses
+    // (0062): itself, or the one it shares. Null reads as itself.
+    Column.text('cookbook_id'),
+    ..._audit,
+  ]),
+
+  // What the household usually pays for a pack of an ingredient, in its own
+  // currency (0062; once `ingredient.base_price_*`). No natural key: the
+  // latest live `set_at` is the price, and clearing soft-deletes.
+  Table('ingredient_price', [
+    Column.text('household_id'),
+    Column.text('ingredient_id'),
+    Column.integer('cents'),
+    Column.real('pack_basis_amount'),
+    Column.real('pack_amount'),
+    Column.text('pack_unit'),
+    Column.text('measure_id'),
+    Column.text('store'),
+    Column.text('set_at'),
     ..._audit,
   ]),
 ]);

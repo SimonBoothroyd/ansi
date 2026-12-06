@@ -19,10 +19,12 @@ assertions in `begin … rollback` so runs leave no residue.
   ingredients and `'import_correction'` aliases; no template → clean no-op
   (empty vocab); idempotency.
 - `households.sql` — a household of one's own (0062): one owned per person;
-  a fork copies the vocabulary and recipes with every reference remapped (a
-  step's ref chips, a component line, a recipe's word, a book and section),
-  keeps tombstones, carries the week start, leaves weeks behind, and crosses a
-  base price only in the same currency; the hook stamps each sign-in's own
+  started from another it shares that cookbook (nothing copied) and carries
+  the week start; its members read and write the cookbook, plan its recipes
+  in their own weeks and override them by its words, and never file a recipe
+  under the household; prices are per household and fenced to the cookbook,
+  and an old build's base-price write lands as the cookbook household's; a
+  member may be taken off new meals; the hook stamps each sign-in's own
   choice and pins one that never chose; RLS trusts a member's claim and
   ignores any other; invite codes' shape, one live code, one use, the four
   refusals and the miss pause; a returning member's old row; leaving; the

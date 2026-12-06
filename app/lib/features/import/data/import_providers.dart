@@ -25,7 +25,7 @@ part 'import_providers.g.dart';
 ImportRepository importRepository(Ref ref) {
   final local = SqliteImportRepository(
     ref.watch(databaseProvider),
-    householdId: ref.watch(currentHouseholdIdProvider),
+    householdId: ref.watch(currentCookbookIdProvider),
   );
   if (!Env.isConfigured) return _UnconfiguredImport(local);
   return EdgeImportRepository(

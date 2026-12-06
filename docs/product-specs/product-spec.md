@@ -62,7 +62,7 @@ which facts are load-bearing; where the two disagree, the generated file is
 right.
 
 ### Household & members
-- `household: id · name · week_starts_on · currency`
+- `household: id · name · week_starts_on · currency · cookbook_id`
   - `week_starts_on` is the ISO weekday the household's week begins on
     (1 = Monday … 7 = Sunday, Monday by default). It decides which seven days a
     week **is**, so it is a household fact rather than a device one: two phones
@@ -78,11 +78,27 @@ right.
     field takes any offered sign at either end and a comma as the decimal
     point. Set from *This household* on `/account`, offline, behind a confirm:
     a change converts nothing.
+  - `cookbook_id` is the household whose **cookbook** this one uses: its
+    recipes, books and sections, ingredients, aliases and measures. It is the
+    household itself, or the one it was started from, and never changes, so
+    a cookbook is never split. Everyone in either household reads and edits
+    all of it, and a week plans its recipes. Everything else (weeks, meals,
+    shopping, leftovers, receipts, prices, members, currency, week start)
+    belongs to the household.
 - `household_member: id · household_id · display_name · auth_user_id ·
-  portion_factor` — the two named people. `eaters[]` on a meal references
-  these. `portion_factor` is that person's usual portion (¼–3, ×1 by
-  default), set from the household roster on `/account`; it is what makes
-  demand fractional.
+  portion_factor · eats_by_default` — the two named people. `eaters[]` on a
+  meal references these. `portion_factor` is that person's usual portion (¼–3,
+  ×1 by default), set from the household roster on `/account`; it is what
+  makes demand fractional. `eats_by_default` (*On new meals*, on by default)
+  decides who a new meal lists before anyone picks, in the add sheet and in
+  Ask's proposals. Off is for someone who belongs to the household but eats
+  elsewhere: they are added to the meals they come for, and nothing changes
+  when they visit. When nobody is on, a new meal lists everyone.
+- `ingredient_price: household_id · ingredient_id · cents · pack ·
+  measure_id · store · set_at` — a **base price** is the household's, in its
+  currency, because a shared ingredient is bought in two currencies. The
+  latest live `set_at` is the price; setting one retires the last, clearing
+  retires it.
 - **A person owns at most one household and may be in others**
   ([ADR-0019](../decisions/0019-a-household-is-chosen-per-sign-in.md)). A
   first sign-in gets a household of its own; nobody is ever seated in
@@ -93,16 +109,11 @@ right.
     spaces ignored). Their own household stays, and the phone moves to the one
     joined. Someone who left and comes back gets their old member row, so the
     meals they were an eater of know them again.
-  - **Start your own.** Offered while the person owns none: a name, a
-    currency, and *Bring [this household]'s recipes and ingredients* (on by
-    default). The copy takes the vocabulary (ingredients, aliases, measures)
-    and the recipes (books, sections, groups, lines, a recipe's own words,
-    favourites), keeps what was deleted as deleted, and carries the week
-    start and the person's usual portion. Weeks, shopping, receipts,
-    leftovers and share links start empty, and a base price crosses only
-    when the currency is the same. Off, the household starts with the
-    starter vocabulary, as a first sign-in does. Either way the phone moves
-    there. The two copies then drift apart: nothing syncs between them.
+  - **Start your own.** Offered while the person owns none: a name and a
+    currency. It shares the cookbook of the household it is started from
+    (nothing is copied, and nothing ever splits), and starts on that
+    household's week start with the person's usual portion. Weeks, shopping,
+    receipts, leftovers and prices start empty. The phone moves there.
   - **Move.** Each phone is in one household at a time, and choosing another
     moves only that phone; a new sign-in starts where the person chose last.
     Moving waits for this phone's changes to upload (refusing if they do not

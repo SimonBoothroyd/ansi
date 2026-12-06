@@ -42,6 +42,8 @@ const _allowed = <String, Set<String>>{
   // The columns: the repository reads and writes them; the schema declares
   // them.
   'base_price_': {_priceRepo, 'lib/core/sync/schema.dart'},
+  // The household's own base prices (0062): the same two files.
+  'ingredient_price': {_priceRepo, 'lib/core/sync/schema.dart'},
   // The resolvers' entry points, called by the repository alone.
   'costPriceOf(': {_priceRepo, _resolvers},
   'costPrices(': {_priceRepo, _resolvers},

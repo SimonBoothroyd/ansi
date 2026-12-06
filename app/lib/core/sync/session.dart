@@ -73,9 +73,15 @@ final class SessionError extends SessionState {
 
 /// Fully established: PowerSync connected and the household resolved.
 final class SessionReady extends SessionState {
-  const SessionReady(this.session);
+  const SessionReady(this.session, {String? cookbookId})
+    : _cookbookId = cookbookId;
 
   final AppSession session;
+  final String? _cookbookId;
+
+  /// The household whose recipes, books and ingredients this one uses
+  /// (`household.cookbook_id`, 0062): its own id unless it shares another's.
+  String get cookbookId => _cookbookId ?? session.householdId;
 }
 
 @Riverpod(keepAlive: true)
@@ -276,7 +282,10 @@ class SessionController extends _$SessionController {
         // Already onboarded on this device: connect without the network and
         // reconcile in the background.
         await _connect(db);
-        state = SessionReady((userId: userId, householdId: cached));
+        state = SessionReady((
+          userId: userId,
+          householdId: cached,
+        ), cookbookId: await _cookbookOf(db, cached));
         unawaited(_reconcile(userId));
         return;
       }
@@ -302,17 +311,31 @@ class SessionController extends _$SessionController {
     // Let an existing household's books arrive before seeding one, so a
     // second device does not create a duplicate default book.
     await db.waitForFirstSync();
-    // Built directly: `bookRepositoryProvider` reads `currentHouseholdId`,
+    // A book belongs to the cookbook, which may be another household's.
+    final cookbookId = await _cookbookOf(db, householdId);
+    // Built directly: `bookRepositoryProvider` reads `currentCookbookId`,
     // which throws until this method sets the state. A failure here lands
     // as a SessionError.
-    await SqliteBookRepository(
-      db,
-      householdId: householdId,
-    ).ensureDefaultBook();
+    await SqliteBookRepository(db, householdId: cookbookId).ensureDefaultBook();
     // Cache last: the fast path skips first-sync and default-book, so it
     // must only run on a device that completed them.
     await ref.read(householdCacheProvider).write(userId, householdId);
-    state = SessionReady((userId: userId, householdId: householdId));
+    state = SessionReady((
+      userId: userId,
+      householdId: householdId,
+    ), cookbookId: cookbookId);
+  }
+
+  /// The cookbook [householdId] uses, from its synced row. A row synced before
+  /// 0062 has no value, and then the household is its own cookbook, which is
+  /// what every household was.
+  Future<String> _cookbookOf(PowerSyncDatabase db, String householdId) async {
+    final rows = await db.getAll(
+      'SELECT cookbook_id FROM household WHERE id = ?',
+      [householdId],
+    );
+    final id = rows.isEmpty ? null : rows.first['cookbook_id'] as String?;
+    return id == null || id.isEmpty ? householdId : id;
   }
 
   SessionError _failure(Exception e) => _isMissingAccount(e)
@@ -445,6 +468,18 @@ String currentHouseholdId(Ref ref) {
     );
   }
   return session.session.householdId;
+}
+
+/// The cookbook every recipe, book and ingredient write is filed under: the
+/// household's own id unless it shares another's (0062). Read only behind
+/// the auth gate, like [currentHouseholdId].
+@Riverpod(keepAlive: true)
+String currentCookbookId(Ref ref) {
+  final session = ref.watch(sessionControllerProvider);
+  if (session is! SessionReady) {
+    throw StateError('currentCookbookId read before a session was established');
+  }
+  return session.cookbookId;
 }
 
 /// The `member_id` claim of a Supabase access token: the household member the

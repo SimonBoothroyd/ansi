@@ -53,10 +53,11 @@ AskPlanContext _context({
   AskIngredientFacts? yoghurt,
   String? me = 'm1',
   DateTime? today,
+  List<Member> members = const [_simon, _emma],
 }) => AskPlanContext(
   shape: WeekShape.monday,
   weeks: weeks,
-  members: const [_simon, _emma],
+  members: members,
   recipeTitles: const {'r-hh': 'Hamburger Helper', 'r-curry': 'Curry'},
   ingredients: {'i1': yoghurt ?? _yoghurtFacts()},
   me: me,
@@ -122,6 +123,27 @@ void main() {
     expect(add.mealSlot, 'Dinner');
     expect(add.eaterIds, ['m1', 'm2']);
     expect(add.weekStart, _nextWeek);
+  });
+
+  test('an added meal defaults to who usually eats here, and says so when '
+      'it is someone else', () {
+    final away = _emma.copyWith(eatsByDefault: false);
+    final proposal = buildPlanProposal([
+      _change(op: 'add', date: '2026-10-26', slot: 'Dinner', recipeId: 'r-hh'),
+      _change(
+        op: 'add',
+        date: '2026-10-27',
+        slot: 'Dinner',
+        recipeId: 'r-hh',
+        eaters: ['m1', 'm2'],
+      ),
+    ], _context(members: [_simon, away]));
+
+    final adds = proposal.changes.whereType<PlanAdd>().toList();
+    expect(adds.first.eaterIds, ['m1']);
+    expect(proposal.rows.first.note, 'new');
+    expect(adds.last.eaterIds, ['m1', 'm2']);
+    expect(proposal.rows.last.note, contains('for '));
   });
 
   test('"move Tuesday\'s curry to Thursday" is one row', () {

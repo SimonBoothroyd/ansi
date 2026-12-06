@@ -96,7 +96,7 @@ void main() {
 
   setUp(() async {
     (db, dir) = await openTestDb();
-    repo = SqlitePriceRepository(db);
+    repo = SqlitePriceRepository(db, householdId: 'h');
     await _seedIngredient(db);
   });
 
@@ -589,7 +589,7 @@ void main() {
   /// The row's own base price: set, read back, taken back — on the
   /// `ingredient` row, and never a receipt.
   group('the base price', () {
-    test('is set on the row, and writes no receipt', () async {
+    test("is the household's own row, and writes no receipt", () async {
       await drainCrudQueue(db);
       await repo.setBasePrice(
         ingredientId: 'banana',
@@ -606,9 +606,12 @@ void main() {
       expect(formatPricePer100(base.per100.valueOrNull!), '77¢ / 100 g');
       expect(await db.getAll('SELECT id FROM receipt'), isEmpty);
       expect(await db.getAll('SELECT id FROM receipt_line'), isEmpty);
-      // An UPDATE of the one row, never an upsert: the local tables are views.
+      // One new row of the household's, never an edit of the shared
+      // ingredient, and never an upsert: the local tables are views.
       final ops = await queuedCrudOps(db);
-      expect(ops.map((o) => (o['type'], o['op'])), [('ingredient', 'PATCH')]);
+      expect(ops.map((o) => (o['type'], o['op'])), [
+        ('ingredient_price', 'PUT'),
+      ]);
     });
 
     test('is dated by the wall day it was set on', () async {
@@ -666,10 +669,11 @@ void main() {
         store: '   ',
       );
       final row = await db.get(
-        'SELECT base_price_store FROM ingredient WHERE id = ?',
+        'SELECT store FROM ingredient_price '
+        'WHERE ingredient_id = ? AND deleted_at IS NULL',
         ['banana'],
       );
-      expect(row['base_price_store'], isNull);
+      expect(row['store'], isNull);
     });
 
     test('its store joins the household’s store words, once', () async {
@@ -731,13 +735,12 @@ void main() {
       await repo.clearBasePrice('banana');
 
       expect(await repo.watchBasePrice('banana').first, isNull);
-      final row = await db.get(
-        'SELECT base_price_cents, base_price_pack_basis_amount, '
-        'base_price_pack_amount, base_price_pack_unit, base_price_measure_id, '
-        'base_price_set_at, base_price_store FROM ingredient WHERE id = ?',
+      final live = await db.getAll(
+        'SELECT id FROM ingredient_price '
+        'WHERE ingredient_id = ? AND deleted_at IS NULL',
         ['banana'],
       );
-      expect(row.values, everyElement(isNull));
+      expect(live, isEmpty, reason: 'clearing retires the row, never edits it');
       expect(await repo.watchPrices('banana').first, hasLength(1));
     });
 
@@ -1262,5 +1265,68 @@ void main() {
         );
       },
     );
+  });
+
+  group("a base price is the household's own (0062)", () {
+    test('it is written under this household, beside the shared row', () async {
+      await repo.setBasePrice(
+        ingredientId: 'banana',
+        cents: 349,
+        packBasisAmount: 454,
+      );
+      final row = await db.get(
+        'SELECT household_id, cents FROM ingredient_price '
+        'WHERE ingredient_id = ? AND deleted_at IS NULL',
+        ['banana'],
+      );
+      expect(row['household_id'], 'h');
+      expect(row['cents'], 349);
+    });
+
+    test('setting it again retires the last one, so one stays live', () async {
+      for (final cents in [349, 299]) {
+        await repo.setBasePrice(
+          ingredientId: 'banana',
+          cents: cents,
+          packBasisAmount: 454,
+        );
+      }
+      final live = await db.getAll(
+        'SELECT cents FROM ingredient_price '
+        'WHERE ingredient_id = ? AND deleted_at IS NULL',
+        ['banana'],
+      );
+      expect(live.map((r) => r['cents']), [299]);
+      expect((await repo.watchBasePrice('banana').first)!.cents, 299);
+    });
+
+    test('two live rows (two phones, offline) read as the latest', () async {
+      const insert =
+          'INSERT INTO ingredient_price (id, household_id, ingredient_id, '
+          'cents, pack_basis_amount, set_at, created_at, updated_at) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?)';
+      const t = '2026-12-01T00:00:00Z';
+      await db.execute(insert, [
+        'p1',
+        'h',
+        'banana',
+        300,
+        454,
+        '2026-12-01 09:00:00',
+        t,
+        t,
+      ]);
+      await db.execute(insert, [
+        'p2',
+        'h',
+        'banana',
+        250,
+        454,
+        '2026-12-02 09:00:00',
+        t,
+        t,
+      ]);
+      expect((await repo.watchBasePrice('banana').first)!.cents, 250);
+    });
   });
 }

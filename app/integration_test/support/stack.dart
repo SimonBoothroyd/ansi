@@ -25,7 +25,7 @@ import 'package:ansi/app.dart';
 import 'package:ansi/core/config/env.dart';
 import 'package:ansi/core/sync/database.dart';
 import 'package:ansi/core/sync/schema.dart';
-import 'package:ansi/core/sync/session.dart' show currentHouseholdIdProvider;
+import 'package:ansi/core/sync/session.dart' show currentCookbookIdProvider;
 import 'package:ansi/features/import/data/import_providers.dart';
 import 'package:ansi/features/import/data/import_repository_impl.dart';
 import 'package:ansi/features/import/data/sample_payloads.dart';
@@ -208,7 +208,7 @@ class SmokeStack {
       importRepositoryProvider.overrideWith(
         (Ref ref) => SqliteImportRepository(
           ref.watch(databaseProvider),
-          householdId: ref.watch(currentHouseholdIdProvider),
+          householdId: ref.watch(currentCookbookIdProvider),
           payloadJson: payloadJson,
         ),
       ),

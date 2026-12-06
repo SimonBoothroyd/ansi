@@ -93,6 +93,22 @@ class _FakeDb extends Fake implements PowerSyncDatabase {
   ]) async {
     return ResultSet([], [], []);
   }
+
+  /// The household's cookbook (0062), when a test gives one; none reads as
+  /// the household's own.
+  String? cookbook;
+
+  @override
+  Future<ResultSet> getAll(
+    String sql, [
+    List<Object?> parameters = const [],
+  ]) async => ResultSet(
+    ['cookbook_id'],
+    null,
+    [
+      if (cookbook != null) [cookbook],
+    ],
+  );
 }
 
 class _FakeCrud extends Fake implements CrudTransaction {}
@@ -534,6 +550,21 @@ void main() {
 
       expect(log, contains('disconnectAndClear'));
       expect(c.read(currentHouseholdIdProvider), 'hh-2');
+    });
+
+    test('a household that shares a cookbook files recipes there', () async {
+      final c = await ready();
+      expect(c.read(currentCookbookIdProvider), 'hh-1', reason: 'its own');
+      onboard = () async => 'hh-2';
+      db.cookbook = 'hh-1';
+
+      await c
+          .read(sessionControllerProvider.notifier)
+          .switchHousehold(() async => 'hh-2');
+      await _settle();
+
+      expect(c.read(currentHouseholdIdProvider), 'hh-2');
+      expect(c.read(currentCookbookIdProvider), 'hh-1');
     });
 
     test('a token naming the same household is a routine refresh', () async {

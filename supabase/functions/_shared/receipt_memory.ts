@@ -4,8 +4,9 @@
 // design is `docs/product-specs/import-and-matching.md` §12.
 //
 // The household is the caller's, from the verified token, never the body's.
-// The connection is service-role, so RLS narrows nothing: the
-// `household_id = $1` predicates below are the whole fence.
+// The connection is service-role, so RLS narrows nothing: the household
+// predicates below are the whole fence. Receipt lines are the household's;
+// the ingredient they name is in its cookbook (`cookbook_of`, 0062).
 
 import type { SqlExecutor } from "./match_db.ts";
 
@@ -50,7 +51,7 @@ export const RECALL_SQL = `
    and upper(l.name_printed) = q.name
   left join ingredient i
     on i.id = l.ingredient_id
-   and i.household_id = $1
+   and i.household_id = cookbook_of($1)
    and i.deleted_at is null
   where l.kind = 'not_food' or i.id is not null
   order by q.name, l.updated_at desc, l.id desc`;

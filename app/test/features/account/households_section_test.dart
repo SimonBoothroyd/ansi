@@ -43,7 +43,7 @@ class _FakeHouseholds implements HouseholdsRepository {
   List<HouseholdChoice> list;
   bool offline = false;
   HouseholdRefused? refuse;
-  final created = <({String name, String currency, String? forkFrom})>[];
+  final created = <({String name, String currency, String? shareFrom})>[];
   final left = <String>[];
 
   Future<T> _answer<T>(T value) async {
@@ -60,9 +60,9 @@ class _FakeHouseholds implements HouseholdsRepository {
   Future<String> createHousehold({
     required String name,
     required String currency,
-    String? forkFrom,
+    String? shareFrom,
   }) {
-    created.add((name: name, currency: currency, forkFrom: forkFrom));
+    created.add((name: name, currency: currency, shareFrom: shareFrom));
     return _answer('h-new');
   }
 
@@ -224,47 +224,30 @@ void main() {
     expect(find.text('Join a household'), findsNothing);
   });
 
-  testWidgets('starting your own copies this household by default, and says '
-      'when prices stay behind', (tester) async {
+  testWidgets("starting your own shares this household's cookbook", (
+    tester,
+  ) async {
     final (repo, session) = await _pump(tester, [_home]);
 
+    expect(find.text('Sharing Home’s cookbook'), findsOneWidget);
     await tester.tap(find.text('Start your own household'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('Shares Home’s cookbook.'), findsOneWidget);
     await tester.enterText(
       find.byKey(const ValueKey('household-name')),
       'Abroad',
     );
     await tester.tap(find.byKey(const ValueKey('currency-EUR')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Saved prices stay behind.'), findsOneWidget);
-
     await tester.tap(find.text('Start it'));
     await tester.pumpAndSettle();
 
     expect(repo.created.single, (
       name: 'Abroad',
       currency: 'EUR',
-      forkFrom: 'h1',
+      shareFrom: 'h1',
     ));
     expect(session.movedTo, ['h-new']);
-  });
-
-  testWidgets('starting fresh copies nothing', (tester) async {
-    final (repo, _) = await _pump(tester, [_home]);
-
-    await tester.tap(find.text('Start your own household'));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('household-name')),
-      'Mine',
-    );
-    await tester.tap(find.byKey(const ValueKey('household-copy')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Start it'));
-    await tester.pumpAndSettle();
-
-    expect(repo.created.single.forkFrom, isNull);
-    expect(repo.created.single.currency, 'USD');
   });
 
   test('a household line names who, whose and which money', () {

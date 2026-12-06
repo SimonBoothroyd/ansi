@@ -24,7 +24,7 @@ prepare recall(uuid, text[]) as
    and upper(l.name_printed) = q.name
   left join ingredient i
     on i.id = l.ingredient_id
-   and i.household_id = $1
+   and i.household_id = cookbook_of($1)
    and i.deleted_at is null
   where l.kind = 'not_food' or i.id is not null
   order by q.name, l.updated_at desc, l.id desc;

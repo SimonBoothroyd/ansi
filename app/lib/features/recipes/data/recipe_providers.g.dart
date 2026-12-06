@@ -53,7 +53,7 @@ final class RecipeRepositoryProvider
   }
 }
 
-String _$recipeRepositoryHash() => r'92bab517c377cbf5bb8e4cbc05529e80d5110bec';
+String _$recipeRepositoryHash() => r'dc530e84b4a86f2b00aaf77721b711e7c07d1b0d';
 
 @ProviderFor(recipeMeasureRepository)
 const recipeMeasureRepositoryProvider = RecipeMeasureRepositoryProvider._();
@@ -101,7 +101,7 @@ final class RecipeMeasureRepositoryProvider
 }
 
 String _$recipeMeasureRepositoryHash() =>
-    r'50e6ab1fa9246f9063c085196de241bc80f4c05a';
+    r'ae59ee1807df462fdfaadc1a5d3f03b24d1db266';
 
 /// The live measures of one recipe, `sort_order` first. Watched, so a word
 /// coined at the other door or on another phone reaches the chip row.

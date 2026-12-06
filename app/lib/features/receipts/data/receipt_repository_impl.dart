@@ -15,11 +15,19 @@ const _uuid = Uuid();
 typedef _Minted = ({String id, double basis});
 
 class SqliteReceiptRepository implements ReceiptRepository {
-  const SqliteReceiptRepository(this._db, {required String householdId})
-    : _householdId = householdId;
+  const SqliteReceiptRepository(
+    this._db, {
+    required String householdId,
+    String? cookbookId,
+  }) : _householdId = householdId,
+       _cookbookId = cookbookId ?? householdId;
 
   final SqliteConnection _db;
   final String _householdId;
+
+  /// Where a measure minted on a receipt is filed: the household's cookbook,
+  /// which may be another household's (0062).
+  final String _cookbookId;
 
   /// The ledger list.
   ///
@@ -287,7 +295,7 @@ class SqliteReceiptRepository implements ReceiptRepository {
           'created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
           [
             measureId,
-            _householdId,
+            _cookbookId,
             ingredientId,
             mint,
             basis,

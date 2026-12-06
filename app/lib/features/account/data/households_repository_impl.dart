@@ -59,12 +59,12 @@ class RpcHouseholdsRepository implements HouseholdsRepository {
   Future<String> createHousehold({
     required String name,
     required String currency,
-    String? forkFrom,
+    String? shareFrom,
   }) async {
     final id = await _call('create_household', {
       'p_name': name,
       'p_currency': currency,
-      'p_fork_from': forkFrom,
+      'p_share_from': shareFrom,
     });
     return '$id';
   }

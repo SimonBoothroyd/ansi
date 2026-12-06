@@ -99,6 +99,7 @@ void main() {
       overrides: [
         powerSyncDatabaseProvider.overrideWithValue(db),
         currentHouseholdIdProvider.overrideWithValue('h'),
+        currentCookbookIdProvider.overrideWithValue('h'),
         importRepositoryProvider.overrideWithValue(
           FakeImportRepo(_clovePayload()),
         ),

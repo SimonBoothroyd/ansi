@@ -252,6 +252,7 @@ AskPlanProposal buildPlanProposal(
         for (final e in w.entries) e.id: (entry: e, weekStart: w.weekStart),
   };
   final memberIds = {for (final m in context.members) m.id};
+  final usualEaters = defaultEaterIds(context.members);
   final names = {for (final m in context.members) m.id: m.displayName};
 
   String eatersSaid(List<String> ids) =>
@@ -277,7 +278,7 @@ AskPlanProposal buildPlanProposal(
   }
 
   List<String> eatersOf(Object? said, {required bool orEveryone}) {
-    if (said == null && orEveryone) return [...memberIds];
+    if (said == null && orEveryone) return [...usualEaters];
     if (said is! List) throw const AskToolError('`eaters` is missing');
     final ids = [for (final id in said) id.toString()];
     for (final id in ids) {
@@ -559,7 +560,9 @@ AskPlanProposal buildPlanProposal(
     final notes = [
       if (replaced == null) 'new' else 'replaces ${replaced.join(', ')}',
       ?amount,
-      if (eaters.length < memberIds.length) 'for ${eatersSaid(eaters)}',
+      if (eaters.length != usualEaters.length ||
+          !eaters.every(usualEaters.contains))
+        'for ${eatersSaid(eaters)}',
     ];
     rows.add((
       date: shape.dateFor(weekStart, day),

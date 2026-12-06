@@ -1,8 +1,9 @@
 /// [PriceRepository] over the local PowerSync SQLite: synced receipt rows,
-/// and the base price on each `ingredient` row.
+/// and the household's own base prices (`ingredient_price`, 0062).
 library;
 
 import 'package:sqlite_async/sqlite_async.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../core/units/macros.dart';
 import '../../../core/units/units.dart';
@@ -11,9 +12,16 @@ import '../domain/price.dart';
 import '../domain/price_repository.dart';
 
 class SqlitePriceRepository implements PriceRepository {
-  const SqlitePriceRepository(this._db);
+  const SqlitePriceRepository(this._db, {required String householdId})
+    : _householdId = householdId;
 
   final SqliteConnection _db;
+
+  /// Whose prices these are: a base price is the household's, in its own
+  /// currency, while the ingredient may be a shared cookbook's (0062).
+  final String _householdId;
+
+  static const _uuid = Uuid();
 
   /// The price rows as observations. [observationFrom] decides what is a price;
   /// lines that are not are dropped, never rendered as zero.
@@ -55,9 +63,10 @@ class SqlitePriceRepository implements PriceRepository {
         packLabel: r['measure_label'] as String?,
       );
 
-  /// The base price a row's `base_price_*` columns state, or null. Reads
-  /// `row_id`, the row's `macros_basis` and the base measure's label as
-  /// `base_measure_label`.
+  /// The base price a row's `base_price_*` columns state, or null. Every read
+  /// selects them from the household's latest live `ingredient_price` row
+  /// (0062), not from the shared ingredient. Reads `row_id`, the row's
+  /// `macros_basis` and the base measure's label as `base_measure_label`.
   static BasePrice? _basePriceFromRow(Map<String, dynamic> r) => basePriceFrom(
     ingredientId: r['row_id'] as String,
     cents: (r['base_price_cents'] as num?)?.toInt(),
@@ -145,10 +154,13 @@ class SqlitePriceRepository implements PriceRepository {
   Stream<Map<String, UnitPrice>> watchCostPrices() {
     return _db
         .watch(
-          'SELECT i.id AS row_id, i.macros_basis, i.base_price_cents, '
-          'i.base_price_pack_basis_amount, i.base_price_pack_amount, '
-          'i.base_price_pack_unit, i.base_price_measure_id, '
-          'i.base_price_set_at, i.base_price_store, '
+          'SELECT i.id AS row_id, i.macros_basis, '
+          'p.cents AS base_price_cents, '
+          'p.pack_basis_amount AS base_price_pack_basis_amount, '
+          'p.pack_amount AS base_price_pack_amount, '
+          'p.pack_unit AS base_price_pack_unit, '
+          'p.measure_id AS base_price_measure_id, '
+          'p.set_at AS base_price_set_at, p.store AS base_price_store, '
           'bm.label AS base_measure_label, '
           'l.id, l.receipt_id, l.ingredient_id, l.printed_text, '
           'l.cents, l.discount_cents, l.count, l.kind, l.pack_basis_amount, '
@@ -156,12 +168,16 @@ class SqlitePriceRepository implements PriceRepository {
           'r.id AS receipt_row, r.store, r.purchased_at, r.source, '
           'm.label AS measure_label '
           'FROM ingredient i '
+          'LEFT JOIN ingredient_price p ON p.id = ( '
+          'SELECT q.id FROM ingredient_price q '
+          'WHERE q.ingredient_id = i.id AND q.deleted_at IS NULL '
+          'ORDER BY q.set_at DESC, q.updated_at DESC, q.id DESC LIMIT 1) '
           'LEFT JOIN receipt_line l ON l.ingredient_id = i.id '
           'AND l.deleted_at IS NULL '
           'LEFT JOIN receipt r ON r.id = l.receipt_id AND r.deleted_at IS NULL '
           'LEFT JOIN ingredient_measure m ON m.id = l.measure_id '
           'AND m.deleted_at IS NULL '
-          'LEFT JOIN ingredient_measure bm ON bm.id = i.base_price_measure_id '
+          'LEFT JOIN ingredient_measure bm ON bm.id = p.measure_id '
           'AND bm.deleted_at IS NULL '
           'ORDER BY i.id, r.purchased_at DESC, l.created_at DESC, l.id DESC',
         )
@@ -199,10 +215,13 @@ class SqlitePriceRepository implements PriceRepository {
   Stream<Map<String, ShopPrice>> watchShopPrices({required DateTime today}) {
     return _db
         .watch(
-          'SELECT i.id AS row_id, i.macros_basis, i.base_price_cents, '
-          'i.base_price_pack_basis_amount, i.base_price_pack_amount, '
-          'i.base_price_pack_unit, i.base_price_measure_id, '
-          'i.base_price_set_at, i.base_price_store, '
+          'SELECT i.id AS row_id, i.macros_basis, '
+          'p.cents AS base_price_cents, '
+          'p.pack_basis_amount AS base_price_pack_basis_amount, '
+          'p.pack_amount AS base_price_pack_amount, '
+          'p.pack_unit AS base_price_pack_unit, '
+          'p.measure_id AS base_price_measure_id, '
+          'p.set_at AS base_price_set_at, p.store AS base_price_store, '
           'bm.label AS base_measure_label, '
           'l.id, l.receipt_id, l.ingredient_id, l.printed_text, '
           'l.cents, l.discount_cents, l.count, l.kind, l.pack_basis_amount, '
@@ -210,12 +229,16 @@ class SqlitePriceRepository implements PriceRepository {
           'r.id AS receipt_row, r.store, r.purchased_at, r.source, '
           'm.label AS measure_label '
           'FROM ingredient i '
+          'LEFT JOIN ingredient_price p ON p.id = ( '
+          'SELECT q.id FROM ingredient_price q '
+          'WHERE q.ingredient_id = i.id AND q.deleted_at IS NULL '
+          'ORDER BY q.set_at DESC, q.updated_at DESC, q.id DESC LIMIT 1) '
           'LEFT JOIN receipt_line l ON l.ingredient_id = i.id '
           'AND l.deleted_at IS NULL '
           'LEFT JOIN receipt r ON r.id = l.receipt_id AND r.deleted_at IS NULL '
           'LEFT JOIN ingredient_measure m ON m.id = l.measure_id '
           'AND m.deleted_at IS NULL '
-          'LEFT JOIN ingredient_measure bm ON bm.id = i.base_price_measure_id '
+          'LEFT JOIN ingredient_measure bm ON bm.id = p.measure_id '
           'AND bm.deleted_at IS NULL '
           'ORDER BY i.id, r.purchased_at DESC, l.created_at DESC, l.id DESC',
         )
@@ -261,13 +284,20 @@ class SqlitePriceRepository implements PriceRepository {
   Stream<BasePrice?> watchBasePrice(String ingredientId) {
     return _db
         .watch(
-          'SELECT i.id AS row_id, i.macros_basis, i.base_price_cents, '
-          'i.base_price_pack_basis_amount, i.base_price_pack_amount, '
-          'i.base_price_pack_unit, i.base_price_measure_id, '
-          'i.base_price_set_at, i.base_price_store, '
+          'SELECT i.id AS row_id, i.macros_basis, '
+          'p.cents AS base_price_cents, '
+          'p.pack_basis_amount AS base_price_pack_basis_amount, '
+          'p.pack_amount AS base_price_pack_amount, '
+          'p.pack_unit AS base_price_pack_unit, '
+          'p.measure_id AS base_price_measure_id, '
+          'p.set_at AS base_price_set_at, p.store AS base_price_store, '
           'bm.label AS base_measure_label '
           'FROM ingredient i '
-          'LEFT JOIN ingredient_measure bm ON bm.id = i.base_price_measure_id '
+          'LEFT JOIN ingredient_price p ON p.id = ( '
+          'SELECT q.id FROM ingredient_price q '
+          'WHERE q.ingredient_id = i.id AND q.deleted_at IS NULL '
+          'ORDER BY q.set_at DESC, q.updated_at DESC, q.id DESC LIMIT 1) '
+          'LEFT JOIN ingredient_measure bm ON bm.id = p.measure_id '
           'AND bm.deleted_at IS NULL '
           'WHERE i.id = ?',
           parameters: [ingredientId],
@@ -390,9 +420,9 @@ class SqlitePriceRepository implements PriceRepository {
           'SELECT r.store AS store, r.purchased_at AS seen FROM receipt r '
           'WHERE r.deleted_at IS NULL '
           'UNION ALL '
-          'SELECT i.base_price_store AS store, i.base_price_set_at AS seen '
-          'FROM ingredient i WHERE i.deleted_at IS NULL '
-          'AND i.base_price_store IS NOT NULL '
+          'SELECT p.store AS store, p.set_at AS seen '
+          'FROM ingredient_price p WHERE p.deleted_at IS NULL '
+          'AND p.store IS NOT NULL '
           ') w '
           "WHERE TRIM(w.store) <> '' "
           'GROUP BY w.store '
@@ -430,39 +460,45 @@ class SqlitePriceRepository implements PriceRepository {
     // Wall time, as a receipt's date is kept, so the month a cost names is
     // the same on every device.
     final setAt = receiptStamp(DateTime.now());
-    // UPDATE, never an upsert: the local tables are views.
-    await _db.execute(
-      'UPDATE ingredient SET base_price_cents = ?, '
-      'base_price_pack_basis_amount = ?, base_price_pack_amount = ?, '
-      'base_price_pack_unit = ?, base_price_measure_id = ?, '
-      'base_price_set_at = ?, base_price_store = ?, updated_at = ? '
-      'WHERE id = ? AND deleted_at IS NULL',
-      [
-        cents,
-        packBasisAmount,
-        packAmount,
-        packUnitId,
-        measureId,
-        setAt,
-        // A blank word names no shop.
-        if ((store ?? '').trim().isEmpty) null else store!.trim(),
-        stamp,
-        ingredientId,
-      ],
-    );
+    // The household's own row (0062): the last one retired, a new one in.
+    // Plain statements, never an upsert: the local tables are views.
+    await _db.writeTransaction((tx) async {
+      await tx.execute(
+        'UPDATE ingredient_price SET deleted_at = ?, updated_at = ? '
+        'WHERE ingredient_id = ? AND deleted_at IS NULL',
+        [stamp, stamp, ingredientId],
+      );
+      await tx.execute(
+        'INSERT INTO ingredient_price (id, household_id, ingredient_id, '
+        'cents, pack_basis_amount, pack_amount, pack_unit, measure_id, '
+        'store, set_at, created_at, updated_at) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          _uuid.v4(),
+          _householdId,
+          ingredientId,
+          cents,
+          packBasisAmount,
+          packAmount,
+          packUnitId,
+          measureId,
+          // A blank word names no shop.
+          if ((store ?? '').trim().isEmpty) null else store!.trim(),
+          setAt,
+          stamp,
+          stamp,
+        ],
+      );
+    });
   }
 
   @override
   Future<void> clearBasePrice(String ingredientId) async {
     final stamp = DateTime.now().toUtc().toIso8601String();
-    // Cleared whole: the server refuses a base price missing any of its parts.
     await _db.execute(
-      'UPDATE ingredient SET base_price_cents = NULL, '
-      'base_price_pack_basis_amount = NULL, base_price_pack_amount = NULL, '
-      'base_price_pack_unit = NULL, base_price_measure_id = NULL, '
-      'base_price_set_at = NULL, base_price_store = NULL, updated_at = ? '
-      'WHERE id = ?',
-      [stamp, ingredientId],
+      'UPDATE ingredient_price SET deleted_at = ?, updated_at = ? '
+      'WHERE ingredient_id = ? AND deleted_at IS NULL',
+      [stamp, stamp, ingredientId],
     );
   }
 }
@@ -491,10 +527,13 @@ class _NameTally {
 Future<Map<String, UnitPrice>> loadCostPrices(SqliteConnection db) async =>
     SqlitePriceRepository.costPricesFrom(
       await db.getAll(
-        'SELECT i.id AS row_id, i.macros_basis, i.base_price_cents, '
-        'i.base_price_pack_basis_amount, i.base_price_pack_amount, '
-        'i.base_price_pack_unit, i.base_price_measure_id, '
-        'i.base_price_set_at, i.base_price_store, '
+        'SELECT i.id AS row_id, i.macros_basis, '
+        'p.cents AS base_price_cents, '
+        'p.pack_basis_amount AS base_price_pack_basis_amount, '
+        'p.pack_amount AS base_price_pack_amount, '
+        'p.pack_unit AS base_price_pack_unit, '
+        'p.measure_id AS base_price_measure_id, '
+        'p.set_at AS base_price_set_at, p.store AS base_price_store, '
         'bm.label AS base_measure_label, '
         'l.id, l.receipt_id, l.ingredient_id, l.printed_text, '
         'l.cents, l.discount_cents, l.count, l.kind, l.pack_basis_amount, '
@@ -502,12 +541,16 @@ Future<Map<String, UnitPrice>> loadCostPrices(SqliteConnection db) async =>
         'r.id AS receipt_row, r.store, r.purchased_at, r.source, '
         'm.label AS measure_label '
         'FROM ingredient i '
+        'LEFT JOIN ingredient_price p ON p.id = ( '
+        'SELECT q.id FROM ingredient_price q '
+        'WHERE q.ingredient_id = i.id AND q.deleted_at IS NULL '
+        'ORDER BY q.set_at DESC, q.updated_at DESC, q.id DESC LIMIT 1) '
         'LEFT JOIN receipt_line l ON l.ingredient_id = i.id '
         'AND l.deleted_at IS NULL '
         'LEFT JOIN receipt r ON r.id = l.receipt_id AND r.deleted_at IS NULL '
         'LEFT JOIN ingredient_measure m ON m.id = l.measure_id '
         'AND m.deleted_at IS NULL '
-        'LEFT JOIN ingredient_measure bm ON bm.id = i.base_price_measure_id '
+        'LEFT JOIN ingredient_measure bm ON bm.id = p.measure_id '
         'AND bm.deleted_at IS NULL '
         'ORDER BY i.id, r.purchased_at DESC, l.created_at DESC, l.id DESC',
       ),

@@ -93,7 +93,9 @@ void main() {
       clockProvider.overrideWithValue(() => DateTime(2026, 10, 25, 12)),
       weekShapeProvider.overrideWithValue(WeekShape.monday),
       viewedWeekStartProvider.overrideWithBuild((ref, _) => _thisWeek),
-      priceRepositoryProvider.overrideWithValue(SqlitePriceRepository(db)),
+      priceRepositoryProvider.overrideWithValue(
+        SqlitePriceRepository(db, householdId: 'h'),
+      ),
       ingredientRepositoryProvider.overrideWithValue(
         SqliteIngredientRepository(db, householdId: 'h'),
       ),

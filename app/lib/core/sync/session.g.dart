@@ -227,7 +227,7 @@ final class SessionControllerProvider
   }
 }
 
-String _$sessionControllerHash() => r'c8568c7c739be44e101a0fe59a7c75d838a2f498';
+String _$sessionControllerHash() => r'ddd818b9791a94a632e0672f31597183ff8d1910';
 
 abstract class _$SessionController extends $Notifier<SessionState> {
   SessionState build();
@@ -297,6 +297,58 @@ final class CurrentHouseholdIdProvider
 
 String _$currentHouseholdIdHash() =>
     r'7087d03830015ee18da598f5f169a8d41ebb0f56';
+
+/// The cookbook every recipe, book and ingredient write is filed under: the
+/// household's own id unless it shares another's (0062). Read only behind
+/// the auth gate, like [currentHouseholdId].
+
+@ProviderFor(currentCookbookId)
+const currentCookbookIdProvider = CurrentCookbookIdProvider._();
+
+/// The cookbook every recipe, book and ingredient write is filed under: the
+/// household's own id unless it shares another's (0062). Read only behind
+/// the auth gate, like [currentHouseholdId].
+
+final class CurrentCookbookIdProvider
+    extends $FunctionalProvider<String, String, String>
+    with $Provider<String> {
+  /// The cookbook every recipe, book and ingredient write is filed under: the
+  /// household's own id unless it shares another's (0062). Read only behind
+  /// the auth gate, like [currentHouseholdId].
+  const CurrentCookbookIdProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'currentCookbookIdProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$currentCookbookIdHash();
+
+  @$internal
+  @override
+  $ProviderElement<String> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  String create(Ref ref) {
+    return currentCookbookId(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(String value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<String>(value),
+    );
+  }
+}
+
+String _$currentCookbookIdHash() => r'bd7af467a5c2ede1b2c7c56aff4aa74d2f105e0f';
 
 /// The member signed in on this phone, live: re-read on every token issue, so
 /// a session from before the claim existed picks it up at its next refresh.

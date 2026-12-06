@@ -8,9 +8,11 @@
 ## Goal
 
 Each person can make one household of their own, join another with a code,
-and move a phone between theirs from Account. A new household can start as a
-copy of the current one's recipes and ingredients, and prints its money in its
-own currency. The case behind it: one of the two is moving abroad for a while.
+and move a phone between theirs from Account. A household started from
+another shares its cookbook (one set of recipes and ingredients, edited from
+either), keeps its own weeks, shopping, receipts and prices, and prints its
+money in its own currency. A member can be left off new meals. The case behind
+it: one of the two is moving abroad for a while and visits at Christmas.
 
 ## Acceptance criteria
 
@@ -20,8 +22,11 @@ own currency. The case behind it: one of the two is moving abroad for a while.
       brute force paused.
 - [x] Moving a phone waits for its uploads, re-syncs from empty, and never
       moves the person's other phones.
-- [x] A new household forks recipes and vocabulary with every reference
-      remapped, and drops prices when the currency differs.
+- [x] A household started from another shares its cookbook, and both
+      kitchens' members read and write all of it; nothing is copied.
+- [x] Base prices are per household (`ingredient_price`), and the last
+      release's base-price writes still land.
+- [x] A member can be taken off new meals (the add sheet and Ask).
 - [x] `household.currency`, chosen on Account and printed everywhere a price
       is.
 - [x] pgTAP (`households.sql`, `onboarding.sql`), Dart unit and widget tests
@@ -31,14 +36,17 @@ own currency. The case behind it: one of the two is moving abroad for a while.
       schema.
 - [ ] Simulator gate (`sim.yml`) on the branch: provisioning now seats the
       partner by invite code.
-- [ ] Migration `0062` on cloud, then the second household's id added to
+- [ ] Migration `0062` on cloud, with the sync config deployed in the same
+      run (the cookbook streams), then the second household's id added to
       `IMPORT_ALLOWED_HOUSEHOLDS`.
 - [ ] Seen on a phone: create, move, invite, join, leave, currency.
 
 ## Approach
 
 1. Migration `0062`: the columns, `household_session`, the invite tables,
-   the fork, the six doors, the RLS anchor and the hook.
+   the six doors, the RLS anchor and the hook; the cookbook (its id, its RLS,
+   the share link and the override fence); `ingredient_price`. The sync rules
+   ship cookbook rows by the household's cookbook.
 2. The session's move (`switchHousehold`, the claim watcher, the reconcile).
 3. The households door (`HouseholdsRepository`) and the Account section.
 4. Currency: `core/money.dart` takes a `Currency`, the app root sets it.
@@ -56,11 +64,23 @@ own currency. The case behind it: one of the two is moving abroad for a while.
   person's latest as the default, keeps each phone where it is.
 - 2026-11-29 — **RLS trusts a member's token claim**, so a queued write lands
   where it was made rather than bouncing off a choice made elsewhere.
-- 2026-11-29 — **Fork ids are derived (`md5(new household ‖ old id)`)**, so
-  `recipe.steps`' ref chips remap with the same function as every foreign
-  key. Tombstones are copied so no live row points at nothing. Recipes and
-  recipe measures land live and are re-tombstoned after the lines, because the
-  0017 and 0048 guards refuse a new line naming a retired one.
+- 2026-11-29 — **A first build forked the recipes** under derived ids. Never
+  shipped: replaced on 2026-12-06 (below).
+- 2026-12-06 — **One cookbook, shared, never split** (owner: *"we should
+  both be able to edit everything, consider i.e. same cook book. i don't
+  think we'd ever want to bifurcate"*). The cookbook is a household id
+  (`household.cookbook_id`), so the nine cookbook tables keep their column
+  and the app files their rows under the cookbook id. No unshare.
+- 2026-12-06 — **Prices move off the shared ingredient** to `ingredient_price`
+  per household, because the two kitchens pay in different currencies.
+- 2026-12-06 — **A visitor is never on meals by default** (owner: *"when she
+  is here i don't want her to e.g. default to meals"*). A member setting,
+  `eats_by_default`, rather than an away switch to flip for each visit.
+- 2026-12-06 — **Sync by subquery, not a new claim.** Cookbook rows sync by
+  `household_id IN (SELECT cookbook_id FROM household WHERE id = ..)`, so a
+  token issued before the deploy still syncs everything. Checked on the local
+  PowerSync service: Wren's Abroad phone receives Home's recipes and Abroad's
+  week only.
 - 2026-11-29 — **Money is one ambient value**, set only at the app root (a
   structure test holds it) and every widget below is marked dirty when it
   changes. Threading a currency through 40-odd format calls was the
@@ -72,6 +92,8 @@ own currency. The case behind it: one of the two is moving abroad for a while.
   date parser was written for US paper. Tracked in the tech-debt tracker.
 - Health Connect's "what was sent" memory is per phone, not per member, so a
   phone that moves household may resend or skip a meal.
+- A price set on this build is not seen by a phone still on the last release
+  (it reads `ingredient.base_price_*`). Both phones update together.
 
 ## Step-done checklist
 

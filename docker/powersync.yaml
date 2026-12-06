@@ -65,16 +65,7 @@ sync_rules:
         parameters: select request.jwt() ->> 'household_id' as household_id
         data:
           - select * from household         where id = bucket.household_id
-          - select id, household_id, display_name, sort_order, portion_factor, created_at, updated_at, deleted_at from household_member where household_id = bucket.household_id
-          - select * from ingredient        where household_id = bucket.household_id
-          - select * from ingredient_alias  where household_id = bucket.household_id
-          - select * from ingredient_measure where household_id = bucket.household_id
-          - select * from book              where household_id = bucket.household_id
-          - select * from book_section      where household_id = bucket.household_id
-          - select * from recipe            where household_id = bucket.household_id
-          - select * from ingredient_group  where household_id = bucket.household_id
-          - select * from recipe_line_item  where household_id = bucket.household_id
-          - select * from recipe_measure    where household_id = bucket.household_id
+          - select id, household_id, display_name, sort_order, portion_factor, eats_by_default, created_at, updated_at, deleted_at from household_member where household_id = bucket.household_id
           - select * from week_plan         where household_id = bucket.household_id
           - select * from plan_entry        where household_id = bucket.household_id
           - select * from meal_eaten        where household_id = bucket.household_id
@@ -87,3 +78,17 @@ sync_rules:
           - select * from shopping_list_contribution where household_id = bucket.household_id
           - select * from receipt                    where household_id = bucket.household_id
           - select * from receipt_line               where household_id = bucket.household_id
+          - select * from ingredient_price           where household_id = bucket.household_id
+      # The cookbook a household uses (0062): itself, or the one it shares.
+      cookbook:
+        parameters: select cookbook_id from household where id = request.jwt() ->> 'household_id'
+        data:
+          - select * from ingredient         where household_id = bucket.cookbook_id
+          - select * from ingredient_alias   where household_id = bucket.cookbook_id
+          - select * from ingredient_measure where household_id = bucket.cookbook_id
+          - select * from book               where household_id = bucket.cookbook_id
+          - select * from book_section       where household_id = bucket.cookbook_id
+          - select * from recipe             where household_id = bucket.cookbook_id
+          - select * from ingredient_group   where household_id = bucket.cookbook_id
+          - select * from recipe_line_item   where household_id = bucket.cookbook_id
+          - select * from recipe_measure     where household_id = bucket.cookbook_id

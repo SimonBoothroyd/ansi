@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — do not edit. Regenerate with `make docs` (scripts/gen_docs.sh). -->
 # Database schema (generated)
 
-Parsed from `supabase/migrations/*.sql` (63 migrations, 32 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
+Parsed from `supabase/migrations/*.sql` (63 migrations, 33 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
 
 **Limitations (honest 90% parse):** indexes, RLS policy bodies, grants,
 functions, triggers, and seed data are not listed — read the migration for
@@ -23,6 +23,7 @@ introduced in `0001_household.sql` · RLS enabled · in the `powersync` publicat
 | `backfilled_at` | `timestamptz` | yes | *(added in `0011_picker_uplift.sql`)* |
 | `week_starts_on` | `smallint` | no | not null default 1 check (week_starts_on between 1 and 7) *(added in `0043_household_week_start.sql`)* |
 | `currency` | `text` | no | not null default 'USD' constraint household_currency_code check (currency ~ '^[A-Z]{3}$') *(added in `0062_households.sql`)* |
+| `cookbook_id` | `uuid` | no | references household(id) not null *(added in `0062_households.sql`)* |
 
 ## `household_member`
 
@@ -41,6 +42,7 @@ introduced in `0001_household.sql` · RLS enabled · in the `powersync` publicat
 | `portion_factor` | `numeric(4,2)` | no | not null default 1 constraint household_member_portion_factor_range check (portion_factor >= 0.25 and portion_factor <= 3) *(added in `0026_portion_factor.sql`)* |
 | `owns` | `boolean` | no | not null default false *(added in `0062_households.sql`)* |
 | `chosen_at` | `timestamptz` | yes | *(added in `0062_households.sql`)* |
+| `eats_by_default` | `boolean` | no | not null default true *(added in `0062_households.sql`)* |
 
 Table constraints: `unique (household_id, auth_user_id)`
 
@@ -583,3 +585,25 @@ introduced in `0062_households.sql` · RLS enabled
 |---|---|---|---|
 | `auth_user_id` | `uuid` | no | not null references auth.users(id) |
 | `at` | `timestamptz` | no | not null default now() |
+
+## `ingredient_price`
+
+introduced in `0062_households.sql` · RLS enabled · in the `powersync` publication
+
+| Column | Type | Nullable | Details |
+|---|---|---|---|
+| `id` | `uuid` | no | primary key default gen_random_uuid() |
+| `household_id` | `uuid` | no | not null references household(id) |
+| `ingredient_id` | `uuid` | no | not null references ingredient(id) |
+| `cents` | `int` | no | not null check (cents > 0) |
+| `pack_basis_amount` | `numeric` | no | not null check (pack_basis_amount > 0) |
+| `pack_amount` | `numeric` | yes | check (pack_amount > 0) |
+| `pack_unit` | `text` | yes |  |
+| `measure_id` | `uuid` | yes | references ingredient_measure(id) |
+| `store` | `text` | yes |  |
+| `set_at` | `timestamptz` | no | not null |
+| `created_at` | `timestamptz` | no | not null default now() |
+| `updated_at` | `timestamptz` | no | not null default now() |
+| `deleted_at` | `timestamptz` | yes |  |
+
+Table constraints: `constraint ingredient_price_unit_needs_an_amount check (pack_unit is null or pack_amount is not null)`

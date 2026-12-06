@@ -15,7 +15,7 @@ part 'book_providers.g.dart';
 @Riverpod(keepAlive: true)
 BookRepository bookRepository(Ref ref) => SqliteBookRepository(
   ref.watch(databaseProvider),
-  householdId: ref.watch(currentHouseholdIdProvider),
+  householdId: ref.watch(currentCookbookIdProvider),
 );
 
 @Riverpod(keepAlive: true)

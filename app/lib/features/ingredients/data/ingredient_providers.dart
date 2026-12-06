@@ -24,18 +24,20 @@ part 'ingredient_providers.g.dart';
 IngredientRepository ingredientRepository(Ref ref) =>
     SqliteIngredientRepository(
       ref.watch(databaseProvider),
-      householdId: ref.watch(currentHouseholdIdProvider),
+      householdId: ref.watch(currentCookbookIdProvider),
     );
 
 @Riverpod(keepAlive: true)
 MeasureRepository measureRepository(Ref ref) => SqliteMeasureRepository(
   ref.watch(databaseProvider),
-  householdId: ref.watch(currentHouseholdIdProvider),
+  householdId: ref.watch(currentCookbookIdProvider),
 );
 
 @Riverpod(keepAlive: true)
-PriceRepository priceRepository(Ref ref) =>
-    SqlitePriceRepository(ref.watch(databaseProvider));
+PriceRepository priceRepository(Ref ref) => SqlitePriceRepository(
+  ref.watch(databaseProvider),
+  householdId: ref.watch(currentHouseholdIdProvider),
+);
 
 /// The USDA probe. Talks to Supabase REST, because `usda_food` never syncs to a
 /// device (ADR-0005). With no backend configured it falls back to a probe that

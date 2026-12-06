@@ -72,9 +72,9 @@ Deno.test("sqlVocabMatcher — exact query is household + text-SET parameterized
   // mis-written alias row cannot reach across households.
   assertStringIncludes(
     calls[0].text,
-    "a.household_id = $1 and a.deleted_at is null",
+    "a.household_id = cookbook_of($1) and a.deleted_at is null",
   );
-  assertStringIncludes(calls[0].text, "i.household_id = $1");
+  assertStringIncludes(calls[0].text, "i.household_id = cookbook_of($1)");
 });
 
 Deno.test("sqlVocabMatcher — trigram uses the % index op, similarity(), a per-identity cap", async () => {
@@ -120,7 +120,7 @@ Deno.test("sqlVocabMatcher — trigram uses the % index op, similarity(), a per-
   );
   assertStringIncludes(
     calls[0].text,
-    "a.household_id = $1 and a.deleted_at is null",
+    "a.household_id = cookbook_of($1) and a.deleted_at is null",
   );
 });
 
@@ -216,7 +216,7 @@ Deno.test("sqlRecipeTitleMatcher — one household-scoped, live-only title read"
   }]);
   assertEquals(calls[0].params, ["hh-1"]);
   assertStringIncludes(calls[0].text, "from recipe r");
-  assertStringIncludes(calls[0].text, "r.household_id = $1");
+  assertStringIncludes(calls[0].text, "r.household_id = cookbook_of($1)");
   assertStringIncludes(calls[0].text, "r.deleted_at is null"); // soft-delete aware
 
   // Lazily loaded once per matcher.

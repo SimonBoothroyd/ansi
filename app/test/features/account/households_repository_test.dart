@@ -56,14 +56,14 @@ void main() {
     final id = await repo().createHousehold(
       name: 'Abroad',
       currency: 'EUR',
-      forkFrom: 'h1',
+      shareFrom: 'h1',
     );
     expect(id, 'h-new');
     expect(calls.single.$1, 'create_household');
     expect(calls.single.$2, {
       'p_name': 'Abroad',
       'p_currency': 'EUR',
-      'p_fork_from': 'h1',
+      'p_share_from': 'h1',
     });
   });
 

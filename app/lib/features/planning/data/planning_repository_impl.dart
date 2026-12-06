@@ -259,7 +259,8 @@ class SqlitePlanningRepository implements PlanningRepository {
   @override
   Stream<List<Member>> watchMembers() => _db
       .watch(
-        'SELECT id, display_name, portion_factor FROM household_member '
+        'SELECT id, display_name, portion_factor, eats_by_default '
+        'FROM household_member '
         'WHERE deleted_at IS NULL '
         'ORDER BY sort_order, display_name',
       )
@@ -273,6 +274,14 @@ class SqlitePlanningRepository implements PlanningRepository {
       [factor, _now(), memberId],
     );
   }
+
+  @override
+  Future<void> setEatsByDefault(String memberId, {required bool eats}) =>
+      _db.execute(
+        'UPDATE household_member SET eats_by_default = ?, updated_at = ? '
+        'WHERE id = ?',
+        [if (eats) 1 else 0, _now(), memberId],
+      );
 
   @override
   Stream<Map<String, DateTime>> watchLastPlanned() => _db
@@ -897,7 +906,8 @@ Future<String> getOrCreateWeekPlan(
 /// and shopping repositories. A row without a factor reads `1`, never zero.
 Future<List<Member>> loadMembers(SqliteReadContext db) async => _membersFrom(
   await db.getAll(
-    'SELECT id, display_name, portion_factor FROM household_member '
+    'SELECT id, display_name, portion_factor, eats_by_default '
+    'FROM household_member '
     'WHERE deleted_at IS NULL '
     'ORDER BY sort_order, display_name',
   ),
@@ -909,6 +919,8 @@ List<Member> _membersFrom(List<Row> rows) => [
       id: r['id'] as String,
       displayName: r['display_name'] as String,
       portionFactor: (r['portion_factor'] as num?)?.toDouble() ?? 1,
+      // A row synced before 0062 has no value: everyone was on every meal.
+      eatsByDefault: (r['eats_by_default'] as int?) != 0,
     ),
 ];
 

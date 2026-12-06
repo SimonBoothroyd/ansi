@@ -117,7 +117,7 @@ final class ReceiptRepositoryProvider
   }
 }
 
-String _$receiptRepositoryHash() => r'3d02dc4f1309eef88d2eb1b7f7e66b4a21ba64c4';
+String _$receiptRepositoryHash() => r'a3967f3a1f7b123a1d4e1bdd0976c732536c815f';
 
 /// Every receipt the household has kept, newest first. A row costs the printed
 /// total, else its lines plus tax (the printed tax, else the tax lines).

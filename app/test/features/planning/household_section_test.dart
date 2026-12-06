@@ -112,6 +112,24 @@ Finder _chip(String name, String label) => find.descendant(
 );
 
 void main() {
+  testWidgets('a member can be taken off new meals, and put back', (
+    tester,
+  ) async {
+    final repo = await _open(tester);
+
+    final jun = find.byKey(const ValueKey('eats-by-default-m2'));
+    await tester.ensureVisible(jun);
+    expect(tester.widget<FSwitch>(jun).value, isTrue, reason: 'on by default');
+    await tester.tap(jun);
+    await tester.pumpAndSettle();
+    expect(repo.eatsWrites, [('m2', false)]);
+    expect(tester.widget<FSwitch>(jun).value, isFalse);
+
+    await tester.tap(jun);
+    await tester.pumpAndSettle();
+    expect(repo.eatsWrites, [('m2', false), ('m2', true)]);
+  });
+
   testWidgets('lists every member with their factor on file selected', (
     tester,
   ) async {

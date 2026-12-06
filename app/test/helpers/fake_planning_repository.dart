@@ -49,6 +49,19 @@ class FakePlanningRepository implements PlanningRepository {
     _roster.add(roster);
   }
 
+  /// Every `(memberId, eats)` handed to [setEatsByDefault], in order.
+  final eatsWrites = <(String, bool)>[];
+
+  @override
+  Future<void> setEatsByDefault(String memberId, {required bool eats}) async {
+    eatsWrites.add((memberId, eats));
+    roster = [
+      for (final m in roster)
+        if (m.id == memberId) m.copyWith(eatsByDefault: eats) else m,
+    ];
+    _roster.add(roster);
+  }
+
   @override
   Stream<Map<String, DateTime>> watchLastPlanned() => Stream.value(const {});
 

@@ -1,11 +1,14 @@
 -- pgTAP: a person's own household, invites, switching and leaving (0062).
 --
 -- What is defended here:
---   * CREATE: one owned household per person; a fork copies the vocabulary
---     and the recipes under fresh ids, re-pointing every reference (a step's
---     ref chips, a component line, a recipe's word, a book and section),
---     keeping tombstones as tombstones, carrying the week start and leaving
---     weeks behind; a base price crosses only when the currency matches;
+--   * CREATE: one owned household per person; started from another, it
+--     shares that cookbook (nothing copied) and carries the week start;
+--   * THE COOKBOOK: a member of the sharing household reads and writes the
+--     recipes, plans them in its own weeks and overrides them by the
+--     cookbook's words; a recipe is never filed under the household;
+--   * PRICES: per household, fenced to the cookbook's ingredients, and an old
+--     build's base-price write lands as the cookbook household's price;
+--   * WHO EATS: a member may take another off new meals;
 --   * WHICH HOUSEHOLD: the token hook stamps the chosen household; RLS trusts
 --     a token's claim only while the caller is still a member of it;
 --   * INVITES: a code's shape, one live code per household, a seat taken
@@ -18,7 +21,7 @@
 -- Run by `supabase test db`.
 
 begin;
-select plan(75);
+select plan(67);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures. Home (USD, Sunday weeks) holds S, who owns it, and W. X and Y are
@@ -87,7 +90,7 @@ insert into week_plan (household_id, week_start_date) values
  ('5aaaaaaa-0000-0000-0000-000000000001','2026-11-29');
 
 -- ---------------------------------------------------------------------------
--- 1 · W forks Home into a household of her own, in euros.
+-- 1 · W starts a household of her own, in euros, sharing Home's cookbook.
 -- ---------------------------------------------------------------------------
 
 set local role authenticated;
@@ -130,87 +133,99 @@ select is(
   'the next token is stamped with the new household');
 
 select is(
-  (select count(*)::int from ingredient where household_id = current_setting('test.new')::uuid),
-  (select count(*)::int from ingredient where household_id = '5aaaaaaa-0000-0000-0000-000000000001'),
-  'every ingredient is copied');
+  (select cookbook_id from household where id = current_setting('test.new')::uuid),
+  '5aaaaaaa-0000-0000-0000-000000000001'::uuid,
+  'Abroad uses Home''s cookbook');
 select is(
-  (select source from ingredient_alias where household_id = current_setting('test.new')::uuid),
-  'import_correction',
-  'the household''s own alias comes too (it is hers, not the template''s)');
+  (select cookbook_id from household where id = '5aaaaaaa-0000-0000-0000-000000000001'),
+  '5aaaaaaa-0000-0000-0000-000000000001'::uuid,
+  'and Home''s cookbook is its own');
 select is(
-  (select im.ingredient_id from ingredient_measure im
-    where im.household_id = current_setting('test.new')::uuid),
-  fork_id(current_setting('test.new')::uuid, '5ccccccc-0000-0000-0000-000000000001'),
-  'a measure points at the copied ingredient');
-select ok(
-  (select base_price_cents is null and base_price_measure_id is null
-      and base_price_store is null and base_price_set_at is null
-     from ingredient where household_id = current_setting('test.new')::uuid),
-  'a dollar base price does not cross into a euro household');
+  (select count(*)::int from ingredient where household_id = current_setting('test.new')::uuid)
+  + (select count(*)::int from recipe where household_id = current_setting('test.new')::uuid),
+  0, 'nothing is copied');
 select is(
-  (select density_g_per_ml::text || ' ' || (macros ->> 'kcal') from ingredient
-    where household_id = current_setting('test.new')::uuid),
-  '0.6 40',
-  'the row''s facts do');
+  (select string_agg(cents::text, ',') from ingredient_price
+    where household_id = '5aaaaaaa-0000-0000-0000-000000000001' and deleted_at is null),
+  '99', 'Home''s base price is a price of Home''s');
 
-select is(
-  (select count(*)::int from recipe where household_id = current_setting('test.new')::uuid),
-  3, 'every recipe is copied, the deleted one included');
-select is(
-  (select count(*)::int from recipe
-    where household_id = current_setting('test.new')::uuid and deleted_at is not null),
-  2, 'and the two deleted ones stay deleted');
-select ok(
-  (select deleted_at is not null from recipe_measure
-    where household_id = current_setting('test.new')::uuid),
-  'a retired recipe word stays retired');
-select is(
-  (select book_id::text || ' ' || section_id::text from recipe
-    where id = fork_id(current_setting('test.new')::uuid, '5fffffff-0000-0000-0000-000000000002')),
-  fork_id(current_setting('test.new')::uuid, '5eeeeeee-0000-0000-0000-000000000001')::text || ' ' ||
-  fork_id(current_setting('test.new')::uuid, '5eeeeeee-0000-0000-0000-000000000002')::text,
-  'the bread sits in the copied book and section');
-select is(
-  (select sub_recipe_id::text || ' ' || recipe_measure_id::text || ' ' || group_id::text
-     from recipe_line_item
-    where id = fork_id(current_setting('test.new')::uuid, '5fffffff-0000-0000-0000-0000000000a2')),
-  fork_id(current_setting('test.new')::uuid, '5fffffff-0000-0000-0000-000000000001')::text || ' ' ||
-  fork_id(current_setting('test.new')::uuid, '5fffffff-0000-0000-0000-0000000000b1')::text || ' ' ||
-  fork_id(current_setting('test.new')::uuid, '5fffffff-0000-0000-0000-0000000000c1')::text,
-  'a component line names the copied sauce, its word and its group');
-select is(
-  (select ingredient_id::text || ' ' || measure_id::text from recipe_line_item
-    where id = fork_id(current_setting('test.new')::uuid, '5fffffff-0000-0000-0000-0000000000a1')),
-  fork_id(current_setting('test.new')::uuid, '5ccccccc-0000-0000-0000-000000000001')::text || ' ' ||
-  fork_id(current_setting('test.new')::uuid, '5ddddddd-0000-0000-0000-000000000001')::text,
-  'an ingredient line names the copied row and measure');
-select is(
-  (select steps -> 0 -> 'tokens' -> 1 -> 'refs' ->> 0 from recipe
-    where id = fork_id(current_setting('test.new')::uuid, '5fffffff-0000-0000-0000-000000000002')),
-  fork_id(current_setting('test.new')::uuid, '5fffffff-0000-0000-0000-0000000000a1')::text,
-  'a step''s chip points at the copied line');
-select is(
-  (select (steps -> 0 -> 'tokens' -> 0 ->> 's') || '|' || (steps ->> 1) from recipe
-    where id = fork_id(current_setting('test.new')::uuid, '5fffffff-0000-0000-0000-000000000002')),
-  'Chop the |Bake.',
-  'text tokens and a plain-string step pass through');
-select is(
-  (select count(*)::int from week_plan where household_id = current_setting('test.new')::uuid),
-  0, 'weeks stay behind');
-select is(
-  (select count(*)::int from recipe where household_id = '5aaaaaaa-0000-0000-0000-000000000001'),
-  3, 'and Home is untouched');
+-- W, in Abroad, works in the shared cookbook.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"52222222-2222-2222-2222-222222222222","role":"authenticated","household_id":"__NEW__"}';
+select set_config('request.jwt.claims',
+  replace(current_setting('request.jwt.claims'), '__NEW__', current_setting('test.new')), true);
 
--- Same currency: the price, its store and its measure come across.
+select is((select count(*)::int from recipe), 3, 'she reads Home''s recipes');
+select is((select count(*)::int from ingredient_alias), 1, 'and its learned names');
 select lives_ok(
-  $$ select fork_household_contents('5aaaaaaa-0000-0000-0000-000000000001',
-       '5aaaaaaa-0000-0000-0000-000000000099', true) $$,
-  'a fork into a same-currency household runs');
+  $$ insert into recipe (id, household_id, title, yield_qty, yield_unit) values
+       ('5fffffff-0000-0000-0000-000000000004','5aaaaaaa-0000-0000-0000-000000000001','Pesto',200,'g') $$,
+  'she adds a recipe to the cookbook');
+select lives_ok(
+  $$ insert into recipe_measure (id, household_id, recipe_id, label, amount, unit) values
+       ('5fffffff-0000-0000-0000-0000000000b2','5aaaaaaa-0000-0000-0000-000000000001',
+        '5fffffff-0000-0000-0000-000000000004','spoon',15,'g') $$,
+  'and a word for it');
+select throws_ok(
+  $$ insert into recipe (household_id, title) values (current_setting('test.new')::uuid, 'Stray') $$,
+  '42501', null, 'a recipe is never filed under the household instead');
+select lives_ok(
+  $$ update recipe set favorite = true where id = '5fffffff-0000-0000-0000-000000000002' $$,
+  'she edits Home''s recipes as her own');
+
+-- Her week is Abroad's, and plans the cookbook's recipes.
+select lives_ok(
+  $$ insert into week_plan (id, household_id, week_start_date) values
+       ('5a99a99a-0000-0000-0000-000000000001', current_setting('test.new')::uuid, '2026-12-06');
+     insert into plan_entry (household_id, week_plan_id, day_of_week, meal_slot, recipe_id) values
+       (current_setting('test.new')::uuid, '5a99a99a-0000-0000-0000-000000000001', 0, 'Dinner',
+        '5fffffff-0000-0000-0000-000000000002') $$,
+  'she plans the bread in Abroad''s week');
+select lives_ok(
+  $$ insert into week_recipe_line_override (household_id, week_plan_id, recipe_id, action,
+       sub_recipe_id, quantity, recipe_measure_id) values
+       (current_setting('test.new')::uuid, '5a99a99a-0000-0000-0000-000000000001',
+        '5fffffff-0000-0000-0000-000000000002', 'add',
+        '5fffffff-0000-0000-0000-000000000004', 2, '5fffffff-0000-0000-0000-0000000000b2') $$,
+  'and adds two spoons of the pesto this week, by the cookbook''s word');
+
+-- Prices are the household's own.
+select is((select count(*)::int from ingredient_price), 0,
+  'she sees none of Home''s prices');
+select lives_ok(
+  $$ insert into ingredient_price (household_id, ingredient_id, cents, pack_basis_amount, set_at, store)
+     values (current_setting('test.new')::uuid, '5ccccccc-0000-0000-0000-000000000001', 295, 150, now(), 'Lidl') $$,
+  'she prices the onion in euros, for Abroad');
+reset role;
+insert into ingredient (id, household_id, canonical_name, default_unit, match_text) values
+ ('5ccccccc-0000-0000-0000-000000000099','5aaaaaaa-0000-0000-0000-000000000099','Other','g','other');
+set local role authenticated;
+select throws_ok(
+  $$ insert into ingredient_price (household_id, ingredient_id, cents, pack_basis_amount, set_at)
+     values (current_setting('test.new')::uuid, '5ccccccc-0000-0000-0000-000000000099', 100, 100, now()) $$,
+  '23503', null, 'a price names an ingredient of the household''s cookbook only');
+reset role;
+
+-- The last release writes the old columns; that becomes Home's price.
+update ingredient set base_price_cents = 120, base_price_set_at = now()
+ where id = '5ccccccc-0000-0000-0000-000000000001';
 select is(
-  (select base_price_cents::text || ' ' || base_price_store || ' ' || base_price_measure_id::text
-     from ingredient where household_id = '5aaaaaaa-0000-0000-0000-000000000099'),
-  '99 TJ''s ' || fork_id('5aaaaaaa-0000-0000-0000-000000000099', '5ddddddd-0000-0000-0000-000000000001')::text,
-  'and keeps the base price, re-pointed at its copied measure');
+  (select string_agg(household_id::text || ':' || cents, ',' order by cents)
+     from ingredient_price where deleted_at is null),
+  '5aaaaaaa-0000-0000-0000-000000000001:120,' || current_setting('test.new') || ':295',
+  'an old build''s price write lands as Home''s, and Abroad''s stays');
+
+-- Who a new meal lists before anyone picks: S takes W off Home's default.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"51111111-1111-1111-1111-111111111111","role":"authenticated","household_id":"5aaaaaaa-0000-0000-0000-000000000001"}';
+select lives_ok(
+  $$ update household_member set eats_by_default = false
+      where id = '5bbbbbbb-0000-0000-0000-000000000002' $$,
+  'a member may take another off new meals');
+reset role;
+select is(
+  (select eats_by_default from household_member where id = '5bbbbbbb-0000-0000-0000-000000000002'),
+  false, 'and it is stored');
 
 -- ---------------------------------------------------------------------------
 -- 2 · Which household a request acts in.
@@ -415,67 +430,6 @@ select is(
 select throws_ok(
   $$ update household set currency = 'eu' where id = '5aaaaaaa-0000-0000-0000-000000000001' $$,
   '23514', null, 'and it is always a three-letter code');
-
--- ---------------------------------------------------------------------------
--- 6 · The fork names every column it copies. A column added to one of these
---     tables must be added to fork_household_contents() (0062), or a new
---     household silently loses it. Update the list here in the same change.
--- ---------------------------------------------------------------------------
-
-select is(
-  (select string_agg(column_name, ',' order by column_name)
-     from information_schema.columns
-    where table_schema = 'public' and table_name = 'book'),
-  'created_at,deleted_at,household_id,id,name,sort_order,updated_at',
-  'book: every column is one fork_household_contents() copies');
-select is(
-  (select string_agg(column_name, ',' order by column_name)
-     from information_schema.columns
-    where table_schema = 'public' and table_name = 'book_section'),
-  'book_id,created_at,deleted_at,household_id,id,name,sort_order,updated_at',
-  'book_section: every column is one fork_household_contents() copies');
-select is(
-  (select string_agg(column_name, ',' order by column_name)
-     from information_schema.columns
-    where table_schema = 'public' and table_name = 'ingredient'),
-  'allowed_units,base_price_cents,base_price_measure_id,base_price_pack_amount,base_price_pack_basis_amount,base_price_pack_unit,base_price_set_at,base_price_store,canonical_name,category,created_at,default_unit,deleted_at,density_amount,density_g_per_ml,density_unit,density_weighs_amount,density_weighs_unit,household_id,id,macros,macros_basis,match_text,piece_basis_amount,piece_source,source,source_edited,source_label,source_score,status,updated_at',
-  'ingredient: every column is one fork_household_contents() copies');
-select is(
-  (select string_agg(column_name, ',' order by column_name)
-     from information_schema.columns
-    where table_schema = 'public' and table_name = 'ingredient_alias'),
-  'alias_text,created_at,deleted_at,household_id,id,ingredient_id,match_text,source,updated_at',
-  'ingredient_alias: every column is one fork_household_contents() copies');
-select is(
-  (select string_agg(column_name, ',' order by column_name)
-     from information_schema.columns
-    where table_schema = 'public' and table_name = 'ingredient_group'),
-  'created_at,deleted_at,household_id,id,name,recipe_id,sort_order,updated_at',
-  'ingredient_group: every column is one fork_household_contents() copies');
-select is(
-  (select string_agg(column_name, ',' order by column_name)
-     from information_schema.columns
-    where table_schema = 'public' and table_name = 'ingredient_measure'),
-  'basis_amount,created_at,deleted_at,household_id,id,ingredient_id,label,sort_order,source,updated_at',
-  'ingredient_measure: every column is one fork_household_contents() copies');
-select is(
-  (select string_agg(column_name, ',' order by column_name)
-     from information_schema.columns
-    where table_schema = 'public' and table_name = 'recipe'),
-  'book_id,cook_time_seconds,created_at,deleted_at,favorite,freezable,freezer_days,household_id,id,keeps_for_days,section_id,servings_base,steps,title,total_time_seconds,updated_at,yield_qty,yield_qty_2,yield_unit,yield_unit_2',
-  'recipe: every column is one fork_household_contents() copies');
-select is(
-  (select string_agg(column_name, ',' order by column_name)
-     from information_schema.columns
-    where table_schema = 'public' and table_name = 'recipe_line_item'),
-  'created_at,deleted_at,group_id,household_id,id,ingredient_id,measure_id,note,optional,quantity,recipe_measure_id,sort_order,sub_recipe_id,unit,updated_at',
-  'recipe_line_item: every column is one fork_household_contents() copies');
-select is(
-  (select string_agg(column_name, ',' order by column_name)
-     from information_schema.columns
-    where table_schema = 'public' and table_name = 'recipe_measure'),
-  'amount,created_at,deleted_at,household_id,id,label,recipe_id,sort_order,unit,updated_at',
-  'recipe_measure: every column is one fork_household_contents() copies');
 
 select * from finish();
 rollback;

@@ -104,7 +104,7 @@ class HouseholdsSection extends ConsumerWidget {
             title: const Text('Start your own household'),
             subtitle: current == null
                 ? null
-                : Text('With ${current.name}’s recipes, or fresh'),
+                : Text('Sharing ${current.name}’s cookbook'),
             onPress: () => unawaited(_create(context, from: current)),
           ),
       ],
@@ -415,7 +415,6 @@ class _CreateSheetState extends ConsumerState<_CreateSheet> {
   late Currency _currency = widget.from == null
       ? Currency.usd
       : Currency.of(widget.from!.currency);
-  late bool _copy = widget.from != null;
   String? _problem;
   bool _busy = false;
 
@@ -427,12 +426,12 @@ class _CreateSheetState extends ConsumerState<_CreateSheet> {
       _busy = true;
       _problem = null;
     });
-    final from = _copy ? widget.from?.id : null;
+    final from = widget.from?.id;
     final currency = _currency.code;
     final problem = await runHouseholdChange(
       container,
       (repo) =>
-          repo.createHousehold(name: name, currency: currency, forkFrom: from),
+          repo.createHousehold(name: name, currency: currency, shareFrom: from),
     );
     if (!mounted) return;
     if (problem == null) {
@@ -448,8 +447,6 @@ class _CreateSheetState extends ConsumerState<_CreateSheet> {
   @override
   Widget build(BuildContext context) {
     final from = widget.from;
-    final dropsPrices =
-        _copy && from != null && Currency.of(from.currency) != _currency;
     return AnsiSheetShell(
       title: 'Your own household',
       centerTitle: false,
@@ -471,24 +468,14 @@ class _CreateSheetState extends ConsumerState<_CreateSheet> {
           value: _currency,
           onChanged: (c) => setState(() => _currency = c),
         ),
-        if (from != null) ...[
-          const SizedBox(height: 14),
-          FSwitch(
-            key: const ValueKey('household-copy'),
-            label: Text(
-              'Bring ${from.name}’s recipes and ingredients',
-              style: ansiSans(size: 14),
-            ),
-            value: _copy,
-            onChange: (on) => setState(() => _copy = on),
-          ),
-        ],
         const SizedBox(height: 10),
         Text(
           _problem ??
               [
-                'Weeks, shopping and receipts start empty.',
-                if (dropsPrices) 'Saved prices stay behind.',
+                if (from != null) 'Shares ${from.name}’s cookbook.',
+                if (from != null)
+                  'A recipe either of you adds or edits is in both.',
+                'Weeks, shopping, receipts and prices are its own.',
                 'This phone moves there.',
               ].join(' '),
           style: ansiSans(

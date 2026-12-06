@@ -13,6 +13,10 @@ import re, sys
 def extract(path):
     pairs = set()
     for line in open(path):
+        # A legacy bucket's parameter query reads a table to find a bucket;
+        # it ships nothing to the device, so it is not a boundary.
+        if line.strip().startswith('parameters:'):
+            continue
         m = re.search(
             r'select\s+(.+?)\s+from\s+(\w+)\s+where', line, re.IGNORECASE)
         if m:

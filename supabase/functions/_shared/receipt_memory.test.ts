@@ -53,7 +53,7 @@ Deno.test("the statement fences the household, the tombstones and the kinds", ()
 Deno.test("the statement fences a retired row out of the answer", () => {
   // A retired or never-matched item line is not an answer, and the `where`
   // runs before the pick, so an older line that still stands is used.
-  assertStringIncludes(RECALL_SQL, "i.household_id = $1");
+  assertStringIncludes(RECALL_SQL, "i.household_id = cookbook_of($1)");
   assertStringIncludes(RECALL_SQL, "i.deleted_at is null");
   assertStringIncludes(
     RECALL_SQL,

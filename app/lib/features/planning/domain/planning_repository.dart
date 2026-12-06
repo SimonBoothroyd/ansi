@@ -20,12 +20,17 @@ abstract interface class PlanningRepository {
   Future<WeekPlan?> mostRecentWeekBefore(DateTime weekStart);
 
   /// Every household member, ordered for display, live. Members are
-  /// server-owned; the app writes only the portion factor ([setPortionFactor]).
+  /// server-owned; the app writes only the portion factor ([setPortionFactor])
+  /// and whether they are on new meals ([setEatsByDefault]).
   Stream<List<Member>> watchMembers();
 
   /// Sets a member's usual portion ([isValidPortionFactor]). Either member may
   /// set either's.
   Future<void> setPortionFactor(String memberId, double factor);
+
+  /// Sets whether a new meal lists [memberId] before anyone picks
+  /// ([Member.eatsByDefault]). Either member may set either's.
+  Future<void> setEatsByDefault(String memberId, {required bool eats});
 
   /// The most recent planned date per recipe across every week. Never-planned
   /// recipes are absent.

@@ -15,6 +15,10 @@
 # Boundary rules (docs/SECURITY.md):
 #   - One stream per household, scoped by the JWT `household_id` claim that the
 #     add_household_claim access-token hook injects (migration 0007/0008).
+#     The nine cookbook tables (recipes, books, ingredients) are scoped by the
+#     household's cookbook instead (`household.cookbook_id`, 0062), which is
+#     the household itself unless it shares another's. A cookbook never
+#     changes once set.
 #   - usda_food is NEVER listed — server-only (ADR-0005).
 #   - household_member ships an explicit column list: what a query SELECTs is
 #     exactly what reaches the device as row JSON, so auth_user_id
@@ -30,16 +34,16 @@ streams:
     auto_subscribe: true
     queries:
       - SELECT * FROM household         WHERE id = auth.parameter('household_id')
-      - SELECT id, household_id, display_name, sort_order, portion_factor, created_at, updated_at, deleted_at FROM household_member WHERE household_id = auth.parameter('household_id')
-      - SELECT * FROM ingredient        WHERE household_id = auth.parameter('household_id')
-      - SELECT * FROM ingredient_alias  WHERE household_id = auth.parameter('household_id')
-      - SELECT * FROM ingredient_measure WHERE household_id = auth.parameter('household_id')
-      - SELECT * FROM book              WHERE household_id = auth.parameter('household_id')
-      - SELECT * FROM book_section      WHERE household_id = auth.parameter('household_id')
-      - SELECT * FROM recipe            WHERE household_id = auth.parameter('household_id')
-      - SELECT * FROM ingredient_group  WHERE household_id = auth.parameter('household_id')
-      - SELECT * FROM recipe_line_item  WHERE household_id = auth.parameter('household_id')
-      - SELECT * FROM recipe_measure    WHERE household_id = auth.parameter('household_id')
+      - SELECT id, household_id, display_name, sort_order, portion_factor, eats_by_default, created_at, updated_at, deleted_at FROM household_member WHERE household_id = auth.parameter('household_id')
+      - SELECT * FROM ingredient        WHERE household_id IN (SELECT cookbook_id FROM household WHERE id = auth.parameter('household_id'))
+      - SELECT * FROM ingredient_alias  WHERE household_id IN (SELECT cookbook_id FROM household WHERE id = auth.parameter('household_id'))
+      - SELECT * FROM ingredient_measure WHERE household_id IN (SELECT cookbook_id FROM household WHERE id = auth.parameter('household_id'))
+      - SELECT * FROM book              WHERE household_id IN (SELECT cookbook_id FROM household WHERE id = auth.parameter('household_id'))
+      - SELECT * FROM book_section      WHERE household_id IN (SELECT cookbook_id FROM household WHERE id = auth.parameter('household_id'))
+      - SELECT * FROM recipe            WHERE household_id IN (SELECT cookbook_id FROM household WHERE id = auth.parameter('household_id'))
+      - SELECT * FROM ingredient_group  WHERE household_id IN (SELECT cookbook_id FROM household WHERE id = auth.parameter('household_id'))
+      - SELECT * FROM recipe_line_item  WHERE household_id IN (SELECT cookbook_id FROM household WHERE id = auth.parameter('household_id'))
+      - SELECT * FROM recipe_measure    WHERE household_id IN (SELECT cookbook_id FROM household WHERE id = auth.parameter('household_id'))
       - SELECT * FROM week_plan         WHERE household_id = auth.parameter('household_id')
       - SELECT * FROM plan_entry        WHERE household_id = auth.parameter('household_id')
       - SELECT * FROM meal_eaten        WHERE household_id = auth.parameter('household_id')
@@ -52,3 +56,4 @@ streams:
       - SELECT * FROM shopping_list_contribution WHERE household_id = auth.parameter('household_id')
       - SELECT * FROM receipt                    WHERE household_id = auth.parameter('household_id')
       - SELECT * FROM receipt_line               WHERE household_id = auth.parameter('household_id')
+      - SELECT * FROM ingredient_price           WHERE household_id = auth.parameter('household_id')

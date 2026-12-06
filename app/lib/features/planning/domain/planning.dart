@@ -29,11 +29,27 @@ abstract class Member with _$Member {
     /// The person's usual portion as a multiple of one recipe serving, in
     /// quarter steps from 0.25 to 3. Read through [demandPortions].
     @Default(1.0) double portionFactor,
+
+    /// Whether a new meal lists this person before anyone picks. Off for
+    /// someone in the household who usually eats elsewhere; they can still be
+    /// added to any meal.
+    @Default(true) bool eatsByDefault,
   }) = _Member;
 
   /// The uppercase first letter of [displayName], or '?' when it is empty.
   String get initial =>
       displayName.trim().isEmpty ? '?' : displayName.trim()[0].toUpperCase();
+}
+
+/// Who a new meal lists before anyone picks: the members who eat here by
+/// default ([Member.eatsByDefault]), or everyone when nobody does, because a
+/// meal needs an eater.
+Set<String> defaultEaterIds(List<Member> members) {
+  final usual = {
+    for (final m in members)
+      if (m.eatsByDefault) m.id,
+  };
+  return usual.isEmpty ? {for (final m in members) m.id} : usual;
 }
 
 /// The quick-pick portion factors; custom values run in quarter steps between

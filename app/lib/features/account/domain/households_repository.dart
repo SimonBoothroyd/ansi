@@ -96,14 +96,15 @@ abstract interface class HouseholdsRepository {
   Future<List<HouseholdChoice>> households();
 
   /// Makes the person's own household, named [name], its money in
-  /// [currency]. With [forkFrom], that household's ingredients and recipes
-  /// are copied in (a base price only when the currency matches); without,
-  /// the starter ingredients. Records it as this phone's choice and returns
-  /// its id. Refused when they already own one.
+  /// [currency]. With [shareFrom], it shares that household's cookbook
+  /// (recipes, books and ingredients: one set, edited from either) and starts
+  /// on its week start; without, it gets the starter ingredients. Weeks,
+  /// shopping, receipts and prices are its own either way. Records it as this
+  /// phone's choice and returns its id. Refused when they already own one.
   Future<String> createHousehold({
     required String name,
     required String currency,
-    String? forkFrom,
+    String? shareFrom,
   });
 
   /// Seats the person with an invite [code] (any case, dashes and spaces
