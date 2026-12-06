@@ -50,9 +50,9 @@ The detail is in the plan; the landing dates are in the
     (Spend and Stores) on one price ruling; both are drawn as proposed and
     unbuilt.
 
-11. [Plan 0066](./active/0066-households.md): households — on main (below);
-    after the tag, Abroad's id on the import allowlist and a look on both
-    phones.
+11. [Plan 0066](./active/0066-households.md): households — shipped in
+    `v0.43.0`; Abroad's id on the import allowlist once it exists, and a look
+    on both phones.
 
 The web app is served from GitHub Pages ([release.md §6.1](../release.md#61-the-host));
 one browser sign-in on it is still to be walked.
@@ -61,16 +61,7 @@ operator statement is owed there.
 
 ## On main, not yet tagged
 
-- **Scaled step amounts read as said**: the step's own word agrees with its
-  figure (2 mugs, ½ can), a spoon amount from half a cup is said in cups, a
-  vague word never scales, and an amount with no word swaps only its number.
-  No migration; owes `deploy-supabase` (`share-recipe` page) with the tag.
-- **Households** ([plan 0066](./active/0066-households.md)): a household of
-  one's own and invite codes; each phone in one household, moved from
-  Account; households started from another share its cookbook, and keep
-  their own weeks, receipts, prices and currency (chosen once); a new meal
-  lists who is here. Migration `0062` and the sync config deploy together;
-  every phone updates together. Simulator gate green on the branch.
+Nothing.
 
 ## Shipped
 
@@ -165,6 +156,8 @@ rows below, in that order.)
 | — | A step's own amount — the can of water as an `amount` step token that scales with the servings and is never bought or counted, marked with *To amount* or *＋ amount* in the method editor; import never marks one, and an unknown token reads as its words. No migrations | `v0.42.0` | — |
 | — | Recipe import on Claude Haiku 5.5, thinking off — the prompt retuned on corrected gold (line-F1 about 99% against 98%, fewer dangerous errors, a seventh of the cost), a printed lemon volume winning when the zest is used too, a mixture's later name never a chip; receipts and labels stay on Haiku 4.5. The household's cleaned vocabulary as the seed (327 ingredients). No migrations | `v0.42.0` | — |
 | — | Cook says a part batch in portions, never its factor — the whole-batch switch reads `1¾ portions`, not `×0.44 exact`; a cooked tile's head and the wide sheet's tick say portions too, and only whole batches read `×2`. No migrations | `v0.42.1` | — |
+| — | Scaled step amounts read as said — the step's own word agrees with its figure (2 mugs, ½ can), a spoon amount from half a cup is said in cups, a vague word never scales, and an amount with no word swaps only its number. No migrations | `v0.43.0` | — |
+| — | Households — a household of one's own and one-use invite codes; each phone in one household, moved from Account; a household started from another shares its cookbook and keeps its own weeks, receipts, prices and currency (chosen once); a new meal lists who is here. Migration `0062`, with the sync config | `v0.43.0` | [0066](./active/0066-households.md) |
 
 ## Stretch
 
