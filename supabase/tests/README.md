@@ -24,7 +24,8 @@ assertions in `begin … rollback` so runs leave no residue.
   in their own weeks and override them by its words, and never file a recipe
   under the household; prices are per household and fenced to the cookbook,
   and an old build's base-price write lands as the cookbook household's; a
-  member may be taken off new meals; the hook stamps each sign-in's own
+  person is here only where they last chose, and nobody sets that by hand;
+  the hook stamps each sign-in's own
   choice and pins one that never chose; RLS trusts a member's claim and
   ignores any other; invite codes' shape, one live code, one use, the four
   refusals and the miss pause; a returning member's old row; leaving; the

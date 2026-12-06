@@ -42,7 +42,7 @@ introduced in `0001_household.sql` · RLS enabled · in the `powersync` publicat
 | `portion_factor` | `numeric(4,2)` | no | not null default 1 constraint household_member_portion_factor_range check (portion_factor >= 0.25 and portion_factor <= 3) *(added in `0026_portion_factor.sql`)* |
 | `owns` | `boolean` | no | not null default false *(added in `0062_households.sql`)* |
 | `chosen_at` | `timestamptz` | yes | *(added in `0062_households.sql`)* |
-| `eats_by_default` | `boolean` | no | not null default true *(added in `0062_households.sql`)* |
+| `here` | `boolean` | no | not null default true *(added in `0062_households.sql`)* |
 
 Table constraints: `unique (household_id, auth_user_id)`
 

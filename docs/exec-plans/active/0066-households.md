@@ -26,7 +26,9 @@ it: one of the two is moving abroad for a while and visits at Christmas.
       kitchens' members read and write all of it; nothing is copied.
 - [x] Base prices are per household (`ingredient_price`), and the last
       release's base-price writes still land.
-- [x] A member can be taken off new meals (the add sheet and Ask).
+- [x] A new meal lists the members who are here (the add sheet and Ask): a
+      person away is off it, and moving a phone home for a visit puts them
+      back on.
 - [x] `household.currency`, chosen on Account and printed everywhere a price
       is.
 - [x] pgTAP (`households.sql`, `onboarding.sql`), Dart unit and widget tests
@@ -73,9 +75,14 @@ it: one of the two is moving abroad for a while and visits at Christmas.
   and the app files their rows under the cookbook id. No unshare.
 - 2026-12-06 — **Prices move off the shared ingredient** to `ingredient_price`
   per household, because the two kitchens pay in different currencies.
-- 2026-12-06 — **A visitor is never on meals by default** (owner: *"when she
-  is here i don't want her to e.g. default to meals"*). A member setting,
-  `eats_by_default`, rather than an away switch to flip for each visit.
+- 2026-12-06 — **New meals list who is here** (owner, correcting a first
+  reading: *"when she's visiting then she SHOULD be default added, not when
+  abroad"*). Derived, not a setting: `household_member.here` follows the
+  person's latest choice, so the phone's move is the only act. A switch
+  built for an hour was taken out again.
+- 2026-12-06 — **No price crosses households** (owner: *"prices should not
+  transfer countries, different countries will charge differently!"*).
+  Already so: `ingredient_price` and receipts are per household.
 - 2026-12-06 — **Sync by subquery, not a new claim.** Cookbook rows sync by
   `household_id IN (SELECT cookbook_id FROM household WHERE id = ..)`, so a
   token issued before the deploy still syncs everything. Checked on the local

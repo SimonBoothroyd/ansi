@@ -86,17 +86,19 @@ right.
     shopping, leftovers, receipts, prices, members, currency, week start)
     belongs to the household.
 - `household_member: id · household_id · display_name · auth_user_id ·
-  portion_factor · eats_by_default` — the two named people. `eaters[]` on a
-  meal references these. `portion_factor` is that person's usual portion (¼–3,
-  ×1 by default), set from the household roster on `/account`; it is what
-  makes demand fractional. `eats_by_default` (*On new meals*, on by default)
-  decides who a new meal lists before anyone picks, in the add sheet and in
-  Ask's proposals. Off is for someone who belongs to the household but eats
-  elsewhere: they are added to the meals they come for, and nothing changes
-  when they visit. When nobody is on, a new meal lists everyone.
+  portion_factor · here` — the two named people. `eaters[]` on a meal
+  references these. `portion_factor` is that person's usual portion (¼–3, ×1
+  by default), set from the household roster on `/account`; it is what makes
+  demand fractional. `here` says the person is in this household now: it was
+  the last one they moved a phone to. A new meal lists the members who are
+  here, in the add sheet and in Ask's proposals, so someone abroad is off
+  Home's new meals and back on them while their phone is in Home for a visit.
+  The server writes it; the roster says *away* beside someone who is not
+  here. When nobody is here, a new meal lists everyone.
 - `ingredient_price: household_id · ingredient_id · cents · pack ·
   measure_id · store · set_at` — a **base price** is the household's, in its
-  currency, because a shared ingredient is bought in two currencies. The
+  currency, because shops in different countries charge differently. No
+  price crosses between households. The
   latest live `set_at` is the price; setting one retires the last, clearing
   retires it.
 - **A person owns at most one household and may be in others**

@@ -65,7 +65,7 @@ sync_rules:
         parameters: select request.jwt() ->> 'household_id' as household_id
         data:
           - select * from household         where id = bucket.household_id
-          - select id, household_id, display_name, sort_order, portion_factor, eats_by_default, created_at, updated_at, deleted_at from household_member where household_id = bucket.household_id
+          - select id, household_id, display_name, sort_order, portion_factor, here, created_at, updated_at, deleted_at from household_member where household_id = bucket.household_id
           - select * from week_plan         where household_id = bucket.household_id
           - select * from plan_entry        where household_id = bucket.household_id
           - select * from meal_eaten        where household_id = bucket.household_id

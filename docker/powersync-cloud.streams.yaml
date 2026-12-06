@@ -34,7 +34,7 @@ streams:
     auto_subscribe: true
     queries:
       - SELECT * FROM household         WHERE id = auth.parameter('household_id')
-      - SELECT id, household_id, display_name, sort_order, portion_factor, eats_by_default, created_at, updated_at, deleted_at FROM household_member WHERE household_id = auth.parameter('household_id')
+      - SELECT id, household_id, display_name, sort_order, portion_factor, here, created_at, updated_at, deleted_at FROM household_member WHERE household_id = auth.parameter('household_id')
       - SELECT * FROM ingredient        WHERE household_id IN (SELECT cookbook_id FROM household WHERE id = auth.parameter('household_id'))
       - SELECT * FROM ingredient_alias  WHERE household_id IN (SELECT cookbook_id FROM household WHERE id = auth.parameter('household_id'))
       - SELECT * FROM ingredient_measure WHERE household_id IN (SELECT cookbook_id FROM household WHERE id = auth.parameter('household_id'))

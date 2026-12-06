@@ -48,14 +48,13 @@ comment on column household_member.chosen_at is
 -- choices inside one transaction must still be ordered.
 
 alter table household_member
-  add column eats_by_default boolean not null default true;
+  add column here boolean not null default true;
 
-comment on column household_member.eats_by_default is
-  'Whether a new meal lists this member as an eater before anyone picks. Off '
-  'for someone who belongs to the household but usually eats elsewhere; they '
-  'can still be added to any meal. Synced; either member may set it.';
-
-grant update (eats_by_default) on household_member to authenticated;
+comment on column household_member.here is
+  'Whether this person is in this household now: it was their latest choice '
+  '(choose_household). A new meal lists the members who are here. Someone '
+  'in two households is here in one at a time. Synced; written only by the '
+  'server.';
 
 -- The cookbook a household reads and writes recipes, books and ingredients
 -- in: the id of the household whose rows they are. Its own id unless it was
@@ -210,6 +209,14 @@ begin
      set chosen_at = clock_timestamp()
    where household_id = p_household and auth_user_id = p_uid
      and deleted_at is null;
+
+  -- The person is here, and nowhere else. `updated_at` moves only on the rows
+  -- that change, so the partner's phone re-syncs just those.
+  update household_member
+     set here = (household_id = p_household), updated_at = now()
+   where auth_user_id = p_uid
+     and deleted_at is null
+     and here is distinct from (household_id = p_household);
 
   if v_session ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
     insert into household_session (session_id, auth_user_id, household_id)

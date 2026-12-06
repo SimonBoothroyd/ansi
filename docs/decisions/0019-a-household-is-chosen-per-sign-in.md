@@ -28,9 +28,12 @@ household; the owner then ruled that the two kitchens cook the same food:
 > *"we should both be able to edit everything, consider i.e. same cook book.
 > i don't think we'd ever want to bifurcate"*
 
-and that someone who visits must not be put on meals by default:
+and that who a new meal is for follows where each person is:
 
-> *"when she is here i don't want her to e.g. default to meals"*
+> *"when she's visiting then she SHOULD be default added, not when abroad"*
+
+> *"prices should not transfer countries, different countries will charge
+> differently!"
 
 ## Decision
 
@@ -79,19 +82,23 @@ and that someone who visits must not be put on meals by default:
    `cookbook_of(household)`. Weeks, meals, shopping, leftovers, receipts,
    members and the currency stay the household's, and a week plans the
    cookbook's recipes.
-7. **Prices are the household's.** A base price was a column on the
-   ingredient, which is now shared between currencies. It moves to
+7. **Prices are the household's.** Shops charge differently in different
+   countries, so no price crosses between households, whatever the
+   currency. A base price was a column on the ingredient, which is now
+   shared. It moves to
    `ingredient_price` (household, ingredient, pack, store, `set_at`), one live
    row per household and ingredient by convention, the latest `set_at`
    winning, with no unique key (0011's doctrine). The last release still
    writes `ingredient.base_price_*`, and a trigger turns each such write into
    a price of the ingredient's own household.
-8. **Who a new meal lists is a member's setting.**
-   `household_member.eats_by_default` (on unless turned off) decides who a
-   new meal lists before anyone picks, in the add sheet and in Ask's
-   proposals. Someone who belongs to a household but eats elsewhere is off,
-   and is added to the meals they eat when they visit, so a visit needs no
-   setting changed.
+8. **A new meal lists who is here.** `household_member.here` is true on the
+   membership a person last chose (`choose_household`, whenever a phone
+   moves, joins or starts a household) and false on their others. A new meal
+   lists the members who are here, in the add sheet and in Ask's proposals.
+   Someone abroad is off Home's new meals; moving a phone to Home for a visit
+   puts them back on, and moving it back takes them off. It is server-written
+   and no one sets it by hand. A meal planned for a visit before the visitor
+   arrives lists them only if added.
 9. **Money is in the household's currency.** `household.currency` (ISO 4217,
    USD by default) is a synced column the app writes locally. Money stays
    integer minor units, so only two-decimal currencies are offered. The app

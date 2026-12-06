@@ -21,7 +21,7 @@
 -- Run by `supabase test db`.
 
 begin;
-select plan(67);
+select plan(69);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures. Home (USD, Sunday weeks) holds S, who owns it, and W. X and Y are
@@ -215,17 +215,25 @@ select is(
   '5aaaaaaa-0000-0000-0000-000000000001:120,' || current_setting('test.new') || ':295',
   'an old build''s price write lands as Home''s, and Abroad''s stays');
 
--- Who a new meal lists before anyone picks: S takes W off Home's default.
+-- Who is here: W's latest choice was Abroad, so she is here there and not in
+-- Home, which is what Home's new meals read.
+select is(
+  (select string_agg(h.name || ':' || m.here, ',' order by h.name)
+     from household_member m join household h on h.id = m.household_id
+    where m.auth_user_id = '52222222-2222-2222-2222-222222222222'
+      and m.deleted_at is null),
+  'Abroad:true,Home:false',
+  'starting Abroad puts W there, and takes her out of Home''s new meals');
+select is(
+  (select here from household_member where id = '5bbbbbbb-0000-0000-0000-000000000001'),
+  true, 'S, who never moved, is here at Home');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"51111111-1111-1111-1111-111111111111","role":"authenticated","household_id":"5aaaaaaa-0000-0000-0000-000000000001"}';
-select lives_ok(
-  $$ update household_member set eats_by_default = false
+select throws_ok(
+  $$ update household_member set here = true
       where id = '5bbbbbbb-0000-0000-0000-000000000002' $$,
-  'a member may take another off new meals');
+  '42501', null, 'nobody sets it by hand: it follows where the person is');
 reset role;
-select is(
-  (select eats_by_default from household_member where id = '5bbbbbbb-0000-0000-0000-000000000002'),
-  false, 'and it is stored');
 
 -- ---------------------------------------------------------------------------
 -- 2 · Which household a request acts in.
@@ -246,6 +254,9 @@ select is(current_household_id()::text, current_setting('test.new'),
 
 select is(switch_household('5aaaaaaa-0000-0000-0000-000000000001'),
   '5aaaaaaa-0000-0000-0000-000000000001'::uuid, 'she switches back home');
+select is(
+  (select here::text from household_member where id = '5bbbbbbb-0000-0000-0000-000000000002'),
+  'true', 'home for a visit, she is on Home''s new meals again');
 select is(
   (select household_id from my_households() where active),
   '5aaaaaaa-0000-0000-0000-000000000001'::uuid,

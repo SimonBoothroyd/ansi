@@ -16,10 +16,11 @@ mixin _$Member {
 
  String get id; String get displayName;/// The person's usual portion as a multiple of one recipe serving, in
 /// quarter steps from 0.25 to 3. Read through [demandPortions].
- double get portionFactor;/// Whether a new meal lists this person before anyone picks. Off for
-/// someone in the household who usually eats elsewhere; they can still be
-/// added to any meal.
- bool get eatsByDefault;
+ double get portionFactor;/// Whether the person is in this household now: the household their
+/// phone was last moved to (0062). A new meal lists the people who are
+/// here, so someone away is left off until they visit. Any meal can still
+/// add them. Set by the server, never by hand.
+ bool get isHere;
 /// Create a copy of Member
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,16 +31,16 @@ $MemberCopyWith<Member> get copyWith => _$MemberCopyWithImpl<Member>(this as Mem
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Member&&(identical(other.id, id) || other.id == id)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.portionFactor, portionFactor) || other.portionFactor == portionFactor)&&(identical(other.eatsByDefault, eatsByDefault) || other.eatsByDefault == eatsByDefault));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Member&&(identical(other.id, id) || other.id == id)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.portionFactor, portionFactor) || other.portionFactor == portionFactor)&&(identical(other.isHere, isHere) || other.isHere == isHere));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,displayName,portionFactor,eatsByDefault);
+int get hashCode => Object.hash(runtimeType,id,displayName,portionFactor,isHere);
 
 @override
 String toString() {
-  return 'Member(id: $id, displayName: $displayName, portionFactor: $portionFactor, eatsByDefault: $eatsByDefault)';
+  return 'Member(id: $id, displayName: $displayName, portionFactor: $portionFactor, isHere: $isHere)';
 }
 
 
@@ -50,7 +51,7 @@ abstract mixin class $MemberCopyWith<$Res>  {
   factory $MemberCopyWith(Member value, $Res Function(Member) _then) = _$MemberCopyWithImpl;
 @useResult
 $Res call({
- String id, String displayName, double portionFactor, bool eatsByDefault
+ String id, String displayName, double portionFactor, bool isHere
 });
 
 
@@ -67,12 +68,12 @@ class _$MemberCopyWithImpl<$Res>
 
 /// Create a copy of Member
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? displayName = null,Object? portionFactor = null,Object? eatsByDefault = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? displayName = null,Object? portionFactor = null,Object? isHere = null,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
 as String,portionFactor: null == portionFactor ? _self.portionFactor : portionFactor // ignore: cast_nullable_to_non_nullable
-as double,eatsByDefault: null == eatsByDefault ? _self.eatsByDefault : eatsByDefault // ignore: cast_nullable_to_non_nullable
+as double,isHere: null == isHere ? _self.isHere : isHere // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -158,10 +159,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String displayName,  double portionFactor,  bool eatsByDefault)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String displayName,  double portionFactor,  bool isHere)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Member() when $default != null:
-return $default(_that.id,_that.displayName,_that.portionFactor,_that.eatsByDefault);case _:
+return $default(_that.id,_that.displayName,_that.portionFactor,_that.isHere);case _:
   return orElse();
 
 }
@@ -179,10 +180,10 @@ return $default(_that.id,_that.displayName,_that.portionFactor,_that.eatsByDefau
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String displayName,  double portionFactor,  bool eatsByDefault)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String displayName,  double portionFactor,  bool isHere)  $default,) {final _that = this;
 switch (_that) {
 case _Member():
-return $default(_that.id,_that.displayName,_that.portionFactor,_that.eatsByDefault);case _:
+return $default(_that.id,_that.displayName,_that.portionFactor,_that.isHere);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -199,10 +200,10 @@ return $default(_that.id,_that.displayName,_that.portionFactor,_that.eatsByDefau
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String displayName,  double portionFactor,  bool eatsByDefault)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String displayName,  double portionFactor,  bool isHere)?  $default,) {final _that = this;
 switch (_that) {
 case _Member() when $default != null:
-return $default(_that.id,_that.displayName,_that.portionFactor,_that.eatsByDefault);case _:
+return $default(_that.id,_that.displayName,_that.portionFactor,_that.isHere);case _:
   return null;
 
 }
@@ -214,7 +215,7 @@ return $default(_that.id,_that.displayName,_that.portionFactor,_that.eatsByDefau
 
 
 class _Member extends Member {
-  const _Member({required this.id, required this.displayName, this.portionFactor = 1.0, this.eatsByDefault = true}): super._();
+  const _Member({required this.id, required this.displayName, this.portionFactor = 1.0, this.isHere = true}): super._();
   
 
 @override final  String id;
@@ -222,10 +223,11 @@ class _Member extends Member {
 /// The person's usual portion as a multiple of one recipe serving, in
 /// quarter steps from 0.25 to 3. Read through [demandPortions].
 @override@JsonKey() final  double portionFactor;
-/// Whether a new meal lists this person before anyone picks. Off for
-/// someone in the household who usually eats elsewhere; they can still be
-/// added to any meal.
-@override@JsonKey() final  bool eatsByDefault;
+/// Whether the person is in this household now: the household their
+/// phone was last moved to (0062). A new meal lists the people who are
+/// here, so someone away is left off until they visit. Any meal can still
+/// add them. Set by the server, never by hand.
+@override@JsonKey() final  bool isHere;
 
 /// Create a copy of Member
 /// with the given fields replaced by the non-null parameter values.
@@ -237,16 +239,16 @@ _$MemberCopyWith<_Member> get copyWith => __$MemberCopyWithImpl<_Member>(this, _
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Member&&(identical(other.id, id) || other.id == id)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.portionFactor, portionFactor) || other.portionFactor == portionFactor)&&(identical(other.eatsByDefault, eatsByDefault) || other.eatsByDefault == eatsByDefault));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Member&&(identical(other.id, id) || other.id == id)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.portionFactor, portionFactor) || other.portionFactor == portionFactor)&&(identical(other.isHere, isHere) || other.isHere == isHere));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,displayName,portionFactor,eatsByDefault);
+int get hashCode => Object.hash(runtimeType,id,displayName,portionFactor,isHere);
 
 @override
 String toString() {
-  return 'Member(id: $id, displayName: $displayName, portionFactor: $portionFactor, eatsByDefault: $eatsByDefault)';
+  return 'Member(id: $id, displayName: $displayName, portionFactor: $portionFactor, isHere: $isHere)';
 }
 
 
@@ -257,7 +259,7 @@ abstract mixin class _$MemberCopyWith<$Res> implements $MemberCopyWith<$Res> {
   factory _$MemberCopyWith(_Member value, $Res Function(_Member) _then) = __$MemberCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String displayName, double portionFactor, bool eatsByDefault
+ String id, String displayName, double portionFactor, bool isHere
 });
 
 
@@ -274,12 +276,12 @@ class __$MemberCopyWithImpl<$Res>
 
 /// Create a copy of Member
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? displayName = null,Object? portionFactor = null,Object? eatsByDefault = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? displayName = null,Object? portionFactor = null,Object? isHere = null,}) {
   return _then(_Member(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
 as String,portionFactor: null == portionFactor ? _self.portionFactor : portionFactor // ignore: cast_nullable_to_non_nullable
-as double,eatsByDefault: null == eatsByDefault ? _self.eatsByDefault : eatsByDefault // ignore: cast_nullable_to_non_nullable
+as double,isHere: null == isHere ? _self.isHere : isHere // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

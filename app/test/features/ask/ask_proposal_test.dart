@@ -127,7 +127,7 @@ void main() {
 
   test('an added meal defaults to who usually eats here, and says so when '
       'it is someone else', () {
-    final away = _emma.copyWith(eatsByDefault: false);
+    final away = _emma.copyWith(isHere: false);
     final proposal = buildPlanProposal([
       _change(op: 'add', date: '2026-10-26', slot: 'Dinner', recipeId: 'r-hh'),
       _change(

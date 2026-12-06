@@ -30,10 +30,11 @@ abstract class Member with _$Member {
     /// quarter steps from 0.25 to 3. Read through [demandPortions].
     @Default(1.0) double portionFactor,
 
-    /// Whether a new meal lists this person before anyone picks. Off for
-    /// someone in the household who usually eats elsewhere; they can still be
-    /// added to any meal.
-    @Default(true) bool eatsByDefault,
+    /// Whether the person is in this household now: the household their
+    /// phone was last moved to (0062). A new meal lists the people who are
+    /// here, so someone away is left off until they visit. Any meal can still
+    /// add them. Set by the server, never by hand.
+    @Default(true) bool isHere,
   }) = _Member;
 
   /// The uppercase first letter of [displayName], or '?' when it is empty.
@@ -41,13 +42,13 @@ abstract class Member with _$Member {
       displayName.trim().isEmpty ? '?' : displayName.trim()[0].toUpperCase();
 }
 
-/// Who a new meal lists before anyone picks: the members who eat here by
-/// default ([Member.eatsByDefault]), or everyone when nobody does, because a
-/// meal needs an eater.
+/// Who a new meal lists before anyone picks: the members who are here
+/// ([Member.isHere]), or everyone when nobody is, because a meal needs an
+/// eater.
 Set<String> defaultEaterIds(List<Member> members) {
   final usual = {
     for (final m in members)
-      if (m.eatsByDefault) m.id,
+      if (m.isHere) m.id,
   };
   return usual.isEmpty ? {for (final m in members) m.id} : usual;
 }

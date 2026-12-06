@@ -373,8 +373,9 @@ const schema = Schema([
     Column.text('display_name'),
     Column.integer('sort_order'),
     Column.real('portion_factor'), // a usual portion, ×1 by default (0026)
-    // Listed on a new meal before anyone picks (0062). Null reads as yes.
-    Column.integer('eats_by_default'),
+    // The person is in this household now (their latest choice, 0062), so a
+    // new meal lists them. Server-written. Null reads as yes.
+    Column.integer('here'),
     ..._audit,
   ]),
 

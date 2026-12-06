@@ -57,7 +57,9 @@ Hobby scale, but the basics are non-negotiable.
   client-writable, so a household reaches another's cookbook only by being
   started from it by one of that household's members. `recipe_share` follows
   its recipe. `ingredient_price` is the household's, and a trigger refuses a
-  price naming an ingredient outside its cookbook.
+  price naming an ingredient outside its cookbook. `household_member.here` (who a new meal
+  lists) is written only by the server when a person moves a phone; the
+  client has no grant on it.
 - **Which household a request acts in**: `current_household_id()` answers the
   token's `household_id` claim while the caller is still a live member of it,
   else the sign-in's own choice (`household_session`, by the token's

@@ -112,22 +112,22 @@ Finder _chip(String name, String label) => find.descendant(
 );
 
 void main() {
-  testWidgets('a member can be taken off new meals, and put back', (
+  testWidgets('someone away says so, and nobody can switch it by hand', (
     tester,
   ) async {
-    final repo = await _open(tester);
+    await _open(
+      tester,
+      roster: const [
+        Member(id: 'm1', displayName: 'Ada'),
+        Member(id: 'm2', displayName: 'Jun', isHere: false),
+      ],
+    );
 
-    final jun = find.byKey(const ValueKey('eats-by-default-m2'));
-    await tester.ensureVisible(jun);
-    expect(tester.widget<FSwitch>(jun).value, isTrue, reason: 'on by default');
-    await tester.tap(jun);
-    await tester.pumpAndSettle();
-    expect(repo.eatsWrites, [('m2', false)]);
-    expect(tester.widget<FSwitch>(jun).value, isFalse);
-
-    await tester.tap(jun);
-    await tester.pumpAndSettle();
-    expect(repo.eatsWrites, [('m2', false), ('m2', true)]);
+    expect(
+      find.text('away · not on new meals until they move here'),
+      findsOneWidget,
+    );
+    expect(find.byType(FSwitch), findsNothing);
   });
 
   testWidgets('lists every member with their factor on file selected', (
