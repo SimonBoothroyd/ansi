@@ -51,11 +51,11 @@ against the code. (Vendored snapshots of *other people's* docs live in
   *400 g used* and *1 tin bought* from one stored number, and what the user can
   override where.
 - [`households-and-homes.md`](./households-and-homes.md) — **proposed.** A
-  household is its people and its shared food (recipes, ingredients); a home
-  is where it cooks (weeks, Shop, receipts, prices, currency). Who owns what,
-  every act with its one door and what it does to each kind of data, how a
-  move follows the account without losing a queued edit, and the path from
-  today's schema.
+  person is in one household (its people, its shared recipes and ingredients,
+  its homes) and lives in one home (weeks, Shop, receipts, prices, currency).
+  Who owns what, every act with its one door, how a move follows the account
+  without losing a queued edit, the household's own Claude key in Vault,
+  invite-gated sign-up, and the path from today's schema.
 - [`navigation.md`](./navigation.md) — the tab shell and why the bar is one
   instance, the cross-fade spec, what back does on every screen state, the
   root-navigator rule for sheets and dialogs, and the tap guard.
