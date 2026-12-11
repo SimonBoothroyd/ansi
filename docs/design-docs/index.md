@@ -50,11 +50,12 @@ against the code. (Vendored snapshots of *other people's* docs live in
   (density · piece weight · a measure), how "1 × 400 g tin" becomes both
   *400 g used* and *1 tin bought* from one stored number, and what the user can
   override where.
-- [`households-and-cookbooks.md`](./households-and-cookbooks.md) — **proposed,
-  under argument with the owner.** Who owns what (person, household or
-  cookbook), every act on households and cookbooks with its one door and what
-  it does to each kind of data, why a household cooks from one kitchen and
-  copies from other cookbooks, and the path from today's schema.
+- [`households-and-homes.md`](./households-and-homes.md) — **proposed.** A
+  household is its people and its shared food (recipes, ingredients); a home
+  is where it cooks (weeks, Shop, receipts, prices, currency). Who owns what,
+  every act with its one door and what it does to each kind of data, how a
+  move follows the account without losing a queued edit, and the path from
+  today's schema.
 - [`navigation.md`](./navigation.md) — the tab shell and why the bar is one
   instance, the cross-fade spec, what back does on every screen state, the
   root-navigator rule for sheets and dialogs, and the tap guard.
