@@ -214,87 +214,137 @@ food. *"i guess prices will differ, same with brands"*
 ## 6. The household's Claude key
 
 *"maybe we should add the ability to set the claude token in the app if we
-can do securely, and disable claude if not set"*
+can do securely, and disable claude if not set"* · *"i need this to be secure
+given how sensitive this is"*
 
-**Where it lives.** In **Supabase Vault** (`supabase_vault` 0.3.1, present on
-the local stack and standard on hosted projects). Vault encrypts a secret
-with a key Supabase keeps outside the database, so dumps and backups hold
-ciphertext. On the local stack, only `postgres` and `service_role` may
-select `vault.decrypted_secrets`. pgsodium is not needed and is on its way
-out. The household gets two server-only columns, the Vault secret's id and
-the key's last four characters, plus a synced status line for the app:
-`set · ends in ab12`, `refused by Anthropic`, `out of credit`, or `none`.
+**Where it lives: two locks (envelope encryption).**
+
+- **The key-encryption key (KEK)** is a random 256-bit key held only in the
+  edge functions' secrets, as `CLAUDE_KEY_KEK` (an id and the key). A
+  function secret can't be read back by SQL or the CLI. It is generated
+  straight into the secret, so nobody sees it: `supabase secrets set
+  CLAUDE_KEY_KEK=k1:$(openssl rand -base64 32)`. No copy is kept, because
+  losing it costs only a re-entry (below).
+- **The ciphertext** is the Anthropic key sealed with AES-256-GCM (WebCrypto
+  in Deno), with a fresh 12-byte IV. The household's id is the additional
+  data, so a ciphertext moved to another household won't open. It is stored
+  in **Supabase Vault** (`supabase_vault` 0.3.1, on the local stack and
+  hosted), which adds Supabase's own encryption at rest.
+- **The household row** holds four server-only columns: the Vault secret's
+  id, the KEK id that sealed it, the key's last four characters, and a
+  status. Only the status and the last four sync, through an explicit column
+  list: `set · ends in ab12`, `refused by Anthropic`, `out of credit`, `paste
+  it again`, or `none`.
+
+So the database alone, a dump, or the deploy token's SQL access gets only
+ciphertext. The function secrets alone get a KEK with nothing to open.
+Decrypting needs both.
 
 **Setting it.**
 
-1. The member pastes a key under Account → *Claude*.
-2. One edge function, `set-claude-key`, checks it with a free call to
-   Anthropic (listing models).
+1. A member pastes a key under Account → *Claude*.
+2. `set-claude-key` checks it with a free Anthropic call (listing models).
    - A refusal stores nothing: *Anthropic didn't accept that key.*
-   - A good key goes into Vault, and the old key is replaced.
+   - A good key is sealed with the current KEK, written to Vault, and
+     replaces the old one.
 3. The key is never synced, never returned, and never logged.
 
 *Remove* deletes the secret.
 
 **Using it.** The four functions (`import-recipe`, `import-receipt`,
 `read-label`, `ask`) read the caller's household from the verified token,
-decrypt its key as the service role, and call Anthropic with it. **With no
-key, every Claude door stays visible, says why it can't run, and links to
-Account (ruled):** *Import
-reads recipes with Claude. Add your household's Claude key in Account.* This
-replaces `IMPORT_ALLOWED_HOUSEHOLDS` entirely: a household pays for its own
-calls, so there is nothing left to fence.
+read its ciphertext from Vault as the service role, open it with the KEK in
+memory, and call Anthropic. This replaces `IMPORT_ALLOWED_HOUSEHOLDS`
+entirely: a household pays for its own calls.
+
+**How to get a key: one sheet, two places** (ruled: *"when no key is set we
+can have a popup show how to enable, and similar on the screen where you can
+add the token"*).
+
+- The text lives once, in one widget:
+  - what the key is for: import, receipts, labels and Ask, paid by the
+    household's own Anthropic account;
+  - how to get one: sign in at the Anthropic console, then *API keys* →
+    *Create key*;
+  - the advice: make a **separate key named Ansi**, and set a **monthly spend
+    limit** for it in the console.
+- **A Claude door with no key** stays visible (ruled). Tapping it opens that
+  widget as a sheet, ending in *Set up in Account* (→ Account → *Claude*).
+- **The Claude screen** shows the same widget beside the paste field,
+  without the button. There is no second copy of the words.
 
 **When the key fails.**
 
-| Anthropic says | Ansi does |
+| What happens | Ansi does |
 |---|---|
-| 401 or 403: key refused | The status becomes *refused*, and every Claude door says *Your household's Claude key was refused. Set a new one in Account.* |
-| Credit balance too low | The status becomes *out of credit*, and the doors say so. The next good call clears it. |
-| 429 or 529: busy | *Claude is busy. Try again in a minute.* The status is unchanged. |
+| Anthropic refuses the key (401 or 403) | status *refused*. Every Claude door says *Your household's Claude key was refused. Set a new one in Account.* |
+| Credit balance too low | status *out of credit*, and the doors say so. The next good call clears it |
+| Busy (429 or 529) | *Claude is busy. Try again in a minute.* The status is unchanged |
+| The ciphertext won't open (the KEK is lost or was retired) | status *paste it again*. The doors say *Ansi can no longer read your household's Claude key. Paste it again in Account.* Nothing else is lost |
+
+**Rotating the KEK: two slots, re-sealed as they are used.**
+
+1. The operator moves the current value to `CLAUDE_KEY_KEK_PREVIOUS` and
+   generates a new `CLAUDE_KEY_KEK` (id `k2`), both straight into the
+   secrets.
+2. A function opens a ciphertext with whichever KEK its stored id names. If
+   that is the previous one, it re-seals the key with the current KEK and
+   writes it back.
+3. A read-only query counts the households still on the old id. When it
+   reads 0, or after a set time, the operator unsets the previous KEK. A
+   household that didn't use Claude in that window sees *paste it again*.
+
+No operator-run bulk job is needed, so nobody handles the service-role key.
 
 **The server's key moves to the owner's household, then goes** (ruled:
 *"migrate to my household then remove it entirely"*). A function secret
-can't be read back by SQL or the CLI, so the move happens inside the
-functions, and nobody handles the key:
+can't be read back, so the move happens inside the functions, and nobody
+handles the key.
 
-- For one release, the shared key lookup does this: when the caller's
-  household has no key, `ANTHROPIC_API_KEY` is set, and the household is on
-  `IMPORT_ALLOWED_HOUSEHOLDS`, it writes the server's key into that
-  household's Vault (once, in one transaction) and uses it. The allowlist
-  already names exactly the owner's household, so no other household can
-  take the key.
-- The owner uses any Claude feature once. Account → *Claude* then reads
-  `set · ends in …`.
-- The operator unsets both secrets. With no server key, the adoption path
-  can never fire again, and the next release deletes it.
+- For one release, the key lookup adopts the server's key when three things
+  hold: the caller's household has no key, `ANTHROPIC_API_KEY` is set, and
+  the household is on `IMPORT_ALLOWED_HOUSEHOLDS`. It seals the server's key
+  with the KEK, exactly as `set-claude-key` does, stores it, and uses it.
+  The allowlist names only the owner's household, so no other household can
+  take it.
+- The owner uses one Claude feature. Account → *Claude* then reads `set ·
+  ends in …`.
+- The operator unsets both secrets. The adoption path can never fire again,
+  and the next release deletes it.
 
-The other routes are worse. Pasting the key in the app makes him handle it.
-A service-role-only function mode makes him handle the service-role key
-instead.
-
-A local dev stack gets its key from a seeding script that writes the
-developer's key into the dev household's Vault. That is a setup step, not a
-fallback in the functions.
+**Local dev.** A setup script generates a dev KEK into the local functions'
+uncommitted env file. It then seals the developer's own key for the dev
+household by calling `set-claude-key` as the dev user, the same path the app
+uses. The functions have no fallback key.
 
 **The honest limits.**
 
-- **The operator can read every key.** The service role and the database
-  owner can decrypt Vault, by design, because the functions must. So can
-  Supabase under its own terms. A household trusts whoever runs the server,
-  and the Claude screen says so in one line.
-- **The repo is public, and that is fine.** The code holds no secret. A leak
-  would come from a running function that logs a key or an error carrying
-  one. A structural test keeps every Anthropic call's headers out of logs and
-  error bodies.
+- **Someone holding both locks can read every key.** That is anyone who can
+  run SQL as the service role *and* run code with the function secrets. In
+  practice:
+  - **the operator**, who can deploy a function that prints the KEK and also
+    query the database;
+  - **anything that can deploy**: the `deploy-supabase` workflow's access
+    token, and so anyone who can land a change on `main` and run that
+    workflow;
+  - **Supabase itself**, which holds both under its own terms.
+
+  The two locks stop a leaked dump, a leaked database password, a read-only
+  SQL session, or a leaked list of secrets. They don't stop the people who
+  run the server, and the Claude screen says so in one line.
+- **A running function holds the plain key** in memory for one call. A
+  structural test keeps every Anthropic call's headers, and every decrypted
+  value, out of logs and error bodies.
+- **The key crosses the wire once**, over TLS to `set-claude-key`, in a POST
+  body, which platform request logs don't record. The function logs nothing
+  of it.
 - **Any member can spend the key.** They can't read it back, but they can
-  burn through it. The Claude screen suggests a monthly spend limit in the
-  household's Anthropic console. That is Anthropic's control, not Ansi's.
-- **The key crosses the wire once**, over TLS to the edge function, in a
-  POST body, which platform request logs don't record. Ansi's own function
-  must not log it either.
-- `vault.decrypted_secrets` must never be granted to `authenticated` or
-  `anon`. A pgTAP test holds that.
+  burn through it. The spend limit in the how-to sheet is the control, and
+  it is Anthropic's.
+- **The repo is public, and that is fine.** The code holds no secret, and the
+  KEK is never committed or printed.
+- `vault.decrypted_secrets` and the four key columns are never granted to
+  `authenticated` or `anon`. A pgTAP test holds that.
 
 ## 7. Sign-up, and what the operator still does
 
@@ -309,6 +359,7 @@ anywhere.
 |---|---|
 | `IMPORT_ALLOWED_HOUSEHOLDS`, and adding each new household to it (§3b) | **gone** |
 | `ANTHROPIC_API_KEY` (§3b) | **gone**, after the move above |
+| `CLAUDE_KEY_KEK` (§6) | **new, one-time**: generated straight into the secrets; again only on a rotation |
 | Seating a new account in a household, or provisioning a partner | **gone**: the first sign-in chooses |
 | Creating each person's account (Authentication → Users), sign-up staying off (§3c) | **stays, per person** |
 | Adding each person as a Google OAuth test user (§1.5) | **stays, per person**: the consent screen stays in *Testing* |
@@ -398,10 +449,13 @@ The held branch `plan/0067-households-equal` adds 0063.
 1. **Reader migration and release.**
    - Migration: `family` and its backfill, the household RLS (it only
      widens), and the key columns.
-   - Functions: `set-claude-key`, and the key lookup: the household's key,
-     else the one-time adoption of the server's key (§6).
+   - Before the functions deploy, the operator sets `CLAUDE_KEY_KEK` (§6).
+   - Functions: `set-claude-key`, the key lookup with the household's sealed
+     key first, then the one-time adoption of the server's key, sealed the
+     same way.
    - App: reads homes and `lives_in`, follows a move by §4's steps, shows
-     Account with homes as rows, and has the Claude screen.
+     Account with homes as rows, and has the Claude screen with its how-to
+     sheet.
    - v0.43 phones carry on.
 2. **The server's key moves.**
    - The owner uses one Claude feature; Account → *Claude* reads `set · ends
