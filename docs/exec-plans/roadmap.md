@@ -55,6 +55,10 @@ The detail is in the plan; the landing dates are in the
     is on main; its owner gates and the writer release `0064` follow the
     plan's ship order.
 
+12. [Plan 0068](./active/0068-tour-and-whats-new.md): the welcome tour and
+    what's new — designed, not built. The owner's copy and a ruling on the
+    Account door come before the build lane.
+
 The web app is served from GitHub Pages ([release.md §6.1](../release.md#61-the-host));
 one browser sign-in on it is still to be walked.
 The seed is the owner's own vocabulary and a reseed follows his rows, so no
