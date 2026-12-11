@@ -4,7 +4,7 @@
 It supersedes parts of
 [ADR-0019](../decisions/0019-a-household-is-chosen-per-sign-in.md) and of the
 held households-equal branch (§9). Owner rulings are quoted where a rule
-comes from him, and §11 holds what is still open. Once it is built, the
+comes from him, and §11 says what is still open. Once it is built, the
 quotes and questions move to an ADR and a plan, and this file keeps only the
 model.
 
@@ -28,9 +28,9 @@ The model in five lines:
    it. There is no separate Leave or Delete.
 4. A first sign-in chooses **Start a household** or **Join with a code**.
 5. Each household brings its **own Claude key**, set in the app and held
-   encrypted on the server. With no key, the Claude features are off. This
-   removes the operator's allowlist, his key, and every per-person setup
-   step but one.
+   encrypted on the server. With no key, the Claude features say why they
+   can't run. The operator's key moves to his household once, and then the
+   allowlist and the server's key are gone.
 
 ---
 
@@ -95,7 +95,7 @@ There is one door for each act. "Online" means the act needs the server.
   your current household first (*Leaving*, below).
 
 ### Join with a code
-- **Who:** anyone, with a code a member made (Account → header → *Invite
+- **Who:** anyone signed in, with a code a member made (Account → header → *Invite
   someone*). **Door:** the first-sign-in screen, or Account → header → *Join
   another household*. Online.
 - **Data:** you become a member with a fresh row (ruled: a rejoin starts
@@ -239,7 +239,8 @@ the key's last four characters, plus a synced status line for the app:
 **Using it.** The four functions (`import-recipe`, `import-receipt`,
 `read-label`, `ask`) read the caller's household from the verified token,
 decrypt its key as the service role, and call Anthropic with it. **With no
-key, every Claude door stays visible and says why it can't run:** *Import
+key, every Claude door stays visible, says why it can't run, and links to
+Account (ruled):** *Import
 reads recipes with Claude. Add your household's Claude key in Account.* This
 replaces `IMPORT_ALLOWED_HOUSEHOLDS` entirely: a household pays for its own
 calls, so there is nothing left to fence.
@@ -252,11 +253,29 @@ calls, so there is nothing left to fence.
 | Credit balance too low | The status becomes *out of credit*, and the doors say so. The next good call clears it. |
 | 429 or 529: busy | *Claude is busy. Try again in a minute.* The status is unchanged. |
 
-**The operator's key goes entirely** (§11 Q1). The owner's household sets
-the same key in the app, and then `ANTHROPIC_API_KEY` is unset. A local dev
-stack gets its key from a seeding script that writes the developer's key
-into the dev household's Vault. That is a setup step, not a fallback in the
-functions.
+**The server's key moves to the owner's household, then goes** (ruled:
+*"migrate to my household then remove it entirely"*). A function secret
+can't be read back by SQL or the CLI, so the move happens inside the
+functions, and nobody handles the key:
+
+- For one release, the shared key lookup does this: when the caller's
+  household has no key, `ANTHROPIC_API_KEY` is set, and the household is on
+  `IMPORT_ALLOWED_HOUSEHOLDS`, it writes the server's key into that
+  household's Vault (once, in one transaction) and uses it. The allowlist
+  already names exactly the owner's household, so no other household can
+  take the key.
+- The owner uses any Claude feature once. Account → *Claude* then reads
+  `set · ends in …`.
+- The operator unsets both secrets. With no server key, the adoption path
+  can never fire again, and the next release deletes it.
+
+The other routes are worse. Pasting the key in the app makes him handle it.
+A service-role-only function mode makes him handle the service-role key
+instead.
+
+A local dev stack gets its key from a seeding script that writes the
+developer's key into the dev household's Vault. That is a setup step, not a
+fallback in the functions.
 
 **The honest limits.**
 
@@ -279,38 +298,22 @@ functions.
 
 ## 7. Sign-up, and what the operator still does
 
-**Today, sign-up is OFF** on cloud. The anon key is public, so open sign-up
-would let anyone provision a household and spend the operator's Claude key
-(SECURITY.md; cloud-setup §3c).
-
-**What open sign-up would still risk**, once AI costs are each household's
-own:
-
-- **Rows and sync.** A stranger's household clones the starter ingredients
-  (a few hundred rows) and holds sync connections, all on the free tier's
-  limits.
-- **Public pages.** A share link serves a member's own text under the share
-  host. Spam hosting is the realistic abuse.
-- **Custody.** Strangers' data and keys, with no *delete my account* built.
-
-So **open sign-up is safe for cost, and not yet for abuse.** The proposal is
-**invite-gated sign-up** (§11 Q2): every code is made for an email address,
-and a Supabase *before user created* auth hook lets an account be created
-only for an email that holds a live code. Every new account is then vouched
-for by a member, and no operator step is involved. Someone who wants their
-own household is invited by anyone, and picks *Start a household*.
-
-**The operator steps, after this:**
+**Sign-up stays OFF** (ruled: *"Off, as today"*). The anon key is public,
+and an open sign-up would let a stranger provision a household (SECURITY.md;
+cloud-setup §3c). Each person's account is still created by the operator.
+What changes is the first sign-in: an account with no household gets *Start
+a household* or *Join with a code*, so the operator no longer seats anyone
+anywhere.
 
 | Step (cloud-setup) | After |
 |---|---|
 | `IMPORT_ALLOWED_HOUSEHOLDS`, and adding each new household to it (§3b) | **gone** |
-| `ANTHROPIC_API_KEY` (§3b) | **gone** once the owner's household holds its key |
-| Inviting a person from the dashboard, or opening sign-up for them (§3c) | **gone** |
-| Adding each person as a Google OAuth test user (§1.5) | **gone after one step:** publish the consent screen *In production*. The basic scopes need no Google review, but a logo may trigger brand verification |
-| The sign-up toggle (§3c) | **one-time:** ON, with the hook configured. `cloud_verify.sh` checks that the hook is set instead of that sign-up is off |
-| `smoke_auth.sh` flipping sign-up | **changes:** it seeds a live code for its throwaway email |
-| Adding a person to the Play internal-testing list | **left, per person**, for the Android build only. The web app needs nothing |
+| `ANTHROPIC_API_KEY` (§3b) | **gone**, after the move above |
+| Seating a new account in a household, or provisioning a partner | **gone**: the first sign-in chooses |
+| Creating each person's account (Authentication → Users), sign-up staying off (§3c) | **stays, per person** |
+| Adding each person as a Google OAuth test user (§1.5) | **stays, per person**: the consent screen stays in *Testing* |
+| Adding a person to the Play internal-testing list | **stays, per person**, for the Android build only |
+| `cloud_verify.sh` checking that sign-up is off; `smoke_auth.sh` flipping it for a run | unchanged |
 | Function, migration and stream deploys | unchanged; per release, not per person |
 
 ## 8. Scenarios
@@ -327,9 +330,9 @@ their own and taps *Start a new household*. The confirm says Jo's name,
 ticks and place on meals go, and everything else stays with Sam and Wren.
 Jo gets a fresh household with the starter ingredients.
 
-**3. A friend joins.** Sam invites `kit@…` and gets a code. Kit signs in
-with Google for the first time (the hook lets that email in), picks *Join
-with a code*, and chooses Lisbon. Kit edits the shared recipes and can move
+**3. A friend joins.** The operator creates Kit's account. Sam makes a
+code. Kit signs in for the first time, picks *Join with a code*, and chooses
+Lisbon. Kit edits the shared recipes and can move
 to Oak Road like anyone else.
 
 **4. A home is no longer needed.** Wren moves back to Oak Road for good.
@@ -366,7 +369,7 @@ The held branch `plan/0067-households-equal` adds 0063.
 | RLS | home tables: the row's home is in your family. Shared tables: the row is your family's. One lookup each |
 | Sync streams | home rows by the claim, unchanged. Shared rows by `cookbook_id`, unchanged. Members by family. The family's key status, as an explicit column list without the secret id |
 | Import allowlist | gone (§6) |
-| Invites | name the family and an email. Joining asks for a home |
+| Invites | name the family. Joining asks for a home |
 
 **Backfill, without loss.**
 
@@ -374,9 +377,10 @@ The held branch `plan/0067-households-equal` adds 0063.
 - People with **several rows in one family** (only someone who started a home
   on v0.43) are merged onto one row. Their plan eaters and ticks re-point to
   it, so nothing is dropped. The cloud is backed up first.
-- People in **two families** can't be merged by rule, because leaving one is
-  lossy. The migration refuses while any exist. A read-only query lists them
-  for the owner's call.
+- **Nobody is in two households today** (ruled: *"not the case today"*), so
+  there is no logic to resolve it. The writer migration opens with a guard:
+  if any person is a live member of two families, it raises an error that
+  names them, and changes nothing.
 
 **What survives from 0067.**
 
@@ -384,7 +388,7 @@ The held branch `plan/0067-households-equal` adds 0063.
 |---|---|
 | No owners; `owns` unwritten; no start cap | survives |
 | `my_households()` with members | becomes *my household*: its homes, who lives where, the key status |
-| `create_household_invite(p_household_id)` | survives, plus the email |
+| `create_household_invite(p_household_id)` | survives |
 | `create_household(.., p_share_from)` | splits: **Add a home** (the share), and a fresh **Start a household** that leaves your current one |
 | `leave_household` and the last-leave delete | folded into Start and Join; no door of its own |
 | The household sheet and the ordinary confirm | the sheet becomes Account's header; the confirm survives as the leaving step |
@@ -393,21 +397,25 @@ The held branch `plan/0067-households-equal` adds 0063.
 
 1. **Reader migration and release.**
    - Migration: `family` and its backfill, the household RLS (it only
-     widens), and the key columns and `set-claude-key`, with the functions
-     preferring a household key when present.
+     widens), and the key columns.
+   - Functions: `set-claude-key`, and the key lookup: the household's key,
+     else the one-time adoption of the server's key (§6).
    - App: reads homes and `lives_in`, follows a move by §4's steps, shows
      Account with homes as rows, and has the Claude screen.
    - v0.43 phones carry on.
-2. **The owner sets his household's key in the app.** Then
-   `ANTHROPIC_API_KEY` and `IMPORT_ALLOWED_HOUSEHOLDS` are unset, and the
-   functions require a household key.
+2. **The server's key moves.**
+   - The owner uses one Claude feature; Account → *Claude* reads `set · ends
+     in …`.
+   - The operator unsets `ANTHROPIC_API_KEY` and `IMPORT_ALLOWED_HOUSEHOLDS`.
+   - Every function now reads only the household's key, and a household
+     without one is told so.
 3. **Gate:** every phone on the reader release.
 4. **Writer migration and release.**
-   - The member merge, `lives_in`, the one-household index, and the claim
-     from where you live.
+   - The two-household guard, the member merge, `lives_in`, the
+     one-household index, and the claim from where you live.
+   - Functions: the adoption path deleted.
    - The first-sign-in screen, Start and Join with the leaving step, Add a
-     home, Delete a home, and email invites with the hook.
-   - The consent screen published and sign-up turned on, in that order.
+     home, Delete a home.
 5. **Independent:** the Shop counts in the home's priced pack (§5).
 6. **Later:** drop `household_session`, `here`, `owns` and
    `ingredient.base_price_*`, and rename `household` → `home` and `family` →
@@ -430,25 +438,6 @@ This is not in the first build.
 
 ## 11. Open questions for Simon
 
-1. **The operator's own Claude key.**
-   (a) It goes entirely: your household sets the same key in the app, as
-   everyone does. (b) It stays as the fallback for households with no key of
-   their own. (c) It stays for your household only.
-   **Recommend (a):** one path, no allowlist, and nothing on the server
-   that a new household could fall back to by mistake.
-2. **Sign-up.**
-   (a) Invite-gated: a code is made for an email, and only that email can
-   sign up. (b) Open to any Google account; strangers can start a
-   household, paying for their own Claude. (c) Off, as today, with the
-   operator adding each person.
-   **Recommend (a):** no operator step, every account is vouched for by a
-   member, and the abuse risks in §7 stay closed.
-3. **A Claude door with no key.**
-   (a) It stays visible and says why, with a way to Account. (b) It is
-   hidden until a key is set.
-   **Recommend (a):** a hidden feature is one nobody learns exists.
-4. **A person found in two households when the writer migration runs.**
-   (a) The migration refuses, and the owner decides each case by hand. (b)
-   They stay in the household they live in and leave the other (soft).
-   **Recommend (a):** it is a lossy step, so it is the owner's call. On
-   cloud it is likely nobody.
+None are open. Every question this doc has asked has been ruled, and the
+rulings are quoted where they apply. The doc stays *proposed* until the owner
+signs off the whole.
