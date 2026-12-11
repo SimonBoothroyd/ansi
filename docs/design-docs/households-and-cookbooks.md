@@ -3,14 +3,14 @@
 **Status: proposed.** This is the design under argument with the owner, not
 yet the app. It supersedes parts of
 [ADR-0019](../decisions/0019-a-household-is-chosen-per-sign-in.md) and of the
-held households-equal branch (§6). Owner rulings are quoted where a rule comes
-from him; §7 is what is still open. Once it is ruled, the quotes and the
+held households-equal branch (§7). Owner rulings are quoted where a rule comes
+from him; §8 is what is still open. Once it is ruled, the quotes and the
 questions move to an ADR and a plan, and this file keeps only the model.
 
 The model in five lines:
 
 1. A person can be in many **households** and **lives** in one. Moving is the
-   everyday act. Leaving deletes the person's own rows there.
+   everyday act. Leaving soft-deletes the person's own rows there.
 2. A household **cooks from one cookbook**, its **kitchen**, fixed when it
    starts. Its week, Shop, prices, receipts, leftovers, import and Ask see only
    that cookbook's recipes and ingredients.
@@ -54,7 +54,7 @@ cookbook levels. A household has one level: member.
 | The household | `household` (name, week start, currency) | household | rename it, change the week start; currency is shown, never changed |
 | A membership | `household_member` | the person, in that household | any member edits the roster's names and portions; `here` is server-written |
 | A sign-in's choice | `household_session`, `chosen_at` | the person | the server writes it on Move |
-| An invite code | `household_invite` (and cookbook codes, §6) | household or cookbook | any member makes one; one use, two days |
+| An invite code | `household_invite` (and cookbook codes, §7) | household or cookbook | any member makes one; one use, two days |
 | Who ate what | `meal_eaten` | the person, in that household | only that person ticks; the household reads |
 | Weeks and meals | `week_plan`, `plan_entry`, `week_recipe_line_override` | household | everything |
 | Shop | `shopping_list_entry`, `shopping_list_contribution` | household | everything |
@@ -65,7 +65,7 @@ cookbook levels. A household has one level: member.
 | Vocabulary | `ingredient`, `ingredient_alias`, `ingredient_measure` | cookbook | **full:** everything. **read:** view (a recipe can't be shown without it) |
 | Favourites | `recipe.favorite` | cookbook | **full** toggles, and it is everyone's; **read** sees it |
 | Share links | `recipe_share` | cookbook | **full** makes and revokes; **read** none |
-| The cookbook and its people | `cookbook`, `cookbook_member` (§6) | cookbook | **full:** rename, share, change or remove a shared member. **read:** leave |
+| The cookbook and its people | `cookbook`, `cookbook_member` (§7) | cookbook | **full:** rename, share, change or remove a shared member. **read:** leave |
 | USDA reference | `usda_*` | nobody (server only) | nothing |
 
 Two rules hold the table together:
@@ -84,20 +84,21 @@ One door each. "Online" means the act needs the server, as matching does
 (ADR-0004).
 
 ### Start a household
-- **Who:** anyone, with no cap.
+- **Who:** anyone, with no cap on households started.
 - **Door:** Account → Households → *Start a household*.
 - **Data:** a household with a name and a currency (chosen once), the week
   start of the household this phone is in, and a membership for you at your
   usual portion. You live there and the phone moves there. It **cooks from**
   a cookbook you are full on (default: this phone's kitchen) or *a new
-  cookbook* (§7 Q11, Q12). Weeks, Shop, receipts, leftovers and prices start
+  cookbook* (Q11, Q12). Weeks, Shop, receipts, leftovers and prices start
   empty. The kitchen never changes afterwards.
 
 ### Invite and join
 - **Who:** any member makes a code; anyone signed in types it.
 - **Door:** the household's sheet → *Invite someone*. The joiner uses Account
   → *Join with a code*, the one box for household and cookbook codes.
-- **Data:** a **fresh** membership (§7 Q7), full on the kitchen, and the
+- **Seats:** no cap. Ruled: joining is by invite only and members are equal.
+- **Data:** a **fresh** membership (ruled, Q7), full on the kitchen, and the
   phone moves there. You live there. Your other households keep you, as away.
 
 ### Move (live here)
@@ -133,14 +134,14 @@ One door each. "Online" means the act needs the server, as matching does
 Nothing in the schema records who wrote a shared row, so there is nothing
 else of yours to find. The meals you ate stay as they were bought for: an
 eater the roster no longer holds counts as one portion, as it does today.
-**Recommended:** soft-delete (restorable by hand on the server), and a later
+**Ruled:** soft-deleted (restorable by hand on the server), and a later
 rejoin gets a fresh membership, so nothing of the old one comes back in the
-app (§7 Q7). If you lived there, you live where the phone lands.
+app (Q7). If you lived there, you live where the phone lands.
 
 ### Delete (sole member)
 - **Who:** the only member. *"if you're the only member of a household,
   rather than 'leave' you can only 'delete', and that likewise deletes the
-  full household"*. Not your only household (§7 Q9).
+  full household"*. Not your only household (Q9).
 - **Door:** the household's sheet → *Delete …*, in place of *Leave*. An
   ordinary confirm that names what goes and where its recipes end up: *Its
   recipes stay with Lisbon.* / *Its recipes stay with Priya, who can edit
@@ -151,7 +152,7 @@ app (§7 Q7). If you lived there, you live where the phone lands.
 
 ### Make a cookbook
 - **Who:** anyone.
-- **Door:** Account → Cookbooks → *Make a cookbook* (§7 Q4).
+- **Door:** Account → Cookbooks → *Make a cookbook* (Q4).
 - **Data:** a cookbook with a name, a default book, and a vocabulary (§7
   Q12). Its members: *"default is to add all members of a household with full
   when creating new ones"*, i.e. everyone in this phone's household, at full.
@@ -167,14 +168,14 @@ app (§7 Q7). If you lived there, you live where the phone lands.
   shelf. Nobody moves.
 
 ### Unshare, change a level, leave a cookbook
-- **Who:** a full member changes or removes a **shared** member (§7 Q5).
+- **Who:** a full member changes or removes a **shared** member (Q5).
   Anyone leaves a cookbook they hold by share. Kitchen memberships are held
   by the household: you lose one only by leaving the household.
 - **Door:** the cookbook's sheet → tap a person (*Can edit* / *Can read* /
   *Remove*), or → *Leave*.
 - **Data:** the membership changes or is soft-deleted; their phones drop the
   cookbook at the next sync. Copies they made are theirs and stay. The last
-  full member of a cookbook others read: §7 Q6.
+  full member of a cookbook others read: Q6.
 
 ### Copy a recipe out
 - **Who:** anyone who can read the recipe, into a cookbook they are full on.
@@ -189,7 +190,7 @@ app (§7 Q7). If you lived there, you live where the phone lands.
   copied with its facts and measures (aliases that would collide are left
   behind); a missing measure is added to the matched ingredient. Nothing else
   comes: no price, share link, favourite or meal. The copy keeps no link to
-  its source, and later edits to either never reach the other (§7 Q3).
+  its source, and later edits to either never reach the other (Q3).
 
 ### Delete a cookbook
 - **Who:** its only member, when no household cooks from it.
@@ -242,8 +243,93 @@ vocabulary with the same id, as 0062 made each household its own cookbook.
 The cost of A, said plainly: **a separate cookbook can't be planned from.**
 To cook from it, copy into the kitchen. So a second cookbook is for sharing
 with a different set of people, not for organising: a book does that.
+Two households that cook the same food share one kitchen (§5).
 
-## 5. Scenarios, in model A
+## 5. Two households, one cookbook
+
+The case: Sam and Wren live in Oak Road, in dollars. Wren starts Lisbon, in
+euros, with other shops, cooking from the same cookbook, and moves her phone
+back to Oak Road when she is there. Should Lisbon have its own copy? The
+owner, unsure: *"i don't think we want to duplicate? or maybe we do... i
+guess prices will differ, same with brands"*.
+
+### What differs between the two, and where it belongs
+
+| Thing | Differs? | Where it is today | Where it belongs |
+|---|---|---|---|
+| Price | yes | `ingredient_price`, per household | household (done) |
+| Store | yes | `receipt.store`, `ingredient_price.store`, free words | household (done) |
+| Currency; a receipt's date order | yes | `household.currency` | household (done) |
+| What a printed receipt name means (`TOMATE TRITURADO`) | yes | receipt memory reads only the household's own receipt lines and writes no alias | household (done) |
+| Pack sizes (`can (15 oz)` vs `tin (400 g)`) | yes | `ingredient_measure`, on the shared ingredient. The label carries the size, so both live on one row | the ingredient holds both. **Which one you buy** is the household's (gap 1) |
+| Brands | sometimes | no brand column. A brand is either its own ingredient (`Rao's Marinara`) or just words on a receipt | a brand in a recipe line is the recipe's choice; a local stand-in is a swap (gap 2) |
+| Products not sold there; seasons | yes | nothing | a swap (gap 2) |
+| Names (`courgette` / `zucchini`) | the word, not the thing | canonical name plus aliases, shared | the ingredient: one name shown, the other an alias, so search, import and matching find it in both |
+| Units and habits (cups vs grams) | the habit | a line keeps its amount as written; `default_unit` and `allowed_units` per ingredient | recipe and ingredient. Everything converts already. A per-household display preference can come later |
+| Density, piece weight, macros, shelf life | no (physics) | ingredient, recipe | the ingredient and recipe |
+| Aisle (`category`) | barely | `ingredient.category`, shared | the ingredient |
+| Method, servings, yield | no | recipe | the recipe |
+| Favourites | taste, not country | `recipe.favorite`, shared | the cookbook |
+| Weeks, meals, Shop, leftovers, ticks | yes | household | household (done) |
+
+So what differs by country is almost all per household already. What is
+left is not a different recipe or a different ingredient. It is two
+household choices: **the pack you buy** and **what you use instead**.
+
+- **Gap 1, the pack.** Today the Shop counts in the pack the recipe line
+  names, so Lisbon reads `1 can (15 oz) · 425 g`. The household already
+  says which pack it buys when it prices one (`ingredient_price.measure_id`).
+  The fix: the Shop counts in the household's priced pack when it has one.
+  It needs no new table.
+- **Gap 2, the swap.** Today that is *Edit for this week* (a week variant,
+  `week_recipe_line_override`): a delta per week and recipe, owned by the
+  household, that swaps, re-amounts, adds or leaves out a line without
+  touching the recipe.
+
+### Three ways to hold it
+
+- **X. One cookbook, per-household layers.** Today's model, plus gap 1.
+- **Y. A copy each.** Lisbon gets its own cookbook, copied when it starts.
+- **Z. One cookbook, plus a standing local version.** Week variants at a
+  wider scope: the same delta, keyed by household instead of week, so
+  *Edit for Lisbon* applies every week. Precedence: week, then household,
+  then the recipe.
+
+What Wren does, day to day:
+
+| Wren… | X. Layers | Y. A copy each | Z. Standing version |
+|---|---|---|---|
+| improves the chili's method | edits it; Oak Road has it too | edits Lisbon's copy; Oak Road never sees it unless she copies it back | as X |
+| uses Mutti passata for the Rao's | *Edit for this week* each time she cooks it | edits her copy once | *Edit for Lisbon* once |
+| scans a Spanish receipt | matches the shared ingredients; prices land in Lisbon, in euros; the printed names are remembered for Lisbon only | the same, in her own ingredients; a density she fixes there never reaches Oak Road | as X |
+| plans a week | Lisbon's week, from the shared Library | from her own Library | as X; the recipe says *Lisbon's version* |
+| shops | Lisbon's Shop, in Lisbon's priced packs (gap 1) | her own packs | as X |
+| is back at Oak Road | moves the phone; the same recipes, Oak Road's prices and Shop | moves; Oak Road's copy has drifted from hers | as X; Oak Road cooks the recipe as written |
+
+**Y duplicates every fix:** an ingredient fact, a recipe change, each made
+twice, and two Libraries that drift apart. That is the split the owner ruled
+out for these two (*"i don't think we'd ever want to bifurcate"*). A copy is
+right only when two households **stop cooking the same food**, such as a
+flatmate or a friend. Then they have different kitchens and copy across.
+
+**Z** earns its place only if weekly swaps get tiresome. It costs a table, a
+precedence rule and a second "edited" state on the recipe page. Build X with
+gap 1 now; Z waits until someone asks for it twice.
+
+**The answer: don't duplicate.**
+
+1. Oak Road and Lisbon keep one cookbook. The recipe and the ingredient's
+   facts don't change across a border.
+2. What does change (prices, stores, currency, receipt words) is already per
+   household.
+3. Two gaps are left. Packs: the Shop counts in the household's priced pack.
+   Stand-ins: *Edit for this week*, as today.
+4. A standing per-household version of a recipe (Z) comes next only if
+   weekly swaps grow tiresome.
+5. Copy only when households stop cooking the same food. That is a new
+   cookbook, chosen when the household starts (Q11).
+
+## 6. Scenarios, in model A
 
 **1. A couple; one starts a second household and moves between them.** Sam
 and Wren live in Oak Road, which cooks from the *Oak Road* cookbook. Wren
@@ -268,12 +354,12 @@ She can't edit, favourite or make share links. Sam can remove her later; her
 copies stay.
 
 **4. A third person joins a household that shares a cookbook.** Lisbon
-cooks from *Oak Road*. Ana joins Lisbon by code. **She gets *Oak Road* at
+cooks from *Oak Road*. Kit joins Lisbon by code. **She gets *Oak Road* at
 full, necessarily**: Lisbon's Shop and receipts write its ingredients. Oak
 Road's members see her in the cookbook's people as *via Lisbon*, and can't
 demote her. She never sees Oak Road's weeks or prices. If that is too much
 reach for Sam, the answer is a separate kitchen for Lisbon, which has to be
-chosen when Lisbon starts (§7 Q11).
+chosen when Lisbon starts (Q11).
 
 **5. Deleting a household whose cookbook others use.** Sam is alone in Oak
 Road; Lisbon cooks from *Oak Road*; Priya reads it. Sam deletes Oak Road: its
@@ -283,7 +369,7 @@ stay with Lisbon.* Priya keeps her shelf. Had no household cooked from it and
 nobody else been full, the cookbook would go too, and the confirm would say
 Priya loses it.
 
-## 6. From today's schema
+## 7. From today's schema
 
 **Where things are.** v0.43 shipped migration 0062: `household.cookbook_id`
 names a **household**, and the nine cookbook tables keep a `household_id`
@@ -322,7 +408,8 @@ adds 0063: no owners, no start cap, the household sheet.
 | `create_household_invite(p_household_id)` | survives, and grows a cookbook form |
 | The ordinary leave confirm | survives; the sole member's door is labelled *Delete* |
 | `leave_household`: the last member out deletes | the **same server call**; only the app's word changes, so v0.43 phones still work |
-| `join_household` revives a returning member's old row | changes: a fresh row (if Q7 holds) |
+| Invites only while a seat is free (two seats) | changes: no cap (ruled, Q8) |
+| `join_household` revives a returning member's old row | changes: a fresh row (ruled, Q7) |
 | `create_household(p_share_from)` | changes to name a cookbook you are full on, or none for a new one |
 
 **Ship order (readers before writers).** Today the phone's local database
@@ -340,20 +427,29 @@ edit it. So:
    phones update together).
 3. **Writer release.** Make, share, join, leave and delete cookbooks; *Copy
    to…*; the shelf stream deployed in the same run.
-4. **Later, once no phone runs a build before 1:** drop `owns` and
+4. **Independent of these:** the Shop counts in the household's priced pack
+   (§5, gap 1). It is app-only and changes no schema.
+5. **Later, once no phone runs a build before 1:** drop `owns` and
    `ingredient.base_price_*`, and rename the nine `household_id` columns.
 
 Nothing here deletes or rewrites a row. Every step is additive; the only
 deletes are a person's own acts, and those are soft.
 
-## 7. Open questions for Simon
+## 8. Open questions for Simon
 
-1. **What does a household plan and shop from?**
-   (a) One kitchen; other cookbooks are copied from. (b) Any cookbook a member
-   can read, with the Shop matching ingredients across them. (c) A shared
-   ingredient vocabulary that several cookbooks use.
-   **Recommend (a):** the Shop, prices and receipts stay exactly as they work
-   now, and (c) can still be added later without loss.
+1. **Two households that cook the same food (Oak Road and Lisbon): one
+   cookbook or two?** (§5)
+   (a) One cookbook. What differs lives per household: prices, stores,
+   receipt words, and the pack you buy, which the Shop takes from your
+   price. Local stand-ins use *Edit for this week*.
+   (b) One cookbook, plus a standing *Edit for Lisbon* version of any recipe
+   that applies every week.
+   (c) A copy each, which then drift apart.
+   **Recommend (a)**, with (b) added only if weekly swaps grow tiresome.
+   The recipe and the ingredient's facts don't change across a border, and
+   everything that does is already per household. All three keep "a
+   household plans from one cookbook". Planning from several cookbooks at
+   once (§4's B and C) isn't needed by this case.
 2. **Shelves on the phone: synced or online?**
    (a) Synced: browse offline and edit a full shelf anywhere; needs the reader
    release first. (b) Online only: browse and copy with signal; much cheaper,
@@ -378,14 +474,9 @@ deletes are a person's own acts, and those are soft.
    (a) Their door is *Delete*, and the confirm names who loses it. (b) Leaving
    makes the readers full. (c) Refused until someone else is full.
    **Recommend (a):** the same shape as a household's sole member.
-7. **Leaving a household: how gone?**
-   (a) Soft-deleted, restorable by hand, and a rejoin starts fresh. (b)
-   Deleted outright. (c) Soft-deleted, and a rejoin revives the old place (as
-   today). **Recommend (a):** it deletes in every sense the app shows, and
-   stays recoverable, like a deleted household.
-8. **How many people may a household hold?**
-   (a) No cap. (b) Two, as today. (c) A small cap, such as six.
-   **Recommend (a):** joining is by invite only, and members are equal.
+7. **Ruled:** leaving soft-deletes your rows there, and a rejoin starts
+   fresh.
+8. **Ruled:** no cap on a household's members.
 9. **Can you delete or leave your only household?**
    (a) No: you always live somewhere. (b) Yes, and you get a fresh empty one.
    (c) Only by deleting your account, which is not built.
@@ -394,11 +485,15 @@ deletes are a person's own acts, and those are soft.
     (a) This phone; you live where you last moved (as today). (b) All your
     phones follow. **Recommend (a):** a desk can stay on one household while
     you live in another, and nothing changes.
-11. **When a household starts, what does it cook from?**
-    (a) Your choice of the cookbooks you are full on, or a new one, defaulting
-    to this phone's kitchen. (b) Always this phone's kitchen (as today). (c)
-    Always a new cookbook. **Recommend (a):** it is the only moment the choice
-    can be made.
+11. **When someone starts a household, what does it cook from?**
+    (a) One question on the start sheet: *Cook from Oak Road's recipes* (the
+    default) or *Start a new cookbook*.
+    (b) Always this household's cookbook, as today. A flatmate who starts a
+    place with a friend then hands the friend full edit of Oak Road.
+    (c) Always a new cookbook; Lisbon would copy across.
+    **Recommend (a).** Sharing is right for two households that cook the same
+    food (Q1), and a new cookbook is right for one that won't. The kitchen
+    never changes afterwards, so this is the only moment to choose.
 12. **What vocabulary does a new cookbook start with?**
     (a) A copy of this phone's kitchen vocabulary. (b) The starter vocabulary.
     (c) Empty. **Recommend (a):** copies between it and the kitchen then match
