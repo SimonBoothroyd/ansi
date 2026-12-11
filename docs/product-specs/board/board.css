@@ -2182,3 +2182,41 @@
     /* a cook session's exact-or-whole switch, and a gap card's fix buttons */
     .session .seg{margin-top:8px;}
     .fixbtn{display:block;text-align:center;margin-top:10px;border:1px solid #F0DCB0;border-radius:8px;padding:8px 6px;font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:#7A5A16;}
+
+/* ===== tour (proposed) ===== */
+    /* the spotlight tour and the what's-new sheet. One dim, one hole, one
+       card. The hole is the anchor itself, lifted over the dim by its own
+       spread shadow (so the dim is clipped by the phone or the desk, as the
+       real barrier covers the window); the card hangs off the hole, or off
+       the phone (.tour-on) when it is centred or above the bar. */
+    .tour-on{position:relative;}
+    .tour-dim{position:absolute;inset:0;z-index:2;background:rgba(24,33,28,.62);}
+    .tour-hole{position:relative;z-index:2;border-radius:12px;box-shadow:0 0 0 2px var(--frame),0 0 0 2000px rgba(24,33,28,.62);}
+    .tour-card{position:absolute;z-index:3;background:var(--frame);border-radius:16px;padding:14px 14px 4px;box-shadow:0 12px 30px rgba(24,33,28,.25);
+      font-family:'Inter',system-ui,sans-serif;font-size:13px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--ink);text-align:left;white-space:normal;}
+    .tour-card.mid{left:14px;right:14px;top:50%;transform:translateY(-50%);}
+    .tour-card .tc-arr{position:absolute;width:12px;height:12px;background:var(--frame);transform:rotate(45deg);border-radius:2px;}
+    .tour-card .tc-arr.up{top:-6px;} .tour-card .tc-arr.down{bottom:-6px;} .tour-card .tc-arr.left{left:-6px;}
+    .tour-card .tc-k{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--herb);}
+    .tour-card .tc-t{font-family:'Spectral',serif;font-size:19px;font-weight:500;line-height:1.15;margin-top:5px;}
+    .tour-card .tc-b{font-size:12.5px;line-height:1.45;margin-top:5px;}
+    .tour-card .tc-foot{display:flex;align-items:center;justify-content:space-between;margin-top:10px;}
+    .tour-card .tc-skip{font-size:12.5px;color:var(--muted);padding:10px 2px;}
+    .tour-card .tc-dots{display:flex;gap:5px;}
+    .tour-card .tc-dots i{width:6px;height:6px;border-radius:3px;background:var(--line);}
+    .tour-card .tc-dots i.on{background:var(--herb);}
+    .tour-card .tc-next{background:var(--herb);color:#fff;font-size:12.5px;font-weight:600;border-radius:11px;padding:10px 18px;}
+    /* the what's-new sheet: a bottom sheet over the dim, one row per bullet */
+    .tour-sheet{position:absolute;left:0;right:0;bottom:0;z-index:3;background:var(--frame);border-radius:22px 22px 0 0;padding:8px 20px 20px;}
+    .tour-sheet .ts-grab{width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 14px;}
+    .tour-sheet .ts-k{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--herb);}
+    .tour-sheet .ts-t{font-family:'Spectral',serif;font-size:23px;font-weight:500;line-height:1.1;margin:5px 0 14px;}
+    .tour-sheet .wn{display:flex;gap:12px;align-items:flex-start;margin-bottom:13px;}
+    .tour-sheet .wn-ic{flex:none;width:34px;height:34px;border-radius:10px;background:var(--herb-soft);color:var(--herb-deep);display:grid;place-items:center;}
+    .tour-sheet .wn-ic.plain{background:var(--paper);color:var(--muted);}
+    .tour-sheet .wn-ic svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+    .tour-sheet .wn-h{font-size:13.5px;font-weight:600;}
+    .tour-sheet .wn-tag{font-family:'IBM Plex Mono',monospace;font-size:8.5px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--herb);margin-left:6px;}
+    .tour-sheet .wn-l{font-size:12.5px;line-height:1.45;margin-top:2px;}
+    .tour-sheet .ts-go{background:var(--herb);color:#fff;border-radius:13px;padding:14px;text-align:center;font-weight:600;font-size:14px;margin-top:6px;}
+    .tour-sheet .ts-ok{text-align:center;font-size:13px;color:var(--muted);padding:12px 0 0;}
