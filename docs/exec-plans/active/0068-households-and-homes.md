@@ -17,7 +17,7 @@ gone.
 
 ## Acceptance criteria
 
-- [ ] `family` exists with the old cookbook ids. Household RLS (the row's
+- [x] `family` exists with the old cookbook ids. Household RLS (the row's
       home or family is the caller's) replaces the claim comparison, and a
       queued write made before a move lands after it (pgTAP).
 - [ ] Every sign-in follows a move: it notices, stops syncing down, uploads,
@@ -119,6 +119,39 @@ contracts below are fixed up front, so lanes don't wait on each other's code.
 | **C · session** | `app/lib/core/sync/` (`session.dart`, `schema.dart` gaining `family`), their tests; `docs/design-docs/errors-and-sync-health.md` if any wording moves | the follow: notices its own row's `here` or a changed claim, stops sync, uploads, clears, re-syncs; unit tests for each step and for an offline phone | — |
 | **D · account and Claude UI** | `app/lib/features/account/**` (the repository on `my_household()`, homes as rows, the Claude screen); a shared how-to widget under `app/lib/shared/`; the keyless entry in the four doors (`features/import`, `features/receipts`, the label read in `features/ingredients`, `features/ask`); `docs/product-specs/product-spec.md`; `docs/product-specs/board/account.html`; `ARCHITECTURE.md` | widget tests: homes as rows, a tap moves through `SessionController` (its signature unchanged), a keyless door opens the sheet, the Claude screen embeds the same widget; Forui only | the contracts; C's `schema.dart` for the family row (lands after C) |
 
+**Lane A, as built** (on its branch, not yet on `main`):
+
+- [x] `0063_households_and_homes.sql`: no owners and no start cap; the
+      invite names its home; `family` backfilled one per cookbook id, with
+      `household.cookbook_id` and the ten shared tables' foreign keys on it;
+      every policy on `my_home_ids()`, `my_family_ids()` and, for
+      `meal_eaten`'s writes, `my_member_ids()`; the four key columns;
+      `my_household()`; and four `service_role`-only doors for lane B:
+      `claude_key_sealed(family)` → `(sealed, kek_id, state, last4)`,
+      `claude_key_store(family, sealed, kek_id, last4)`,
+      `claude_key_mark(family, state)` and `claude_key_clear(family)`.
+- [x] pgTAP green from zero on `ansiproof`: every suite, with
+      `claude_key.sql` new and `households.sql`, `onboarding.sql` and
+      `rls_household_isolation.sql` grown. `supabase db lint` is clean.
+- [x] The upgrade over 0062-shaped data, built through v0.43's own calls on
+      `ansiproof` and replayed with `ON_ERROR_STOP`. It covers a person with
+      member rows in two homes of one household, a person in two households,
+      and a deleted home. Then v0.43's calls over PostgREST:
+      `ensure_onboarded`, `my_households` (`owns` false), `switch_household`,
+      `create_household_invite` with no arguments, `create_household`,
+      `join_household`, `leave_household`, `set_household_week_start`,
+      `share_recipe`, `unshare_recipe` and the `recipe_share` read. An upsert
+      queued in Lisbon lands after its person moves to Home, which 0062
+      refused. An outsider and a tick as someone else are refused. `family`
+      and the key doors answer 401/403 to `anon` and `authenticated`.
+- [x] Vault and the key columns are closed to clients (pgTAP).
+- [x] Both stream files send `family (id, ai_key_last4, ai_key_state,
+      updated_at)`, and the drift check is green. A throwaway PowerSync on
+      `ansiproof` served exactly those four columns, and the change after a
+      store.
+- [x] `docs/SECURITY.md` and `docs/generated/db-schema.md`.
+- [ ] Landed on `main`.
+
 **Must not run in parallel, or must not cross:**
 
 - Only **A** writes a migration, a stream YAML or the generated schema.
@@ -151,6 +184,17 @@ contracts below are fixed up front, so lanes don't wait on each other's code.
   household id as additional data, two KEK slots re-sealed on use.
 - 2026-12-11 — **Sign-up stays off.** The operator keeps creating accounts.
 - 2026-12-11 — **No merge logic for two households**, only a guard.
+- 2026-12-11 — **The key's database half is four `service_role` doors**
+  (lane A). Only lane A writes SQL, so the store, read, mark and clear live
+  in 0063, and lane B calls them rather than touching Vault directly.
+- 2026-12-11 — **The reader keeps two seats per home** (lane A). ADR-0020
+  drops the cap, which belongs with *Join with a home* in 0064.
+- 2026-12-11 — **The last live home out takes the household and its key**
+  (lane A). `leave_household` soft-deletes the `family` row and deletes its
+  Vault secret, so no key outlives the people who set it.
+- 2026-12-11 — **`family` is published whole** (lane A). The streams' column
+  list keeps the Vault secret's id and the KEK id off phones. The PowerSync
+  service still sees both, as pointers that open nothing (SECURITY.md).
 
 ## Notes / open questions
 

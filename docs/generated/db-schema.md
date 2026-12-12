@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — do not edit. Regenerate with `make docs` (scripts/gen_docs.sh). -->
 # Database schema (generated)
 
-Parsed from `supabase/migrations/*.sql` (63 migrations, 33 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
+Parsed from `supabase/migrations/*.sql` (64 migrations, 34 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
 
 **Limitations (honest 90% parse):** indexes, RLS policy bodies, grants,
 functions, triggers, and seed data are not listed — read the migration for
@@ -24,6 +24,8 @@ introduced in `0001_household.sql` · RLS enabled · in the `powersync` publicat
 | `week_starts_on` | `smallint` | no | not null default 1 check (week_starts_on between 1 and 7) *(added in `0043_household_week_start.sql`)* |
 | `currency` | `text` | no | not null default 'USD' constraint household_currency_code check (currency ~ '^[A-Z]{3}$') *(added in `0062_households.sql`)* |
 | `cookbook_id` | `uuid` | no | references household(id) not null *(added in `0062_households.sql`)* |
+
+Table constraints: `constraint household_cookbook_id_fkey foreign key (cookbook_id) references family(id)`
 
 ## `household_member`
 
@@ -607,3 +609,20 @@ introduced in `0062_households.sql` · RLS enabled · in the `powersync` publica
 | `deleted_at` | `timestamptz` | yes |  |
 
 Table constraints: `constraint ingredient_price_unit_needs_an_amount check (pack_unit is null or pack_amount is not null)`
+
+## `family`
+
+introduced in `0063_households_and_homes.sql` · RLS enabled · in the `powersync` publication
+
+| Column | Type | Nullable | Details |
+|---|---|---|---|
+| `id` | `uuid` | no | primary key default gen_random_uuid() |
+| `ai_key_secret_id` | `uuid` | yes |  |
+| `ai_key_kek_id` | `text` | yes |  |
+| `ai_key_last4` | `text` | yes | constraint family_ai_key_last4_shape check (ai_key_last4 is null or char_length(ai_key_last4) = 4) |
+| `ai_key_state` | `text` | no | not null default 'none' constraint family_ai_key_state_known check (ai_key_state in ('none', 'set', 'refused', 'no_credit', 'unreadable')) |
+| `created_at` | `timestamptz` | no | not null default now() |
+| `updated_at` | `timestamptz` | no | not null default now() |
+| `deleted_at` | `timestamptz` | yes |  |
+
+Table constraints: `constraint family_ai_key_whole check ( (ai_key_secret_id is null) = (ai_key_kek_id is null) and (ai_key_secret_id is null) = (ai_key_last4 is null) and (ai_key_state <> 'none' or ai_key_secret_id is null) and (ai_key_state not in ('set', 'refused', 'no_credit') or ai_key_secret_id is not null))`

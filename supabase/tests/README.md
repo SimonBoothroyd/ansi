@@ -7,8 +7,15 @@ assertions in `begin … rollback` so runs leave no residue.
 - `rls_household_isolation.sql` — data-driven over ALL 23 household-scoped
   tables: a household can't read or write another's rows (select isolation +
   cross-household insert rejection per table); `usda_food` is denied to client
-  roles but readable by `service_role`. New table? Add one setup row + one
-  `iso_case` row.
+  roles but readable by `service_role`. Within one household (0063), a write
+  queued in one home lands after its person moves to another, and is refused
+  once they leave. New table? Add one setup row + one `iso_case` row.
+- `claude_key.sql` — a household's Claude key (0063): `family`, its four key
+  columns, `vault.secrets`, `vault.decrypted_secrets` and Vault's functions
+  are closed to `authenticated` and `anon`; the four `claude_key_*` doors run
+  for `service_role` only; one Vault secret per household, replaced in place,
+  marked, cleared; `my_household()` shows the status and last four and never
+  the ciphertext, the KEK id or the Vault id; every home has its household.
 - `density_as_said.sql` — a density's sentence (0053): the four columns are
   nullable, whole or absent and never zero, and a bare `density_g_per_ml`
   write (what an older build sends) still lands over a row that holds one.
@@ -17,19 +24,22 @@ assertions in `begin … rollback` so runs leave no residue.
   member-less; a second user is never seated in the first one's household
   (each gets their own, owned); the template clone excludes `source='manual'`
   ingredients and `'import_correction'` aliases; no template → clean no-op
-  (empty vocab); idempotency.
-- `households.sql` — a household of one's own (0062): one owned per person;
-  started from another it shares that cookbook (nothing copied) and carries
-  the week start; its members read and write the cookbook, plan its recipes
-  in their own weeks and override them by its words, and never file a recipe
-  under the household; prices are per household and fenced to the cookbook,
-  and an old build's base-price write lands as the cookbook household's; a
+  (empty vocab); idempotency. Nobody owns a household (0063).
+- `households.sql` — households and their homes (0062, 0063): anyone may
+  start any number and nobody owns one; started from another, a home joins
+  that household (nothing copied) and carries the week start; its members
+  read and write the household's recipes, plan them in their own weeks and
+  override them by its words, and never file a recipe under the home; prices
+  are per home, fenced to the household's ingredients and readable from any
+  home of it, and an old build's base-price write lands as the cookbook
+  home's; v0.43's `my_households()` and Account's `my_household()`; a
   person is here only where they last chose, and nobody sets that by hand;
   the hook stamps each sign-in's own
   choice and pins one that never chose; RLS trusts a member's claim and
   ignores any other; invite codes' shape, one live code, one use, the four
-  refusals and the miss pause; a returning member's old row; leaving; the
-  currency column.
+  refusals and the miss pause; a returning member's old row; leaving, where
+  the last member out deletes a home and the last home takes its household;
+  the currency column.
 - `unit_admission.sql` — ADR-0008 unit admission (0012) as amended by
   [ADR-0009](../../docs/decisions/0009-density-unlocks-both-families.md)
   (0014), [ADR-0014](../../docs/decisions/0014-all-to-all-admission.md) (0037,

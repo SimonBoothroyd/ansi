@@ -133,8 +133,8 @@ select isnt(
 );
 select is(
   (select sort_order || ':' || owns from household_member where auth_user_id = 'b2222222-2222-2222-2222-222222222222'),
-  '0:true',
-  'B is its first member and owns it'
+  '0:false',
+  'B is its first member, and nobody owns a household (0063)'
 );
 
 -- User C: another fresh clone.

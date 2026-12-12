@@ -1,31 +1,38 @@
--- pgTAP: a person's own household, invites, switching and leaving (0062).
+-- pgTAP: starting a household, adding a home, invites, switching and
+-- leaving (0062, 0063).
 --
 -- What is defended here:
---   * CREATE: one owned household per person; started from another, it
---     shares that cookbook (nothing copied) and carries the week start;
+--   * CREATE: anyone may start any number, and nobody owns one; started
+--     from another, it is a second home of that household (nothing copied)
+--     and carries the week start;
 --   * THE COOKBOOK: a member of the sharing household reads and writes the
 --     recipes, plans them in its own weeks and overrides them by the
 --     cookbook's words; a recipe is never filed under the household;
---   * PRICES: per household, fenced to the cookbook's ingredients, and an old
---     build's base-price write lands as the cookbook household's price;
+--   * PRICES: per home, fenced to the household's ingredients, readable from
+--     any home of it, and an old build's base-price write lands as the
+--     cookbook home's price;
 --   * WHO EATS: a member may take another off new meals;
 --   * WHICH HOUSEHOLD: the token hook stamps the chosen household; RLS trusts
 --     a token's claim only while the caller is still a member of it;
 --   * INVITES: a code's shape, one live code per household, a seat taken
 --     once, the four refusals, the miss counter, and a returning member
 --     getting their old row back;
---   * LEAVE: never the last household, never your own while someone else
---     lives there, and your own goes with you when you are its only member;
+--   * THE LISTS: v0.43's my_households() with `owns` false for every row,
+--     and my_household(): the homes, each with its members, and the key;
+--   * LEAVE: never your only household; a leave that leaves someone behind
+--     deletes nothing; the last member out deletes it, whoever started it;
+--     the household (family) stays while a home of it lives, and goes with
+--     its last;
 --   * the BOUNDARY: invites are unreadable by the app, the currency is a code.
 --
 -- Run by `supabase test db`.
 
 begin;
-select plan(69);
+select plan(84);
 
 -- ---------------------------------------------------------------------------
--- Fixtures. Home (USD, Sunday weeks) holds S, who owns it, and W. X and Y are
--- strangers with no household yet.
+-- Fixtures. Home (USD, Sunday weeks) holds S and W. X and Y are strangers
+-- with no household yet.
 -- ---------------------------------------------------------------------------
 
 insert into auth.users (instance_id, id, aud, role, email) values
@@ -34,13 +41,13 @@ insert into auth.users (instance_id, id, aud, role, email) values
  ('00000000-0000-0000-0000-000000000000','53333333-3333-3333-3333-333333333333','authenticated','authenticated','x@x.com'),
  ('00000000-0000-0000-0000-000000000000','54444444-4444-4444-4444-444444444444','authenticated','authenticated','y@x.com');
 
-insert into household (id, name, week_starts_on) values
- ('5aaaaaaa-0000-0000-0000-000000000001','Home',7),
- ('5aaaaaaa-0000-0000-0000-000000000099','Scratch',1);
+insert into household (id, name, week_starts_on, created_at) values
+ ('5aaaaaaa-0000-0000-0000-000000000001','Home',7, now() - interval '3 days'),
+ ('5aaaaaaa-0000-0000-0000-000000000099','Scratch',1, now() - interval '3 days');
 
-insert into household_member (id, household_id, display_name, auth_user_id, sort_order, owns, portion_factor, created_at) values
- ('5bbbbbbb-0000-0000-0000-000000000001','5aaaaaaa-0000-0000-0000-000000000001','Simon','51111111-1111-1111-1111-111111111111',0,true,1, now() - interval '2 days'),
- ('5bbbbbbb-0000-0000-0000-000000000002','5aaaaaaa-0000-0000-0000-000000000001','Wren','52222222-2222-2222-2222-222222222222',1,false,0.75, now() - interval '1 day');
+insert into household_member (id, household_id, display_name, auth_user_id, sort_order, portion_factor, created_at) values
+ ('5bbbbbbb-0000-0000-0000-000000000001','5aaaaaaa-0000-0000-0000-000000000001','Simon','51111111-1111-1111-1111-111111111111',0,1, now() - interval '2 days'),
+ ('5bbbbbbb-0000-0000-0000-000000000002','5aaaaaaa-0000-0000-0000-000000000001','Wren','52222222-2222-2222-2222-222222222222',1,0.75, now() - interval '1 day');
 
 -- Vocabulary: an onion with a measure, a base price paid in that measure, and
 -- an alias the household taught it.
@@ -101,17 +108,13 @@ select is(
   'before: W is in one household');
 select is(
   (select owns::text || active::text from my_households()), 'falsetrue',
-  'which she does not own, and is in');
+  'which nobody owns, and she is in');
 
 do $$ begin
   perform set_config('test.new',
     create_household(' Abroad ', 'eur', '5aaaaaaa-0000-0000-0000-000000000001')::text, true);
 end $$;
 
-select throws_ok(
-  $$ select create_household('Another', 'EUR', null) $$,
-  '23505', 'You already have a household of your own.',
-  'a second household of her own is refused');
 
 reset role;
 
@@ -123,8 +126,8 @@ select is(
 select is(
   (select display_name || ' ' || owns || ' ' || portion_factor::text from household_member
     where household_id = current_setting('test.new')::uuid),
-  'Wren true 0.75',
-  'W is its owner, under her own name and usual portion');
+  'Wren false 0.75',
+  'W is its member, under her own name and usual portion, and owns nothing');
 select is(
   (add_household_claim(
     '{"user_id":"52222222-2222-2222-2222-222222222222","claims":{}}'::jsonb)
@@ -189,9 +192,15 @@ select lives_ok(
         '5fffffff-0000-0000-0000-000000000004', 2, '5fffffff-0000-0000-0000-0000000000b2') $$,
   'and adds two spoons of the pesto this week, by the cookbook''s word');
 
--- Prices are the household's own.
-select is((select count(*)::int from ingredient_price), 0,
-  'she sees none of Home''s prices');
+-- Prices are each home's own. RLS reads the household, so Home's price is
+-- readable from Abroad, as Home's; the stream sends a phone only its home's.
+select is(
+  (select count(*)::int from ingredient_price
+    where household_id = current_setting('test.new')::uuid), 0,
+  'Abroad has no prices of its own yet');
+select is(
+  (select string_agg(household_id::text, ',') from ingredient_price), '5aaaaaaa-0000-0000-0000-000000000001',
+  'and Home''s price stays Home''s, readable from any home of the household');
 select lives_ok(
   $$ insert into ingredient_price (household_id, ingredient_id, cents, pack_basis_amount, set_at, store)
      values (current_setting('test.new')::uuid, '5ccccccc-0000-0000-0000-000000000001', 295, 150, now(), 'Lidl') $$,
@@ -310,6 +319,32 @@ set local request.jwt.claims = '{"sub":"52222222-2222-2222-2222-222222222222","r
 select is(switch_household(current_setting('test.new')::uuid)::text,
   current_setting('test.new'), 'and phone two makes abroad her latest again');
 
+-- The last release's list: every column it parses, nobody owning anything.
+select is(
+  (select string_agg(name || ':' || owns || ':' || array_to_string(member_names, '+'), ','
+                     order by name)
+     from my_households()),
+  'Abroad:false:Wren,Home:false:Simon+Wren',
+  'v0.43''s list: both homes, nobody owns either, and their names');
+
+-- Account's call: one household, its homes as rows, and the key's status.
+select is(
+  my_household(),
+  jsonb_build_object(
+    'homes', jsonb_build_array(
+      jsonb_build_object('id', '5aaaaaaa-0000-0000-0000-000000000001', 'name', 'Home',
+        'currency', 'USD', 'week_starts_on', 7,
+        'members', '[{"id":"5bbbbbbb-0000-0000-0000-000000000001","name":"Simon","here":true},
+                     {"id":"5bbbbbbb-0000-0000-0000-000000000002","name":"Wren","here":false}]'::jsonb),
+      jsonb_build_object('id', current_setting('test.new'), 'name', 'Abroad',
+        'currency', 'EUR', 'week_starts_on', 7,
+        'members', jsonb_build_array(jsonb_build_object(
+          'id', (select id from household_member
+                  where household_id = current_setting('test.new')::uuid),
+          'name', 'Wren', 'here', true)))),
+    'key', '{"state":"none","last4":null}'::jsonb),
+  'my_household(): Home then Abroad, each with its members, and no key yet');
+
 -- ---------------------------------------------------------------------------
 -- 3 · Invites.
 -- ---------------------------------------------------------------------------
@@ -380,7 +415,7 @@ select is(join_household('FULLFULL') ->> 'error', 'slow_down',
   'ten misses in an hour pause Y''s joins');
 
 -- ---------------------------------------------------------------------------
--- 4 · Leaving.
+-- 4 · Starting more, and leaving. Home: S, W. Abroad: W, X.
 -- ---------------------------------------------------------------------------
 
 set local request.jwt.claims = '{"sub":"53333333-3333-3333-3333-333333333333","role":"authenticated"}';
@@ -389,12 +424,14 @@ select throws_ok(
   '23514', 'This is your only household.', 'X cannot leave his only household');
 
 set local request.jwt.claims = '{"sub":"52222222-2222-2222-2222-222222222222","role":"authenticated"}';
-select throws_ok(
-  $$ select leave_household(current_setting('test.new')::uuid) $$,
-  '23514', 'Someone else still lives in your household.',
-  'W cannot leave her own household while X lives there');
 select is(leave_household('5aaaaaaa-0000-0000-0000-000000000001')::text,
   current_setting('test.new'), 'W leaves Home, and is abroad');
+reset role;
+select is(
+  (select (deleted_at is null)::text from household
+    where id = '5aaaaaaa-0000-0000-0000-000000000001'),
+  'true', 'Home stays for S: a leave that leaves someone behind deletes nothing');
+set local role authenticated;
 
 -- S invites her back; she gets her old member row, so old meals know her.
 set local request.jwt.claims = '{"sub":"51111111-1111-1111-1111-111111111111","role":"authenticated"}';
@@ -412,21 +449,87 @@ select is(
   '5bbbbbbb-0000-0000-0000-000000000002'::uuid,
   'and has her old member row back');
 
--- X makes a household of his own (the starter vocabulary), then leaves it:
--- it goes with him, and he may make another.
+-- X, who joined Abroad, starts two households of his own (the starter
+-- vocabulary). The last one out of each deletes it.
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"53333333-3333-3333-3333-333333333333","role":"authenticated","email":"x@x.com"}';
 do $$ begin
-  perform set_config('test.x_own', create_household('Mine', 'USD', null)::text, true);
+  perform set_config('test.x_one', create_household('Mine', 'USD', null)::text, true);
+  perform set_config('test.x_two', create_household('Mine too', 'GBP', null)::text, true);
 end $$;
+select is((select count(*)::int from my_households()), 3,
+  'X starts a second household as easily as a first');
 select throws_ok(
   $$ select create_household('Theirs', 'USD', '5aaaaaaa-0000-0000-0000-000000000001') $$,
-  '23505', null, 'X already owns one');
-select is(leave_household(current_setting('test.x_own')::uuid)::text,
-  current_setting('test.new'), 'X leaves his own, and is back abroad');
+  '42501', null, 'but shares only a cookbook of a household he is in');
+select throws_ok(
+  $$ select create_household_invite('5aaaaaaa-0000-0000-0000-000000000001') $$,
+  '42501', 'You are not in that household.',
+  'and makes codes only for a household he is in');
+select is(leave_household(current_setting('test.x_one')::uuid)::text,
+  current_setting('test.x_two'), 'X leaves Mine, the last one in it');
+select is(leave_household(current_setting('test.x_two')::uuid)::text,
+  current_setting('test.new'), 'then Mine too, where he was, and lands abroad');
+reset role;
+select is(
+  (select string_agg(name || ':' || (deleted_at is not null), ',' order by name)
+     from household
+    where id in (current_setting('test.x_one')::uuid, current_setting('test.x_two')::uuid)),
+  'Mine:true,Mine too:true', 'the last member out deletes a household');
+select is(
+  (select count(*)::int from family
+    where id in (current_setting('test.x_one')::uuid, current_setting('test.x_two')::uuid)
+      and deleted_at is not null),
+  2, 'and each was its household''s only home, so the household goes too');
+select is(
+  (select here::text from household_member
+    where household_id = current_setting('test.new')::uuid
+      and auth_user_id = '53333333-3333-3333-3333-333333333333'),
+  'true', 'and leaving where he was puts X here in the household he lands in');
+
+-- S starts a cabin, then invites into Home from there by naming it.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"51111111-1111-1111-1111-111111111111","role":"authenticated"}';
+do $$ begin
+  perform set_config('test.cabin', create_household('Cabin', 'USD', null)::text, true);
+end $$;
+
+-- W leaves Home, and S, its last member, leaves it too: Home goes, with its
+-- live code, though S was its first member. Abroad shares Home's cookbook,
+-- and keeps it.
+set local request.jwt.claims = '{"sub":"52222222-2222-2222-2222-222222222222","role":"authenticated"}';
 select lives_ok(
-  $$ select create_household('Mine again', 'GBP', null) $$,
-  'with it gone he may make another');
+  $$ select leave_household('5aaaaaaa-0000-0000-0000-000000000001') $$,
+  'W leaves Home again');
+set local request.jwt.claims = '{"sub":"51111111-1111-1111-1111-111111111111","role":"authenticated"}';
+select is(
+  (create_household_invite('5aaaaaaa-0000-0000-0000-000000000001') ->> 'code') ~ '^[A-Z2-9]{8}$',
+  true, 'S, in Cabin, makes a code for Home by naming it');
+select is(leave_household('5aaaaaaa-0000-0000-0000-000000000001')::text,
+  current_setting('test.cabin'), 'S leaves Home, its last member');
+reset role;
+select is(
+  (select (deleted_at is not null)::text from household
+    where id = '5aaaaaaa-0000-0000-0000-000000000001'),
+  'true', 'Home is deleted, though S started it');
+select is(
+  (select count(*)::int from household_invite
+    where household_id = '5aaaaaaa-0000-0000-0000-000000000001'
+      and used_at is null and expires_at > now()),
+  0, 'and its live code no longer seats anyone');
+select is(
+  (select (deleted_at is null)::text from family
+    where id = '5aaaaaaa-0000-0000-0000-000000000001'),
+  'true', 'but the household lives on in Abroad, under the same id');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"52222222-2222-2222-2222-222222222222","role":"authenticated","household_id":"__NEW__"}';
+select set_config('request.jwt.claims',
+  replace(current_setting('request.jwt.claims'), '__NEW__', current_setting('test.new')), true);
+select is((select count(*)::int from recipe where deleted_at is null), 2,
+  'Abroad still reads the cookbook it shared with Home');
+select lives_ok(
+  $$ update recipe set favorite = false where id = '5fffffff-0000-0000-0000-000000000002' $$,
+  'and still writes it');
 
 -- ---------------------------------------------------------------------------
 -- 5 · The currency column: chosen once, a three-letter code.

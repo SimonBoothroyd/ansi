@@ -52,10 +52,11 @@ client_auth:
 # too. One bucket per household: `household_id` is parametered from the JWT claim
 # the token hook injects, and every synced table is filtered to that household.
 # Mirrors the RLS boundaries in migrations 0001–0008. usda_food is NEVER listed —
-# server-only (ADR-0005). household_member uses an explicit column list: what a
-# rule SELECTs is exactly what ships to the device as row JSON (the client
-# schema is a view over it, not a filter), so auth_user_id — server-only, the
-# client never needs it — must be excluded here, not just omitted client-side.
+# server-only (ADR-0005). household_member and family use explicit column
+# lists: what a rule SELECTs is exactly what ships to the device as row JSON
+# (the client schema is a view over it, not a filter), so auth_user_id and
+# family's Vault secret id and KEK id — server-only — must be excluded here,
+# not just omitted client-side.
 # Template households (0008: is_template, member-less) never appear in any
 # bucket: the claim below is only ever a household the user is a member of.
 sync_rules:
@@ -79,10 +80,13 @@ sync_rules:
           - select * from receipt                    where household_id = bucket.household_id
           - select * from receipt_line               where household_id = bucket.household_id
           - select * from ingredient_price           where household_id = bucket.household_id
-      # The cookbook a household uses (0062): itself, or the one it shares.
+      # The household (`family`, 0063) the claim's home belongs to: its shared
+      # food, and its Claude key's status. `family` ships an explicit column
+      # list: never the Vault secret's id or the KEK's.
       cookbook:
         parameters: select cookbook_id from household where id = request.jwt() ->> 'household_id'
         data:
+          - select id, ai_key_last4, ai_key_state, updated_at from family where id = bucket.cookbook_id
           - select * from ingredient         where household_id = bucket.cookbook_id
           - select * from ingredient_alias   where household_id = bucket.cookbook_id
           - select * from ingredient_measure where household_id = bucket.cookbook_id

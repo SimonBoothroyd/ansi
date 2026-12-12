@@ -1,7 +1,9 @@
 -- pgTAP: household isolation + usda_food server-only (docs/SECURITY.md).
 --
 -- RLS keeps one household out of another's rows, and usda_food never reaches a
--- client role. Data-driven: `iso_case` lists EVERY household-scoped table with
+-- client role. Within one household, RLS asks whether a row's home is one of
+-- the household's, not whether it is the claim's (0063), so a write queued
+-- in one home lands after its person moves to another. Data-driven: `iso_case` lists EVERY household-scoped table with
 -- a cross-household insert to reject, and the assertions fan out over it — a
 -- new table costs one setup row + one case row (do add it: the sync rules in
 -- docker/powersync.yaml mirror exactly these boundaries). Run by
@@ -10,8 +12,9 @@
 begin;
 -- 23 tables x (select isolation + cross-household insert rejection)
 -- + current_household_id + 4 recipe.favorite checks + 2 usda_food checks
--- + 2 household column-grant checks + 4 usda_search_* denials.
-select plan(59);
+-- + 2 household column-grant checks + 4 usda_search_* denials
+-- + 9 two-homes checks.
+select plan(68);
 
 -- Two households, one member each, and one row per household in every
 -- household-scoped table (A-side ids aaaaaaaa-…, B-side bbbbbbbb-…).
@@ -303,6 +306,58 @@ select is(
   (select count(*) from usda_food where fdc_id = 1)::int, 1,
   'service_role can read usda_food'
 );
+
+-- ---------------------------------------------------------------------------
+-- One household, two homes (0063). A1 adds Annex to House A's household and
+-- moves there: their token now names Annex. Their phone still holds writes
+-- it queued in House A.
+-- ---------------------------------------------------------------------------
+
+reset role;
+insert into household (id, name, cookbook_id) values
+ ('aaaaaaaa-aaaa-aaaa-aaaa-00000000a2a2','Annex','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+insert into household_member (id, household_id, display_name, auth_user_id) values
+ ('aaaaaaaa-0000-0000-0000-0000000a2a16','aaaaaaaa-aaaa-aaaa-aaaa-00000000a2a2','A1','11111111-1111-1111-1111-111111111111');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated","household_id":"aaaaaaaa-aaaa-aaaa-aaaa-00000000a2a2"}';
+select is(current_household_id(), 'aaaaaaaa-aaaa-aaaa-aaaa-00000000a2a2'::uuid,
+  'A1''s token names Annex, where they live now');
+select lives_ok(
+  $$ insert into week_plan (id, household_id, week_start_date)
+     values ('aaaaaaaa-0000-0000-0000-0000000a2a07','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','2026-01-12') $$,
+  'a week queued in House A before the move lands after it');
+select lives_ok(
+  $$ update plan_entry set portions = 3
+      where id = 'aaaaaaaa-0000-0000-0000-000000000008' $$,
+  'and an edit queued to House A''s meal');
+select is(
+  (select portions from plan_entry where id = 'aaaaaaaa-0000-0000-0000-000000000008'),
+  3, 'which lands where it was made');
+select lives_ok(
+  $$ update meal_eaten set eaten_at = '2026-01-05T20:00:00Z'
+      where id = 'aaaaaaaa-0000-0000-0000-000000000017' $$,
+  'their own tick in House A, made as their House A row, still moves');
+select lives_ok(
+  $$ insert into recipe (household_id, title)
+     values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','Annex soup') $$,
+  'the household''s recipes are Annex''s too');
+select throws_ok(
+  $$ insert into week_plan (household_id, week_start_date)
+     values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','2026-01-12') $$,
+  '42501', null, 'House B is still another household');
+
+-- A1 leaves the household altogether: what their phone still queues there is
+-- refused, the one way an edit is lost.
+reset role;
+update household_member set deleted_at = now()
+ where auth_user_id = '11111111-1111-1111-1111-111111111111';
+set local role authenticated;
+select throws_ok(
+  $$ insert into week_plan (household_id, week_start_date)
+     values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','2026-01-19') $$,
+  '42501', null, 'after leaving, a queued write to the household is refused');
+select is(iso_visible_rows('recipe'), 0, 'and nothing of it is readable');
 
 select * from finish();
 rollback;

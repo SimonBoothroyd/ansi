@@ -7,8 +7,12 @@ Hobby scale, but the basics are non-negotiable.
 - **Never commit secrets.** `.env.local` is gitignored; `.env.local.template`
   documents the shape. Client config reaches the app via `--dart-define` (see
   `app/lib/core/config/env.dart` and the `Makefile`).
-- **The extraction model API key is server-side only.** It's a Supabase edge
-  function secret and must never ship in the Flutter bundle. (ADR-0004.)
+- **Claude keys are server-side only** and never ship in the Flutter bundle
+  (ADR-0004). Each household brings its own Anthropic key
+  ([ADR-0020](./decisions/0020-one-household-many-homes.md)), held sealed in
+  Vault (*A household's Claude key*, below). The server's own
+  `ANTHROPIC_API_KEY` function secret stays only until it is adopted into the
+  owner's household, and is then unset.
 - The Supabase **anon key** is public by design; it is *not* a secret. Real
   protection comes from Row-Level Security, below.
 - **A hosted web build publishes every `--dart-define` it was compiled with.**
@@ -38,33 +42,38 @@ Hobby scale, but the basics are non-negotiable.
   clients can't flip `is_template` (column-level UPDATE grant). Household /
   member inserts have **no client policy** — they happen only in the
   privileged household functions.
-- **Households and invites** (0062, [ADR-0019](./decisions/0019-a-household-is-chosen-per-sign-in.md)):
-  a person owns at most one live household (`household_member.owns`, a
-  partial unique index) and enters any other only with an invite code. A code
-  is eight characters from a 32-letter alphabet (40 bits), drawn from
-  `gen_random_uuid()`'s random bytes, good once and for two days, one live per
-  household, and refused once both seats are taken. Ten codes that match
-  nothing in an hour pause that person's joins (`household_invite_miss`).
-  `household_invite`, `household_invite_miss` and `household_session` have RLS
-  on and **no client grant**: they are reached only through
-  `create_household_invite`, `join_household`, `switch_household`,
-  `create_household`, `leave_household` and `my_households`, which return
-  names and never account ids. A fork (`create_household` with
-  `p_fork_from`) copies only from a household the caller is a live member of.
-- **The cookbook**: the nine recipe, book and ingredient tables are scoped by
-  `current_cookbook_id()` (the current household's `cookbook_id`), not the
-  household. `cookbook_id` is set only by the server at creation and is not
-  client-writable, so a household reaches another's cookbook only by being
-  started from it by one of that household's members. `recipe_share` follows
-  its recipe. `ingredient_price` is the household's, and a trigger refuses a
-  price naming an ingredient outside its cookbook. `household_member.here` (who a new meal
-  lists) is written only by the server when a person moves a phone; the
-  client has no grant on it.
-- **Which household a request acts in**: `current_household_id()` answers the
+- **Households, homes and invites** (0062, 0063,
+  [ADR-0020](./decisions/0020-one-household-many-homes.md)): a household is a
+  `family` row and its homes are `household` rows (`household.cookbook_id`
+  names the family). Members are equal: nobody owns one, and anyone may
+  start another. A person enters another household only with an invite code,
+  which names a home. A code is eight characters from a 32-letter alphabet
+  (40 bits), drawn from `gen_random_uuid()`'s random bytes, good once and for
+  two days, one live per home, and refused once that home's two seats are
+  taken. Ten codes that match nothing in an hour pause that person's joins
+  (`household_invite_miss`). `household_invite`, `household_invite_miss`,
+  `household_session` and `family` have RLS on and **no client grant**: they
+  are reached only through `create_household_invite`, `join_household`,
+  `switch_household`, `create_household`, `leave_household`,
+  `my_households` and `my_household`, which return names and member ids and
+  never account ids. `create_household` with `p_share_from` adds a home only
+  to a household the caller is a live member of. The last live member out of
+  a home deletes it (soft); when it was the household's last live home, the
+  household goes too, and its Claude key leaves Vault.
+- **The household's food**: the nine recipe, book and ingredient tables and
+  `recipe_share` carry the family's id in `household_id`, with a foreign key
+  to `family`. `cookbook_id` is set only by the server at creation and is not
+  client-writable, so a home joins a household only by being made from it by
+  one of its members. `ingredient_price` is a home's, and a trigger refuses a
+  price naming an ingredient outside its household. `household_member.here`
+  (who a new meal lists) is written only by the server when a person moves;
+  the client has no grant on it.
+- **Which home a request acts in**: `current_household_id()` answers the
   token's `household_id` claim while the caller is still a live member of it,
   else the sign-in's own choice (`household_session`, by the token's
-  `session_id`), else the person's latest choice. A claim for a household the
-  caller has left is ignored, so leaving revokes access at once.
+  `session_id`), else the person's latest choice. It decides where the
+  server's functions act (onboarding, invites, shares) and what the hook
+  stamps. **RLS no longer reads it** (below).
 - **The `household_id` JWT claim**: an access-token hook (`add_household_claim`,
   migration 0007, registered in `config.toml`) injects the caller's
   `household_id` into every issued token. PowerSync sync rules
@@ -78,17 +87,44 @@ Hobby scale, but the basics are non-negotiable.
   Since 0055 the same hook also injects the caller's own **`member_id`**, from
   the same membership, so a phone knows which member it is without
   `auth_user_id` ever leaving the server.
-- Everything is scoped to `household_id`. **Row-Level Security policies** on every
-  table enforce that a household only ever reads/writes its own rows — the
-  client is untrusted. The sync rules mirror those boundaries.
+- Everything is scoped to `household_id`. **Row-Level Security policies** on
+  every table ask one question: **is this row in the caller's household?**
+  A per-home table's row must be in a home of the caller's household
+  (`household_id in (select my_home_ids())`). A shared table's row must be
+  the caller's household's (`household_id in (select my_family_ids())`).
+  Both read the caller's live member rows, never the claim, so a write a
+  phone queued in one home still lands after its person moves to another,
+  and leaving the household refuses at once. The client is untrusted. The
+  sync rules are narrower: they send a phone only the claim's home and its
+  household's shared rows.
 - **One table narrows writes to the member, not just the household:**
   `meal_eaten` (0055, plan
   [0054](./exec-plans/active/0054-eaten-vs-planned.md)) — who said they ate a
   meal. It reads household-wide, but its insert and update policies also
-  require `member_id = current_member_id()` (`SECURITY DEFINER`, the oldest
-  live membership, agreeing with `current_household_id()`), so no phone can
-  tick, re-time or untick a meal for anyone else
-  (`supabase/tests/meal_eaten.sql`).
+  require `member_id` to be one of the caller's own live member rows
+  (`my_member_ids()`, `SECURITY DEFINER`), so no phone can tick, re-time or
+  untick a meal for anyone else (`supabase/tests/meal_eaten.sql`).
+- **A household's Claude key** (0063, design
+  [§6](./design-docs/households-and-homes.md#6-the-households-claude-key)):
+  two locks. The edge functions seal the key with AES-256-GCM under a KEK
+  that lives only in their secrets (`CLAUDE_KEY_KEK`, and
+  `CLAUDE_KEY_KEK_PREVIOUS` during a rotation), with the family id as
+  additional data, and the database stores only that ciphertext, in Vault
+  (`vault.secrets`, encrypted again at rest). `family` holds four
+  server-only columns: the Vault secret's id, the KEK id, the last four and
+  a status. The table has **no client grant at all**. The app reads the last
+  four and the status through the sync streams' explicit column list and
+  `my_household()`. Neither carries the secret's id, the KEK id or the
+  ciphertext. The four doors, `claude_key_sealed`, `claude_key_store`,
+  `claude_key_mark` and `claude_key_clear` (`SECURITY DEFINER`), run for
+  `service_role` only. `vault.secrets`, `vault.decrypted_secrets` and
+  Vault's functions are unreachable by `authenticated` and `anon`
+  (`supabase/tests/claude_key.sql` holds all of it). A dump, the database
+  password or a read-only SQL session gets ciphertext. The function secrets
+  alone get a KEK with nothing to open. One honest gap: the `powersync`
+  publication carries the whole `family` row, so the PowerSync service sees
+  the Vault secret's id and the KEK id (pointers, not the key). The streams
+  never pass them on.
 - Deletes are soft-delete tombstones (spec §3), not hard deletes — the PowerSync
   connector maps even a stray CRUD delete to a `deleted_at` update.
 - **A recipe's share link** (`recipe_share`, migration 0054, plan
@@ -127,8 +163,11 @@ Hobby scale, but the basics are non-negotiable.
 
 ## Checklist when adding a table
 
-- [ ] `household_id` column + FK
-- [ ] RLS enabled with select/insert/update policies scoped to the caller's household
+- [ ] `household_id` column + FK: to `household` for a home's rows, to
+      `family` for the household's shared rows
+- [ ] RLS enabled with select/insert/update policies scoped to the caller's
+      household: `household_id in (select my_home_ids())` for a home's rows,
+      `in (select my_family_ids())` for the household's
 - [ ] **Explicit GRANTs** matching those policies — RLS filters rows, but a role
       still needs the base grant to reach the table (local default privileges
       only auto-grant `Dxt`). Grant `authenticated` what its policies allow (no

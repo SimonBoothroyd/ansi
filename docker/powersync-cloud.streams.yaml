@@ -15,14 +15,14 @@
 # Boundary rules (docs/SECURITY.md):
 #   - One stream per household, scoped by the JWT `household_id` claim that the
 #     add_household_claim access-token hook injects (migration 0007/0008).
-#     The nine cookbook tables (recipes, books, ingredients) are scoped by the
-#     household's cookbook instead (`household.cookbook_id`, 0062), which is
-#     the household itself unless it shares another's. A cookbook never
-#     changes once set.
+#     The nine cookbook tables (recipes, books, ingredients) and `family`
+#     (the household, 0063) are scoped by the home's household instead
+#     (`household.cookbook_id`), which never changes once set.
 #   - usda_food is NEVER listed — server-only (ADR-0005).
-#   - household_member ships an explicit column list: what a query SELECTs is
-#     exactly what reaches the device as row JSON, so auth_user_id
-#     (server-only) must be excluded here, not just omitted client-side.
+#   - household_member and family ship explicit column lists: what a query
+#     SELECTs is exactly what reaches the device as row JSON, so auth_user_id
+#     and family's Vault secret id and KEK id (server-only) must be excluded
+#     here, not just omitted client-side.
 #   - Template households (0008) are member-less and never in any claim, so
 #     they never reach a bucket.
 
@@ -35,6 +35,7 @@ streams:
     queries:
       - SELECT * FROM household         WHERE id = auth.parameter('household_id')
       - SELECT id, household_id, display_name, sort_order, portion_factor, here, created_at, updated_at, deleted_at FROM household_member WHERE household_id = auth.parameter('household_id')
+      - SELECT id, ai_key_last4, ai_key_state, updated_at FROM family WHERE id IN (SELECT cookbook_id FROM household WHERE id = auth.parameter('household_id'))
       - SELECT * FROM ingredient        WHERE household_id IN (SELECT cookbook_id FROM household WHERE id = auth.parameter('household_id'))
       - SELECT * FROM ingredient_alias  WHERE household_id IN (SELECT cookbook_id FROM household WHERE id = auth.parameter('household_id'))
       - SELECT * FROM ingredient_measure WHERE household_id IN (SELECT cookbook_id FROM household WHERE id = auth.parameter('household_id'))
