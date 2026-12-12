@@ -205,9 +205,8 @@ reader gates and ship the two together.
 ## Notes / open questions
 
 - **Anchors on Account must survive both homes releases.** `account.homes`
-  and `account.household` sit on the section's rows and header, which both
-  releases keep. Re-read them against `households_section.dart` when
-  building.
+  sits on the section's home rows, which both releases keep. Re-read it
+  against `households_section.dart` when building.
 - **Account door (option F) not ruled.** This plan builds the smallest
   version: one *Replay the welcome tour* row, no release history, no way to
   reopen an old sheet. The owner may want more.
