@@ -50,9 +50,10 @@ The detail is in the plan; the landing dates are in the
     (Spend and Stores) on one price ruling; both are drawn as proposed and
     unbuilt.
 
-11. [Plan 0066](./active/0066-households.md): households — shipped in
-    `v0.43.0`; Abroad's id on the import allowlist once it exists, and a look
-    on both phones.
+11. [Plan 0068](./active/0068-households-and-homes.md): one household, many
+    homes, and the household's own Claude key (ADR-0020) — the reader release
+    is on main; its owner gates and the writer release `0064` follow the
+    plan's ship order.
 
 The web app is served from GitHub Pages ([release.md §6.1](../release.md#61-the-host));
 one browser sign-in on it is still to be walked.
@@ -61,7 +62,15 @@ operator statement is owed there.
 
 ## On main, not yet tagged
 
-Nothing.
+- **One household, many homes — the reader release** (plan 0068, ADR-0020):
+  homes as rows on Account, Start and Join each one transaction, every
+  sign-in follows a move without losing a queued edit, and each household's
+  own Claude key sealed under `CLAUDE_KEY_KEK_A`/`_B` with a how-to sheet at
+  every Claude door. Migration `0063` is **not on cloud**. Before the tag:
+  set `CLAUDE_KEY_KEK_A`, then ship (it runs `deploy-supabase`: `0063`, the
+  streams and `set-claude-key`); then the owner pastes his key in Account →
+  Claude and the operator unsets `ANTHROPIC_API_KEY` and
+  `IMPORT_ALLOWED_HOUSEHOLDS`. The tag waits for the tutorial overlay.
 
 ## Shipped
 
