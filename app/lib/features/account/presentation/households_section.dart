@@ -202,17 +202,14 @@ String _andList(List<String> names) => names.length <= 1
     ? names.join()
     : '${names.take(names.length - 1).join(', ')} and ${names.last}';
 
-/// What leaving [household] costs, for the confirm inside Start and Join.
-/// The person whose member row is [memberId] is the one leaving.
+/// What leaving [household] costs the signed-in person, for the confirm
+/// inside Start and Join.
 ///
 /// Others remain: their name, ticks and place on meals go, and the rest stays
 /// with the others, named. The last one out: the household is deleted. An
 /// ordinary confirm either way, because the server soft-deletes it.
-({String title, String body}) leavingWords(
-  Household household, {
-  required String? memberId,
-}) {
-  final others = household.othersThan(memberId);
+({String title, String body}) leavingWords(Household household) {
+  final others = household.others;
   final name = household.name;
   return (
     title: 'Leave $name?',
@@ -266,14 +263,10 @@ Future<void> _move(BuildContext context, Home home) async {
 /// Asks whether to leave [household] on the way into another. True to go on.
 Future<bool> _confirmLeaving(
   BuildContext context,
-  ProviderContainer container,
   Household household, {
   required String confirm,
 }) {
-  final words = leavingWords(
-    household,
-    memberId: container.read(currentMemberIdProvider),
-  );
+  final words = leavingWords(household);
   return askAnsi(
     context,
     title: words.title,
@@ -391,7 +384,6 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
     final container = ProviderScope.containerOf(context, listen: false);
     final yes = await _confirmLeaving(
       context,
-      container,
       widget.household,
       confirm: 'Leave and join',
     );
@@ -522,7 +514,6 @@ class _HomeSheetState extends ConsumerState<_HomeSheet> {
     if (leaving != null) {
       final yes = await _confirmLeaving(
         context,
-        container,
         leaving,
         confirm: 'Leave and start',
       );

@@ -130,8 +130,9 @@ right.
     name, your ticks and your place on its meals go. Its recipes, weeks, Shop
     and receipts stay with Sam.* When you are the last one in, it says
     instead *Oak Road · Lisbon will be deleted, with its homes, recipes,
-    weeks, Shop, receipts and prices.* A code for one of this household's own
-    homes is a move, and leaves nothing.
+    weeks, Shop, receipts and prices.* Each is one server call: the new
+    household and the leaving land together, and a refusal changes
+    nothing.
 - **The household's own Claude key.** Recipe import, receipt scanning, label
   reading and Ask run on Claude, paid for by the household's own Anthropic
   key. Account → *Claude* (`/account/claude`) shows its status, synced from

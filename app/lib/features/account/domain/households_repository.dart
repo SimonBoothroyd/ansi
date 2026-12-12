@@ -10,7 +10,12 @@ library;
 
 /// One person on a home's roster.
 class HomeMember {
-  const HomeMember({required this.id, required this.name, this.here});
+  const HomeMember({
+    required this.id,
+    required this.name,
+    this.here,
+    this.me = false,
+  });
 
   /// Their `household_member` row.
   final String id;
@@ -18,6 +23,9 @@ class HomeMember {
 
   /// They live in this home. Null reads as yes, as the server's `here` does.
   final bool? here;
+
+  /// The row is the signed-in person's own, as the server says.
+  final bool me;
 }
 
 /// One of the household's homes: where it cooks.
@@ -59,23 +67,14 @@ class Household {
 
   String get name => homes.map((h) => h.name).join(' · ');
 
-  /// Everyone in the household but the person whose member row is [memberId],
-  /// by name and once each, in the order the homes list them.
-  ///
-  /// A person can have a row in more than one home, each with its own id, so
-  /// their other rows are told apart by their name. With no [memberId] there
-  /// is nobody to leave out.
-  List<String> othersThan(String? memberId) {
-    final everyone = [for (final h in homes) ...h.members];
-    final mine = everyone.where((m) => m.id == memberId).firstOrNull?.name;
-    final others = <String>[];
-    for (final m in everyone) {
-      if (m.id == memberId || m.name == mine || others.contains(m.name)) {
-        continue;
-      }
-      others.add(m.name);
+  /// Everyone in the household but the signed-in person, by name and once
+  /// each, in the order the homes list them.
+  List<String> get others {
+    final names = <String>[];
+    for (final m in [for (final h in homes) ...h.members]) {
+      if (!m.me && !names.contains(m.name)) names.add(m.name);
     }
-    return others;
+    return names;
   }
 }
 
@@ -90,30 +89,6 @@ class HouseholdInvite {
   /// `ABCD-EFGH`: read aloud or typed in two halves.
   String get display =>
       code.length == 8 ? '${code.substring(0, 4)}-${code.substring(4)}' : code;
-}
-
-/// Why a code seated nobody.
-enum JoinRefusal {
-  unknown('That code doesn’t match a household. Check it and try again.'),
-  expired('That code has run out. Ask for a new one.'),
-  used('That code has already been used. Ask for a new one.'),
-  full('That home already has two people.'),
-  slowDown('Too many codes that didn’t match. Try again in an hour.');
-
-  const JoinRefusal(this.message);
-
-  final String message;
-
-  /// The server's word for it (`join_household`), or null for one this build
-  /// does not know.
-  static JoinRefusal? fromWire(String? word) => switch (word) {
-    'unknown' => unknown,
-    'expired' => expired,
-    'used' => used,
-    'full' => full,
-    'slow_down' => slowDown,
-    _ => null,
-  };
 }
 
 /// The server refused a household change, and says why in [message] (a
@@ -149,17 +124,18 @@ abstract interface class HouseholdsRepository {
   });
 
   /// Starts a fresh household with a first home named [name], its money in
-  /// [currency], and the starter ingredients, then takes the person out of
-  /// the household they were in. The last one out deletes it.
+  /// [currency], and the starter ingredients, and takes the person out of
+  /// the household they were in, in one server transaction. The last one out
+  /// deletes it. A refusal changes nothing.
   Future<String> startHousehold({
     required String name,
     required String currency,
   });
 
   /// Seats the person with an invite [code] (any case, dashes and spaces
-  /// ignored) and, when the code is for another household, takes them out of
-  /// the one they were in. A code that seats nobody throws
-  /// [HouseholdRefused] with its [JoinRefusal] message, and changes nothing.
+  /// ignored) and takes them out of the household they were in, in one
+  /// server transaction. A code that seats nobody throws [HouseholdRefused]
+  /// with the server's sentence, and changes nothing.
   Future<String> joinHousehold(String code);
 
   /// A fresh code for the home the person lives in, replacing any unused

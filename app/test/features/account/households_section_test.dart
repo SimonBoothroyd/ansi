@@ -27,7 +27,7 @@ const _oak = Home(
   weekStartsOn: 1,
   members: [
     HomeMember(id: 'm-sam', name: 'Sam', here: true),
-    HomeMember(id: 'm-wren', name: 'Wren', here: false),
+    HomeMember(id: 'm-wren', name: 'Wren', here: false, me: true),
   ],
 );
 
@@ -36,7 +36,7 @@ const _lisbon = Home(
   name: 'Lisbon',
   currency: 'EUR',
   weekStartsOn: 1,
-  members: [HomeMember(id: 'm-wren2', name: 'Wren', here: true)],
+  members: [HomeMember(id: 'm-wren2', name: 'Wren', here: true, me: true)],
 );
 
 const _both = Household(homes: [_oak, _lisbon]);
@@ -49,7 +49,7 @@ const _alone = Household(
       name: 'Lisbon',
       currency: 'EUR',
       weekStartsOn: 1,
-      members: [HomeMember(id: 'm-wren2', name: 'Wren')],
+      members: [HomeMember(id: 'm-wren2', name: 'Wren', me: true)],
     ),
   ],
 );
@@ -129,7 +129,6 @@ Future<(_FakeHouseholds, _FakeSession)> _pump(
         householdsRepositoryProvider.overrideWithValue(repo),
         sessionControllerProvider.overrideWith(() => session),
         serverReachableProvider.overrideWith((ref) => Stream.value(!offline)),
-        currentMemberIdProvider.overrideWithValue('m-wren2'),
       ],
       child: MaterialApp(
         home: const Scaffold(
@@ -254,6 +253,25 @@ void main() {
     expect(session.movedTo, ['fresh']);
   });
 
+  testWidgets('a refused start says why in the sheet, and moves nothing', (
+    tester,
+  ) async {
+    final (repo, session) = await _pump(tester, _both);
+    repo.refuse = const HouseholdRefused('A household needs a name.');
+    await _openActs(tester);
+    await tester.tap(find.text('Start a new household'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('home-name')), 'Flat');
+    await tester.pump();
+    await tester.tap(find.text('Start it'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Leave and start'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('A household needs a name.'), findsOneWidget);
+    expect(session.movedTo, isEmpty);
+  });
+
   testWidgets('a cancelled leave changes nothing', (tester) async {
     final (repo, session) = await _pump(tester, _both);
     await _openActs(tester);
@@ -302,7 +320,9 @@ void main() {
     tester,
   ) async {
     final (repo, session) = await _pump(tester, _both);
-    repo.refuse = HouseholdRefused(JoinRefusal.expired.message);
+    repo.refuse = const HouseholdRefused(
+      'That code has run out. Ask for a new one.',
+    );
     await _openActs(tester);
     await tester.tap(find.text('Join another household'));
     await tester.pumpAndSettle();
@@ -313,8 +333,12 @@ void main() {
     await tester.tap(find.text('Leave and join'));
     await tester.pumpAndSettle();
 
-    expect(find.text(JoinRefusal.expired.message), findsOneWidget);
+    expect(
+      find.text('That code has run out. Ask for a new one.'),
+      findsOneWidget,
+    );
     expect(session.movedTo, isEmpty);
+    expect(find.text('Join another household'), findsOneWidget);
   });
 
   testWidgets('an invite shows its code in two halves', (tester) async {
@@ -345,11 +369,12 @@ void main() {
             HomeMember(id: 'm-kit', name: 'Kit'),
             HomeMember(id: 'm-jo', name: 'Jo'),
             HomeMember(id: 'm-sam2', name: 'Sam'),
+            HomeMember(id: 'm-wren3', name: 'Wren', me: true),
           ],
         ),
       ],
     );
-    final words = leavingWords(three, memberId: 'm-wren');
+    final words = leavingWords(three);
     expect(words.title, 'Leave Oak Road · Cabin?');
     expect(words.body, endsWith('stay with Sam, Kit and Jo.'));
   });

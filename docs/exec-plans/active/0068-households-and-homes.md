@@ -141,12 +141,11 @@ contracts below are fixed up front, so lanes don't wait on each other's code.
 
 **Lane D, as built** (on `plan/0068-d-ui`, not yet on `main`):
 
-- [x] `HouseholdsRepository` on `my_household()`: `household()`, `moveTo`,
-      `addHome`, `startHousehold`, `joinHousehold`, `makeInvite`. Start and
-      Join call `create_household` or `join_household`, then
-      `leave_household` for each old home (best-effort; a home with no row
-      of the person's refuses). A code for one of the household's own homes
-      leaves nothing.
+- [x] `HouseholdsRepository` on `my_household()` (its members' `me` names
+      the caller's rows): `household()`, `moveTo`, `addHome`,
+      `startHousehold` (`start_new_household`), `joinHousehold`
+      (`join_other_household`) and `makeInvite`. Start and Join are one
+      atomic call each, then the session's move to the home it returns.
 - [x] Account: the homes as rows (`you live here`, `Move here`; a tap goes
       through `SessionController.switchHousehold`, its signature unchanged),
       the household's four acts behind the header's `⋯`, and the ordinary
@@ -190,10 +189,6 @@ contracts below are fixed up front, so lanes don't wait on each other's code.
 
 ## Notes / open questions
 
-- A keyless door opens the how-to before any function call, so step 2's
-  adoption of the server's key needs one call that gets past it: either the
-  owner pastes a fresh key of his own instead, or the door lets `none`
-  through for the reader release. Owner's call.
 - `set-claude-key`'s remove body (`{remove: true}`) and the key codes riding
   in `{error, code}` (and a streamed `error` event's `code`) are lane D's
   reading of the contract; lane B confirms or the client changes in one
