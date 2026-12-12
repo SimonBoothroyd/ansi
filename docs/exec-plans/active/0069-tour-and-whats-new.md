@@ -7,12 +7,17 @@
 
 ## Goal
 
-A person who joins sees a short spotlight tour of the four places that matter
-(Week's add, the day's totals, Cook, Shop) and can skip it in one tap. After
+A person who joins sees a short spotlight tour of the places that matter
+(Week's add, the day's totals, Cook, Shop, and the home they live in) and can
+skip it in one tap. After
 an update that carries notes, a sheet says what is new, and its *Take the
 tour* walks only those new things. Both run on one tour engine that points at
 real widgets by name, not by screen position, on the phone and the wide
 layout alike.
+
+The first note is **homes** ([plan 0068](./0068-households-and-homes.md),
+ADR-0020). Everyone already on the app, Ana included, meets homes through
+that note's tour, not the welcome tour.
 
 ## Acceptance criteria
 
@@ -42,6 +47,12 @@ layout alike.
       bullet without one (Fixes) has no stop. The sheet marks each bullet
       that has a stop *on the tour*, and the button counts them. No bullet
       with an anchor → no button.
+- [ ] **The homes note** is the first entry in the list, so every phone
+      that already had the app shows it on its first launch of the release
+      that ships this plan, whichever release homes itself shipped in. Its
+      bullets and stops are in *The homes note* below.
+- [ ] **The welcome tour's homes stop**: a newcomer who joined with a code
+      ends the tour on Account's homes, told which one they live in.
 - [ ] **Replay**: one Account row, *Replay the welcome tour*.
 - [ ] Neither the tour nor the sheet opens over a sheet, a dialog, the
       connecting view or a deep-linked page; it waits for the shell to be
@@ -72,20 +83,46 @@ layout alike.
 2. **The guard** (`test/structure/tour_anchors_exist_test.dart`). It scans
    `app/lib` for `TourAnchor(id: '…')` and the tour and note definitions for
    the ids they name.
-3. **The welcome tour** (`features/tour/`). Four steps, their anchors on
-   Week's *add a meal*, the day's totals line, and the Cook and Shop
-   destinations (bottom nav on the phone, side nav on wide, same ids).
+3. **The welcome tour** (`features/tour/`). Five steps, their anchors on
+   Week's *add a meal*, the day's totals line, the Cook and Shop
+   destinations (bottom nav on the phone, side nav on wide, same ids), and
+   Account's homes (`account.homes`).
    Anchors go only on chrome and the first rows a screen builds, never deep
    in a lazy list. Add the Account row.
 4. **What's new** (`features/tour/domain/release_notes.dart`, the sheet, the
-   release tour), then the first real note, written for the release that
-   ships this.
+   release tour), then the homes note.
 5. Smoke seeding plus the tour scenario. Board frames. Phone look.
 
 Steps 1–2 land together. 3 and 4 depend on them, not on each other.
 
+## The homes note
+
+Draft. The owner writes the final words. Each bullet names its anchor. Ids
+not in the welcome tour are new `TourAnchor`s on Account
+(`households_section.dart`) and the Library header.
+
+| Bullet | Stop (anchor · route) |
+|---|---|
+| **Your homes live on Account.** The 👥 in Library’s header opens it. | `library.account` · Library |
+| **One household, more than one home.** Recipes and ingredients are shared. Each home keeps its own week, Shop, prices and currency. | `account.homes` · `/account` |
+| **Moving is one tap.** Tap the home you're in, and every phone of yours follows without losing an edit. | `account.homes` · `/account` (the same hole, a second card) |
+| **Invite someone, or add a home**, from the household's header. | `account.household` · `/account` |
+| **Your household's own Claude key** pays for import, receipts and Ask. One member sets it. | none (it is already set for the owner's household) |
+
+Which homes acts exist depends on the release: the reader release has homes
+as rows, Move, the header's Invite, and the Claude key. The writer release
+adds *Add a home*, *Delete a home* and Start/Join with leaving. The note
+names only what the release it ships in can do, so its words follow the
+ship-order answer below.
+
 ## Decision log
 
+- 2026-12-12 — **Renumbered from 0068**, which households-and-homes took on
+  main first.
+- 2026-12-12 — **Homes is the first note** (owner: wants it in the tour *"so
+  ana knows how to use it right away"*). Ana already has the app, so homes
+  reaches her as what's new. The welcome tour gains a homes stop for
+  people who join later.
 - 2026-12-11 — **Spotlight on first join** (owner chose option A of six
   drawn: spotlight, card deck, inline tips; sheet, quiet band, Account door).
   It points at the real control instead of describing it.
@@ -105,6 +142,18 @@ Steps 1–2 land together. 3 and 4 depend on them, not on each other.
 
 ## Notes / open questions
 
+- **Which release carries the tour (owner).** Homes' reader release is on
+  main and untagged, waiting on its gates. Two answers:
+  - **Hold the reader tag until this plan is built.** Ana meets homes and
+    its tour on the same launch. Homes' gates, the key switch included, wait
+    for the tour.
+  - **Ship the reader now; the tour comes with the writer release**, whose
+    doors (Add a home, Start/Join) are the bigger change. Ana sees the new
+    Account untoured until then.
+- **Anchors on Account must survive both homes releases.** `account.homes`
+  and `account.household` sit on the section's rows and header, which both
+  releases keep. Re-read them against `households_section.dart` when
+  building.
 - **Account door (option F) not ruled.** This plan builds the smallest
   version: one *Replay the welcome tour* row, no release history, no way to
   reopen an old sheet. The owner may want more.

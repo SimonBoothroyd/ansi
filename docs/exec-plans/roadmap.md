@@ -55,7 +55,7 @@ The detail is in the plan; the landing dates are in the
     is on main; its owner gates and the writer release `0064` follow the
     plan's ship order.
 
-12. [Plan 0068](./active/0068-tour-and-whats-new.md): the welcome tour and
+12. [Plan 0069](./active/0069-tour-and-whats-new.md): the welcome tour and
     what's new — designed, not built. The owner's copy and a ruling on the
     Account door come before the build lane.
 
