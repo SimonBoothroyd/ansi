@@ -54,6 +54,20 @@ that note's tour, not the welcome tour.
 - [ ] **The welcome tour's homes stop**: a newcomer who joined with a code
       ends the tour on Account's homes, told which one they live in.
 - [ ] **Replay**: one Account row, *Replay the welcome tour*.
+- [ ] **Every feature release decides on a tour.** Not every change needs
+      one. A new screen, a new door, or something that moves or hides what
+      people already use (behind a ⋯, a long-press, a header icon, Account)
+      gets a release-note entry with stops. Three places hold this:
+  - `AGENTS.md` and `app/AGENTS.md`: the lane that builds such a feature
+      adds its `TourAnchor`s and its note entry in the same change, so the
+      tour is written while the feature is fresh.
+  - The `/ship` skill, step 1: read the release's `feat` commits and ask the
+      question. If one qualifies and has no note, stop and say so before
+      dispatching.
+  - `scripts/ship.sh docs-ready`: a minor release (any `feat`) fails unless
+      `release_notes.dart` has an entry for its version or its `release.md`
+      §3d row says `no tour`. Every feature release then answers on purpose,
+      and patch releases are never asked.
 - [ ] Neither the tour nor the sheet opens over a sheet, a dialog, the
       connecting view or a deep-linked page; it waits for the shell to be
       idle. The system back gesture skips.
@@ -92,6 +106,8 @@ that note's tour, not the welcome tour.
 4. **What's new** (`features/tour/domain/release_notes.dart`, the sheet, the
    release tour), then the homes note.
 5. Smoke seeding plus the tour scenario. Board frames. Phone look.
+6. The release rule: the `AGENTS.md` bullets, the `/ship` step, and the
+   `docs-ready` check, with cases in `scripts/tests/ship_test.sh`.
 
 Steps 1–2 land together. 3 and 4 depend on them, not on each other.
 
@@ -119,6 +135,10 @@ ship-order answer below.
 
 - 2026-12-12 — **Renumbered from 0068**, which households-and-homes took on
   main first.
+- 2026-12-12 — **Big or hidden features get a tour before they ship**
+  (owner: *"not every little thing needs it, but big new (esp. more hidden
+  UIs) feats should get them"*). The builder writes it, `/ship` asks the
+  question, and `docs-ready` makes every minor release answer it.
 - 2026-12-12 — **Homes is the first note** (owner: wants it in the tour *"so
   ana knows how to use it right away"*). Ana already has the app, so homes
   reaches her as what's new. The welcome tour gains a homes stop for
