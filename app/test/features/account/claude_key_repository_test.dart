@@ -59,7 +59,8 @@ void main() {
     expect(ClaudeProblem.inBody('busy'), isNull);
     expect(
       const ClaudeKeyException(ClaudeProblem.busy).toString(),
-      'Claude is busy. Try again in a minute.',
+      'Claude is busy, or your Ansi workspace has reached its monthly limit. '
+      'Try again in a minute, or check the limit in the Anthropic console.',
     );
   });
 

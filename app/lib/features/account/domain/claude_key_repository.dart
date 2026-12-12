@@ -71,7 +71,12 @@ enum ClaudeProblem {
     'Your household’s Claude key is out of credit. '
         'Add credit in the Anthropic console.',
   ),
-  busy('busy', 'Claude is busy. Try again in a minute.'),
+  // A workspace's own monthly limit may answer as busy too.
+  busy(
+    'busy',
+    'Claude is busy, or your Ansi workspace has reached its monthly limit. '
+        'Try again in a minute, or check the limit in the Anthropic console.',
+  ),
   unreadable(
     'key_unreadable',
     'Ansi can no longer read your household’s Claude key. '

@@ -154,7 +154,9 @@ right.
   - **When a call fails because of the key**, every door says it in the same
     words, from the function's error code: *Your household’s Claude key was
     refused. Set a new one in Account.* · *…is out of credit. Add credit in
-    the Anthropic console.* · *Claude is busy. Try again in a minute.* ·
+    the Anthropic console.* · *Claude is busy, or your Ansi workspace has
+    reached its monthly limit. Try again in a minute, or check the limit in
+    the Anthropic console.* ·
     *Ansi can no longer read your household’s Claude key. Paste it again in
     Account.* · *Your household has no Claude key yet. Set one up in
     Account.*

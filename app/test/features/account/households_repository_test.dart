@@ -122,6 +122,21 @@ void main() {
     );
   });
 
+  test('a code that matches nothing is refused, and names no home', () async {
+    answer = (_, _) => null;
+    await expectLater(
+      repo().joinHousehold('nope'),
+      throwsA(
+        isA<HouseholdRefused>().having(
+          (e) => e.message,
+          'message',
+          'No household has that code.',
+        ),
+      ),
+    );
+    expect(calls.single.$1, 'join_other_household');
+  });
+
   test('an invite reads its code and when it runs out', () async {
     answer = (_, _) => {
       'code': 'ABCDEFGH',

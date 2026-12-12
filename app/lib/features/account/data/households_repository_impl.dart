@@ -99,8 +99,12 @@ class RpcHouseholdsRepository implements HouseholdsRepository {
   }
 
   @override
-  Future<String> joinHousehold(String code) async =>
-      '${await _call('join_other_household', {'p_code': code})}';
+  Future<String> joinHousehold(String code) async {
+    final id = await _call('join_other_household', {'p_code': code});
+    // A code that matches nothing answers null; the server counts the miss.
+    if (id == null) throw const HouseholdRefused('No household has that code.');
+    return '$id';
+  }
 
   @override
   Future<HouseholdInvite> makeInvite() async {
