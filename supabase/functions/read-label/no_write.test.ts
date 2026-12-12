@@ -13,7 +13,6 @@ import { assert } from "@std/assert";
 const OWNED = [
   "read-label/index.ts",
   "read-label/live.ts",
-  "read-label/auth.ts",
   "_shared/label_types.ts",
   "_shared/prompts/label.ts",
   "_shared/adapters/label_schema.ts",

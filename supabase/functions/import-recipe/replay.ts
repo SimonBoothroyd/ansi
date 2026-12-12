@@ -5,7 +5,8 @@
 // Local only, held by three locks:
 //   1. it is off unless `IMPORT_EXTRACT_FIXTURE` names a file, which no deploy
 //      script or `supabase secrets` row sets (docs/cloud-setup.md §3b);
-//   2. it refuses to load when `ANTHROPIC_API_KEY` is set;
+//   2. it refuses to load when `ANTHROPIC_API_KEY` or `CLAUDE_KEY_KEK` (which
+//      opens a household's own key) is set;
 //   3. the saved responses live under `evals/`, which is not deployed.
 
 import type {
@@ -69,11 +70,13 @@ export function replayAdapter(saved: unknown, label: string): ExtractAdapter {
 export function replayAdapterFromEnv(): ExtractAdapter | null {
   const path = Deno.env.get(REPLAY_FIXTURE_ENV);
   if (!path || path.trim() === "") return null;
-  if ((Deno.env.get("ANTHROPIC_API_KEY") ?? "").trim() !== "") {
+  const real = ["ANTHROPIC_API_KEY", "CLAUDE_KEY_KEK"].find((name) =>
+    (Deno.env.get(name) ?? "").trim() !== ""
+  );
+  if (real) {
     throw new Error(
-      `${REPLAY_FIXTURE_ENV} is set in an environment that has ` +
-        `ANTHROPIC_API_KEY — refusing to serve a saved recipe where the real ` +
-        `extractor is available`,
+      `${REPLAY_FIXTURE_ENV} is set in an environment that has ${real} — ` +
+        `refusing to serve a saved recipe where the real extractor is available`,
     );
   }
   return replayAdapter(JSON.parse(Deno.readTextFileSync(path)), path);

@@ -16,10 +16,18 @@ Overrides/extends the root `AGENTS.md` for `supabase/`.
   pin and the failure shapes and nothing else: one photo of a nutrition panel,
   one model call, a plain JSON answer, and **no SQL at all** — it matches
   nothing, because the person had already named the row (`no_write.test.ts`).
-  A fourth, `ask/`, is Ansi's relay: the same gate and allowlist, its own
+  A fourth, `ask/`, is Ansi's relay: the same gate, its own
   model pin, the conversation in and the assistant's blocks out, and no SQL
   either — the app runs every tool ([README](./functions/ask/README.md)).
-  All four are deployed BY NAME in `deploy-supabase.yml`.
+  All four spend the caller's **household's own Claude key**, sealed under a
+  functions-only KEK and stored in Vault: `set-claude-key/` sets it, and
+  `_shared/claude_door.ts` opens it per call and maps what Anthropic says of it
+  to the `no_key`/`key_unreadable`/`key_refused`/`no_credit`/`busy` codes
+  ([README](./functions/set-claude-key/README.md)). The two no-SQL doors reach
+  that key through migration 0063's key doors over REST, never a table. No
+  key, header, sealed value or KEK reaches a log line or an error body
+  (`_shared/no_secret_logs.test.ts`). All five are deployed BY NAME in
+  `deploy-supabase.yml`.
 - `functions/share-recipe/` — a recipe's **public** share page (plan 0051),
   the one function deployed with no JWT check. It answers GET and HEAD on
   `r/<token>` and `r/share.js`, reads one share's rows by token as service
@@ -143,11 +151,10 @@ IMPORT_EXTRACT_FIXTURE=$PWD/supabase/functions/import-recipe/testdata/replay_cas
 test fixture); `replay.ts` decodes
 its `raw` with the same Claude decoder the live call uses. It is a LOCAL switch
 and three things keep it that way, none of them a warning: the var appears in no
-deploy script and no `supabase secrets` row (the deployed function's secrets are
-`ANTHROPIC_API_KEY` and `IMPORT_ALLOWED_HOUSEHOLDS`, set by hand —
-[`cloud-setup`](../docs/cloud-setup.md) §3b); the loader **refuses** when
-`ANTHROPIC_API_KEY` is set, so the environment that can really extract never
-serves a canned recipe; and the saved responses live under `evals/`, which is not
+deploy script and no `supabase secrets` row (the deployed functions' secrets
+are set by hand — [`cloud-setup`](../docs/cloud-setup.md) §3b); the loader
+**refuses** when `ANTHROPIC_API_KEY` or `CLAUDE_KEY_KEK` is set, so the
+environment that can really extract never serves a canned recipe; and the saved responses live under `evals/`, which is not
 part of the deployed function. `import-recipe/replay.test.ts` holds all three.
 
 `supabase functions serve` works the same way, with one wrinkle: it mounts only

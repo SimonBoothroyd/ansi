@@ -112,12 +112,34 @@ Deno.test("replay — a fixture with no photos is refused", () => {
 });
 
 Deno.test("replay — off unless the env var names something", () => {
-  withEnv({ [REPLAY_FIXTURE_ENV]: null, ANTHROPIC_API_KEY: null }, () => {
+  withEnv({
+    [REPLAY_FIXTURE_ENV]: null,
+    ANTHROPIC_API_KEY: null,
+    CLAUDE_KEY_KEK: null,
+  }, () => {
     assertEquals(replayReceiptAdapterFromEnv(), null);
   });
-  withEnv({ [REPLAY_FIXTURE_ENV]: "   ", ANTHROPIC_API_KEY: null }, () => {
+  withEnv({
+    [REPLAY_FIXTURE_ENV]: "   ",
+    ANTHROPIC_API_KEY: null,
+    CLAUDE_KEY_KEK: null,
+  }, () => {
     assertEquals(replayReceiptAdapterFromEnv(), null);
   });
+});
+
+Deno.test("replay — REFUSES to load where a household's key can be opened", () => {
+  // After the server's key is gone, the KEK is what makes an environment real.
+  withEnv(
+    {
+      [REPLAY_FIXTURE_ENV]: "/does/not/matter",
+      ANTHROPIC_API_KEY: null,
+      CLAUDE_KEY_KEK: "k1:not-read-here",
+    },
+    () => {
+      assertThrows(replayReceiptAdapterFromEnv, Error, "has CLAUDE_KEY_KEK");
+    },
+  );
 });
 
 Deno.test("replay — REFUSES to load where a real key can read", () => {

@@ -52,16 +52,24 @@ schemas = ["public"]
 # Edge functions. The import pipeline (step 8) is auth-scoped: the gateway
 # verifies the caller's JWT before the function runs, so `import-recipe` can trust
 # the `household_id` claim (the add_household_claim hook) it decodes from the
-# token. The ANTHROPIC_API_KEY it needs is passed at serve time via --env-file
-# (the gitignored .env.local) — never committed. See supabase/functions/import-recipe.
+# token. The Claude key is the household's own, opened with CLAUDE_KEY_KEK,
+# which is passed at serve time via --env-file (the gitignored .env.local) —
+# never committed. See supabase/functions/set-claude-key.
 [functions.import-recipe]
 enabled = true
 verify_jwt = true
 
-# The assistant's relay (plan 0053): the same JWT gate and allowlist as the
-# model doors; it relays a conversation to the model and touches no table
+# The assistant's relay (plan 0053): the same JWT gate and household key as
+# the model doors; it relays a conversation to the model and touches no table
 # (supabase/functions/ask).
 [functions.ask]
+enabled = true
+verify_jwt = true
+
+# A household sets or removes its own Claude key (plan 0068): the JWT gate,
+# then the home it names is read as the caller. The four Claude doors open
+# that key with the functions-only KEK (supabase/functions/set-claude-key).
+[functions.set-claude-key]
 enabled = true
 verify_jwt = true
 

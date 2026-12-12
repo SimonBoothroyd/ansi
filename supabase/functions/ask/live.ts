@@ -1,14 +1,21 @@
 // Production wiring for `ask`: a `ClaudeAskAdapter` over the door's own pin,
-// the shared household gate (`auth.ts`), and a permissive CORS preflight.
+// on the household's own Claude key (`_shared/claude_door.ts`), the shared
+// caller gate (`_shared/auth.ts`), and a permissive CORS preflight.
 //
 // There is no Postgres seam here, and that is the point — the household's rows
 // reach this door only as tool results the app sent. `no_write.test.ts`
 // refuses a statement verb, the driver or the connection string's name in any
-// file this door owns.
+// file this door owns. The household's key is read through migration 0063's
+// key doors over REST (`_shared/claude_key_rest.ts`), which name no table.
 
 import { ClaudeAskAdapter } from "../_shared/adapters/claude_ask.ts";
 import { CORS_HEADERS, jsonResponse, withCors } from "../_shared/http_edge.ts";
-import { readCaller } from "./auth.ts";
+import { readCaller } from "../_shared/auth.ts";
+import {
+  isClosed,
+  liveKeyWiring,
+  openClaudeDoor,
+} from "../_shared/claude_door.ts";
 import { type AskDeps, makeHandler } from "./index.ts";
 
 async function handle(req: Request): Promise<Response> {
@@ -20,21 +27,11 @@ async function handle(req: Request): Promise<Response> {
     return withCors(jsonResponse(caller.status, { error: caller.error }));
   }
 
-  let deps: AskDeps;
-  try {
-    deps = { adapter: new ClaudeAskAdapter() };
-  } catch (e) {
-    // A missing ANTHROPIC_API_KEY is a server misconfig → a 500. The detail
-    // goes to the function log, never to the caller.
-    console.error(
-      `ask: dependency wiring failed: ${
-        e instanceof Error ? e.stack ?? e.message : String(e)
-      }`,
-    );
-    return withCors(
-      jsonResponse(500, { error: "asking Ansi is not configured" }),
-    );
-  }
+  const door = await openClaudeDoor(req, caller, liveKeyWiring(), "ask");
+  if (isClosed(door)) return withCors(jsonResponse(door.status, door.body));
+  const deps: AskDeps = {
+    adapter: door.watch(new ClaudeAskAdapter({ apiKey: door.apiKey })),
+  };
   return withCors(await makeHandler(deps)(req));
 }
 

@@ -1,9 +1,10 @@
-// What a person is told when an import pipeline throws, and the status that
-// would carry it had the answer not started streaming. Shared by both import
-// functions; only the subject ("this recipe", "this receipt") differs. The
-// detail goes to the function log.
+// What a person is told when a model door throws, and the status that would
+// carry it had the answer not started streaming. Shared by every Claude door;
+// only the subject ("this recipe", "this receipt") differs. The detail goes to
+// the function log.
 
 import { ImportError, isTimeoutFailure } from "./errors.ts";
+import { ProviderHttpError } from "./adapters/http.ts";
 
 export interface FailureVoice {
   /** The function's own name, for the log line ("import-recipe"). */
@@ -13,8 +14,111 @@ export interface FailureVoice {
 }
 
 /**
- * Three server-side shapes, the same for both doors:
+ * The household-key failures, by the `code` the app reads (plan 0068's fixed
+ * contract). The sentence is for a phone that does not know the code yet.
  *
+ *   no_key          the household has set no Claude key
+ *   key_unreadable  no KEK opens the stored key: paste it again
+ *   key_refused     Anthropic answered 401/403 for it
+ *   no_credit       Anthropic says the account's credit is too low
+ *   busy            Anthropic answered 429/529 (rate limit, overloaded)
+ */
+export type KeyFailureCode =
+  | "no_key"
+  | "key_unreadable"
+  | "key_refused"
+  | "no_credit"
+  | "busy";
+
+export const KEY_FAILURES: Record<
+  KeyFailureCode,
+  { status: number; error: string }
+> = {
+  no_key: {
+    status: 403,
+    error: "Your household hasn't set a Claude key yet. Set one in Account.",
+  },
+  key_unreadable: {
+    status: 403,
+    error: "Ansi can no longer read your household's Claude key. " +
+      "Paste it again in Account.",
+  },
+  key_refused: {
+    status: 403,
+    error: "Your household's Claude key was refused. " +
+      "Set a new one in Account.",
+  },
+  no_credit: {
+    status: 402,
+    error: "Your household's Claude account is out of credit. " +
+      "Add credit in the Anthropic console, then try again.",
+  },
+  busy: {
+    status: 503,
+    error: "Claude is busy. Try again in a minute.",
+  },
+};
+
+/** One failure as a person sees it: the status, the words, maybe a code. */
+export interface Failure {
+  status: number;
+  error: string;
+  code?: KeyFailureCode;
+}
+
+/** The JSON body (or SSE `error` frame) a failure is sent as. */
+export function failureBody(f: Failure): { error: string; code?: string } {
+  return f.code ? { error: f.error, code: f.code } : { error: f.error };
+}
+
+/** A household-key failure, ready to send. */
+export function keyFailure(code: KeyFailureCode): Failure {
+  return { ...KEY_FAILURES[code], code };
+}
+
+/** The `error.type` of an Anthropic error body, or null when it has none. */
+function anthropicErrorType(body: string): string | null {
+  try {
+    const parsed = JSON.parse(body) as Record<string, unknown>;
+    const inner = parsed?.error as Record<string, unknown> | undefined;
+    const type = inner?.type ?? parsed?.type;
+    return typeof type === "string" ? type : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What Anthropic's answer says about the household's key, or null when it
+ * says nothing about it. Read off the status and the error's `type`; the one
+ * message read is the long-standing 400 for a credit balance too low, which
+ * carries no type of its own.
+ */
+export function claudeKeyFailure(
+  e: unknown,
+): "key_refused" | "no_credit" | "busy" | null {
+  if (!(e instanceof ProviderHttpError)) return null;
+  const type = anthropicErrorType(e.body);
+  if (e.status === 401 || e.status === 403) return "key_refused";
+  if (type === "authentication_error" || type === "permission_error") {
+    return "key_refused";
+  }
+  if (e.status === 402 || type === "billing_error") return "no_credit";
+  if (e.status === 400 && /credit balance is too low/i.test(e.body)) {
+    return "no_credit";
+  }
+  if (e.status === 429 || e.status === 529) return "busy";
+  // An overload or rate limit reported inside a stream that had begun.
+  if (type === "overloaded_error" || type === "rate_limit_error") return "busy";
+  return null;
+}
+
+/**
+ * The server-side shapes, the same for every door:
+ *
+ *   the key's  403/402/503 with a `code`: the household's key was refused, is
+ *              out of credit, or Claude is busy. The status and words are
+ *              {@link KEY_FAILURES}'s.
  *   422: an {@link ImportError}, something the person can act on, in the words
  *        whoever raised it chose.
  *   504: out of time. Says so, and that retrying costs nothing.
@@ -24,10 +128,16 @@ export interface FailureVoice {
  * A stream that went quiet or ended without a result is the reader's to
  * report (`remote_import_repository.dart`).
  */
-export function failureFor(
-  e: unknown,
-  voice: FailureVoice,
-): { status: number; error: string } {
+export function failureFor(e: unknown, voice: FailureVoice): Failure {
+  const keyCode = claudeKeyFailure(e);
+  if (keyCode) {
+    // The status only: Anthropic's body is not the household's business here.
+    console.error(
+      `${voice.fn}: Claude answered ${(e as ProviderHttpError).status} ` +
+        `(${keyCode})`,
+    );
+    return keyFailure(keyCode);
+  }
   if (e instanceof ImportError) return { status: 422, error: e.message };
   if (isTimeoutFailure(e)) {
     console.error(

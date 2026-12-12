@@ -24,13 +24,13 @@ gone.
       then re-syncs (Dart tests on the session).
 - [ ] Account shows one household, its homes as rows (a tap moves you), and
       the household's acts on the header.
-- [ ] `set-claude-key` checks, seals (AES-256-GCM, the household id as
+- [x] `set-claude-key` checks, seals (AES-256-GCM, the household id as
       additional data) and stores in Vault. The four functions open the key
       with the KEK. Two KEK slots, re-sealed on use, and an unreadable key
       reads *paste it again* (Deno tests).
 - [ ] A keyless Claude door opens the one how-to sheet; the Claude screen
       embeds the same widget (widget test: one source for the words).
-- [ ] No key, no decrypted value and no Anthropic header reaches a log or an
+- [x] No key, no decrypted value and no Anthropic header reaches a log or an
       error body (structural test). `vault.decrypted_secrets` and the key
       columns are closed to `authenticated` and `anon` (pgTAP).
 - [ ] The server's key is adopted into the owner's household, and
@@ -151,6 +151,44 @@ contracts below are fixed up front, so lanes don't wait on each other's code.
       store.
 - [x] `docs/SECURITY.md` and `docs/generated/db-schema.md`.
 - [ ] Landed on `main`.
+
+**Lane B, as built** (on `plan/0068-b-functions`, based on lane A's branch;
+not yet on `main`):
+
+- [x] `_shared/claude_key.ts`: AES-256-GCM through WebCrypto, a fresh IV per
+      seal, the family id as additional data; two KEK slots,
+      `CLAUDE_KEY_KEK` and `CLAUDE_KEY_KEK_PREVIOUS`, each `k<N>:<base64>`,
+      where **the higher `N` seals** (a secret cannot be read back, so a
+      rotation writes the next KEK into the free slot rather than moving the
+      old one); a key under the older KEK is re-sealed on use; a key no slot
+      opens is marked `unreadable`. A missing KEK is a 500, never a mark.
+- [x] `_shared/claude_key_rest.ts`: lane A's four doors over PostgREST as the
+      service role, and the caller's household read **as the caller**
+      (`household?id=eq.<claim>` under 0063's RLS), so `read-label` and `ask`
+      gain no database seam.
+- [x] `set-claude-key`: `{key}` checks with the free models list, then seals
+      and stores (refused → 422 `key_refused`, nothing stored; busy → 503);
+      `{remove: true}` clears. Answers `{key: {state, last4}}`. In
+      `config.toml` and `deploy-supabase.yml` by name.
+- [x] The four doors open the household's key in `_shared/claude_door.ts`:
+      `no_key` and `key_unreadable` (403) before any model call; Anthropic's
+      401/403 → `key_refused`, credit too low → `no_credit` (402), 429/529 →
+      `busy` (503), each a `code` beside `error` in the JSON body or the SSE
+      `error` frame; the state is marked, and a later good call clears it.
+      The key is blanked out of anything thrown.
+- [x] `_shared/claude_key_adopt.ts`, one release only: an
+      `IMPORT_ALLOWED_HOUSEHOLDS` household with no key adopts
+      `ANTHROPIC_API_KEY`, sealed the same way. The allowlist gates nothing
+      else, and the per-door `auth.ts` files are gone.
+- [x] `_shared/no_secret_logs.test.ts` (source) and
+      `_shared/claude_doors.test.ts` (runtime, sentinel secrets through the
+      real adapters over a fake fetch).
+- [x] Docs: `cloud-setup.md` §3b, the function READMEs, `supabase/AGENTS.md`,
+      `release.md` and `.env.local.template`.
+- [ ] A run against a real stack (the REST doors and RLS read): not done in
+      the lane; Docker was not running.
+- [ ] The local setup script that seals a developer's key: not built; the
+      template's dev KEK plus adoption, or Account → *Claude*, stand in.
 
 **Must not run in parallel, or must not cross:**
 

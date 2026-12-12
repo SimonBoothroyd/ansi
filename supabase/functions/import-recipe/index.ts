@@ -21,7 +21,11 @@ import type {
 import { deriveUnitHints } from "../_shared/unit_hints.ts";
 import { locateSourceSpan } from "../_shared/source_span.ts";
 import { ImportError } from "../_shared/errors.ts";
-import { failureFor as sharedFailureFor } from "../_shared/failures.ts";
+import {
+  type Failure,
+  failureBody,
+  failureFor as sharedFailureFor,
+} from "../_shared/failures.ts";
 import {
   HEARTBEAT_INTERVAL_MS,
   jsonResponse,
@@ -268,7 +272,7 @@ export function parseRequestBody(
  * What a person is told when the pipeline throws, and the status that would
  * carry it had the answer not started streaming. The detail goes to the log.
  */
-export function failureFor(e: unknown): { status: number; error: string } {
+export function failureFor(e: unknown): Failure {
   return sharedFailureFor(e, { fn: "import-recipe", subject: "recipe" });
 }
 
@@ -291,7 +295,8 @@ export function failureFor(e: unknown): { status: number; error: string } {
  *   `stage`     `{stage, elapsed_ms}`    — one per stage as it completes
  *   `heartbeat` `{elapsed_ms}`           — mid-stage: the model is producing
  *   `result` the `ReconciliationPayload` — last, on success
- *   `error`     `{error}`                — last, instead, on failure
+ *   `error`     `{error, code?}`         — last, instead, on failure; `code`
+ *                                        names a household-key failure
  *
  * `heartbeat` is additive; a client that does not know it ignores it.
  */
@@ -322,7 +327,7 @@ function streamImport(
         );
         send("result", payload);
       } catch (e) {
-        send("error", { error: failureFor(e).error });
+        send("error", failureBody(failureFor(e)));
       } finally {
         controller.close();
       }

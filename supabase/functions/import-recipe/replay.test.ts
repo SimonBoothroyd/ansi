@@ -76,12 +76,34 @@ Deno.test("replay — a file that is not a run case fails at wiring, not as an e
 });
 
 Deno.test("replay — off unless the env var names something", () => {
-  withEnv({ [REPLAY_FIXTURE_ENV]: null, ANTHROPIC_API_KEY: null }, () => {
+  withEnv({
+    [REPLAY_FIXTURE_ENV]: null,
+    ANTHROPIC_API_KEY: null,
+    CLAUDE_KEY_KEK: null,
+  }, () => {
     assertEquals(replayAdapterFromEnv(), null);
   });
-  withEnv({ [REPLAY_FIXTURE_ENV]: "   ", ANTHROPIC_API_KEY: null }, () => {
+  withEnv({
+    [REPLAY_FIXTURE_ENV]: "   ",
+    ANTHROPIC_API_KEY: null,
+    CLAUDE_KEY_KEK: null,
+  }, () => {
     assertEquals(replayAdapterFromEnv(), null);
   });
+});
+
+Deno.test("replay — REFUSES to load where a household's key can be opened", () => {
+  // After the server's key is gone, the KEK is what makes an environment real.
+  withEnv(
+    {
+      [REPLAY_FIXTURE_ENV]: "/does/not/matter",
+      ANTHROPIC_API_KEY: null,
+      CLAUDE_KEY_KEK: "k1:not-read-here",
+    },
+    () => {
+      assertThrows(replayAdapterFromEnv, Error, "has CLAUDE_KEY_KEK");
+    },
+  );
 });
 
 Deno.test("replay — REFUSES to load where a real key can extract", () => {

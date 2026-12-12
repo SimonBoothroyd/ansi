@@ -51,7 +51,8 @@ mutate live household data stays a human act.
 | `read-label` edge function | `deploy-supabase.yml` → `supabase functions deploy` (same step, deployed by name beside them) | same run |
 | `ask` edge function | `deploy-supabase.yml` → `supabase functions deploy` (same step, deployed by name beside them) | same run |
 | PowerSync sync streams ([`docker/powersync-cloud.streams.yaml`](../docker/powersync-cloud.streams.yaml)) | `deploy-supabase.yml` → `powersync deploy sync-config` | same run — also re-run after any cloud `db reset` |
-| Function secrets (`ANTHROPIC_API_KEY`, `IMPORT_ALLOWED_HOUSEHOLDS` — one pair, read by all four model functions) | `supabase secrets set` | **human**, [cloud-setup §3b](./cloud-setup.md) |
+| `set-claude-key` edge function | `deploy-supabase.yml` → `supabase functions deploy` (same step, deployed by name beside them) | same run |
+| Function secrets (`CLAUDE_KEY_KEK`, which opens every household's own Claude key; `ANTHROPIC_API_KEY` and `IMPORT_ALLOWED_HOUSEHOLDS` only until the owner's household has adopted the server's key) | `supabase secrets set` | **human**, [cloud-setup §3b](./cloud-setup.md) |
 | Template vocab reseed | `deploy-supabase.yml` → `seed_vocab.sql` → `seed_usda.sql` → `seed_usda_index.sql`, in that order | Actions → Run workflow with **`reseed_template`** ticked (re-runnable since migration `0020`) |
 | Rolling a reseed onto existing households | [`supabase/rollout_ingredient_refresh.sql`](../supabase/rollout_ingredient_refresh.sql) (`ingredient` columns) + [`supabase/rollout_measure_refresh.sql`](../supabase/rollout_measure_refresh.sql) (measures), preview then run | **human**, [cloud-setup §2b](./cloud-setup.md) |
 | Dashboard settings (auth hook, JWT audience, public sign-up) | Dashboards | **human**, cloud-setup's checklist |
@@ -379,8 +380,8 @@ one Google asks for):
   Connect's rationale screen opens; the share Worker renders it from
   `PRIVACY.md` on each deploy-supabase run.
 - **App access:** a reviewer account (email + password, sign-up stays off),
-  pre-created in the Supabase dashboard with its own household that is **not**
-  in the AI allowlist; the instructions say the AI features are refused for it.
+  pre-created in the Supabase dashboard with its own household that has **no**
+  Claude key; the instructions say the AI features ask for one.
 - **Declarations:** Health apps (nutrition and weight management; Health
   Connect write-nutrition only), Data safety (no data shared; Health info among
   what is collected), content rating, store listing.
@@ -643,9 +644,10 @@ reads the token — do not.
   `rollout_measure_refresh.sql` for measures. Preview first — each reports the
   per-household blast radius — then run it, then re-run the preview: every
   leg should read 0.
-- **Set function secrets.** `ANTHROPIC_API_KEY` and `IMPORT_ALLOWED_HOUSEHOLDS`
-  are `supabase secrets set` only ([cloud-setup §3b](./cloud-setup.md)). CI has
-  no business holding them, and `supabase secrets list` shows names, not values.
+- **Set function secrets.** `CLAUDE_KEY_KEK` (and the two the one-time
+  adoption still reads) are `supabase secrets set` only ([cloud-setup
+  §3b](./cloud-setup.md)). CI has no business holding them, and `supabase
+  secrets list` shows names, not values.
 - **Touch dashboard-only settings.** Auth hook, JWT audience, public sign-up —
   cloud-setup's checklist, walked by a human. (Sync streams left this list on
   2026-09-01: the workflow's step 4 deploys them via the PowerSync CLI.)

@@ -4,11 +4,12 @@ The second import door. Photos of one receipt go in; what the paper printed
 comes out, with every food line put through the household's own match cascade
 and every seam between photos named.
 
-It is deliberately `import-recipe`'s twin. Same household gate and allowlist,
-same Haiku pin, same streaming transport and budgets, same SSE stage events,
-same failure shapes. What differs is the document — and the one thing a receipt
-has that a recipe does not, which is a printed subtotal the reading can be
-checked against.
+It is deliberately `import-recipe`'s twin. Same caller gate, same household
+Claude key (`_shared/claude_door.ts`,
+[`set-claude-key`](../set-claude-key/README.md)), same Haiku pin, same streaming
+transport and budgets, same SSE stage events, same failure shapes. What differs
+is the document — and the one thing a receipt has that a recipe does not, which
+is a printed subtotal the reading can be checked against.
 
 The product design is
 [`docs/product-specs/import-and-matching.md` §12](../../../docs/product-specs/import-and-matching.md),
@@ -60,7 +61,12 @@ is `text/event-stream`:
 | `stage`     | `{stage, elapsed_ms}` | as each one completes                    |
 | `heartbeat` | `{elapsed_ms}`        | at most every 10 s _during_ a model call |
 | `result`    | the `ReceiptPayload`  | last, on success                         |
-| `error`     | `{error}`             | last, instead, on failure                |
+| `error`     | `{error, code?}`      | last, instead, on failure                |
+
+Before the stream starts, a household with no key, or one no KEK opens, gets a
+plain JSON `{error, code}` (`no_key`, `key_unreadable`, 403). Inside it, the
+`error` frame's `code` names a key failure: `key_refused`, `no_credit` or
+`busy`.
 
 The stage ids are `received`, `read`, `written`, `matched`. The **wording is the
 app's** — the board says "Photos received", "Photos read", "Writing the receipt
@@ -104,8 +110,9 @@ be the container's.
 
 Two locks keep this local, neither of them a warning: the variable appears in no
 deploy script and no `supabase secrets` row, and the loader **refuses** when
-`ANTHROPIC_API_KEY` is set — which a deployed function always has, or it could
-not read a receipt at all. `replay.test.ts` holds both.
+`ANTHROPIC_API_KEY` or `CLAUDE_KEY_KEK` is set — one of which a deployed
+function always has, or it could not open a household's key at all.
+`replay.test.ts` holds both. A replay needs no key: it skips the household's.
 
 ## Fixtures — and the one that is never committed
 
@@ -156,12 +163,12 @@ deno task golden-receipt                           # rewrite the payload golden
   figure does (counts as nothing, flags itself, names itself in a note).
 - `_shared/adapters/receipt_schema.test.ts` — the schema round-trip.
 - `index.test.ts` — the stage order on the wire, the failure shapes, the caps.
-- `auth.test.ts`, `replay.test.ts`, `no_alias.test.ts`,
-  `golden_payload.test.ts`.
+- `replay.test.ts`, `no_alias.test.ts`, `golden_payload.test.ts`.
+- `_shared/claude_doors.test.ts` — this door on a household's key: no key,
+  refused, out of credit, busy, success.
 
 ## Deploy
 
-`deploy-supabase.yml` ships it by name beside `import-recipe`. The secrets are
-the same two rows — `ANTHROPIC_API_KEY` and `IMPORT_ALLOWED_HOUSEHOLDS` — set by
-hand; there is deliberately no second allowlist, because a household allowed to
-photograph a recipe is the same household allowed to photograph its receipt.
+`deploy-supabase.yml` ships it by name beside `import-recipe`. Its one secret is
+the shared `CLAUDE_KEY_KEK` ([cloud-setup §3b](../../../docs/cloud-setup.md)):
+the household pays with its own key, the same key for every Claude door.

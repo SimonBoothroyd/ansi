@@ -407,10 +407,12 @@ Dashboard at powersync.com → create an instance (free tier). Then:
    Copy the instance URL (`https://<id>.powersync.journeyapps.com`) into
    `cloud.env` at the repo root.
 
-## 3b. Deploy the import edge function (step 8)
+## 3b. The edge functions and their secrets
 
-Recipe import calls the `import-recipe` edge function. It is **not** deployed by
-`db push` — functions ship separately, and their secrets are set separately.
+The Claude doors (`import-recipe`, `import-receipt`, `read-label`, `ask`) and
+`set-claude-key` are **not** deployed by `db push`: functions ship separately,
+and their secrets are set separately. `deploy-supabase.yml` deploys every
+function by name; the secrets below are set by hand.
 
 **Order matters: migrations before app builds.** `supabase db push` must run
 before an app build that writes new columns reaches a device. PostgREST rejects
@@ -420,33 +422,89 @@ live: the step-8 sim suite against a local stack that predated migration 0013 �
 `make db-reset` locally, `db push` on cloud, is the cure and the prevention.)
 
 ```bash
-supabase functions deploy import-recipe          # each door, by name
+supabase functions deploy import-recipe          # each function, by name
 supabase functions deploy import-receipt
 supabase functions deploy read-label
 supabase functions deploy ask
-supabase secrets set ANTHROPIC_API_KEY=sk-ant-…  # PLACEHOLDER — paste the real key
-supabase secrets set IMPORT_ALLOWED_HOUSEHOLDS=<household uuid>
+supabase functions deploy set-claude-key
 ```
 
-Never commit either value, and never paste a real key into this file or a
-transcript — `supabase secrets set` is the only place they belong. `supabase
-secrets list` shows the names (and a digest), not the values.
+**Each household pays for its own Claude calls.** A member pastes the
+household's Anthropic key under Account → *Claude*; `set-claude-key` checks it,
+seals it and stores it in Vault, and the four doors open it per call
+([its README](../supabase/functions/set-claude-key/README.md), the model's
+[§6](./design-docs/households-and-homes.md)). A household with no key gets
+`no_key`. The server holds no Anthropic key of its own once step 2 below is
+done.
 
-- **`ANTHROPIC_API_KEY`** — recipe import (Claude Haiku 5.5), receipts and
-  labels (Claude Haiku 4.5), and Ansi's (`ask`, Claude Haiku 5.5). Missing ⇒ the function returns a clear 500
-  rather than silently degrading.
-- **`IMPORT_ALLOWED_HOUSEHOLDS`** — a comma-separated allowlist of household
-  UUIDs permitted to spend model tokens. This is the cost fence on a personal
-  project with a public sign-in surface: a caller with a valid JWT but a
-  household outside the list is refused before any model call. Get the uuid from
-  the JWT's `household_id` claim (or `select id from household where not
-  is_template`). The list is per household, so a household someone starts
-  (0062) cannot import until its id is added here.
+### `CLAUDE_KEY_KEK` — the key-encryption key
 
-`SUPABASE_DB_URL` and the service-role key are injected by the platform — don't
-set them. The function reads the caller's `household_id` from the **verified
-JWT** and never from the request body, so a service-role DB connection stays
-safely household-scoped.
+The KEK opens every household's sealed key, so it lives only in the function
+secrets: never in a file, a terminal's output, a transcript or this repo. It
+is generated **straight into the secret**, in the operator's own terminal (not
+an agent session), so nobody ever sees it:
+
+```bash
+supabase secrets set CLAUDE_KEY_KEK="k1:$(openssl rand -base64 32)" \
+  --project-ref <ref>
+```
+
+The value is made inside the command and printed nowhere (`supabase secrets
+set` echoes no value, and the shell's history keeps the command, not its
+expansion). `supabase secrets list` shows the name and a digest, never the
+value, and nothing can read it back. **No copy is kept**: losing it costs every
+household one re-paste (their Account shows *paste it again*), and nothing
+else. The functions refuse to run a Claude door without it (a 500 that names
+the missing secret in the log), and never mark a key unreadable for that.
+
+The shape is `k<N>:<base64 of 32 bytes>`. There are two slots,
+`CLAUDE_KEY_KEK` and `CLAUDE_KEY_KEK_PREVIOUS`; **the slot with the higher
+`N` seals**, and the other only opens. Each sealed key is stored with the id
+of the KEK that sealed it.
+
+**Rotating it.** A secret cannot be read back, so a rotation never moves a
+value; it writes the next KEK into the free slot:
+
+1. See which ids are in use (read-only):
+   `select ai_key_kek_id, count(*) from family where ai_key_secret_id is not
+   null group by 1;` Say it reads `k1`, held in `CLAUDE_KEY_KEK` (the ledger
+   below records which slot holds which id).
+2. Write `k2` into the other slot:
+   `supabase secrets set CLAUDE_KEY_KEK_PREVIOUS="k2:$(openssl rand -base64
+   32)" --project-ref <ref>`. From the next call, the functions seal with `k2`
+   and still open `k1`. Each household's key is re-sealed under `k2` the next
+   time it is used, so no bulk job runs and nobody handles a key.
+3. Re-run the count. When `k1` reads 0, or after a set time, retire it:
+   `supabase secrets unset CLAUDE_KEY_KEK --project-ref <ref>`. A household
+   that used no Claude feature in that window reads *paste it again*.
+4. The next rotation writes `k3` into the now-free `CLAUDE_KEY_KEK`, and so on.
+   Record each step, and which slot holds which id, in the ledger.
+
+### The server's key moves to the owner's household, then goes
+
+For the reader release only (plan
+[0068](./exec-plans/active/0068-households-and-homes.md), ship order step 2),
+the two old secrets still do one thing: when a household on
+`IMPORT_ALLOWED_HOUSEHOLDS` (a comma-separated list of home ids, as before)
+has no key of its own and `ANTHROPIC_API_KEY` is set, its first Claude call
+seals the server's key under the KEK and stores it as the household's own.
+Neither gates a feature any more: a household off the list simply has no key
+until it sets one.
+
+1. With `CLAUDE_KEY_KEK` set and the functions deployed, the owner uses one
+   Claude feature. Account → *Claude* then reads `set · ends in …` (and the
+   function log says `adopted the server's Claude key`).
+2. Then unset both:
+   `supabase secrets unset ANTHROPIC_API_KEY IMPORT_ALLOWED_HOUSEHOLDS
+   --project-ref <ref>`. No redeploy: with neither set, the adoption can never
+   fire again. The writer release deletes its code.
+
+`SUPABASE_URL`, `SUPABASE_DB_URL`, `SUPABASE_ANON_KEY` and the service-role
+key are injected by the platform — don't set them. The functions read the
+caller's `household_id` from the **verified JWT** and never from the request
+body; the household's key is reached through migration 0063's service-role key
+doors, and the household itself is read as the caller, so a service-role
+connection stays household-scoped.
 
 **`share-recipe`** (a recipe's public share page, plan
 [0051](./exec-plans/active/0051-recipe-share-link.md)) is the one function
@@ -472,8 +530,8 @@ function, so the page is reached through the share host's Worker, never
 directly (plan 0051's host section).
 
 Verify a deploy: sign in on the device and import a URL. On failure, `supabase
-functions logs import-recipe` shows the handled `{error, detail}` the app
-surfaces.
+functions logs import-recipe` shows the handled failure, and the app shows the
+`{error, code}` the function answered.
 
 ## 3c. Turn public sign-up OFF
 
@@ -628,7 +686,7 @@ project, not because anything in it is secret.
 | 6 | PowerSync JWT audience (same screen) | Includes `authenticated` — without it every token 401s with `PSYNC_S2105` (§3.2). |
 | 7 | Sync Streams — deployed config matches [`docker/powersync-cloud.streams.yaml`](../docker/powersync-cloud.streams.yaml) | Deployed by the **deploy-supabase workflow** (release.md §4); dashboard paste is the fallback. Verify with `powersync pull instance` when in doubt — this is the one row no repo-side check can see, and stale streams starve devices silently (2026-09-01). Any manual dashboard edit is drift. |
 | 8 | **Public sign-up** (Supabase → Authentication → Sign In / Providers → "Allow new users to sign up") | **OFF** (§3c). The anon key is public by design, so an open sign-up lets a stranger provision a household. `cloud_verify.sh` checks this and fails if it's open. Turn it on only for the length of a `smoke_auth.sh` run, then off again. |
-| 9 | **Edge-function secrets** (`supabase secrets list`) | `ANTHROPIC_API_KEY` and `IMPORT_ALLOWED_HOUSEHOLDS` both present, and `import-recipe` deployed (§3b). Values are never readable — the listing shows names only, which is all this row checks. |
+| 9 | **Edge-function secrets** (`supabase secrets list`) | `CLAUDE_KEY_KEK` present (and `CLAUDE_KEY_KEK_PREVIOUS` only mid-rotation); `ANTHROPIC_API_KEY` and `IMPORT_ALLOWED_HOUSEHOLDS` present only until the owner's household has adopted the key; the four Claude doors and `set-claude-key` deployed (§3b). Values are never readable — the listing shows names only, which is all this row checks. |
 
 ## Verify it — `scripts/cloud_verify.sh` + `scripts/smoke_auth.sh`
 

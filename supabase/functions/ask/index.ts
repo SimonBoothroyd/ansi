@@ -13,7 +13,11 @@
 
 import type { AskAdapter, AskMessage, AskReply } from "../_shared/ask_types.ts";
 import { ImportError } from "../_shared/errors.ts";
-import { failureFor as sharedFailureFor } from "../_shared/failures.ts";
+import {
+  type Failure,
+  failureBody,
+  failureFor as sharedFailureFor,
+} from "../_shared/failures.ts";
 import { jsonResponse } from "../_shared/http_edge.ts";
 
 export { ImportError };
@@ -122,10 +126,10 @@ export function parseRequestBody(
  * What a member is told when the turn throws, and the status that carries
  * it. The shapes are `_shared/failures.ts`'s, shared with every model door.
  */
-export function failureFor(e: unknown): { status: number; error: string } {
+export function failureFor(e: unknown): Failure {
   const failure = sharedFailureFor(e, { fn: "ask", subject: "question" });
   // The shared 500 names an import; this door is not one.
-  return failure.status === 500
+  return failure.status === 500 && !failure.code
     ? { status: 500, error: "Ansi could not answer that — try again" }
     : failure;
 }
@@ -150,7 +154,7 @@ export function makeHandler(
       return jsonResponse(200, await ask(parsed.request, deps));
     } catch (e) {
       const failure = failureFor(e);
-      return jsonResponse(failure.status, { error: failure.error });
+      return jsonResponse(failure.status, failureBody(failure));
     }
   };
 }

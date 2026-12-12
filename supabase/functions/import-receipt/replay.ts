@@ -7,7 +7,8 @@
 // Local only, held by two locks:
 //   1. it is off unless `RECEIPT_EXTRACT_FIXTURE` names a file, which no deploy
 //      script or `supabase secrets` row sets;
-//   2. it refuses to load when `ANTHROPIC_API_KEY` is set.
+//   2. it refuses to load when `ANTHROPIC_API_KEY` or `CLAUDE_KEY_KEK` (which
+//      opens a household's own key) is set.
 
 import type {
   ReceiptAdapter,
@@ -77,11 +78,13 @@ export function replayReceiptAdapter(
 export function replayReceiptAdapterFromEnv(): ReceiptAdapter | null {
   const path = Deno.env.get(REPLAY_FIXTURE_ENV);
   if (!path || path.trim() === "") return null;
-  if ((Deno.env.get("ANTHROPIC_API_KEY") ?? "").trim() !== "") {
+  const real = ["ANTHROPIC_API_KEY", "CLAUDE_KEY_KEK"].find((name) =>
+    (Deno.env.get(name) ?? "").trim() !== ""
+  );
+  if (real) {
     throw new Error(
-      `${REPLAY_FIXTURE_ENV} is set in an environment that has ` +
-        `ANTHROPIC_API_KEY — refusing to serve a saved receipt where the real ` +
-        `reader is available`,
+      `${REPLAY_FIXTURE_ENV} is set in an environment that has ${real} — ` +
+        `refusing to serve a saved receipt where the real reader is available`,
     );
   }
   return replayReceiptAdapter(JSON.parse(Deno.readTextFileSync(path)), path);

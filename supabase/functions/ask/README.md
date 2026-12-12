@@ -6,13 +6,15 @@ the whole conversation; this function adds the prompt and the tool list, makes
 one model call, and hands the assistant's blocks back. The app runs every tool
 and sends the next turn.
 
-It shares `read-label`'s household gate and allowlist
-(`IMPORT_ALLOWED_HOUSEHOLDS`) and failure shapes. What is its own:
+It shares `read-label`'s caller gate, failure shapes and the household's own
+Claude key (`_shared/claude_door.ts`,
+[`set-claude-key`](../set-claude-key/README.md)). What is its own:
 
 - **It reads and writes nothing.** The household's rows reach the model only as
   the tool results the app chose to send. There is no Postgres seam, and
   `no_write.test.ts` refuses a statement verb, the driver or the connection
-  string's name in any file this door owns.
+  string's name in any file this door owns. The one thing it reaches is the
+  household's sealed key, through migration 0063's key doors over REST.
 - **Its own model pin**, `CLAUDE_ASK_MODEL = "claude-haiku-5-5"`
   (`_shared/adapters/claude_ask.ts`), chosen by its own eval
   (`evals/runner/run_ask_live.ts`), not the import doors' extraction evals.
@@ -35,6 +37,8 @@ POST { messages: [ {role, content}, … ] }      turns alternate from the member
                                                 app takes the question back
 400  a malformed conversation · 403 not this household · 422 nothing usable
 504  out of time (safe to retry) · 500 anything else, detail in the log only
+{error, code}  the household's key: no_key / key_unreadable / key_refused
+               (403) · no_credit (402) · busy (503)
 ```
 
 Caps: 120 messages and 256 KB per request. The prompt and the sixteen tools are

@@ -115,7 +115,6 @@ Deno.test("no alias — nothing in this function's own sources can write one", a
   const OWNED = [
     "import-receipt/index.ts",
     "import-receipt/live.ts",
-    "import-receipt/auth.ts",
     "import-receipt/replay.ts",
     "_shared/receipt_types.ts",
     "_shared/receipt_join.ts",

@@ -1,9 +1,10 @@
 // Production wiring for `import-recipe`. `index.ts` is the pure spine; this
-// module supplies `ClaudeHaikuAdapter` (ANTHROPIC_API_KEY); a household-scoped
-// `sqlVocabMatcher` over Postgres (`SUPABASE_DB_URL`, service role), where the
-// household comes only from the verified token; auth (`auth.ts`: no bearer
-// token → 401, no household or one outside `IMPORT_ALLOWED_HOUSEHOLDS` → 403);
-// and a permissive CORS preflight.
+// module supplies `ClaudeHaikuAdapter` on the household's own Claude key
+// (`_shared/claude_door.ts`: no key → `no_key`, and the rest of the key's
+// codes); a household-scoped `sqlVocabMatcher` over Postgres
+// (`SUPABASE_DB_URL`, service role), where the household comes only from the
+// verified token; auth (`_shared/auth.ts`: no bearer token → 401, no household
+// → 403); and a permissive CORS preflight.
 
 import postgres from "postgres";
 import type { ExtractAdapter } from "../_shared/types.ts";
@@ -15,7 +16,12 @@ import {
   sqlRecipeTitleMatcher,
   sqlVocabMatcher,
 } from "../_shared/match_db.ts";
-import { readCaller } from "./auth.ts";
+import { readCaller } from "../_shared/auth.ts";
+import {
+  isClosed,
+  liveKeyWiring,
+  openClaudeDoor,
+} from "../_shared/claude_door.ts";
 import { replayAdapterFromEnv } from "./replay.ts";
 import { type ImportDeps, makeHandler } from "./index.ts";
 
@@ -74,11 +80,7 @@ function executor(): SqlExecutor {
 
 // --- Per-request deps --------------------------------------------------------
 
-function buildDeps(householdId: string): ImportDeps {
-  // Off in every deployed environment; see `replay.ts`. It drives the
-  // deterministic half of the pipeline against a real Postgres with no API key.
-  const adapter: ExtractAdapter = replayAdapterFromEnv() ??
-    new ClaudeHaikuAdapter();
+function buildDeps(householdId: string, adapter: ExtractAdapter): ImportDeps {
   const exec = executor();
   const matcher = sqlVocabMatcher(exec, householdId);
   // The household's live recipe titles, so a printed cross-reference can be
@@ -102,10 +104,24 @@ async function handle(req: Request): Promise<Response> {
 
   let deps: ImportDeps;
   try {
-    deps = buildDeps(caller.householdId);
+    // Off in every deployed environment; see `replay.ts`. It drives the
+    // deterministic half of the pipeline against a real Postgres with no key.
+    let adapter: ExtractAdapter | null = replayAdapterFromEnv();
+    if (!adapter) {
+      const door = await openClaudeDoor(
+        req,
+        caller,
+        liveKeyWiring(),
+        "import-recipe",
+      );
+      if (isClosed(door)) return jsonResponse(door.status, door.body);
+      adapter = door.watch(new ClaudeHaikuAdapter({ apiKey: door.apiKey }));
+    }
+    deps = buildDeps(caller.householdId, adapter);
   } catch (e) {
-    // A missing ANTHROPIC_API_KEY or SUPABASE_DB_URL is a server misconfig → a
-    // 500. The detail goes to the function log, never to the caller.
+    // A refused replay switch or a missing SUPABASE_DB_URL is a server
+    // misconfig → a 500. The detail goes to the function log, never to the
+    // caller.
     console.error(
       `import-recipe: dependency wiring failed: ${
         e instanceof Error ? e.stack ?? e.message : String(e)

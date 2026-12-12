@@ -24,8 +24,9 @@ name: deploy-supabase
 #     data and stays human-run. The TEMPLATE reseed (§2) graduated onto this
 #     button on 2026-09-03 behind the `reseed_template` input: the template is
 #     member-less, no device writes to it, and 0020 made the seed re-runnable.
-#   * Function secrets — ANTHROPIC_API_KEY and IMPORT_ALLOWED_HOUSEHOLDS are
-#     managed with `supabase secrets set` (cloud-setup §3b), never from here.
+#   * Function secrets — CLAUDE_KEY_KEK (and, until the owner's household has
+#     adopted it, ANTHROPIC_API_KEY and IMPORT_ALLOWED_HOUSEHOLDS) are managed
+#     with `supabase secrets set` (cloud-setup §3b), never from here.
 #     Values live only in the Supabase project; CI has no business holding them.
 #   * Dashboard-only settings (auth hook, JWT audience, public sign-up) — see
 #     the checklist in cloud-setup.md. (Sync streams graduated out of that
@@ -127,6 +128,8 @@ jobs:
           supabase functions deploy import-receipt
           supabase functions deploy read-label
           supabase functions deploy ask
+          # Where a household sets its own Claude key (plan 0068).
+          supabase functions deploy set-claude-key
           # Public, no JWT (config.toml says so too): a recipe's share page.
           supabase functions deploy share-recipe --no-verify-jwt
 
@@ -205,7 +208,7 @@ jobs:
             echo "### deploy-supabase finished"
             echo
             echo "Applied to \`$PROJECT_REF\`: **migrations** (\`db push\`), the"
-            echo "**import-recipe**, **import-receipt**, **read-label**, **ask** and **share-recipe** functions, and the **PowerSync sync streams**"
+            echo "**import-recipe**, **import-receipt**, **read-label**, **ask**, **set-claude-key** and **share-recipe** functions, and the **PowerSync sync streams**"
             echo "(\`docker/powersync-cloud.streams.yaml\` → instance \`$POWERSYNC_INSTANCE_ID\`)."
             echo
             echo "**Not applied — do these by hand if this deploy included"

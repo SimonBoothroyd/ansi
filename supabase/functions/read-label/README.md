@@ -4,9 +4,10 @@ The third model door, and by far the smallest. One photo of a nutrition label
 goes in; what the panel PRINTED comes out. It exists because the owner was
 typing macros in by hand, off another tab, one figure at a time.
 
-It shares the two import doors' household gate and allowlist, the same Haiku
-pin, the same photo caps, transport and failure shapes. Three things differ, all
-for the same reason — a label is one image and one call:
+It shares the two import doors' caller gate and household Claude key
+(`_shared/claude_door.ts`, [`set-claude-key`](../set-claude-key/README.md)), the
+same Haiku pin, the same photo caps, transport and failure shapes. Three things
+differ, all for the same reason — a label is one image and one call:
 
 - **No stream.** The answer is a plain JSON body: no `plan`, no stages, no
   heartbeat. The whole call fits inside the platform's idle cut-off, which
@@ -15,7 +16,9 @@ for the same reason — a label is one image and one call:
   IS the structure.
 - **No database.** Not one statement, not even a SELECT. There is no Postgres
   seam in `live.ts` at all, and `no_write.test.ts` refuses a statement verb, the
-  driver or the connection string's name in any file this door owns.
+  driver or the connection string's name in any file this door owns. The one
+  thing it reaches is the household's sealed key, through migration 0063's key
+  doors over REST.
 
 ## What it reads, and what it refuses to do
 
@@ -61,6 +64,9 @@ likely to get backwards. Its schema is checked by
 | 400    | `{error}`          | the body is not one usable image           |
 | 422    | `{error}`          | something the person can act on            |
 | 504    | `{error}`          | out of time; nothing was saved             |
+| 403    | `{error, code}`    | `no_key`, `key_unreadable`, `key_refused`  |
+| 402    | `{error, code}`    | `no_credit`: the household's credit is out |
+| 503    | `{error, code}`    | `busy`: Claude answered 429 or 529         |
 | 500    | `{error}`          | anything else — the detail goes to the log |
 
 The contract is `_shared/label_types.ts`, mirrored in Dart at
@@ -85,7 +91,8 @@ cd supabase/functions && deno task test
   three failure shapes in this door's voice.
 - `_shared/adapters/label_schema.test.ts` — decode, null handling, a per-100
   column with an unusable basis, and a keyless construct.
-- `auth.test.ts` — one allowlist, shared with both import doors.
+- `_shared/claude_doors.test.ts` — this door on a household's key: no key,
+  refused, out of credit, busy, success.
 - `no_write.test.ts` — the guarantee above, held by a source guard with a
   completeness check over the folder.
 
@@ -95,7 +102,6 @@ per-100-ml beverage) plus a skewed phone photo and a kilojoule-only pack: 55 of
 
 ## Deploy
 
-`deploy-supabase.yml` ships it by name beside the two import doors. No new
-secret: it uses the same `ANTHROPIC_API_KEY`, and the same
-`IMPORT_ALLOWED_HOUSEHOLDS` — a household allowed to photograph a recipe is the
-same household allowed to photograph a label.
+`deploy-supabase.yml` ships it by name beside the two import doors. No secret of
+its own: it opens the household's key with the shared `CLAUDE_KEY_KEK`
+([cloud-setup §3b](../../../docs/cloud-setup.md)).
