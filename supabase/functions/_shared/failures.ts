@@ -15,7 +15,8 @@ export interface FailureVoice {
 
 /**
  * The household-key failures, by the `code` the app reads (plan 0068's fixed
- * contract). The sentence is for a phone that does not know the code yet.
+ * contract). The sentence is for a phone that does not know the code yet;
+ * no_key, no_credit and busy say exactly what the app says for that code.
  *
  *   no_key          the household has set no Claude key
  *   key_unreadable  no KEK opens the stored key: paste it again
@@ -38,7 +39,7 @@ export const KEY_FAILURES: Record<
 > = {
   no_key: {
     status: 403,
-    error: "Your household hasn't set a Claude key yet. Set one in Account.",
+    error: "Your household has no Claude key yet. Set one up in Account.",
   },
   key_unreadable: {
     status: 403,
@@ -52,9 +53,8 @@ export const KEY_FAILURES: Record<
   },
   no_credit: {
     status: 402,
-    error: "Your household's Claude account is out of credit " +
-      "or has reached its spend limit. " +
-      "Check it in the Anthropic console, then try again.",
+    error: "Your household’s Claude key is out of credit. " +
+      "Add credit in the Anthropic console.",
   },
   busy: {
     status: 503,
