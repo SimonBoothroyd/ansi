@@ -278,6 +278,25 @@ branch; not yet on `main`):
       `make test` green.
 - [ ] Landed on `main`, after A, B and C.
 
+**Integration, as built** (`plan/0068-reader`: lane A's branch with B, then
+D, merged in; not yet on `main`):
+
+- [x] `make ci` green but for `scripts/tests/ship_test.sh`'s one case, which
+      fails the same way on `origin/main` under macOS's BSD `sed`.
+- [x] From zero on `ansiproof`: every migration, all pgTAP, and `supabase db
+      lint` clean.
+- [x] End to end on `ansiproof` with the functions served and a throwaway
+      KEK: the four Claude doors answer `no_key`; `set-claude-key` over the
+      real key doors, with Anthropic's models list stubbed, refuses a bad
+      key and stores a good one (`family` reads `set` and its last four);
+      the key opens from Vault, a 401 marks it `refused`, a spend-cap 429
+      `no_credit`, a 529 leaves it, a good call clears it, a second slot
+      re-seals it and a lost KEK reads `unreadable`; Start and Join over
+      PostgREST leave the old household in one call; v0.43's RPCs answer.
+- [x] A throwaway PowerSync on `ansiproof` sent a phone its `family` row
+      with exactly the four columns, and the change after a store.
+- [ ] The app against this server, and the simulator gate.
+
 ## Decision log
 
 - 2026-12-11 — **One household per person, many homes** (owner; ADR-0020).
