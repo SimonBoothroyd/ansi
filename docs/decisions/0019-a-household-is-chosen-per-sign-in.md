@@ -1,8 +1,12 @@
 # ADR-0019 — A person owns one household, joins others by code, each phone is in one, and households can share a cookbook
 
-- **Status:** accepted (2026-11-29, Simon — owner's ask; supersedes
+- **Status:** **partly superseded 2026-12-11 by
+  [ADR-0020](./0020-one-household-many-homes.md)**: a person is in one
+  household with many homes, moving moves the account, and RLS checks the
+  household rather than the claim (points 1, 3, 4, 6 and 8, and the
+  phone-only move in 5). Accepted 2026-11-29 (Simon, owner's ask; supersedes
   [ADR-0006](./0006-sync-auth-and-onboarding.md)'s "join an existing household
-  with room")
+  with room").
 - **Companions:** [ADR-0006](./0006-sync-auth-and-onboarding.md) (the
   `household_id` claim, the access-token hook, onboarding as an RPC — all
   kept), [ADR-0017](./0017-a-cost-is-a-unit-price-never-an-allocation.md)

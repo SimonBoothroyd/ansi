@@ -31,6 +31,7 @@ Immutable records of significant choices and their rationale.
 - [ADR-0017](../decisions/0017-a-cost-is-a-unit-price-never-an-allocation.md) — A cost is a unit price, never an allocation: the latest price per basis unit, a recipe is its lines, planned and spent are never reconciled, an unpriced line is named and takes the figure with it
 - [ADR-0018](../decisions/0018-a-recipe-measure-is-a-named-amount.md) — A recipe measure is a named amount, gated on `makes`: `a blob is 15 g`, so `3 blob` is 45 g and 0.15 of a 300 g batch — the ingredient measure's shape one level up, with its own unit because a recipe has no basis; authoring refuses without a `makes` in the unit's family, no density ever, a gone word refuses rather than degrading to a count, and the whole-batch word (the word that IS the whole yield) is found, never stored
 - [ADR-0019](../decisions/0019-a-household-is-chosen-per-sign-in.md) — A person owns one household, joins others by code, each phone is in one, and households can share a cookbook: no automatic seat, a two-day one-use invite, the choice stored per sign-in with the person's latest as the default, RLS trusting a member's token claim, a move that re-syncs from empty, one cookbook (recipes, books, ingredients) for every household started from it, prices and currency per household, and who a new meal lists as a member's setting
+- [ADR-0020](../decisions/0020-one-household-many-homes.md) — A person is in one household, which shares its food (recipes, ingredients) across its homes (weeks, Shop, receipts, prices, currency); moving moves the account and every phone follows, with RLS checking the household so no queued edit is lost; Start and Join carry the leaving step; each household brings its own Claude key, sealed with a functions-only KEK over Vault (partly supersedes ADR-0019)
 
 ## Deep design
 
@@ -50,7 +51,7 @@ against the code. (Vendored snapshots of *other people's* docs live in
   (density · piece weight · a measure), how "1 × 400 g tin" becomes both
   *400 g used* and *1 tin bought* from one stored number, and what the user can
   override where.
-- [`households-and-homes.md`](./households-and-homes.md) — **proposed.** A
+- [`households-and-homes.md`](./households-and-homes.md) — A
   person is in one household (its people, its shared recipes and ingredients,
   its homes) and lives in one home (weeks, Shop, receipts, prices, currency).
   Who owns what, every act with its one door, how a move follows the account

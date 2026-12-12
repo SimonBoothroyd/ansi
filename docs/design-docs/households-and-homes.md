@@ -1,18 +1,9 @@
 # Households and homes: who owns what, and what each act does
 
-**Status: proposed.** This is the model the owner chose. It is not built yet.
-It supersedes parts of
-[ADR-0019](../decisions/0019-a-household-is-chosen-per-sign-in.md) and of the
-held households-equal branch (§9). Owner rulings are quoted where a rule
-comes from him, and §11 says what is still open. Once it is built, the
-quotes and questions move to an ADR and a plan, and this file keeps only the
-model.
-
-> *"maybe the thing here isn't to 'create home', but 'extend household', and
-> in that case base ingredients and cookbook are shared? you can still move
-> back and forth easily between ... create household then effectively starts
-> fresh with nothing shared"* · *"you can only be part of one household at a
-> time"*
+**Status: accepted** ([ADR-0020](../decisions/0020-one-household-many-homes.md),
+which records why and what it replaces). This is the model the app is built
+to. Where the code still differs, [`ARCHITECTURE.md`](../../ARCHITECTURE.md)'s
+standing table says so.
 
 The model in five lines:
 
@@ -52,7 +43,7 @@ The model in five lines:
 | **Share link** | One recipe as a public read-only page. | `recipe_share` |
 
 The schema's words lag the app's: a `household` row is a home, and the
-household is the `family` row added in §9. **The app says household and
+household is the `family` row (§9). **The app says household and
 home, never family.** Renaming tables is later debt.
 
 ## 2. Who owns what
@@ -65,7 +56,7 @@ list. It never limits what you may edit.
 |---|---|---|
 | Recipes, books, sections, lines, recipe measures; favourites; share links | household | every member, everything |
 | Ingredients, aliases, measures | household | every member, everything |
-| The member list | household | join and leave only; *"no not currently"* to removing someone |
+| The member list | household | join and leave only; nobody removes another |
 | A member's name and usual portion | the person | edited from the roster |
 | Where a person lives | the person | the server writes it, on Move |
 | The Claude key | household | any member sets, replaces or clears; nobody reads it back |
@@ -82,15 +73,13 @@ There is one door for each act. "Online" means the act needs the server.
 ### First sign-in
 - A person with no household sees one screen: **Start a household** or
   **Join with a code**. This replaces `ensure_onboarded` making a household
-  on its own. *"new users either need to create a new household, or enter an
-  invite code and wire it up so we don't need to manually set this up any
-  more"*
+  on its own, so no account is ever seated by hand.
 
 ### Start a household
 - **Who:** anyone. **Door:** the first-sign-in screen, or Account → the
   household's header → *Start a new household*. Online.
 - **Data:** a household with a first home (a name, and a currency chosen
-  once) and the starter ingredients (ruled). You are its only member, and
+  once) and the starter ingredients. You are its only member, and
   you live there. It shares nothing. Starting from Account takes you out of
   your current household first (*Leaving*, below).
 
@@ -98,14 +87,13 @@ There is one door for each act. "Online" means the act needs the server.
 - **Who:** anyone signed in, with a code a member made (Account → header → *Invite
   someone*). **Door:** the first-sign-in screen, or Account → header → *Join
   another household*. Online.
-- **Data:** you become a member with a fresh row (ruled: a rejoin starts
-  fresh), and you pick the home you live in, defaulting to the inviter's
-  (ruled). Joining from Account takes you out of your current household
-  first. There is no cap on members (ruled).
+- **Data:** you become a member with a fresh row (a rejoin starts
+  fresh), and you pick the home you live in, defaulting to the inviter's. Joining from Account takes you out of your current household
+  first. There is no cap on members.
 
 ### Leaving, the step inside Start and Join
 There is **no Leave and no Delete household door**. A person always has a
-household (ruled), so leaving one only happens on the way into another. The
+household, so leaving one only happens on the way into another. The
 confirm is ordinary and never claims the step can't be undone:
 
 - **Others remain:** *Leave Oak Road · Lisbon? Your name, your ticks and your
@@ -120,7 +108,7 @@ confirm is ordinary and never claims the step can't be undone:
 | your `meal_eaten` ticks | weeks, meals, Shop, receipts, prices, leftovers |
 | live codes you made | |
 
-Everything is soft-deleted (ruled): it can be restored by hand on the
+Everything is soft-deleted: it can be restored by hand on the
 server. No shared row records who wrote it, so nothing else is yours. A meal
 you were an eater of counts you as one portion, as it does for any eater who
 has gone.
@@ -133,16 +121,14 @@ has gone.
   the household's.
 
 ### Move (live here)
-- **Who:** a member. **Door:** tap a home's row in Account (ruled: homes are
-  the rows). Online.
+- **Who:** a member. **Door:** tap a home's row in Account (homes are
+  its rows). Online.
 - **Data:** where you live changes. Your phones follow (§4). Nothing else
-  changes. *"if you move abroad you create a new one and 'move' there. when
-  you visit home you move there, then when you go back you move back."*
-  Here, "create a new one" is **Add a home**.
+  changes. Living somewhere else for a while is **Add a home** once, then
+  Move back and forth.
 
 ### Delete a home
-- **Who:** any member, when nobody lives there and it is not the last home
-  (ruled). **Door:** a home's row → `⋯` → *Delete …*. An ordinary confirm.
+- **Who:** any member, when nobody lives there and it is not the last home. **Door:** a home's row → `⋯` → *Delete …*. An ordinary confirm.
 - **Data:** the home and its weeks, meals, Shop, leftovers, receipts and
   prices are soft-deleted. The recipes and ingredients are untouched.
 
@@ -184,15 +170,15 @@ today's switch does. Edits still queued on *another* phone for the household
 you left are refused, because you are no longer in it. The confirm can't
 know about them; this is the one way an edit is lost, and only by leaving.
 
-**Old phones** (v0.43) stay correct because the server changes in order (§9):
-the household RLS only widens, and an old phone already moves when its token
-changes.
+**Old phones** (v0.43) stay correct because the server changes readers
+before writers: the household RLS only widens, and an old phone already
+moves when its token changes.
 
 ## 5. What differs between two homes
 
 Sam and Wren live in Oak Road, in dollars. Wren adds Lisbon, in euros, and
 moves there. She moves back when she is at Oak Road. Both homes cook the same
-food. *"i guess prices will differ, same with brands"*
+food, but not the same prices, brands or shops.
 
 | Thing | Belongs to | Where |
 |---|---|---|
@@ -212,10 +198,6 @@ food. *"i guess prices will differ, same with brands"*
   until weekly swaps prove tiresome.
 
 ## 6. The household's Claude key
-
-*"maybe we should add the ability to set the claude token in the app if we
-can do securely, and disable claude if not set"* · *"i need this to be secure
-given how sensitive this is"*
 
 **Where it lives: two locks (envelope encryption).**
 
@@ -257,9 +239,7 @@ read its ciphertext from Vault as the service role, open it with the KEK in
 memory, and call Anthropic. This replaces `IMPORT_ALLOWED_HOUSEHOLDS`
 entirely: a household pays for its own calls.
 
-**How to get a key: one sheet, two places** (ruled: *"when no key is set we
-can have a popup show how to enable, and similar on the screen where you can
-add the token"*).
+**How to get a key: one sheet, two places.**
 
 - The text lives once, in one widget:
   - what the key is for: import, receipts, labels and Ask, paid by the
@@ -268,7 +248,7 @@ add the token"*).
     *Create key*;
   - the advice: make a **separate key named Ansi**, and set a **monthly spend
     limit** for it in the console.
-- **A Claude door with no key** stays visible (ruled). Tapping it opens that
+- **A Claude door with no key** stays visible. Tapping it opens that
   widget as a sheet, ending in *Set up in Account* (→ Account → *Claude*).
 - **The Claude screen** shows the same widget beside the paste field,
   without the button. There is no second copy of the words.
@@ -296,8 +276,7 @@ add the token"*).
 
 No operator-run bulk job is needed, so nobody handles the service-role key.
 
-**The server's key moves to the owner's household, then goes** (ruled:
-*"migrate to my household then remove it entirely"*). A function secret
+**The server's key moves to the owner's household, then goes.** A function secret
 can't be read back, so the move happens inside the functions, and nobody
 handles the key.
 
@@ -348,7 +327,7 @@ uses. The functions have no fallback key.
 
 ## 7. Sign-up, and what the operator still does
 
-**Sign-up stays OFF** (ruled: *"Off, as today"*). The anon key is public,
+**Sign-up stays OFF.** The anon key is public,
 and an open sign-up would let a stranger provision a household (SECURITY.md;
 cloud-setup §3c). Each person's account is still created by the operator.
 What changes is the first sign-in: an account with no household gets *Start
@@ -398,82 +377,29 @@ deleted (soft), and Jo is in Kit's household.
 scanning, labels and Ask each say why they can't run, and point to Account.
 Jo pastes a key, and they work.
 
-## 9. From today's schema
+## 9. The schema
 
-**Where things are.** v0.43 shipped 0062:
+The tables keep their old names, because phones in the field read them.
 
-- a `household` row behaves as a home;
-- `household.cookbook_id` names the first home of its group;
-- the nine shared tables hold that id in their `household_id`;
-- `household_member` has a row per (home, person) with `here`;
-- the claim is a per-sign-in choice.
-
-The held branch `plan/0067-households-equal` adds 0063.
-
-| App word | Target |
+| App word | Schema |
 |---|---|
-| Household | **`family (id, ai_key_secret_id, ai_key_last4, ai_key_state, timestamps)`**, one row per distinct `cookbook_id`, **the same id**. `household.cookbook_id` and the nine tables' `household_id` re-point their foreign key to it, so deleting a home never touches the household's anchor. No name |
-| Home | `household` row, unchanged |
-| Member | **one `household_member` row per person**, keyed to the family (its `household_id` holds the family id, which for a one-home household is the value it has today) and `lives_in` naming the home. `here` retires |
+| Household | **`family (id, ai_key_secret_id, ai_key_kek_id, ai_key_last4, ai_key_state, timestamps)`**. Its id is the household's old `cookbook_id`, so `household.cookbook_id` and the nine shared tables' `household_id` point at it. Deleting a home never touches the household's anchor. No name |
+| Home | a `household` row |
+| Member | **one `household_member` row per person**, keyed to the family (its `household_id` holds the family id), with `lives_in` naming the home |
 | One household per person | a unique index on live `household_member(auth_user_id)` |
-| The claim | `household_id` = the home you live in; `member_id` = your one row. `household_session` unused, dropped later |
+| The claim | `household_id` = the home you live in; `member_id` = your one row |
 | RLS | home tables: the row's home is in your family. Shared tables: the row is your family's. One lookup each |
-| Sync streams | home rows by the claim, unchanged. Shared rows by `cookbook_id`, unchanged. Members by family. The family's key status, as an explicit column list without the secret id |
-| Import allowlist | gone (§6) |
+| Sync streams | home rows by the claim; shared rows by `cookbook_id`; members by family; the family's key status, as an explicit column list without the secret's id or the KEK's |
 | Invites | name the family. Joining asks for a home |
 
-**Backfill, without loss.**
+Moving from the per-home rows loses nothing:
 
-- One family per cookbook id, an insert.
-- People with **several rows in one family** (only someone who started a home
-  on v0.43) are merged onto one row. Their plan eaters and ticks re-point to
-  it, so nothing is dropped. The cloud is backed up first.
-- **Nobody is in two households today** (ruled: *"not the case today"*), so
-  there is no logic to resolve it. The writer migration opens with a guard:
-  if any person is a live member of two families, it raises an error that
-  names them, and changes nothing.
-
-**What survives from 0067.**
-
-| 0067 | Fate |
-|---|---|
-| No owners; `owns` unwritten; no start cap | survives |
-| `my_households()` with members | becomes *my household*: its homes, who lives where, the key status |
-| `create_household_invite(p_household_id)` | survives |
-| `create_household(.., p_share_from)` | splits: **Add a home** (the share), and a fresh **Start a household** that leaves your current one |
-| `leave_household` and the last-leave delete | folded into Start and Join; no door of its own |
-| The household sheet and the ordinary confirm | the sheet becomes Account's header; the confirm survives as the leaving step |
-
-**Ship order (readers before writers).**
-
-1. **Reader migration and release.**
-   - Migration: `family` and its backfill, the household RLS (it only
-     widens), and the key columns.
-   - Before the functions deploy, the operator sets `CLAUDE_KEY_KEK` (§6).
-   - Functions: `set-claude-key`, the key lookup with the household's sealed
-     key first, then the one-time adoption of the server's key, sealed the
-     same way.
-   - App: reads homes and `lives_in`, follows a move by §4's steps, shows
-     Account with homes as rows, and has the Claude screen with its how-to
-     sheet.
-   - v0.43 phones carry on.
-2. **The server's key moves.**
-   - The owner uses one Claude feature; Account → *Claude* reads `set · ends
-     in …`.
-   - The operator unsets `ANTHROPIC_API_KEY` and `IMPORT_ALLOWED_HOUSEHOLDS`.
-   - Every function now reads only the household's key, and a household
-     without one is told so.
-3. **Gate:** every phone on the reader release.
-4. **Writer migration and release.**
-   - The two-household guard, the member merge, `lives_in`, the
-     one-household index, and the claim from where you live.
-   - Functions: the adoption path deleted.
-   - The first-sign-in screen, Start and Join with the leaving step, Add a
-     home, Delete a home.
-5. **Independent:** the Shop counts in the home's priced pack (§5).
-6. **Later:** drop `household_session`, `here`, `owns` and
-   `ingredient.base_price_*`, and rename `household` → `home` and `family` →
-   `household`.
+- **One family per old cookbook id.**
+- **Several rows in one family.** A person who had a row in each of a
+  household's homes keeps one. Their plan eaters and ticks re-point to it.
+- **Two households.** Nobody is in two households, so there is nothing to
+  resolve. A guard refuses the migration, naming the people, if anyone ever
+  is.
 
 ## 10. Later: sharing with another household
 
@@ -489,9 +415,3 @@ This is not in the first build.
 - **It needs** a share table on `family`, a stream for shelves, and first a
   reader release in which every local query of the nine shared tables names
   its household.
-
-## 11. Open questions for Simon
-
-None are open. Every question this doc has asked has been ruled, and the
-rulings are quoted where they apply. The doc stays *proposed* until the owner
-signs off the whole.
