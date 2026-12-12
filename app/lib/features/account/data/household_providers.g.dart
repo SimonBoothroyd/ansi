@@ -273,17 +273,17 @@ final class HouseholdCurrencyProvider
 
 String _$householdCurrencyHash() => r'ec48388707fb26f2bf2a2381c520a66e3c2062c0';
 
-/// The household functions (0062) as one call, so a test can fake them.
+/// The household functions as one call, so a test can fake them.
 
 @ProviderFor(householdRpc)
 const householdRpcProvider = HouseholdRpcProvider._();
 
-/// The household functions (0062) as one call, so a test can fake them.
+/// The household functions as one call, so a test can fake them.
 
 final class HouseholdRpcProvider
     extends $FunctionalProvider<HouseholdRpc, HouseholdRpc, HouseholdRpc>
     with $Provider<HouseholdRpc> {
-  /// The household functions (0062) as one call, so a test can fake them.
+  /// The household functions as one call, so a test can fake them.
   const HouseholdRpcProvider._()
     : super(
         from: null,
@@ -367,51 +367,242 @@ final class HouseholdsRepositoryProvider
 String _$householdsRepositoryHash() =>
     r'2e4c44729b3e37ac1a18ca00497e856e3bf34ca8';
 
-/// Every household the person is in, from the server. Fetched when Account
-/// opens; an error is "offline" to its reader.
+/// The person's household and its homes, from the server. Fetched when
+/// Account opens; an error is "offline" to its reader.
 
-@ProviderFor(myHouseholds)
-const myHouseholdsProvider = MyHouseholdsProvider._();
+@ProviderFor(myHousehold)
+const myHouseholdProvider = MyHouseholdProvider._();
 
-/// Every household the person is in, from the server. Fetched when Account
-/// opens; an error is "offline" to its reader.
+/// The person's household and its homes, from the server. Fetched when
+/// Account opens; an error is "offline" to its reader.
 
-final class MyHouseholdsProvider
+final class MyHouseholdProvider
     extends
         $FunctionalProvider<
-          AsyncValue<List<HouseholdChoice>>,
-          List<HouseholdChoice>,
-          FutureOr<List<HouseholdChoice>>
+          AsyncValue<Household>,
+          Household,
+          FutureOr<Household>
         >
-    with
-        $FutureModifier<List<HouseholdChoice>>,
-        $FutureProvider<List<HouseholdChoice>> {
-  /// Every household the person is in, from the server. Fetched when Account
-  /// opens; an error is "offline" to its reader.
-  const MyHouseholdsProvider._()
+    with $FutureModifier<Household>, $FutureProvider<Household> {
+  /// The person's household and its homes, from the server. Fetched when
+  /// Account opens; an error is "offline" to its reader.
+  const MyHouseholdProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'myHouseholdsProvider',
+        name: r'myHouseholdProvider',
         isAutoDispose: true,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$myHouseholdsHash();
+  String debugGetCreateSourceHash() => _$myHouseholdHash();
 
   @$internal
   @override
-  $FutureProviderElement<List<HouseholdChoice>> $createElement(
-    $ProviderPointer pointer,
-  ) => $FutureProviderElement(pointer);
+  $FutureProviderElement<Household> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
 
   @override
-  FutureOr<List<HouseholdChoice>> create(Ref ref) {
-    return myHouseholds(ref);
+  FutureOr<Household> create(Ref ref) {
+    return myHousehold(ref);
   }
 }
 
-String _$myHouseholdsHash() => r'd302573a7207f734e636dab981424ff9a58589b8';
+String _$myHouseholdHash() => r'2d7734292c126a1653c6f3ab669f0ebbff3be593';
+
+/// `set-claude-key` as one call, so a test can fake it.
+
+@ProviderFor(setClaudeKeyCall)
+const setClaudeKeyCallProvider = SetClaudeKeyCallProvider._();
+
+/// `set-claude-key` as one call, so a test can fake it.
+
+final class SetClaudeKeyCallProvider
+    extends
+        $FunctionalProvider<
+          SetClaudeKeyCall,
+          SetClaudeKeyCall,
+          SetClaudeKeyCall
+        >
+    with $Provider<SetClaudeKeyCall> {
+  /// `set-claude-key` as one call, so a test can fake it.
+  const SetClaudeKeyCallProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'setClaudeKeyCallProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$setClaudeKeyCallHash();
+
+  @$internal
+  @override
+  $ProviderElement<SetClaudeKeyCall> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  SetClaudeKeyCall create(Ref ref) {
+    return setClaudeKeyCall(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(SetClaudeKeyCall value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<SetClaudeKeyCall>(value),
+    );
+  }
+}
+
+String _$setClaudeKeyCallHash() => r'3c461e795ed41d175a2c258d6f096e423cd23753';
+
+/// The household's key, on the household's own id (its homes'
+/// `cookbook_id`).
+
+@ProviderFor(claudeKeyRepository)
+const claudeKeyRepositoryProvider = ClaudeKeyRepositoryProvider._();
+
+/// The household's key, on the household's own id (its homes'
+/// `cookbook_id`).
+
+final class ClaudeKeyRepositoryProvider
+    extends
+        $FunctionalProvider<
+          ClaudeKeyRepository,
+          ClaudeKeyRepository,
+          ClaudeKeyRepository
+        >
+    with $Provider<ClaudeKeyRepository> {
+  /// The household's key, on the household's own id (its homes'
+  /// `cookbook_id`).
+  const ClaudeKeyRepositoryProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'claudeKeyRepositoryProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$claudeKeyRepositoryHash();
+
+  @$internal
+  @override
+  $ProviderElement<ClaudeKeyRepository> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  ClaudeKeyRepository create(Ref ref) {
+    return claudeKeyRepository(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(ClaudeKeyRepository value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<ClaudeKeyRepository>(value),
+    );
+  }
+}
+
+String _$claudeKeyRepositoryHash() =>
+    r'c6ddfc4f48990dae7094b760c4889c3dd27ccfd7';
+
+@ProviderFor(claudeKeyStream)
+const claudeKeyStreamProvider = ClaudeKeyStreamProvider._();
+
+final class ClaudeKeyStreamProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<ClaudeKey?>,
+          ClaudeKey?,
+          Stream<ClaudeKey?>
+        >
+    with $FutureModifier<ClaudeKey?>, $StreamProvider<ClaudeKey?> {
+  const ClaudeKeyStreamProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'claudeKeyStreamProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$claudeKeyStreamHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<ClaudeKey?> $createElement($ProviderPointer pointer) =>
+      $StreamProviderElement(pointer);
+
+  @override
+  Stream<ClaudeKey?> create(Ref ref) {
+    return claudeKeyStream(ref);
+  }
+}
+
+String _$claudeKeyStreamHash() => r'53e827c815da0cc29034485ab921403fd71cbe87';
+
+/// The household's Claude key, as a plain value: null until the household's
+/// row has synced, which a Claude door reads as "ask the server".
+
+@ProviderFor(claudeKey)
+const claudeKeyProvider = ClaudeKeyProvider._();
+
+/// The household's Claude key, as a plain value: null until the household's
+/// row has synced, which a Claude door reads as "ask the server".
+
+final class ClaudeKeyProvider
+    extends $FunctionalProvider<ClaudeKey?, ClaudeKey?, ClaudeKey?>
+    with $Provider<ClaudeKey?> {
+  /// The household's Claude key, as a plain value: null until the household's
+  /// row has synced, which a Claude door reads as "ask the server".
+  const ClaudeKeyProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'claudeKeyProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$claudeKeyHash();
+
+  @$internal
+  @override
+  $ProviderElement<ClaudeKey?> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  ClaudeKey? create(Ref ref) {
+    return claudeKey(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(ClaudeKey? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<ClaudeKey?>(value),
+    );
+  }
+}
+
+String _$claudeKeyHash() => r'65bc7731d34d7224f61749bd5e3866ed69238fd1';

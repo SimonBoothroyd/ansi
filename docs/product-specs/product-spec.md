@@ -103,28 +103,60 @@ right.
   price crosses between households. The
   latest live `set_at` is the price; setting one retires the last, clearing
   retires it.
-- **A person owns at most one household and may be in others**
-  ([ADR-0019](../decisions/0019-a-household-is-chosen-per-sign-in.md)). A
-  first sign-in gets a household of its own; nobody is ever seated in
-  someone else's automatically. A household still seats two.
-  - **Invite.** A member of a household with a free seat makes a code
-    (`K7QM-3XPA`): one use, two days, and a new code retires the old one. The
-    other person types it under *Join with a code* (any case, dashes and
-    spaces ignored). Their own household stays, and the phone moves to the one
-    joined. Someone who left and comes back gets their old member row, so the
-    meals they were an eater of know them again.
-  - **Start your own.** Offered while the person owns none: a name and a
-    currency. It shares the cookbook of the household it is started from
-    (nothing is copied, and nothing ever splits), and starts on that
-    household's week start with the person's usual portion. Weeks, shopping,
-    receipts, leftovers and prices start empty. The phone moves there.
-  - **Move.** Each phone is in one household at a time, and choosing another
-    moves only that phone; a new sign-in starts where the person chose last.
-    Moving waits for this phone's changes to upload (refusing if they do not
-    within seconds), then re-syncs the other household from empty behind the
-    connecting screen. Online-only.
-  - **Leave.** Any household but the person's last. Their own only while
-    nobody else is in it, and then it is deleted with everything in it.
+- **A person is in one household and lives in one of its homes**
+  ([ADR-0020](../decisions/0020-one-household-many-homes.md); the model:
+  [households-and-homes](../design-docs/households-and-homes.md)). A
+  household is its people, their shared food (recipes, books, ingredients,
+  aliases, measures) and its homes; a home is where it cooks (weeks, meals,
+  Shop, leftovers, receipts, prices, currency, week start). It has no name of
+  its own and is shown by its homes (`Oak Road · Lisbon`). Account's
+  *Household* section lists the homes as rows, `you live here` on one, and
+  puts the household's acts behind the `⋯` on its header, one door each.
+  Every door is online-only, and a refusal says why.
+  - **Move.** A tap on another home's row moves you there. It waits for this
+    phone's changes to upload, then re-syncs the home from empty behind the
+    connecting screen. There is no confirm: moving back is another tap.
+  - **Add a home.** A name and a currency (chosen once). It joins this
+    household, so its recipes and ingredients are already there, and its
+    weeks, Shop, receipts and prices start empty. You move there.
+  - **Invite someone.** A code for the home you live in (`K7QM-3XPA`): one
+    use, two days, and a new code retires the old one. The other person types
+    it under *Join another household* (any case, dashes and spaces ignored).
+  - **Start a new household** (a name and a currency for its first home, and
+    the starter ingredients, sharing nothing) and **Join another household**
+    (a code) each take you out of this one. There is no separate Leave or
+    Delete. The confirm is ordinary, never red, and never says it can't be
+    undone, because the server soft-deletes: *Leave Oak Road · Lisbon? Your
+    name, your ticks and your place on its meals go. Its recipes, weeks, Shop
+    and receipts stay with Sam.* When you are the last one in, it says
+    instead *Oak Road · Lisbon will be deleted, with its homes, recipes,
+    weeks, Shop, receipts and prices.* A code for one of this household's own
+    homes is a move, and leaves nothing.
+- **The household's own Claude key.** Recipe import, receipt scanning, label
+  reading and Ask run on Claude, paid for by the household's own Anthropic
+  key. Account → *Claude* (`/account/claude`) shows its status, synced from
+  the household's `family` row as `set · ends in ab12`, `refused by
+  Anthropic`, `out of credit`, `paste it again` or `none`; a field to paste a
+  new key, which goes up once to `set-claude-key` and is never shown again;
+  *Remove* (an ordinary confirm); and how to get a key. Any member sets,
+  replaces or removes it; nobody reads it back. A key Anthropic refuses
+  stores nothing: *Anthropic didn’t accept that key.*
+  - **How to get one** is one widget (`shared/claude_how_to.dart`), its words
+    written once: what the key pays for, how to make one in the Anthropic
+    console, and to give it a workspace of its own with a monthly spend
+    limit. The Claude screen embeds it; a Claude door opens it as a sheet.
+  - **A Claude door with no key stays visible.** Each of the four (*Import a
+    recipe*, *Scan a receipt*, *Read a label*, Ask) opens the how-to sheet,
+    ending in *Set up in Account*, when the household's row says there is no
+    key. Before that row has synced the door opens as usual and the function
+    answers for itself.
+  - **When a call fails because of the key**, every door says it in the same
+    words, from the function's error code: *Your household’s Claude key was
+    refused. Set a new one in Account.* · *…is out of credit. Add credit in
+    the Anthropic console.* · *Claude is busy. Try again in a minute.* ·
+    *Ansi can no longer read your household’s Claude key. Paste it again in
+    Account.* · *Your household has no Claude key yet. Set one up in
+    Account.*
 
 ### Unit system (build FIRST — everything depends on it)
 - Families: `mass`, `volume`, `count`, `imprecise` (pinch, dash, to taste)
@@ -1435,9 +1467,11 @@ books, their user-named sections, and the recipes filed under each.
   `free_text` since `0006`, under a check that exactly one is set, so a top-up
   is already an ingredient put on a list with no recipe near it. The stub
   badge's old dot retires — a count line says outright what the dot hinted at.
-- **`/account` holds the household, this device and the session** — the
-  members and their usual portions, the quiet sync line, and Sign out with its
-  confirm. A pushed page, not a fifth tab: the four tabs are a loop (find ·
+- **`/account` holds the household, its Claude key, this home, this device
+  and the session** — the homes as rows with the household's acts on the
+  header, the key's status (opening Account → *Claude*), this home's members
+  and their usual portions, its week and its money, the quiet sync line, and
+  Sign out with its confirm. A pushed page, not a fifth tab: the four tabs are a loop (find ·
   plan · cook · buy), and this is visited monthly. The *loud* half of sync
   health does not live here — a stall or a refused write still raises the
   shell's banner over whatever you are doing.

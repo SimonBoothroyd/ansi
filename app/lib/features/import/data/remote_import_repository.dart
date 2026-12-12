@@ -16,6 +16,7 @@ import 'package:flutter/foundation.dart' show compute;
 import 'package:image/image.dart' as img;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../account/domain/claude_key_repository.dart';
 import '../domain/commit_payload.dart';
 import '../domain/import_repository.dart';
 import '../domain/import_stage.dart';
@@ -166,7 +167,10 @@ Future<ReconciliationPayload> readImportStream(
             if (stage != null) onProgress?.call(stage);
           case 'error':
             // The status is committed before the work runs, so a later failure
-            // arrives here rather than as a 4xx/5xx.
+            // arrives here rather than as a 4xx/5xx. One about the household's
+            // key says so in the key's words.
+            final problem = ClaudeProblem.inBody(_objectFrom(event.data));
+            if (problem != null) throw ClaudeKeyException(problem);
             throw ImportException(_errorFrom(event.data));
           case 'result':
             final payload = ReconciliationPayload.fromJson(
@@ -175,6 +179,8 @@ Future<ReconciliationPayload> readImportStream(
             settle(() => result.complete(payload));
         }
       } on ImportException catch (e) {
+        settle(() => result.completeError(e));
+      } on ClaudeKeyException catch (e) {
         settle(() => result.completeError(e));
       } on Object {
         // A frame shaped like a payload but not one. The person gets a
@@ -293,6 +299,8 @@ class EdgeImportRepository implements ImportRepository {
     } on FunctionException catch (e) {
       // A handled failure returns `{error}`; surface its message when present.
       final details = e.details;
+      final problem = ClaudeProblem.inBody(details);
+      if (problem != null) throw ClaudeKeyException(problem);
       if (details is Map && details['error'] is String) {
         throw ImportException(details['error'] as String);
       }

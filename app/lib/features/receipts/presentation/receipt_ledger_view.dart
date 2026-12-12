@@ -20,6 +20,7 @@ import '../../../core/words.dart';
 import '../../../shared/ansi_back.dart';
 import '../../../shared/ansi_error_state.dart';
 import '../../../shared/ansi_scroll.dart';
+import '../../../shared/claude_how_to.dart';
 import '../../../shared/cost_words.dart';
 import '../../../shared/guarded_navigation.dart';
 import '../../account/data/household_providers.dart';
@@ -145,7 +146,8 @@ class _ScanAction extends StatelessWidget {
       FButton(
         key: kReceiptScanActionKey,
         prefix: const Icon(FLucideIcons.camera),
-        onPress: () => context.pushOnce('/receipts/review'),
+        onPress: () =>
+            openClaudeDoor(context, () => context.pushOnce('/receipts/review')),
         child: const Text('Scan a receipt'),
       ),
       if (web)

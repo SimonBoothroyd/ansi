@@ -27,6 +27,7 @@ import '../../../shared/ansi_error_state.dart';
 import '../../../shared/ansi_micro_label.dart';
 import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_tap.dart';
+import '../../../shared/claude_how_to.dart';
 import '../../../shared/dashed_border_box.dart';
 import '../../../shared/describe_failure.dart';
 import '../../../shared/format.dart';
@@ -850,11 +851,15 @@ class _DetailForm extends ConsumerWidget {
     // The label door. The sheet needs a context, so the photo is chosen here
     // and the path goes back to the ViewModel, which reads it and says on the
     // form's own line if it could not.
-    Future<void> readLabel() async {
+    // With no Claude key it opens the how-to sheet instead.
+    Future<void> readLabelFromPhoto() async {
       final path = await pickLabelPhoto(context, ref);
       if (path == null) return;
       await form.readLabelFromPhoto(path);
     }
+
+    Future<void> readLabel() async =>
+        openClaudeDoor(context, () => unawaited(readLabelFromPhoto()));
 
     // Puts the form down: back to the fact sheet on a row that exists. A create
     // pops with the row for the caller awaiting it, or falls back to the

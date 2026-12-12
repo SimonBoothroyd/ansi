@@ -1,7 +1,8 @@
-/// The Households section of `/account` (0062): the list, and the four doors.
+/// The Household section of `/account`: one household, its homes as rows,
+/// and its acts on the header's `⋯`.
 ///
 /// The server is a fake repository and the session a fake controller that
-/// records which household it was asked to move to, so these test what the
+/// records which home it was asked to follow to, so these test what the
 /// section asks for and what it says back, not the move itself (that is
 /// `session_test.dart`).
 library;
@@ -19,76 +20,93 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../helpers/forui_semantics.dart';
 
-const _home = HouseholdChoice(
-  id: 'h1',
-  name: 'Home',
+const _oak = Home(
+  id: 'oak',
+  name: 'Oak Road',
   currency: 'USD',
-  owns: false,
-  current: true,
-  memberNames: ['Simon', 'Wren'],
+  weekStartsOn: 1,
+  members: [
+    HomeMember(id: 'm-sam', name: 'Sam', here: true),
+    HomeMember(id: 'm-wren', name: 'Wren', here: false),
+  ],
 );
 
-const _abroad = HouseholdChoice(
-  id: 'h2',
-  name: 'Abroad',
+const _lisbon = Home(
+  id: 'lis',
+  name: 'Lisbon',
   currency: 'EUR',
-  owns: true,
-  current: false,
-  memberNames: ['Wren'],
+  weekStartsOn: 1,
+  members: [HomeMember(id: 'm-wren2', name: 'Wren', here: true)],
+);
+
+const _both = Household(homes: [_oak, _lisbon]);
+
+/// Wren alone, in one home.
+const _alone = Household(
+  homes: [
+    Home(
+      id: 'lis',
+      name: 'Lisbon',
+      currency: 'EUR',
+      weekStartsOn: 1,
+      members: [HomeMember(id: 'm-wren2', name: 'Wren')],
+    ),
+  ],
 );
 
 class _FakeHouseholds implements HouseholdsRepository {
-  _FakeHouseholds(this.list);
+  _FakeHouseholds(this.value);
 
-  List<HouseholdChoice> list;
+  Household value;
   bool offline = false;
   HouseholdRefused? refuse;
-  final created = <({String name, String currency, String? shareFrom})>[];
-  final left = <String>[];
+  final calls = <String>[];
 
-  Future<T> _answer<T>(T value) async {
+  Future<T> _answer<T>(String call, T value) async {
+    calls.add(call);
     if (offline) throw Exception('offline');
     if (refuse != null) throw refuse!;
     return value;
   }
 
   @override
-  Future<List<HouseholdChoice>> households() =>
-      offline ? Future.error(Exception('offline')) : Future.value(list);
+  Future<Household> household() =>
+      offline ? Future.error(Exception('offline')) : Future.value(value);
 
   @override
-  Future<String> createHousehold({
+  Future<String> moveTo(String homeId) => _answer('move $homeId', homeId);
+
+  @override
+  Future<String> addHome({
     required String name,
     required String currency,
-    String? shareFrom,
-  }) {
-    created.add((name: name, currency: currency, shareFrom: shareFrom));
-    return _answer('h-new');
-  }
+    required String from,
+  }) => _answer('add $name $currency from $from', 'new-home');
 
   @override
-  Future<String> joinWithCode(String code) => _answer('h-joined');
+  Future<String> startHousehold({
+    required String name,
+    required String currency,
+  }) => _answer('start $name $currency', 'fresh');
 
   @override
-  Future<String> chooseHousehold(String householdId) => _answer(householdId);
+  Future<String> joinHousehold(String code) => _answer('join $code', 'theirs');
 
   @override
-  Future<HouseholdInvite> makeInvite() =>
-      _answer(HouseholdInvite(code: 'ABCDEFGH', expiresAt: DateTime(2026, 12)));
-
-  @override
-  Future<String> leaveHousehold(String householdId) {
-    left.add(householdId);
-    return _answer('h1');
-  }
+  Future<HouseholdInvite> makeInvite() => _answer(
+    'invite',
+    HouseholdInvite(code: 'ABCDEFGH', expiresAt: DateTime(2026, 12)),
+  );
 }
 
-/// Records where the section asked the phone to move, after the server call.
+/// Records where the section asked the phone to follow, after the server
+/// call.
 class _FakeSession extends SessionController {
   final movedTo = <String>[];
 
   @override
-  SessionState build() => const SessionReady((userId: 'u1', householdId: 'h1'));
+  SessionState build() =>
+      const SessionReady((userId: 'u1', householdId: 'lis'));
 
   @override
   Future<void> switchHousehold(Future<String> Function() choose) async {
@@ -98,12 +116,12 @@ class _FakeSession extends SessionController {
 
 Future<(_FakeHouseholds, _FakeSession)> _pump(
   WidgetTester tester,
-  List<HouseholdChoice> list, {
+  Household household, {
   bool offline = false,
 }) async {
   // Every sheet and dialog here opens with the semantics tree live.
   filterForuiSemanticsAssertions();
-  final repo = _FakeHouseholds(list)..offline = offline;
+  final repo = _FakeHouseholds(household)..offline = offline;
   final session = _FakeSession();
   await tester.pumpWidget(
     ProviderScope(
@@ -111,10 +129,11 @@ Future<(_FakeHouseholds, _FakeSession)> _pump(
         householdsRepositoryProvider.overrideWithValue(repo),
         sessionControllerProvider.overrideWith(() => session),
         serverReachableProvider.overrideWith((ref) => Stream.value(!offline)),
+        currentMemberIdProvider.overrideWithValue('m-wren2'),
       ],
       child: MaterialApp(
         home: const Scaffold(
-          body: SingleChildScrollView(child: HouseholdsSection()),
+          body: SingleChildScrollView(child: HouseholdHomesSection()),
         ),
         builder: (context, child) => FTheme(
           data: ansiThemeData(),
@@ -127,73 +146,180 @@ Future<(_FakeHouseholds, _FakeSession)> _pump(
   return (repo, session);
 }
 
+Future<void> _openActs(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('household-acts')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  testWidgets('every household is listed, the phone’s own marked', (
+  testWidgets('its homes are the rows, the one lived in marked', (
     tester,
   ) async {
-    await _pump(tester, [_home, _abroad]);
+    await _pump(tester, _both);
 
-    expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Simon · Wren'), findsOneWidget);
-    expect(find.text('this phone'), findsOneWidget);
-    expect(find.text('Abroad'), findsOneWidget);
-    expect(find.text('Wren · yours · €'), findsOneWidget);
+    expect(find.text('HOUSEHOLD'), findsOneWidget);
+    expect(find.text('Oak Road'), findsOneWidget);
+    expect(find.text('Sam'), findsOneWidget, reason: 'Wren is away there');
     expect(find.text('Move here'), findsOneWidget);
-    // Home is full, and she already owns Abroad.
-    expect(find.text('Invite someone'), findsNothing);
-    expect(find.text('Start your own household'), findsNothing);
-    expect(find.text('Join with a code'), findsOneWidget);
+    expect(find.text('Lisbon'), findsOneWidget);
+    expect(find.text('Wren · €'), findsOneWidget);
+    expect(find.text('you live here'), findsOneWidget);
   });
 
   testWidgets('offline, it says the doors need a connection', (tester) async {
-    await _pump(tester, [_home], offline: true);
+    await _pump(tester, _both, offline: true);
 
-    expect(find.text('Your households need a connection'), findsOneWidget);
-    expect(find.text('Join with a code'), findsNothing);
+    expect(find.text('Your household needs a connection'), findsOneWidget);
+    expect(find.byKey(const ValueKey('household-acts')), findsNothing);
   });
 
-  testWidgets('moving to another household goes through the session', (
+  testWidgets('a tap on another home moves you there through the session', (
     tester,
   ) async {
-    final (_, session) = await _pump(tester, [_home, _abroad]);
+    final (repo, session) = await _pump(tester, _both);
 
-    await tester.tap(find.text('Abroad'));
+    await tester.tap(find.text('Oak Road'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Home stays as it is'), findsOneWidget);
+    expect(repo.calls, ['move oak']);
+    expect(session.movedTo, ['oak']);
 
-    await tester.tap(find.text('Move this phone here'));
+    await tester.tap(find.text('Lisbon'));
     await tester.pumpAndSettle();
-    expect(session.movedTo, ['h2']);
+    expect(repo.calls, ['move oak'], reason: 'the home lived in is no door');
   });
 
-  testWidgets('leaving asks first, and says what goes', (tester) async {
-    final (repo, session) = await _pump(tester, [_home, _abroad]);
+  testWidgets("the household's acts sit on the header, one door each", (
+    tester,
+  ) async {
+    await _pump(tester, _both);
+    await _openActs(tester);
 
-    await tester.tap(find.text('Abroad'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Leave Abroad'));
+    for (final act in [
+      'Add a home',
+      'Invite someone',
+      'Start a new household',
+      'Join another household',
+    ]) {
+      expect(find.text(act), findsOneWidget, reason: act);
+    }
+    expect(find.textContaining('Leave'), findsNothing);
+    expect(find.textContaining('Delete'), findsNothing);
+  });
+
+  testWidgets('adding a home adds it to this household, and moves there', (
+    tester,
+  ) async {
+    final (repo, session) = await _pump(tester, _both);
+    await _openActs(tester);
+    await tester.tap(find.text('Add a home'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Leave Abroad?'), findsOneWidget);
-    expect(find.textContaining('Abroad and everything in it goes'), findsOne);
-    await tester.tap(find.text('Leave'));
+    await tester.enterText(find.byKey(const ValueKey('home-name')), 'Cabin');
+    await tester.pump();
+    await tester.tap(find.text('Add it'));
     await tester.pumpAndSettle();
 
-    expect(repo.left, ['h2']);
-    expect(session.movedTo, isEmpty, reason: 'leaving another moves nothing');
+    expect(find.textContaining('Leave'), findsNothing, reason: 'no leaving');
+    expect(repo.calls, ['add Cabin EUR from lis']);
+    expect(session.movedTo, ['new-home']);
+  });
+
+  testWidgets('starting a household asks first, naming who it stays with', (
+    tester,
+  ) async {
+    final (repo, session) = await _pump(tester, _both);
+    await _openActs(tester);
+    await tester.tap(find.text('Start a new household'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const ValueKey('home-name')), 'Flat');
+    await tester.tap(find.byKey(const ValueKey('currency-GBP')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start it'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Leave Oak Road · Lisbon?'), findsOneWidget);
+    expect(
+      find.text(
+        'Your name, your ticks and your place on its meals go. Its recipes, '
+        'weeks, Shop and receipts stay with Sam.',
+      ),
+      findsOneWidget,
+    );
+    _expectOrdinary(tester, 'Leave and start');
+
+    await tester.tap(find.text('Leave and start'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, ['start Flat GBP']);
+    expect(session.movedTo, ['fresh']);
+  });
+
+  testWidgets('a cancelled leave changes nothing', (tester) async {
+    final (repo, session) = await _pump(tester, _both);
+    await _openActs(tester);
+    await tester.tap(find.text('Start a new household'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('home-name')), 'Flat');
+    await tester.pump();
+    await tester.tap(find.text('Start it'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, isEmpty);
+    expect(session.movedTo, isEmpty);
+  });
+
+  testWidgets('the last one out is told the household is deleted', (
+    tester,
+  ) async {
+    final (repo, session) = await _pump(tester, _alone);
+    await _openActs(tester);
+    await tester.tap(find.text('Join another household'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('join-code')), 'abcd');
+    await tester.pump();
+    await tester.tap(find.text('Join'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Leave Lisbon?'), findsOneWidget);
+    expect(
+      find.text(
+        'Lisbon will be deleted, with its homes, recipes, weeks, Shop, '
+        'receipts and prices.',
+      ),
+      findsOneWidget,
+    );
+    _expectOrdinary(tester, 'Leave and join');
+
+    await tester.tap(find.text('Leave and join'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, ['join abcd']);
+    expect(session.movedTo, ['theirs']);
+  });
+
+  testWidgets('a code that seats nobody says why, under the field', (
+    tester,
+  ) async {
+    final (repo, session) = await _pump(tester, _both);
+    repo.refuse = HouseholdRefused(JoinRefusal.expired.message);
+    await _openActs(tester);
+    await tester.tap(find.text('Join another household'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('join-code')), 'abcd');
+    await tester.pump();
+    await tester.tap(find.text('Join'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Leave and join'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(JoinRefusal.expired.message), findsOneWidget);
+    expect(session.movedTo, isEmpty);
   });
 
   testWidgets('an invite shows its code in two halves', (tester) async {
-    const alone = HouseholdChoice(
-      id: 'h1',
-      name: 'Home',
-      currency: 'USD',
-      owns: true,
-      current: true,
-      memberNames: ['Simon'],
-    );
-    await _pump(tester, [alone]);
-
+    await _pump(tester, _both);
+    await _openActs(tester);
     await tester.tap(find.text('Invite someone'));
     await tester.pumpAndSettle();
 
@@ -201,57 +327,39 @@ void main() {
     expect(find.textContaining('Works once, for two days'), findsOneWidget);
   });
 
-  testWidgets('a code that seats nobody says why, in the dialog', (
-    tester,
-  ) async {
-    final (repo, session) = await _pump(tester, [_home, _abroad]);
-    repo.refuse = HouseholdRefused(JoinRefusal.expired.message);
-
-    await tester.tap(find.text('Join with a code'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('join-code')), 'abcd');
-    await tester.pump();
-    await tester.tap(find.text('Join'));
-    await tester.pumpAndSettle();
-
-    expect(find.text(JoinRefusal.expired.message), findsOneWidget);
-    expect(session.movedTo, isEmpty);
-
-    repo.refuse = null;
-    await tester.tap(find.text('Join'));
-    await tester.pumpAndSettle();
-    expect(session.movedTo, ['h-joined']);
-    expect(find.text('Join a household'), findsNothing);
+  test('a home line names who lives there and its money', () {
+    expect(homeLine(_oak), 'Sam');
+    expect(homeLine(_lisbon), 'Wren · €');
   });
 
-  testWidgets("starting your own shares this household's cookbook", (
-    tester,
-  ) async {
-    final (repo, session) = await _pump(tester, [_home]);
-
-    expect(find.text('Sharing Home’s cookbook'), findsOneWidget);
-    await tester.tap(find.text('Start your own household'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Shares Home’s cookbook.'), findsOneWidget);
-    await tester.enterText(
-      find.byKey(const ValueKey('household-name')),
-      'Abroad',
+  test('the leaving words list everyone else once, by name', () {
+    const three = Household(
+      homes: [
+        _oak,
+        Home(
+          id: 'x',
+          name: 'Cabin',
+          currency: 'USD',
+          weekStartsOn: 1,
+          members: [
+            HomeMember(id: 'm-kit', name: 'Kit'),
+            HomeMember(id: 'm-jo', name: 'Jo'),
+            HomeMember(id: 'm-sam2', name: 'Sam'),
+          ],
+        ),
+      ],
     );
-    await tester.tap(find.byKey(const ValueKey('currency-EUR')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Start it'));
-    await tester.pumpAndSettle();
-
-    expect(repo.created.single, (
-      name: 'Abroad',
-      currency: 'EUR',
-      shareFrom: 'h1',
-    ));
-    expect(session.movedTo, ['h-new']);
+    final words = leavingWords(three, memberId: 'm-wren');
+    expect(words.title, 'Leave Oak Road · Cabin?');
+    expect(words.body, endsWith('stay with Sam, Kit and Jo.'));
   });
+}
 
-  test('a household line names who, whose and which money', () {
-    expect(householdLine(_home), 'Simon · Wren');
-    expect(householdLine(_abroad), 'Wren · yours · €');
-  });
+/// The confirm is ordinary: not red, and never "can't be undone".
+void _expectOrdinary(WidgetTester tester, String confirm) {
+  final button = tester.widget<FButton>(
+    find.ancestor(of: find.text(confirm), matching: find.byType(FButton)),
+  );
+  expect(button.variant, isNot(FButtonVariant.destructive));
+  expect(find.textContaining('undone'), findsNothing);
 }

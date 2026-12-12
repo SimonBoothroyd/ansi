@@ -7,7 +7,10 @@
 /// `receipt_review_screen_test.dart`, beside the other Save tests.
 library;
 
+import 'package:ansi/features/account/data/household_providers.dart';
+import 'package:ansi/features/account/domain/claude_key_repository.dart';
 import 'package:ansi/features/receipts/presentation/receipt_ledger_view.dart';
+import 'package:ansi/shared/claude_how_to.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
 
@@ -65,6 +68,26 @@ void main() {
     await tester.tap(find.byKey(kReceiptScanActionKey));
     await tester.pumpAndSettle();
     expect(find.text('the scan'), findsOneWidget);
+  });
+
+  testWidgets('with no Claude key a tap opens the how-to sheet instead', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ledgerHost(
+        overrides: [
+          ...receiptOverrides(),
+          claudeKeyProvider.overrideWithValue(ClaudeKey.none),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(kReceiptScanActionKey));
+    await tester.pumpAndSettle();
+    expect(find.text('Claude needs a key'), findsOneWidget);
+    expect(find.byType(ClaudeHowTo), findsOneWidget);
+    expect(find.text('the scan'), findsNothing);
   });
 
   testWidgets('in a browser the action says what it can actually do', (

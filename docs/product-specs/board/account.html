@@ -15,32 +15,37 @@
 <header class="view-head">
     <p class="kicker"><a href="./index.html">Ansi · the board</a></p>
     <h1 class="view-title">Account</h1>
-    <p class="view-status">built · matches code 2026-11-29 · <code>features/account</code> · <code>features/planning</code> · households: not yet seen on a phone · health connect: matches code 2026-10-21, not yet seen on a phone · <a href="../../exec-plans/active/0066-households.md">plan 0066</a> · <a href="../../exec-plans/active/0054-eaten-vs-planned.md">plan 0054</a> · <a href="../../exec-plans/completed/0028-library-v3.md">plan 0028</a> · <a href="../../decisions/0019-a-household-is-chosen-per-sign-in.md">ADR-0019</a> · <a href="../../decisions/0006-sync-auth-and-onboarding.md">ADR-0006</a> · wide: same, centred at 640</p>
-    <p class="view-blurb">A pushed page — the households you are in, this household, this device, the session. Two doors open it: the 👥 in the Library header on a phone, the sidebar’s <b>Account</b> footer item on wide.</p>
+    <p class="view-status">built · matches code 2026-12-12 · <code>features/account</code> · <code>shared/claude_how_to.dart</code> · <code>features/planning</code> · household, homes and Claude: not yet seen on a phone · health connect: matches code 2026-10-21, not yet seen on a phone · <a href="../../exec-plans/active/0068-households-and-homes.md">plan 0068</a> · <a href="../../decisions/0020-one-household-many-homes.md">ADR-0020</a> · <a href="../../exec-plans/active/0054-eaten-vs-planned.md">plan 0054</a> · <a href="../../exec-plans/completed/0028-library-v3.md">plan 0028</a> · <a href="../../decisions/0006-sync-auth-and-onboarding.md">ADR-0006</a> · wide: same, centred at 640</p>
+    <p class="view-blurb">A pushed page — the household and its homes, its Claude key, this home, this device, the session. Two doors open it: the 👥 in the Library header on a phone, the sidebar’s <b>Account</b> footer item on wide. <b>Claude</b> is a page under it.</p>
 </header>
 
 <div class="board">
 
     <div class="frame">
-        <p class="frame-name"><b>The page</b> · four sections — <b>households</b>, <b>this household</b>, <b>this device</b>, <b>session</b> — in that order, and no menu anywhere on it</p>
+        <p class="frame-name"><b>The page</b> · five sections — <b>household</b>, <b>claude</b>, <b>this home</b>, <b>this device</b>, <b>session</b> — in that order; the household’s acts are the one menu on it</p>
         <div class="phone"><div class="notch"></div><div class="screen">
             <div class="abar"><span class="back">‹</span><span class="ttl">Account</span><span style="width:14px"></span></div>
 
-            <p class="lib-mcap" style="margin-top:2px">households</p>
+            <p class="lib-mcap" style="margin-top:2px;display:flex">household<span style="margin-left:auto;color:var(--ink)">⋯</span></p>
             <div class="lib-menu">
-                <div class="mi"><span class="ic">⌂</span><span class="lb"><b>Home</b><br><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted)">Ada · Jun</span></span><span style="margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted)">this phone</span></div>
-                <div class="mi"><span class="ic">⇲</span><span class="lb"><b>Abroad</b><br><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted)">Jun · yours · €</span></span><span style="margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--herb-deep)">Move here</span></div>
-                <div class="mi"><span class="ic">⚿</span><span class="lb">Join with a code</span></div>
+                <div class="mi"><span class="ic">⌂</span><span class="lb"><b>Oak Road</b><br><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted)">Sam</span></span><span style="margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--herb-deep)">Move here</span></div>
+                <div class="mi"><span class="ic">⌂</span><span class="lb"><b>Lisbon</b><br><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted)">Wren · €</span></span><span style="margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted)">you live here</span></div>
             </div>
-            <p class="conv-note" style="margin-top:8px">every household you are in, from the server, <b>this phone</b>’s marked. <b>Invite someone</b> shows while this one has a free seat, <b>Start your own household</b> while you own none. Offline it is one line: <b>Your households need a connection</b></p>
+            <p class="conv-note" style="margin-top:8px">the homes are the rows, from the server: under each, who lives there and its money when it is not dollars. A tap on another home <b>moves you</b> — no confirm, moving back is another tap. The <b>⋯</b> on the header holds the household’s acts. Offline it is one line: <b>Your household needs a connection</b>, and no ⋯</p>
 
-            <p class="lib-mcap">this household</p>
+            <p class="lib-mcap">claude</p>
+            <div class="lib-menu">
+                <div class="mi"><span class="ic">✦</span><span class="lb">Claude key<br><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--herb-deep)">set · ends in ab12</span></span><span style="margin-left:auto">›</span></div>
+            </div>
+            <p class="conv-note" style="margin-top:8px">the key’s status, synced: <b>set · ends in ab12</b> in herb; <b>refused by Anthropic</b>, <b>out of credit</b>, <b>paste it again</b> in amber; <b>none</b> muted. The row opens Account → Claude</p>
+
+            <p class="lib-mcap">this home</p>
             <p class="clabel" style="margin-top:6px">Usual portion</p>
             <div class="eater-row"><span class="av a">A</span><span class="lab"><b>Ada</b></span><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--herb-deep)">×1</span></div>
             <div class="frow" style="margin-top:6px;margin-bottom:0;display:flex;gap:6px;font-family:'IBM Plex Mono',monospace"><span class="pchip">×½</span><span class="pchip">×¾</span><span class="pchip on">×1</span><span class="pchip">×1¼</span><span class="pchip">×1½</span><span class="pchip">…</span></div>
             <div class="eater-row" style="margin-top:14px"><span class="av j">J</span><span class="lab"><b>Jun</b></span><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--herb-deep)">×¾</span></div>
             <div class="frow" style="margin-top:6px;margin-bottom:0;display:flex;gap:6px;font-family:'IBM Plex Mono',monospace"><span class="pchip">×½</span><span class="pchip on">×¾</span><span class="pchip">×1</span><span class="pchip">×1¼</span><span class="pchip">×1½</span><span class="pchip">…</span></div>
-            <p class="conv-note" style="margin-top:8px">someone whose phone is in another of their households reads <b>away · not on new meals until they move here</b> under their name: new meals list only who is here, and nothing switches it by hand. A <b>usual portion</b> belongs to the person. Every tap <b>writes through</b> — there is no Save. <b>…</b> opens a <b>−/+</b> stepper in place, in quarter steps, ¼ to 3</p>
+            <p class="conv-note" style="margin-top:8px">someone who lives in another of the household’s homes reads <b>away · not on new meals until they move here</b> under their name: new meals list only who is here, and nothing switches it by hand. A <b>usual portion</b> belongs to the person. Every tap <b>writes through</b> — there is no Save. <b>…</b> opens a <b>−/+</b> stepper in place, in quarter steps, ¼ to 3</p>
 
             <p class="clabel" style="margin-top:18px">Week</p>
             <div class="frow" style="display:flex;gap:6px"><span class="pchip">Sun – Sat</span><span class="pchip on">Mon – Sun</span></div>
@@ -65,37 +70,85 @@
     </div>
 
     <div class="frame">
-        <p class="frame-name"><b>Between households</b> · each opens from a row above; each is a server call, and a refusal says why in place</p>
+        <p class="frame-name"><b>The household’s acts</b> · the header’s <b>⋯</b>, one door each; each is a server call, and a refusal says why in place</p>
         <div class="phone"><div class="notch"></div><div class="screen">
-            <p class="clabel" style="margin-top:2px">Another household’s row</p>
-            <div class="lib-menu" style="padding:10px">
-                <p style="font-family:Spectral,serif;font-size:17px;margin:0 0 4px"><b>Abroad</b></p>
-                <p style="font-size:12px;color:var(--muted);margin:0 0 8px">This phone loads its recipes, weeks and shopping. Home stays as it is.</p>
-                <div class="mi"><span class="lb"><b>Move this phone here</b></span></div>
-                <div class="mi"><span class="lb">Leave Abroad</span></div>
+            <p class="clabel" style="margin-top:2px">The ⋯ menu</p>
+            <div class="lib-menu">
+                <div class="mi"><span class="lb">Add a home</span></div>
+                <div class="mi"><span class="lb">Invite someone</span></div>
+                <div class="mi" style="border-top:1px solid var(--line)"><span class="lb">Start a new household</span></div>
+                <div class="mi"><span class="lb">Join another household</span></div>
             </div>
-            <p class="conv-note">moving waits for this phone’s changes to upload, then the <b>connecting</b> screen covers the re-sync and lands back on Account. Leaving asks again, and your own household goes with you only when nobody else is in it</p>
+            <p class="conv-note">there is no Leave and no Delete: leaving happens only on the way into another household</p>
+
+            <p class="clabel" style="margin-top:14px">Add a home · a sheet</p>
+            <div class="lib-menu" style="padding:10px">
+                <div class="acc-row"><span class="who">Cabin</span></div>
+                <p class="clabel" style="margin-top:8px">Money in</p>
+                <div class="frow" style="display:flex;gap:6px;font-family:'IBM Plex Mono',monospace"><span class="pchip">$ USD</span><span class="pchip on">€ EUR</span><span class="pchip">£ GBP</span><span class="pchip">…</span></div>
+                <p style="font-size:12px;color:var(--muted);margin:8px 0 0">The recipes and ingredients are already the household’s. Weeks, Shop, receipts and prices start empty. You move there.</p>
+            </div>
+            <p class="conv-note"><b>Start a new household</b> is the same sheet — <i>Name its first home</i> — over <b>A fresh household with the starter ingredients. Nothing is shared with this one. You move there.</b> and <b>Start it</b></p>
+
+            <p class="clabel" style="margin-top:14px">Leaving · the ordinary confirm inside Start and Join</p>
+            <div class="lib-dlg">
+                <p class="dh">Leave Oak Road · Lisbon?</p>
+                <p class="db">Your name, your ticks and your place on its meals go. Its recipes, weeks, Shop and receipts stay with Sam.</p>
+                <div class="acts"><span class="b p">Leave and start</span><span class="b g">Cancel</span></div>
+            </div>
+            <p class="conv-note" style="margin-top:10px">— and when you are the last one in —</p>
+            <div class="lib-dlg">
+                <p class="dh">Leave Lisbon?</p>
+                <p class="db">Lisbon will be deleted, with its homes, recipes, weeks, Shop, receipts and prices.</p>
+                <div class="acts"><span class="b p">Leave and join</span><span class="b g">Cancel</span></div>
+            </div>
+            <p class="conv-note">never red, and never “can’t be undone”: the server soft-deletes. It asks when the name or code is in, before anything is sent</p>
 
             <p class="clabel" style="margin-top:14px">Invite someone</p>
             <div class="lib-menu" style="padding:10px;text-align:center">
                 <p style="font-family:'IBM Plex Mono',monospace;font-size:24px;font-weight:600;margin:4px 0">K7QM-3XPA</p>
-                <p style="font-size:12px;color:var(--muted);margin:0">Works once, for two days. On their phone: Account, then Join with a code.</p>
+                <p style="font-size:12px;color:var(--muted);margin:0">Works once, for two days. On their phone: Account, then Join another household.</p>
             </div>
 
-            <p class="clabel" style="margin-top:14px">Join a household · a sheet</p>
+            <p class="clabel" style="margin-top:14px">Join another household · a sheet</p>
             <div class="lib-menu" style="padding:10px">
                 <div class="acc-row"><span class="who" style="font-family:'IBM Plex Mono',monospace;color:var(--muted)">ABCD-EFGH</span></div>
-                <p style="font-size:12px;color:var(--muted);margin:6px 0 0">Your own household stays. You can move back any time.</p>
+                <p style="font-size:12px;color:var(--muted);margin:6px 0 0">A code someone in that household made for you.</p>
             </div>
+        </div></div>
+    </div>
 
-            <p class="clabel" style="margin-top:14px">Your own household · a sheet</p>
-            <div class="lib-menu" style="padding:10px">
-                <div class="acc-row"><span class="who">Abroad</span></div>
-                <p class="clabel" style="margin-top:8px">Money in</p>
-                <div class="frow" style="display:flex;gap:6px;font-family:'IBM Plex Mono',monospace"><span class="pchip">$ USD</span><span class="pchip on">€ EUR</span><span class="pchip">£ GBP</span><span class="pchip">…</span></div>
-                <p style="font-size:12px;color:var(--muted);margin:8px 0 0">Shares Home’s cookbook. A recipe either of you adds or edits is in both. Weeks, shopping, receipts and prices are its own. This phone moves there.</p>
+    <div class="frame">
+        <p class="frame-name"><b>Claude</b> · Account → Claude: the status, a write-only field, Remove, and how to get a key — the how-to is the one shared widget</p>
+        <div class="phone"><div class="notch"></div><div class="screen">
+            <div class="abar"><span class="back">‹</span><span class="ttl">Claude</span><span style="width:14px"></span></div>
+            <p class="clabel" style="margin-top:2px">Your household’s key</p>
+            <p style="font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--herb-deep);margin:4px 0 10px">set · ends in ab12</p>
+            <div class="lib-menu"><div class="acc-row"><span class="who" style="color:var(--muted)">Paste a new key</span></div></div>
+            <p style="font-size:12px;color:var(--muted);margin:6px 0 10px">Held encrypted on Ansi’s server and never shown again. Whoever runs that server could still read it.</p>
+            <div class="lib-dlg" style="padding:0;border:0;box-shadow:none"><div class="acts"><span class="b p" style="flex:1;text-align:center">Save key</span></div><div class="acts" style="margin-top:6px"><span class="b g" style="flex:1;text-align:center">Remove key</span></div></div>
+            <p class="conv-note">the field is obscured and starts empty; a saved key clears it and the line reads <b>Key saved.</b> A key Anthropic refuses stores nothing: <b>Anthropic didn’t accept that key.</b> in amber. <b>Remove</b> asks first, in an ordinary confirm. With no key the button reads <b>Paste your key</b> and there is no Remove</p>
+
+            <p class="clabel" style="margin-top:16px">How to get one</p>
+            <p style="font-size:13px;margin:4px 0 8px">Recipe import, receipts, labels and Ask run on Claude. Your household brings its own Anthropic key and pays for what it uses.</p>
+            <p style="font-size:13px;margin:0 0 4px"><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--herb-deep)">1</span>&nbsp; Sign in at console.anthropic.com.</p>
+            <p style="font-size:13px;margin:0 0 4px"><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--herb-deep)">2</span>&nbsp; Make a workspace for Ansi and give it a monthly spend limit.</p>
+            <p style="font-size:13px;margin:0 0 4px"><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--herb-deep)">3</span>&nbsp; In that workspace, open API keys and create a key named Ansi.</p>
+            <p style="font-size:13px;margin:0 0 6px"><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--herb-deep)">4</span>&nbsp; Paste it into Ansi under Account, then Claude.</p>
+            <p style="font-size:12px;color:var(--muted);margin:0 0 8px">A key of its own, with its own limit, keeps what Ansi can spend apart from anything else on your account.</p>
+            <div class="lib-menu"><div class="mi"><span class="ic">↗</span><span class="lb">Open the console</span></div></div>
+        </div></div>
+    </div>
+
+    <div class="frame">
+        <p class="frame-name"><b>A Claude door with no key</b> · Import a recipe, Scan a receipt, Read a label and Ask stay drawn; with no key each opens this sheet instead</p>
+        <div class="phone"><div class="notch"></div><div class="screen" style="background:rgba(24,33,28,.35)">
+            <div style="margin-top:170px;background:var(--surface);border-radius:14px 14px 0 0;padding:14px">
+                <p style="font-family:Spectral,serif;font-size:18px;margin:0 0 8px"><b>Claude needs a key</b></p>
+                <p style="font-size:12px;color:var(--muted);margin:0 0 8px">— the same how-to, word for word: the intro, the four steps, the limit line, <b>Open the console</b> —</p>
+                <div class="lib-dlg" style="padding:0;border:0;box-shadow:none"><div class="acts"><span class="b p" style="flex:1;text-align:center">Set up in Account</span></div></div>
             </div>
-            <p class="conv-note">no choice to make about recipes: a household started from Home <b>shares Home’s cookbook</b>, for good. Its row on the list reads <b>Sharing Home’s cookbook</b></p>
+            <p class="conv-note" style="color:var(--surface)">the button closes the sheet and opens Account → Claude. A door opens as usual before the household’s row has synced; a key the server then refuses, out of credit or busy is said at the door in one set of words: <b>Your household’s Claude key was refused. Set a new one in Account.</b> · <b>Claude is busy. Try again in a minute.</b></p>
         </div></div>
     </div>
 

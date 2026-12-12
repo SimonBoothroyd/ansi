@@ -7,6 +7,8 @@ library;
 
 import 'package:ansi/core/theme/ansi_theme.dart';
 import 'package:ansi/core/units/units.dart';
+import 'package:ansi/features/account/data/household_providers.dart';
+import 'package:ansi/features/account/domain/claude_key_repository.dart';
 import 'package:ansi/features/ask/data/ask_providers.dart';
 import 'package:ansi/features/ask/data/ask_voice.dart';
 import 'package:ansi/features/ingredients/data/ingredient_providers.dart';
@@ -19,6 +21,7 @@ import 'package:ansi/features/recipes/domain/recipe.dart';
 import 'package:ansi/features/recipes/presentation/recipe_view.dart';
 import 'package:ansi/features/recipes/presentation/recipe_view_models.dart';
 import 'package:ansi/features/timers/data/timer_providers.dart';
+import 'package:ansi/shared/claude_how_to.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
@@ -65,7 +68,11 @@ void main() {
   late FakeAskVoice voice;
   late FakePlanningRepository planning;
 
-  Future<void> openAsk(WidgetTester tester, List<AskScript> script) async {
+  Future<void> openAsk(
+    WidgetTester tester,
+    List<AskScript> script, {
+    ClaudeKey? claudeKey,
+  }) async {
     // Opening a Forui sheet with semantics live trips a framework assertion
     // that is not this code's (see the helper).
     filterForuiSemanticsAssertions();
@@ -89,6 +96,7 @@ void main() {
           platform: FakeTimerPlatform(),
           clock: () => tester.binding.clock.now(),
         ),
+        if (claudeKey case final k?) claudeKeyProvider.overrideWithValue(k),
       ],
     );
     addTearDown(container.dispose);
@@ -125,6 +133,16 @@ void main() {
     }
     await tester.pumpAndSettle();
   }
+
+  testWidgets('with no Claude key the door opens the how-to sheet', (
+    tester,
+  ) async {
+    await openAsk(tester, [], claudeKey: ClaudeKey.none);
+
+    expect(find.text('Claude needs a key'), findsOneWidget);
+    expect(find.byType(ClaudeHowTo), findsOneWidget);
+    expect(find.text('Ask Ansi'), findsNothing);
+  });
 
   testWidgets('the sheet sees the recipe at the servings on screen', (
     tester,

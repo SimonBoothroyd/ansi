@@ -25,13 +25,13 @@ gone.
       `core/sync/follow.dart`; the order is `SessionController._follow`; the
       tests are `follow_test.dart` and `session_test.dart` → *following a
       move*, against 0062's per-sign-in claim and the household RLS.
-- [ ] Account shows one household, its homes as rows (a tap moves you), and
+- [x] Account shows one household, its homes as rows (a tap moves you), and
       the household's acts on the header.
 - [ ] `set-claude-key` checks, seals (AES-256-GCM, the household id as
       additional data) and stores in Vault. The four functions open the key
       with the KEK. Two KEK slots, re-sealed on use, and an unreadable key
       reads *paste it again* (Deno tests).
-- [ ] A keyless Claude door opens the one how-to sheet; the Claude screen
+- [x] A keyless Claude door opens the one how-to sheet; the Claude screen
       embeds the same widget (widget test: one source for the words).
 - [ ] No key, no decrypted value and no Anthropic header reaches a log or an
       error body (structural test). `vault.decrypted_secrets` and the key
@@ -139,6 +139,33 @@ contracts below are fixed up front, so lanes don't wait on each other's code.
   rebases on `origin/main` before it pushes `branch:main`. The simulator
   gate runs once, on the integrated `main`, before `ship`.
 
+**Lane D, as built** (on `plan/0068-d-ui`, not yet on `main`):
+
+- [x] `HouseholdsRepository` on `my_household()`: `household()`, `moveTo`,
+      `addHome`, `startHousehold`, `joinHousehold`, `makeInvite`. Start and
+      Join call `create_household` or `join_household`, then
+      `leave_household` for each old home (best-effort; a home with no row
+      of the person's refuses). A code for one of the household's own homes
+      leaves nothing.
+- [x] Account: the homes as rows (`you live here`, `Move here`; a tap goes
+      through `SessionController.switchHousehold`, its signature unchanged),
+      the household's four acts behind the header's `⋯`, and the ordinary
+      leave confirm inside Start and Join, naming the deletion for the last
+      one out.
+- [x] `ClaudeKeyRepository`: the status from the local `family` row (null
+      until it syncs), and `set-claude-key` with `{key}` or `{remove: true}`.
+      Account's *Claude key* row and Account → Claude (`/account/claude`):
+      status, an obscured write-only field, Remove, and the how-to.
+- [x] `shared/claude_how_to.dart`: the one how-to widget, its sheet ending in
+      *Set up in Account*, and `openClaudeDoor`, used by the four doors
+      (the three import doors, *Scan a receipt*, *Read a label*,
+      `showAskSheet`). A door opens as usual while the key is unknown.
+- [x] The four remote repositories turn the five key codes, in a JSON
+      refusal or a streamed `error` event, into the same sentences.
+- [x] Widget and repository tests; the structure guards, `make analyze` and
+      `make test` green.
+- [ ] Landed on `main`, after A, B and C.
+
 ## Decision log
 
 - 2026-12-11 — **One household per person, many homes** (owner; ADR-0020).
@@ -162,6 +189,15 @@ contracts below are fixed up front, so lanes don't wait on each other's code.
 - 2026-12-11 — **No merge logic for two households**, only a guard.
 
 ## Notes / open questions
+
+- A keyless door opens the how-to before any function call, so step 2's
+  adoption of the server's key needs one call that gets past it: either the
+  owner pastes a fresh key of his own instead, or the door lets `none`
+  through for the reader release. Owner's call.
+- `set-claude-key`'s remove body (`{remove: true}`) and the key codes riding
+  in `{error, code}` (and a streamed `error` event's `code`) are lane D's
+  reading of the contract; lane B confirms or the client changes in one
+  place each.
 
 - Whether any member has rows in two homes of one household on cloud is
   unknown until a read-only check before step 4. The merge handles it either

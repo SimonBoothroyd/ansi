@@ -1,5 +1,6 @@
-/// `/account`: the households this person is in, this household, this
-/// device's sync health, and the session. A pushed page, not a fifth tab.
+/// `/account`: the household and its homes, its Claude key, the home this
+/// phone shows, this device's sync health, and the session. A pushed page,
+/// not a fifth tab.
 library;
 
 import 'dart:async';
@@ -13,10 +14,14 @@ import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
 import '../../../shared/ansi_back.dart';
 import '../../../shared/ansi_modals.dart';
+import '../../../shared/guarded_navigation.dart';
 import '../../../shared/sync_health_row.dart';
 import '../../health/data/health_providers.dart';
 import '../../health/presentation/health_section.dart';
 import '../../planning/presentation/household_section.dart';
+import '../data/household_providers.dart';
+import '../domain/claude_key_repository.dart';
+import 'claude_view.dart';
 import 'households_section.dart';
 
 /// The route the Library header's household control opens.
@@ -39,12 +44,15 @@ class AccountView extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          // Online-only: which households, and the doors between them.
-          const _Eyebrow('Households'),
-          const HouseholdsSection(),
+          // Online-only: the homes, and the household's doors on its header.
+          const HouseholdHomesSection(),
           const SizedBox(height: 26),
 
-          const _Eyebrow('This household'),
+          const _Eyebrow('Claude'),
+          const _ClaudeRow(),
+          const SizedBox(height: 26),
+
+          const _Eyebrow('This home'),
           const HouseholdSection(),
           const SizedBox(height: 26),
 
@@ -85,6 +93,31 @@ class AccountView extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The household's Claude key: its status, and the way to its screen.
+class _ClaudeRow extends ConsumerWidget {
+  const _ClaudeRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final key = ref.watch(claudeKeyProvider) ?? ClaudeKey.none;
+    return FItemGroup(
+      children: [
+        FItem(
+          key: const ValueKey('claude-row'),
+          prefix: const Icon(FLucideIcons.sparkles),
+          title: const Text('Claude key'),
+          subtitle: Text(
+            key.status,
+            style: ansiMono(size: 12, color: claudeStatusColor(key)),
+          ),
+          suffix: const Icon(FLucideIcons.chevronRight),
+          onPress: () => context.pushOnce(kClaudeRoute),
+        ),
+      ],
     );
   }
 }

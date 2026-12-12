@@ -9,6 +9,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../core/units/measure.dart';
 import '../../../core/units/recipe_measure.dart';
 import '../../../core/units/units.dart';
+import '../../account/domain/claude_key_repository.dart';
 import '../../books/data/book_providers.dart';
 import '../../ingredients/data/ingredient_providers.dart';
 import '../../ingredients/domain/allowed_units.dart';
@@ -311,6 +312,10 @@ class ImportController extends _$ImportController implements RecipeHeaderHost {
         resolutions: resolutions,
         header: headerDraft(payload, bookId: filedBookId, sectionId: sectionId),
       );
+    } on ClaudeKeyException catch (e) {
+      // The household's key: its sentence already says what to do.
+      if (!ref.mounted) return;
+      state = ImportFailed(e.message);
     } on Object catch (e) {
       if (!ref.mounted) return;
       state = ImportFailed('Could not import this recipe: $e');

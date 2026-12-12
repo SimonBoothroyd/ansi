@@ -2,7 +2,10 @@
 /// route: the household, this device, and the session.
 library;
 
+import 'package:ansi/core/sync/session.dart';
 import 'package:ansi/core/theme/ansi_theme.dart';
+import 'package:ansi/features/account/data/household_providers.dart';
+import 'package:ansi/features/account/domain/claude_key_repository.dart';
 import 'package:ansi/features/account/presentation/account_view.dart';
 import 'package:ansi/features/health/data/health_providers.dart';
 import 'package:ansi/features/planning/data/planning_providers.dart';
@@ -24,16 +27,26 @@ const _roster = [
 /// and reach for the platform; its own test file covers it.
 final _noHealthConnect = healthIsSupportedProvider.overrideWithValue(false);
 
-Widget _host(List<Override> overrides) => ProviderScope(
-  overrides: [_noHealthConnect, ...overrides],
-  child: MaterialApp(
-    home: const AccountView(),
-    builder: (context, child) => FTheme(
-      data: ansiThemeData(),
-      child: FToaster(child: child!),
+/// A signed-in phone in one home. Account sits behind the auth gate.
+class _ReadySession extends SessionController {
+  @override
+  SessionState build() => const SessionReady((userId: 'u1', householdId: 'h1'));
+}
+
+final _signedIn = sessionControllerProvider.overrideWith(_ReadySession.new);
+
+Widget _host(List<Override> overrides) {
+  return ProviderScope(
+    overrides: [_noHealthConnect, _signedIn, ...overrides],
+    child: MaterialApp(
+      home: const AccountView(),
+      builder: (context, child) => FTheme(
+        data: ansiThemeData(),
+        child: FToaster(child: child!),
+      ),
     ),
-  ),
-);
+  );
+}
 
 Future<void> _pump(WidgetTester tester) async {
   await tester.pumpWidget(
@@ -53,8 +66,9 @@ void main() {
     await _pump(tester);
 
     expect(find.text('Account'), findsOneWidget);
-    expect(find.text('HOUSEHOLDS'), findsOneWidget);
-    expect(find.text('THIS HOUSEHOLD'), findsOneWidget);
+    expect(find.text('HOUSEHOLD'), findsOneWidget);
+    expect(find.text('CLAUDE'), findsOneWidget);
+    expect(find.text('THIS HOME'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('SESSION'),
       200,
@@ -62,6 +76,23 @@ void main() {
     );
     expect(find.text('THIS DEVICE'), findsOneWidget);
     expect(find.text('SESSION'), findsOneWidget);
+  });
+
+  testWidgets("the Claude row says the household key's status", (tester) async {
+    await tester.pumpWidget(
+      _host([
+        planningRepositoryProvider.overrideWithValue(
+          FakePlanningRepository(_roster),
+        ),
+        claudeKeyProvider.overrideWithValue(
+          const ClaudeKey(state: ClaudeKeyState.set, last4: 'ab12'),
+        ),
+      ]),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Claude key'), findsOneWidget);
+    expect(find.text('set · ends in ab12'), findsOneWidget);
   });
 
   testWidgets('the roster is the household section, live', (tester) async {

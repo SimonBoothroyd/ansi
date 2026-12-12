@@ -12,6 +12,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../features/account/presentation/account_view.dart';
+import '../../features/account/presentation/claude_view.dart';
 import '../../features/auth/presentation/connecting_view.dart';
 import '../../features/auth/presentation/sign_in_view.dart';
 import '../../features/books/presentation/book_page_view.dart';
@@ -305,6 +306,13 @@ GoRouter router(Ref ref) {
             path: '/account',
             name: 'account',
             builder: (state) => const AccountView(),
+          ),
+          // The household's Claude key, under Account. Every Claude door
+          // without a key points here.
+          _page(
+            path: kClaudeRoute,
+            name: 'claude',
+            builder: (state) => const ClaudeView(),
           ),
           // The manager and a row draw their own columns on wide.
           _page(

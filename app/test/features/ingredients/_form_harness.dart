@@ -17,6 +17,8 @@ import 'package:ansi/core/theme/ansi_theme.dart';
 import 'package:ansi/core/units/macros.dart';
 import 'package:ansi/core/units/measure.dart';
 import 'package:ansi/core/units/units.dart';
+import 'package:ansi/features/account/data/household_providers.dart';
+import 'package:ansi/features/account/domain/claude_key_repository.dart';
 import 'package:ansi/features/import/data/photo_intake.dart';
 import 'package:ansi/features/ingredients/barcode/barcode_add.dart';
 import 'package:ansi/features/ingredients/barcode/barcode_scan_sheet.dart';
@@ -427,6 +429,9 @@ Widget host(
   // says. On wide that IS the assertion: the manager's selection is its
   // location, not a flag inside a widget.
   void Function(GoRouter)? onRouter,
+  // The household's Claude key, as the label door reads it. Unset is a key
+  // not yet synced, which opens the door.
+  ClaudeKey? claudeKey,
 }) {
   final router = GoRouter(
     initialLocation: at,
@@ -490,6 +495,7 @@ Widget host(
       if (labelReader case final r?)
         labelReadRepositoryProvider.overrideWithValue(r),
       if (intake case final i?) photoIntakeProvider.overrideWithValue(i),
+      if (claudeKey case final k?) claudeKeyProvider.overrideWithValue(k),
     ],
     child: MaterialApp.router(
       routerConfig: router,

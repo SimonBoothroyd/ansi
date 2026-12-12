@@ -1,12 +1,18 @@
-/// "Households": the section of `/account` that lists every household the
-/// person is in and holds the doors between them (0062). Move this phone to
-/// another one, invite someone, join with a code, start your own, leave one.
+/// "Household": the section of `/account` that shows the one household the
+/// person is in. Its homes are the rows, and a tap on another home moves you
+/// there. The household's acts sit on the section's header, behind its `⋯`:
+/// add a home, invite someone, start a new household, join another.
 ///
 /// Every door is a server call, so the section is online-only. It lists
-/// nothing offline and says why. Moving the phone is
+/// nothing offline and says why. Moving is
 /// `SessionController.switchHousehold`: it waits for this phone's writes to
 /// upload, lets the server choose, and re-syncs. The `/connecting` screen
 /// covers the re-sync.
+///
+/// Starting or joining another household takes the person out of this one.
+/// The confirm is ordinary, never red: what goes, and what stays with whom,
+/// or, for the last one out, that the household is deleted. Everything is
+/// soft-deleted on the server.
 library;
 
 import 'dart:async';
@@ -23,102 +29,201 @@ import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
 import '../../../shared/ansi_chip.dart';
 import '../../../shared/ansi_modals.dart';
+import '../../../shared/ansi_more_trigger.dart';
 import '../../../shared/ansi_sheet_shell.dart';
 import '../../../shared/ansi_toast.dart';
 import '../../../shared/write.dart';
 import '../data/household_providers.dart';
 import '../domain/households_repository.dart';
 
-class HouseholdsSection extends ConsumerWidget {
-  const HouseholdsSection({super.key});
+class HouseholdHomesSection extends ConsumerWidget {
+  const HouseholdHomesSection({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final listing = ref.watch(myHouseholdsProvider);
+    final listing = ref.watch(myHouseholdProvider);
     final reachable = ref.watch(serverReachableProvider).value ?? true;
-    final households = listing.asData?.value;
+    final household = listing.asData?.value;
+    final session = ref.watch(sessionControllerProvider);
+    // The home this phone shows is the one the person lives in.
+    final here = session is SessionReady ? session.session.householdId : null;
 
-    if (households == null) {
-      return FItemGroup(
+    if (household == null || household.homes.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FItem(
-            prefix: const Icon(FLucideIcons.house),
-            title: Text(
-              listing.isLoading && reachable
-                  ? 'Finding your households…'
-                  : 'Your households need a connection',
-            ),
-            subtitle: listing.hasError || !reachable
-                ? const Text('Switching, inviting and joining happen online')
-                : null,
-            onPress: listing.hasError
-                ? () => ref.invalidate(myHouseholdsProvider)
-                : null,
+          const _Header(),
+          FItemGroup(
+            children: [
+              FItem(
+                prefix: const Icon(FLucideIcons.house),
+                title: Text(
+                  listing.isLoading && reachable
+                      ? 'Finding your household…'
+                      : 'Your household needs a connection',
+                ),
+                subtitle: listing.hasError || !reachable
+                    ? const Text('Moving, inviting and joining happen online')
+                    : null,
+                onPress: listing.hasError
+                    ? () => ref.invalidate(myHouseholdProvider)
+                    : null,
+              ),
+            ],
           ),
         ],
       );
     }
 
-    // The server marks the household this phone's token acts in, which is
-    // the one it syncs.
-    final current = households.where((h) => h.current).firstOrNull;
-    final here = current?.id;
-    final ownsOne = households.any((h) => h.owns);
-
-    return FItemGroup(
+    final current = household.homes.where((h) => h.id == here).firstOrNull;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final h in households)
-          FItem(
-            prefix: Icon(
-              h.id == here ? FLucideIcons.house : FLucideIcons.doorOpen,
-            ),
-            title: Text(h.name),
-            subtitle: Text(householdLine(h)),
-            suffix: Text(
-              h.id == here ? 'this phone' : 'Move here',
-              style: ansiMono(
-                size: 11,
-                color: h.id == here ? AnsiColors.muted : AnsiColors.herbDeep,
+        _Header(household: household, current: current),
+        FItemGroup(
+          children: [
+            for (final home in household.homes)
+              FItem(
+                key: ValueKey('home-${home.id}'),
+                prefix: Icon(
+                  home.id == here ? FLucideIcons.house : FLucideIcons.doorOpen,
+                ),
+                title: Text(home.name),
+                subtitle: Text(homeLine(home)),
+                suffix: Text(
+                  home.id == here ? 'you live here' : 'Move here',
+                  style: ansiMono(
+                    size: 11,
+                    color: home.id == here
+                        ? AnsiColors.muted
+                        : AnsiColors.herbDeep,
+                  ),
+                ),
+                onPress: home.id == here
+                    ? null
+                    : () => unawaited(_move(context, home)),
               ),
-            ),
-            onPress: h.id == here
-                ? null
-                : () =>
-                      unawaited(_other(context, h, currentName: current?.name)),
-          ),
-        if (current != null && current.hasRoom)
-          FItem(
-            prefix: const Icon(FLucideIcons.userPlus),
-            title: const Text('Invite someone'),
-            subtitle: Text('A code to join ${current.name}'),
-            onPress: () => unawaited(_invite(context)),
-          ),
-        FItem(
-          prefix: const Icon(FLucideIcons.keyRound),
-          title: const Text('Join with a code'),
-          onPress: () => unawaited(_join(context)),
+          ],
         ),
-        if (!ownsOne)
-          FItem(
-            prefix: const Icon(FLucideIcons.housePlus),
-            title: const Text('Start your own household'),
-            subtitle: current == null
-                ? null
-                : Text('Sharing ${current.name}’s cookbook'),
-            onPress: () => unawaited(_create(context, from: current)),
-          ),
       ],
     );
   }
 }
 
-/// `Simon · Wren · yours · €`: who lives there, whether it is the person's
-/// own, and its currency when that is not dollars.
-String householdLine(HouseholdChoice h) => [
-  if (h.memberNames.isNotEmpty) h.memberNames.join(' · '),
-  if (h.owns) 'yours',
-  if (h.currency != Currency.usd.code) Currency.of(h.currency).symbol,
+/// The section's header: its name, and the household's acts behind `⋯`.
+/// Without a [household] there is nothing to act on, so no `⋯`.
+class _Header extends StatelessWidget {
+  const _Header({this.household, this.current});
+
+  final Household? household;
+
+  /// The home this phone shows, which a new home copies its week start from
+  /// and an invite seats someone in.
+  final Home? current;
+
+  @override
+  Widget build(BuildContext context) {
+    final household = this.household;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text('HOUSEHOLD', style: ansiLabel(color: AnsiColors.herb)),
+          ),
+          if (household != null)
+            FPopoverMenu(
+              menuBuilder: (_, controller, _) => [
+                FItemGroup(
+                  children: [
+                    if (current != null)
+                      FItem(
+                        prefix: const Icon(FLucideIcons.housePlus),
+                        title: const Text('Add a home'),
+                        onPress: () {
+                          unawaited(controller.hide());
+                          unawaited(_addHome(context, from: current!));
+                        },
+                      ),
+                    FItem(
+                      prefix: const Icon(FLucideIcons.userPlus),
+                      title: const Text('Invite someone'),
+                      onPress: () {
+                        unawaited(controller.hide());
+                        unawaited(_invite(context));
+                      },
+                    ),
+                  ],
+                ),
+                FItemGroup(
+                  children: [
+                    FItem(
+                      prefix: const Icon(FLucideIcons.sprout),
+                      title: const Text('Start a new household'),
+                      onPress: () {
+                        unawaited(controller.hide());
+                        unawaited(_start(context, household));
+                      },
+                    ),
+                    FItem(
+                      prefix: const Icon(FLucideIcons.keyRound),
+                      title: const Text('Join another household'),
+                      onPress: () {
+                        unawaited(controller.hide());
+                        unawaited(_join(context, household));
+                      },
+                    ),
+                  ],
+                ),
+              ],
+              builder: (context, controller, _) => AnsiMoreTrigger(
+                key: const ValueKey('household-acts'),
+                compact: true,
+                onTap: controller.toggle,
+              ),
+            )
+          else
+            const SizedBox(height: 32),
+        ],
+      ),
+    );
+  }
+}
+
+/// `Simon · Wren · €`: who lives there, and its currency when that is not
+/// dollars.
+String homeLine(Home home) => [
+  ...home.livingHere,
+  if (home.currency != Currency.usd.code) Currency.of(home.currency).symbol,
 ].join(' · ');
+
+/// `Sam`, `Sam and Kit`, `Sam, Kit and Jo`.
+String _andList(List<String> names) => names.length <= 1
+    ? names.join()
+    : '${names.take(names.length - 1).join(', ')} and ${names.last}';
+
+/// What leaving [household] costs, for the confirm inside Start and Join.
+/// The person whose member row is [memberId] is the one leaving.
+///
+/// Others remain: their name, ticks and place on meals go, and the rest stays
+/// with the others, named. The last one out: the household is deleted. An
+/// ordinary confirm either way, because the server soft-deletes it.
+({String title, String body}) leavingWords(
+  Household household, {
+  required String? memberId,
+}) {
+  final others = household.othersThan(memberId);
+  final name = household.name;
+  return (
+    title: 'Leave $name?',
+    body: others.isEmpty
+        ? '$name will be deleted, with its homes, recipes, weeks, Shop, '
+              'receipts and prices.'
+        : 'Your name, your ticks and your place on its meals go. Its '
+              'recipes, weeks, Shop and receipts stay with '
+              '${_andList(others)}.',
+  );
+}
 
 /// Runs one household change through the session: the server call, then the
 /// phone's move. Returns null when it landed, else the sentence to show.
@@ -131,6 +236,7 @@ Future<String?> runHouseholdChange(
     await container
         .read(sessionControllerProvider.notifier)
         .switchHousehold(() => call(repo));
+    container.invalidate(myHouseholdProvider);
     return null;
   } on HouseholdRefused catch (e) {
     return e.message;
@@ -143,82 +249,40 @@ Future<String?> runHouseholdChange(
   }
 }
 
-/// A household that is not this phone's: move here, or leave it.
-Future<void> _other(
-  BuildContext context,
-  HouseholdChoice h, {
-  required String? currentName,
-}) async {
+/// Moves the person to live in [home]. A tap is the whole act: moving back
+/// is one more.
+Future<void> _move(BuildContext context, Home home) async {
   final container = ProviderScope.containerOf(context, listen: false);
-  final choice = await showAnsiDialog<String>(
-    context: context,
-    builder: (context, style, animation) => FDialog(
-      animation: animation,
-      title: Text(h.name, style: ansiSerif(size: AnsiType.heading)),
-      body: Text(
-        currentName == null
-            ? 'This phone loads its recipes, weeks and shopping.'
-            : 'This phone loads its recipes, weeks and shopping. '
-                  '$currentName stays as it is.',
-        style: ansiSans(size: 14, color: AnsiColors.muted),
-      ),
-      actions: [
-        FButton(
-          onPress: () => Navigator.of(context).pop('move'),
-          child: const Text('Move this phone here'),
-        ),
-        FButton(
-          variant: FButtonVariant.outline,
-          onPress: () => Navigator.of(context).pop('leave'),
-          child: Text('Leave ${h.name}'),
-        ),
-        FButton(
-          variant: FButtonVariant.ghost,
-          onPress: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-      ],
-    ),
-  );
-  if (!context.mounted || choice == null) return;
   final host = hostContextOf(context);
-  if (choice == 'move') {
-    final problem = await runHouseholdChange(
-      container,
-      (repo) => repo.chooseHousehold(h.id),
-    );
-    if (problem != null && host.context.mounted) {
-      await refuseAnsi(host.context, title: 'Couldn’t move', body: problem);
-    }
-    return;
-  }
-
-  final others = h.memberNames.length - 1;
-  final yes = await askAnsi(
-    context,
-    title: 'Leave ${h.name}?',
-    body: h.owns && others == 0
-        ? 'You’re its only member, so ${h.name} and everything in it goes.'
-        : 'It stays for everyone else. A new code brings you back.',
-    confirm: 'Leave',
-    destructive: true,
+  final problem = await runHouseholdChange(
+    container,
+    (repo) => repo.moveTo(home.id),
   );
-  if (!yes) return;
-  String? problem;
-  try {
-    await container.read(householdsRepositoryProvider).leaveHousehold(h.id);
-  } on HouseholdRefused catch (e) {
-    problem = e.message;
-  } on Exception {
-    problem = 'Couldn’t reach the server. Try again when you’re online.';
-  }
-  container.invalidate(myHouseholdsProvider);
   if (problem != null && host.context.mounted) {
-    await refuseAnsi(host.context, title: 'Couldn’t leave', body: problem);
+    await refuseAnsi(host.context, title: 'Couldn’t move', body: problem);
   }
 }
 
-/// Makes a code for this phone's household and shows it.
+/// Asks whether to leave [household] on the way into another. True to go on.
+Future<bool> _confirmLeaving(
+  BuildContext context,
+  ProviderContainer container,
+  Household household, {
+  required String confirm,
+}) {
+  final words = leavingWords(
+    household,
+    memberId: container.read(currentMemberIdProvider),
+  );
+  return askAnsi(
+    context,
+    title: words.title,
+    body: words.body,
+    confirm: confirm,
+  );
+}
+
+/// Makes a code for the home the person lives in, and shows it.
 Future<void> _invite(BuildContext context) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final host = hostContextOf(context);
@@ -259,7 +323,7 @@ Future<void> _invite(BuildContext context) async {
           const SizedBox(height: 12),
           Text(
             'Works once, for two days. On their phone: '
-            'Account, then Join with a code.',
+            'Account, then Join another household.',
             textAlign: TextAlign.center,
             style: ansiSans(size: 13, color: AnsiColors.muted),
           ),
@@ -283,13 +347,17 @@ Future<void> _invite(BuildContext context) async {
   );
 }
 
-Future<void> _join(BuildContext context) => showAnsiSheet<void>(
-  context: context,
-  builder: (context) => const _JoinSheet(),
-);
+Future<void> _join(BuildContext context, Household household) =>
+    showAnsiSheet<void>(
+      context: context,
+      builder: (context) => _JoinSheet(household: household),
+    );
 
 class _JoinSheet extends ConsumerStatefulWidget {
-  const _JoinSheet();
+  const _JoinSheet({required this.household});
+
+  /// The household the person leaves by joining another.
+  final Household household;
 
   @override
   ConsumerState<_JoinSheet> createState() => _JoinSheetState();
@@ -318,15 +386,27 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
   bool _busy = false;
 
   Future<void> _submit() async {
-    if (_busy || _code.trim().isEmpty) return;
+    final code = _code;
+    if (_busy || code.trim().isEmpty) return;
     final container = ProviderScope.containerOf(context, listen: false);
-    setState(() {
-      _busy = true;
-      _problem = null;
-    });
+    final yes = await _confirmLeaving(
+      context,
+      container,
+      widget.household,
+      confirm: 'Leave and join',
+    );
+    // Confirmed: the change runs through the container, whatever the sheet
+    // has done since.
+    if (!yes) return;
+    if (mounted) {
+      setState(() {
+        _busy = true;
+        _problem = null;
+      });
+    }
     final problem = await runHouseholdChange(
       container,
-      (repo) => repo.joinWithCode(_code),
+      (repo) => repo.joinHousehold(code),
     );
     // On success the phone has moved, and this sheet usually went with the
     // page.
@@ -344,7 +424,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
   @override
   Widget build(BuildContext context) {
     return AnsiSheetShell(
-      title: 'Join a household',
+      title: 'Join another household',
       centerTitle: false,
       dismiss: _busy ? AnsiSheetDismiss.none : AnsiSheetDismiss.x,
       children: [
@@ -359,7 +439,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
         ),
         const SizedBox(height: 8),
         Text(
-          _problem ?? 'Your own household stays. You can move back any time.',
+          _problem ?? 'A code someone in that household made for you.',
           style: ansiSans(
             size: 13,
             color: _problem == null ? AnsiColors.muted : AnsiColors.aging,
@@ -377,23 +457,37 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
   }
 }
 
-Future<void> _create(BuildContext context, {required HouseholdChoice? from}) =>
+Future<void> _start(BuildContext context, Household household) =>
     showAnsiSheet<void>(
       context: context,
-      builder: (context) => _CreateSheet(from: from),
+      builder: (context) => _HomeSheet.start(household: household),
     );
 
-class _CreateSheet extends ConsumerStatefulWidget {
-  const _CreateSheet({required this.from});
+Future<void> _addHome(BuildContext context, {required Home from}) =>
+    showAnsiSheet<void>(
+      context: context,
+      builder: (context) => _HomeSheet.add(from: from),
+    );
 
-  /// The phone's household, offered as the one to copy.
-  final HouseholdChoice? from;
+/// A name and a currency for a new home: the first home of a new household
+/// ([_HomeSheet.start]), or another home of this one ([_HomeSheet.add]).
+class _HomeSheet extends ConsumerStatefulWidget {
+  const _HomeSheet.start({required Household this.household}) : from = null;
+
+  const _HomeSheet.add({required Home this.from}) : household = null;
+
+  /// Set when starting: the household the person leaves.
+  final Household? household;
+
+  /// Set when adding: the home it joins the household of, and whose currency
+  /// it offers first.
+  final Home? from;
 
   @override
-  ConsumerState<_CreateSheet> createState() => _CreateSheetState();
+  ConsumerState<_HomeSheet> createState() => _HomeSheetState();
 }
 
-class _CreateSheetState extends ConsumerState<_CreateSheet> {
+class _HomeSheetState extends ConsumerState<_HomeSheet> {
   final _field = TextEditingController();
   String get _name => _field.text;
 
@@ -422,16 +516,29 @@ class _CreateSheetState extends ConsumerState<_CreateSheet> {
     final name = _name.trim();
     if (_busy || name.isEmpty) return;
     final container = ProviderScope.containerOf(context, listen: false);
-    setState(() {
-      _busy = true;
-      _problem = null;
-    });
-    final from = widget.from?.id;
     final currency = _currency.code;
+    final from = widget.from;
+    final leaving = widget.household;
+    if (leaving != null) {
+      final yes = await _confirmLeaving(
+        context,
+        container,
+        leaving,
+        confirm: 'Leave and start',
+      );
+      if (!yes) return;
+    }
+    if (mounted) {
+      setState(() {
+        _busy = true;
+        _problem = null;
+      });
+    }
     final problem = await runHouseholdChange(
       container,
-      (repo) =>
-          repo.createHousehold(name: name, currency: currency, shareFrom: from),
+      (repo) => from == null
+          ? repo.startHousehold(name: name, currency: currency)
+          : repo.addHome(name: name, currency: currency, from: from.id),
     );
     if (!mounted) return;
     if (problem == null) {
@@ -446,18 +553,18 @@ class _CreateSheetState extends ConsumerState<_CreateSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final from = widget.from;
+    final adding = widget.from != null;
     return AnsiSheetShell(
-      title: 'Your own household',
+      title: adding ? 'Add a home' : 'Start a new household',
       centerTitle: false,
       dismiss: _busy ? AnsiSheetDismiss.none : AnsiSheetDismiss.x,
       scrollable: true,
       children: [
         const SizedBox(height: 8),
         FTextField(
-          key: const ValueKey('household-name'),
+          key: const ValueKey('home-name'),
           autofocus: true,
-          hint: 'Name it',
+          hint: adding ? 'Name the home' : 'Name its first home',
           textCapitalization: TextCapitalization.words,
           control: FTextFieldControl.managed(controller: _field),
         ),
@@ -471,13 +578,12 @@ class _CreateSheetState extends ConsumerState<_CreateSheet> {
         const SizedBox(height: 10),
         Text(
           _problem ??
-              [
-                if (from != null) 'Shares ${from.name}’s cookbook.',
-                if (from != null)
-                  'A recipe either of you adds or edits is in both.',
-                'Weeks, shopping, receipts and prices are its own.',
-                'This phone moves there.',
-              ].join(' '),
+              (adding
+                  ? 'The recipes and ingredients are already the '
+                        'household’s. Weeks, Shop, receipts and prices start '
+                        'empty. You move there.'
+                  : 'A fresh household with the starter ingredients. '
+                        'Nothing is shared with this one. You move there.'),
           style: ansiSans(
             size: 13,
             color: _problem == null ? AnsiColors.muted : AnsiColors.aging,
@@ -488,7 +594,13 @@ class _CreateSheetState extends ConsumerState<_CreateSheet> {
           onPress: _busy || _name.trim().isEmpty
               ? null
               : () => unawaited(_submit()),
-          child: Text(_busy ? 'Making it…' : 'Start it'),
+          child: Text(
+            _busy
+                ? 'Making it…'
+                : adding
+                ? 'Add it'
+                : 'Start it',
+          ),
         ),
       ],
     );
