@@ -125,11 +125,19 @@ not in the welcome tour are new `TourAnchor`s on Account
 | **Invite someone, or add a home**, from the household's header. | `account.household` · `/account` |
 | **Your household's own Claude key** pays for import, receipts and Ask. One member sets it. | none (it is already set for the owner's household) |
 
-Which homes acts exist depends on the release: the reader release has homes
-as rows, Move, the header's Invite, and the Claude key. The writer release
-adds *Add a home*, *Delete a home* and Start/Join with leaving. The note
-names only what the release it ships in can do, so its words follow the
-ship-order answer below.
+The note ships with homes' reader release (*Ship order*, below), so it names
+only what that release can do. That is homes as rows with a tap to move, the
+header's ⋯ (*Add a home*, *Invite someone*, *Start a new household*, *Join
+another household*), and the Claude key. The writer release's first-sign-in
+screen and *Delete a home* get their own note when they ship.
+
+## Ship order
+
+Homes' reader release is **held untagged until this plan is built**, and
+both go out in one release. Ana meets homes and its tour on the same launch.
+Homes' owner gates (the KEK, the deploy, the key switch) wait with it.
+Order: build this plan, write the homes note's final words, then run homes'
+reader gates and ship the two together.
 
 ## Decision log
 
@@ -139,6 +147,9 @@ ship-order answer below.
   (owner: *"not every little thing needs it, but big new (esp. more hidden
   UIs) feats should get them"*). The builder writes it, `/ship` asks the
   question, and `docs-ready` makes every minor release answer it.
+- 2026-12-12 — **Homes waits for the tour** (owner: *"Wait for the
+  tour"*). The reader release is held untagged on main and ships with this
+  plan, so Ana gets homes and its tour together.
 - 2026-12-12 — **Homes is the first note** (owner: wants it in the tour *"so
   ana knows how to use it right away"*). Ana already has the app, so homes
   reaches her as what's new. The welcome tour gains a homes stop for
@@ -162,14 +173,6 @@ ship-order answer below.
 
 ## Notes / open questions
 
-- **Which release carries the tour (owner).** Homes' reader release is on
-  main and untagged, waiting on its gates. Two answers:
-  - **Hold the reader tag until this plan is built.** Ana meets homes and
-    its tour on the same launch. Homes' gates, the key switch included, wait
-    for the tour.
-  - **Ship the reader now; the tour comes with the writer release**, whose
-    doors (Add a home, Start/Join) are the bigger change. Ana sees the new
-    Account untoured until then.
 - **Anchors on Account must survive both homes releases.** `account.homes`
   and `account.household` sit on the section's rows and header, which both
   releases keep. Re-read them against `households_section.dart` when

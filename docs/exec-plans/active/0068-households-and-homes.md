@@ -59,7 +59,9 @@ because the held branch's `0063_households_equal.sql` never landed or
 reached cloud. Check `origin/main` before landing. If another plan has taken
 a number, renumber here and in the lanes.
 
-1. **The reader release** (lanes below). Migration
+1. **The reader release** (lanes below). It is held untagged until [plan
+   0069](./0069-tour-and-whats-new.md)'s tour is built, and ships with it, so
+   homes arrives with its own tour (owner). Migration
    `0063_households_and_homes.sql`:
    - the surviving SQL of 0063 households-equal: no owners, no start cap,
      the invite naming its home;

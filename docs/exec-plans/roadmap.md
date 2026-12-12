@@ -52,12 +52,14 @@ The detail is in the plan; the landing dates are in the
 
 11. [Plan 0068](./active/0068-households-and-homes.md): one household, many
     homes, and the household's own Claude key (ADR-0020) — the reader release
-    is on main; its owner gates and the writer release `0064` follow the
-    plan's ship order.
+    is on main, **held untagged until plan 0069's tour ships with it**; then
+    its owner gates, and the writer release `0064` follows the plan's ship
+    order.
 
 12. [Plan 0069](./active/0069-tour-and-whats-new.md): the welcome tour and
-    what's new — designed, not built. The owner's copy and a ruling on the
-    Account door come before the build lane.
+    what's new — designed, not built; homes' reader release waits for it, and
+    its first note is homes. The owner's copy and a ruling on the Account
+    door come before the build lane.
 
 The web app is served from GitHub Pages ([release.md §6.1](../release.md#61-the-host));
 one browser sign-in on it is still to be walked.
