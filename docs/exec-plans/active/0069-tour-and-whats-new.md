@@ -8,8 +8,8 @@
 ## Goal
 
 A person who joins sees a short spotlight tour of the places that matter
-(Week's add, the day's totals, Cook, Shop, and the home they live in) and can
-skip it in one tap. After
+(Library, Week, Cook, Shop and its *At home?* pass, and the home they are in)
+and can skip it in one tap. After
 an update that carries notes, a sheet says what is new, and its *Take the
 tour* walks only those new things. Both run on one tour engine that points at
 real widgets by name, not by screen position, on the phone and the wide
@@ -51,8 +51,9 @@ that note's tour, not the welcome tour.
       that already had the app shows it on its first launch of the release
       that ships this plan, whichever release homes itself shipped in. Its
       bullets and stops are in *The homes note* below.
-- [ ] **The welcome tour's homes stop**: a newcomer who joined with a code
-      ends the tour on Account's homes, told which one they live in.
+- [ ] **The welcome tour** is the six stops in *The welcome tour* below.
+      The homes stop shows only when the household has more than one home,
+      so the count is five or six, and the cards say which.
 - [ ] **Replay**: one Account row, *Replay the welcome tour*.
 - [ ] **Every feature release decides on a tour.** Not every change needs
       one. A new screen, a new door, or something that moves or hides what
@@ -97,10 +98,9 @@ that note's tour, not the welcome tour.
 2. **The guard** (`test/structure/tour_anchors_exist_test.dart`). It scans
    `app/lib` for `TourAnchor(id: '…')` and the tour and note definitions for
    the ids they name.
-3. **The welcome tour** (`features/tour/`). Five steps, their anchors on
-   Week's *add a meal*, the day's totals line, the Cook and Shop
-   destinations (bottom nav on the phone, side nav on wide, same ids), and
-   Account's homes (`account.homes`).
+3. **The welcome tour** (`features/tour/`). The stops and their anchors
+   are in *The welcome tour* below. A destination's id is the same on the
+   bottom nav and the side nav.
    Anchors go only on chrome and the first rows a screen builds, never deep
    in a lazy list. Add the Account row.
 4. **What's new** (`features/tour/domain/release_notes.dart`, the sheet, the
@@ -111,19 +111,41 @@ that note's tour, not the welcome tour.
 
 Steps 1–2 land together. 3 and 4 depend on them, not on each other.
 
+## The welcome tour
+
+Draft, through a fact review against `app/lib` and a copy edit against the
+0057 rules; the owner approves every line. Each card is a kicker, a title and
+a line. Titles take no full stop. `{n}` is five or six; `{home}` is the home
+the person is in.
+
+| Stop | Anchor · route | Kicker · title · line |
+|---|---|---|
+| 0 | none (centred) | *Welcome to Ansi* · **A quick look round?** · {n} stops. Replay any time from Account. · buttons *Not now* / *Show me* |
+| 1 | `nav.library` · `/` | *1 of {n} · Library* · **Your recipes** · Write one, or import one from a link or a photo. |
+| 2 | `week.add` · Week | *2 of {n} · Week* · **Put a meal on a day** · A recipe, a food or a meal out, and who's eating. Each day adds up its kcal. |
+| 3 | `nav.cook` · Cook | *3 of {n} · Cook* · **What to cook, and how much** · One batch per dish, sized for every meal it feeds. |
+| 4 | `nav.shop` · Shop | *4 of {n} · Shop* · **One list for the week** · Everything the week's meals need, by aisle. |
+| 5 | `shop.at_home` · Shop | *5 of {n} · Shop* · **Count what's in the cupboard** · In At home?, say how much of each you have. To buy then shows only the rest. |
+| 6 | `account.homes` · `/account` | *6 of 6 · Account* · **You're in {home}** · Each home has its own weeks and Shop. Recipes are shared. |
+
+Stop 5's toggle is drawn only while the Shop holds an ingredient row, so on a
+brand-new household's empty Shop the card shows centred, with no hole.
+
 ## The homes note
 
-Draft. The owner writes the final words. Each bullet names its anchor. Ids
-not in the welcome tour are new `TourAnchor`s on Account
-(`households_section.dart`) and the Library header.
+Draft, under the same review. Kicker *New in 0.44*; sheet title **Homes**.
+Ids not in the welcome tour are new `TourAnchor`s on the Library header and
+Account (`households_section.dart`).
 
-| Bullet | Stop (anchor · route) |
+| Bullet (title · line) | Stop (anchor · route) |
 |---|---|
-| **Your homes live on Account.** The 👥 in Library’s header opens it. | `library.account` · Library |
-| **One household, more than one home.** Recipes and ingredients are shared. Each home keeps its own week, Shop, prices and currency. | `account.homes` · `/account` |
-| **Moving is one tap.** Tap the home you're in, and every phone of yours follows without losing an edit. | `account.homes` · `/account` (the same hole, a second card) |
-| **Invite someone, or add a home**, from the household's header. | `account.household` · `/account` |
-| **Your household's own Claude key** pays for import, receipts and Ask. One member sets it. | none (it is already set for the owner's household) |
+| **Homes are on Account** · Open it from the [users icon] at the top of Library. Add a home or invite someone there. | `library.account` · Library |
+| **One household, more than one home** · Recipes and ingredients are shared. Each home keeps its own week, Shop, prices and currency. | `account.homes` · `/account` |
+| **Say which home you're in** · Pick it on Account. Your other phones follow. | `account.homes` · `/account` (the same hole, a second card) |
+| **One Claude key per household** · It pays for import, receipts and Ask Ansi. One member sets it on Account. | none |
+
+Buttons: *Take the tour · 3 stops* / *Got it*. The icon in the first line is
+the Lucide `users` glyph drawn inline, never an emoji.
 
 The note ships with homes' reader release (*Ship order*, below), so it names
 only what that release can do. That is homes as rows with a tap to move, the
@@ -147,6 +169,15 @@ reader gates and ship the two together.
   (owner: *"not every little thing needs it, but big new (esp. more hidden
   UIs) feats should get them"*). The builder writes it, `/ship` asks the
   question, and `docs-ready` makes every minor release answer it.
+- 2026-12-12 — **Six welcome stops, At home? among them** (owner asked for
+  an At home vs To buy explainer; a copy edit kept it its own stop, since
+  it's the one thing a newcomer won't find alone). A fact review replaced the
+  first draft's Cook, timer and homes claims, which were false, and added
+  Library. The homes stop shows only with two homes or more.
+- 2026-12-12 — **Prose goes through a fresh editor** (owner: no copy that
+  *"sounds like agentic slop"*). Every tour and note string is read by an
+  agent with no context against the 0057 rules and the app's printed words
+  before the owner sees it.
 - 2026-12-12 — **Homes waits for the tour** (owner: *"Wait for the
   tour"*). The reader release is held untagged on main and ships with this
   plan, so Ana gets homes and its tour together.
@@ -180,9 +211,8 @@ reader gates and ship the two together.
 - **Account door (option F) not ruled.** This plan builds the smallest
   version: one *Replay the welcome tour* row, no release history, no way to
   reopen an old sheet. The owner may want more.
-- **Copy is a draft.** The canvas wording for the four welcome steps and the
-  sheet is a placeholder; the owner writes or approves every line before
-  build, and `copy_rules_test` applies.
+- **Copy is a draft until the owner approves it** (the two tables above),
+  and `copy_rules_test` covers `features/tour/domain` once it exists.
 - **Per person instead of per phone** would mean a `member` column, a
   migration and a sync-rules change. Only if a second phone replaying the
   tour annoys.
