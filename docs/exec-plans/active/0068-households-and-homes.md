@@ -20,8 +20,11 @@ gone.
 - [ ] `family` exists with the old cookbook ids. Household RLS (the row's
       home or family is the caller's) replaces the claim comparison, and a
       queued write made before a move lands after it (pgTAP).
-- [ ] Every sign-in follows a move: it notices, stops syncing down, uploads,
-      then re-syncs (Dart tests on the session).
+- [x] Every sign-in follows a move: it notices, stops syncing down, uploads,
+      then re-syncs (Dart tests on the session). The parts are
+      `core/sync/follow.dart`; the order is `SessionController._follow`; the
+      tests are `follow_test.dart` and `session_test.dart` → *following a
+      move*, against 0062's per-sign-in claim and the household RLS.
 - [ ] Account shows one household, its homes as rows (a tap moves you), and
       the household's acts on the header.
 - [ ] `set-claude-key` checks, seals (AES-256-GCM, the household id as
@@ -111,6 +114,12 @@ contracts below are fixed up front, so lanes don't wait on each other's code.
   members: [{id, name, here}]}], key: {state, last4}}`.
 - The functions' error `code`s: `no_key`, `key_refused`, `no_credit`, `busy`,
   `key_unreadable`.
+- The local schema (`core/sync/schema.dart`) declares `family` with those
+  three synced columns, and `household_member.lives_in` (text, the home's
+  id). A phone notices a move by its own roster row (the `member_id`
+  claim's): `lives_in` naming another home once the stream sends it, else
+  `here` = 0. Either only makes it ask for a fresh token. It moves when that
+  token's `household_id` names another home.
 
 | Lane | Scope (files it owns) | Done when | Depends on |
 |---|---|---|---|

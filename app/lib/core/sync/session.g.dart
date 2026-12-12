@@ -195,6 +195,111 @@ final class SwitchUploadWaitProvider
 
 String _$switchUploadWaitHash() => r'f0493d00aac32c52056fc133d5fb08998ae3a54f';
 
+/// Builds the connector PowerSync syncs through, which is also what a follow
+/// uploads through by hand. A provider so tests can fake the server.
+
+@ProviderFor(syncConnector)
+const syncConnectorProvider = SyncConnectorProvider._();
+
+/// Builds the connector PowerSync syncs through, which is also what a follow
+/// uploads through by hand. A provider so tests can fake the server.
+
+final class SyncConnectorProvider
+    extends
+        $FunctionalProvider<
+          PowerSyncBackendConnector Function(),
+          PowerSyncBackendConnector Function(),
+          PowerSyncBackendConnector Function()
+        >
+    with $Provider<PowerSyncBackendConnector Function()> {
+  /// Builds the connector PowerSync syncs through, which is also what a follow
+  /// uploads through by hand. A provider so tests can fake the server.
+  const SyncConnectorProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'syncConnectorProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$syncConnectorHash();
+
+  @$internal
+  @override
+  $ProviderElement<PowerSyncBackendConnector Function()> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  PowerSyncBackendConnector Function() create(Ref ref) {
+    return syncConnector(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(PowerSyncBackendConnector Function() value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride:
+          $SyncValueProvider<PowerSyncBackendConnector Function()>(value),
+    );
+  }
+}
+
+String _$syncConnectorHash() => r'390a540824232ae63ea0c666b2c923cff905f9e5';
+
+/// How long a follow that could not finish (no network, or an upload that
+/// would not go) waits before trying again. A provider so tests can drive it.
+
+@ProviderFor(followRetry)
+const followRetryProvider = FollowRetryProvider._();
+
+/// How long a follow that could not finish (no network, or an upload that
+/// would not go) waits before trying again. A provider so tests can drive it.
+
+final class FollowRetryProvider
+    extends $FunctionalProvider<Duration, Duration, Duration>
+    with $Provider<Duration> {
+  /// How long a follow that could not finish (no network, or an upload that
+  /// would not go) waits before trying again. A provider so tests can drive it.
+  const FollowRetryProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'followRetryProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$followRetryHash();
+
+  @$internal
+  @override
+  $ProviderElement<Duration> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  Duration create(Ref ref) {
+    return followRetry(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(Duration value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Duration>(value),
+    );
+  }
+}
+
+String _$followRetryHash() => r'08ab5a55f174a6b00f302bdd68f8d806caadaa69';
+
 @ProviderFor(SessionController)
 const sessionControllerProvider = SessionControllerProvider._();
 
@@ -227,7 +332,7 @@ final class SessionControllerProvider
   }
 }
 
-String _$sessionControllerHash() => r'ddd818b9791a94a632e0672f31597183ff8d1910';
+String _$sessionControllerHash() => r'5d619aae62f12003effdbb29819ceb0b7417181d';
 
 abstract class _$SessionController extends $Notifier<SessionState> {
   SessionState build();
