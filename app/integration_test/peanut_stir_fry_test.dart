@@ -9,7 +9,9 @@
 /// owner reported as broken, and nothing else in the suite walks it.
 ///
 /// The import repository is overridden to the local one, so NO edge function
-/// and NO LLM is called — see `SmokeStack.openLibraryWithLocalImport`.
+/// and NO LLM is called, and the household is read as having its own Claude
+/// key, so the import door opens the import page rather than the how-to sheet
+/// — see `SmokeStack.openLibraryWithLocalImport`.
 ///
 /// Local gate `make test-sim FILE=peanut_stir_fry`; CI runs it only on demand
 /// (`sim.yml`). Needs the local backend running (`make db-up`) and the usual

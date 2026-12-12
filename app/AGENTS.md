@@ -253,6 +253,11 @@ picks the simulator, and each file's own header says what it drives. Every file
 is **self-provisioning**: it creates its own throwaway household over HTTP and
 seeds what its flow needs through the app's repositories, never by driving
 another flow's UI. `support/` holds the shared boot, waits, finders and drivers.
+**No Claude call is ever made**, and the stack runs no edge function (`sim.yml`
+starts Supabase without `edge-runtime`): the import files swap the import
+repository for the local canned one and read the household as keyed
+(`SmokeStack.openLibraryWithLocalImport`), since a provisioned household has
+no Claude key and its import door would otherwise open the how-to sheet.
 *Not* run on push. CI runs it **on demand** — Actions → `sim` → *Run workflow*,
 optionally naming one file — on an Android emulator, one runner per file
 (`.github/workflows/sim.yml`, `scripts/sim_ci.sh`): iOS is out because the

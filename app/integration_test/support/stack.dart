@@ -26,6 +26,10 @@ import 'package:ansi/core/config/env.dart';
 import 'package:ansi/core/sync/database.dart';
 import 'package:ansi/core/sync/schema.dart';
 import 'package:ansi/core/sync/session.dart' show currentCookbookIdProvider;
+import 'package:ansi/features/account/data/household_providers.dart'
+    show claudeKeyProvider;
+import 'package:ansi/features/account/domain/claude_key_repository.dart'
+    show ClaudeKey, ClaudeKeyState;
 import 'package:ansi/features/import/data/import_providers.dart';
 import 'package:ansi/features/import/data/import_repository_impl.dart';
 import 'package:ansi/features/import/data/sample_payloads.dart';
@@ -197,6 +201,15 @@ class SmokeStack {
   /// really-synced vocab. Nothing on the import path touches the network or a
   /// provider key; every other collaborator stays real.
   ///
+  /// The household is also read as having its own Claude key
+  /// ([claudeKeyProvider] says `set`), because the import door
+  /// (`openClaudeDoor`) opens the how-to sheet instead of the import page for
+  /// a household known to have none, and a provisioned household has none.
+  /// The key belongs to the function this stand-in replaces, so it is stood
+  /// in for at the same seam: no key is made, sealed or sent, and the sim
+  /// stack runs no edge function to open one. The keyless door itself is
+  /// host-tested (`library_view_test.dart`).
+  ///
   /// [payloadJson] picks which canned recipe that stand-in serves; the default
   /// is the compact one every band-shaped assertion is written against.
   Future<void> openLibraryWithLocalImport(
@@ -205,6 +218,9 @@ class SmokeStack {
   }) => openLibrary(
     tester,
     overrides: [
+      claudeKeyProvider.overrideWithValue(
+        const ClaudeKey(state: ClaudeKeyState.set),
+      ),
       importRepositoryProvider.overrideWith(
         (Ref ref) => SqliteImportRepository(
           ref.watch(databaseProvider),

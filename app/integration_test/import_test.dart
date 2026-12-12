@@ -9,7 +9,9 @@
 /// ids and the defaulted line carrying a real `measure_id`.
 ///
 /// The import repository is overridden to the local one, so NO edge function
-/// and NO LLM is called — see `SmokeStack.openLibraryWithLocalImport`.
+/// and NO LLM is called, and the household is read as having its own Claude
+/// key, so the import door opens the import page rather than the how-to sheet
+/// — see `SmokeStack.openLibraryWithLocalImport`.
 ///
 /// The nested-recipes leg (the "↪ your recipe" suggestion chip on a review
 /// card) is not driven here: the canned payload carries no recipe candidates,

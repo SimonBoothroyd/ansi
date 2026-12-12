@@ -299,6 +299,14 @@ D, merged in; not yet on `main`):
 
 ## Decision log
 
+- 2026-12-12 — **The sim's import files read their household as keyed.**
+  The first `sim` run of the reader (49015295225) failed `import` and
+  `peanut_stir_fry` at their first step: a provisioned household has no key,
+  so *import one* opened the how-to sheet. No function runs in the sim and
+  the import repository is already the local canned one, so the key is
+  stood in for at the same seam (`claudeKeyProvider` reads `set`) rather
+  than with a KEK and a sealed key nothing would open. Replay is untouched:
+  the sim never reaches it.
 - 2026-12-11 — **One household per person, many homes** (owner; ADR-0020).
   A design pass on cookbook ownership came first. It covered a kitchen per
   household, cookbooks with their own members, and per-home layers, and the
