@@ -2216,7 +2216,7 @@
     .tour-sheet .wn-ic.plain{background:var(--paper);color:var(--muted);}
     .tour-sheet .wn-ic svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
     .tour-sheet .wn-h{font-size:13.5px;font-weight:600;}
-    .tour-sheet .wn-tag{font-family:'IBM Plex Mono',monospace;font-size:8.5px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--herb);margin-left:6px;}
+    .tour-sheet .wn-tag{white-space:nowrap;font-family:'IBM Plex Mono',monospace;font-size:8.5px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--herb);margin-left:6px;}
     .tour-sheet .wn-l{font-size:12.5px;line-height:1.45;margin-top:2px;}
     .tour-sheet .ts-go{background:var(--herb);color:#fff;border-radius:13px;padding:14px;text-align:center;font-weight:600;font-size:14px;margin-top:6px;}
     .tour-sheet .ts-ok{text-align:center;font-size:13px;color:var(--muted);padding:12px 0 0;}
