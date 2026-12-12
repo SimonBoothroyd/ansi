@@ -115,6 +115,15 @@ immediately rather than five minutes after launch, and an app whose downloads
 are healthy keeps refreshing `lastSyncedAt` so the failing-uploads clock governs
 and the threshold does its job.
 
+**While a phone follows a move** (`core/sync/session.dart`, and the model's
+[§4](./households-and-homes.md#4-moving-moves-the-account)), syncing down is
+stopped, so PowerSync is disconnected and the queue goes up by hand: PowerSync
+itself reports no upload error. A try that does not get the queue up starts
+the follow's own clock (`FollowUploadFailing`), which stands in for the
+failing-uploads clock, so a follow that cannot finish stalls like any other
+upload. The banner's *Try now* then tries the follow again rather than
+reconnecting, because connecting would sync the new home in beside the old.
+
 ### The refused write
 
 `connector.dart` discards a transaction the server refuses with a fatal

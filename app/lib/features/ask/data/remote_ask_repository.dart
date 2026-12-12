@@ -10,6 +10,7 @@ import 'dart:async';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../account/domain/claude_key_repository.dart';
 import '../domain/ask_repository.dart';
 
 /// How long the app waits for one turn.
@@ -45,6 +46,9 @@ class EdgeAskRepository implements AskRepository {
       );
     } on FunctionException catch (e) {
       final details = e.details;
+      // The household's key answers in its own words, as at every door.
+      final problem = ClaudeProblem.inBody(details);
+      if (problem != null) throw AskException(problem.message);
       // The server's own sentence wins: it was written for a person.
       if (details is Map && details['error'] is String) {
         throw AskException(details['error'] as String);

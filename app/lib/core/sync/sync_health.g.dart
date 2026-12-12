@@ -8,6 +8,74 @@ part of 'sync_health.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
+/// When this phone's hand upload began failing while it follows a move
+/// (`session.dart`), or null. PowerSync is disconnected then, so its own
+/// `uploadError` says nothing, and this is the stall clock instead.
+
+@ProviderFor(FollowUploadFailing)
+const followUploadFailingProvider = FollowUploadFailingProvider._();
+
+/// When this phone's hand upload began failing while it follows a move
+/// (`session.dart`), or null. PowerSync is disconnected then, so its own
+/// `uploadError` says nothing, and this is the stall clock instead.
+final class FollowUploadFailingProvider
+    extends $NotifierProvider<FollowUploadFailing, DateTime?> {
+  /// When this phone's hand upload began failing while it follows a move
+  /// (`session.dart`), or null. PowerSync is disconnected then, so its own
+  /// `uploadError` says nothing, and this is the stall clock instead.
+  const FollowUploadFailingProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'followUploadFailingProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$followUploadFailingHash();
+
+  @$internal
+  @override
+  FollowUploadFailing create() => FollowUploadFailing();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(DateTime? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<DateTime?>(value),
+    );
+  }
+}
+
+String _$followUploadFailingHash() =>
+    r'b4985d1b2ecb7fa2873b2206834d19027d255a14';
+
+/// When this phone's hand upload began failing while it follows a move
+/// (`session.dart`), or null. PowerSync is disconnected then, so its own
+/// `uploadError` says nothing, and this is the stall clock instead.
+
+abstract class _$FollowUploadFailing extends $Notifier<DateTime?> {
+  DateTime? build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final created = build();
+    final ref = this.ref as $Ref<DateTime?, DateTime?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<DateTime?, DateTime?>,
+              DateTime?,
+              Object?,
+              Object?
+            >;
+    element.handleValue(ref, created);
+  }
+}
+
 /// The app's single answer to "are my changes getting through?". Keep-alive
 /// so the "since" timestamp survives a tab switch.
 
@@ -52,7 +120,7 @@ final class SyncHealthProvider
   }
 }
 
-String _$syncHealthHash() => r'ba295b7196e5a820f8a59fbc048e26a019bc41ef';
+String _$syncHealthHash() => r'fea3961094f868d1ce04e5bf09a033863799e3af';
 
 /// Whether the sync connection is live right now.
 ///

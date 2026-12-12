@@ -13,6 +13,7 @@ import 'package:cross_file/cross_file.dart';
 import 'package:flutter/foundation.dart' show compute;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../account/domain/claude_key_repository.dart';
 import '../../import/data/remote_import_repository.dart';
 import '../../import/data/sse.dart';
 import '../domain/receipt_payload.dart';
@@ -85,7 +86,10 @@ Future<ReceiptPayload> readReceiptStream(
             if (stage != null) onProgress?.call(stage);
           case 'error':
             // The HTTP status is committed before the work runs, so a failure
-            // past the first byte arrives here rather than as a 4xx.
+            // past the first byte arrives here rather than as a 4xx. One about
+            // the household's key says so in the key's words.
+            final problem = ClaudeProblem.inBody(_objectFrom(event.data));
+            if (problem != null) throw ClaudeKeyException(problem);
             throw ImportException(_errorFrom(event.data));
           case 'result':
             settle(
@@ -95,6 +99,8 @@ Future<ReceiptPayload> readReceiptStream(
             );
         }
       } on ImportException catch (e) {
+        settle(() => result.completeError(e));
+      } on ClaudeKeyException catch (e) {
         settle(() => result.completeError(e));
       } on Object {
         settle(
@@ -183,6 +189,8 @@ class EdgeReceiptRepository implements ReceiptImportRepository {
       response = await _functions.invoke('import-receipt', body: body);
     } on FunctionException catch (e) {
       final details = e.details;
+      final problem = ClaudeProblem.inBody(details);
+      if (problem != null) throw ClaudeKeyException(problem);
       if (details is Map && details['error'] is String) {
         throw ImportException(details['error'] as String);
       }

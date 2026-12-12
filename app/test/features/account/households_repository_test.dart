@@ -1,5 +1,6 @@
 /// [RpcHouseholdsRepository]: what each household function's answer becomes,
-/// and which server errors are refusals the person can act on.
+/// which server errors are refusals the person can act on, and that Start
+/// and Join are one atomic call each.
 library;
 
 import 'package:ansi/features/account/data/households_repository_impl.dart';
@@ -7,97 +8,137 @@ import 'package:ansi/features/account/domain/households_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+/// `my_household()` for Oak Road (Sam, Wren) and Lisbon (Wren, away).
+final _twoHomes = {
+  'homes': [
+    {
+      'id': 'oak',
+      'name': 'Oak Road',
+      'currency': 'USD',
+      'week_starts_on': 7,
+      'members': [
+        {'id': 'm-sam', 'name': 'Sam', 'here': true},
+        {'id': 'm-wren', 'name': 'Wren', 'here': false, 'me': true},
+      ],
+    },
+    {
+      'id': 'lis',
+      'name': 'Lisbon',
+      'currency': 'EUR',
+      'week_starts_on': 1,
+      'members': [
+        {'id': 'm-wren2', 'name': 'Wren', 'here': true, 'me': true},
+      ],
+    },
+  ],
+  'key': {'state': 'set', 'last4': 'ab12'},
+};
+
 void main() {
   late List<(String, Map<String, Object?>)> calls;
-  late Object? Function(String fn) answer;
+  late Object? Function(String fn, Map<String, Object?> params) answer;
 
   RpcHouseholdsRepository repo() => RpcHouseholdsRepository((fn, params) async {
     calls.add((fn, params));
-    return answer(fn);
+    return answer(fn, params);
   });
 
   setUp(() {
     calls = [];
-    answer = (_) => null;
+    answer = (_, _) => null;
   });
 
-  test('the list reads every household, its people and whether it is '
-      "the phone's", () async {
-    answer = (_) => [
-      {
-        'household_id': 'h1',
-        'name': 'Home',
-        'currency': 'USD',
-        'owns': false,
-        'active': true,
-        'member_names': ['Simon', 'Wren'],
-      },
-      {
-        'household_id': 'h2',
-        'name': 'Abroad',
-        'currency': 'EUR',
-        'owns': true,
-        'active': false,
-        'member_names': ['Wren'],
-      },
-    ];
-    final list = await repo().households();
+  test(
+    'the household reads its homes, their money and who lives where',
+    () async {
+      answer = (_, _) => _twoHomes;
+      final household = await repo().household();
 
-    expect(calls.single.$1, 'my_households');
-    expect(list.map((h) => h.name), ['Home', 'Abroad']);
-    expect(list.first.current, isTrue);
-    expect(list.first.hasRoom, isFalse);
-    expect(list.last.owns, isTrue);
-    expect(list.last.currency, 'EUR');
+      expect(calls.single.$1, 'my_household');
+      expect(household.name, 'Oak Road · Lisbon');
+      expect(household.homes.first.weekStartsOn, 7);
+      expect(household.homes.last.currency, 'EUR');
+      expect(household.homes.first.livingHere, ['Sam']);
+      expect(household.homes.last.members.single.me, isTrue);
+      expect(household.others, ['Sam'], reason: 'both Wren rows are hers');
+    },
+  );
+
+  test('a move asks the server for the home', () async {
+    answer = (_, _) => 'lis';
+    expect(await repo().moveTo('lis'), 'lis');
+    expect(calls.single.$1, 'switch_household');
+    expect(calls.single.$2, {'p_household_id': 'lis'});
   });
 
-  test('create sends the name, the currency and what to copy', () async {
-    answer = (_) => 'h-new';
-    final id = await repo().createHousehold(
-      name: 'Abroad',
+  test('a new home joins the household of the home it is added from', () async {
+    answer = (_, _) => 'new';
+    final id = await repo().addHome(
+      name: 'Lisbon',
       currency: 'EUR',
-      shareFrom: 'h1',
+      from: 'oak',
     );
-    expect(id, 'h-new');
+    expect(id, 'new');
     expect(calls.single.$1, 'create_household');
     expect(calls.single.$2, {
-      'p_name': 'Abroad',
+      'p_name': 'Lisbon',
       'p_currency': 'EUR',
-      'p_share_from': 'h1',
+      'p_share_from': 'oak',
     });
   });
 
-  test('a code that seats somebody answers the household', () async {
-    answer = (_) => {'household_id': 'h1'};
-    expect(await repo().joinWithCode('abcd-efgh'), 'h1');
-    expect(calls.single.$1, 'join_household');
+  test('starting a household is one call, answering the new home', () async {
+    answer = (_, _) => 'fresh';
+    final id = await repo().startHousehold(name: 'Flat', currency: 'GBP');
+
+    expect(id, 'fresh');
+    expect(calls.single.$1, 'start_new_household');
+    expect(calls.single.$2, {'p_name': 'Flat', 'p_currency': 'GBP'});
+  });
+
+  test('joining another household is one call, answering the home', () async {
+    answer = (_, _) => 'theirs';
+    expect(await repo().joinHousehold('abcd-efgh'), 'theirs');
+    expect(calls.single.$1, 'join_other_household');
     expect(calls.single.$2, {'p_code': 'abcd-efgh'});
   });
 
-  test('a code that seats nobody is a refusal with its reason', () async {
-    for (final (wire, refusal) in [
-      ('unknown', JoinRefusal.unknown),
-      ('expired', JoinRefusal.expired),
-      ('used', JoinRefusal.used),
-      ('full', JoinRefusal.full),
-      ('slow_down', JoinRefusal.slowDown),
-    ]) {
-      answer = (_) => {'error': wire};
-      await expectLater(
-        repo().joinWithCode('x'),
-        throwsA(
-          isA<HouseholdRefused>().having(
-            (e) => e.message,
-            'message',
-            refusal.message,
-          ),
+  test("a code that seats nobody is the server's sentence", () async {
+    final refused = RpcHouseholdsRepository(
+      (fn, params) async => throw const PostgrestException(
+        message: 'That code has run out. Ask for a new one.',
+        code: '22023',
+      ),
+    );
+    await expectLater(
+      refused.joinHousehold('x'),
+      throwsA(
+        isA<HouseholdRefused>().having(
+          (e) => e.message,
+          'message',
+          'That code has run out. Ask for a new one.',
         ),
-      );
-    }
+      ),
+    );
+  });
+
+  test('a code that matches nothing is refused, and names no home', () async {
+    answer = (_, _) => null;
+    await expectLater(
+      repo().joinHousehold('nope'),
+      throwsA(
+        isA<HouseholdRefused>().having(
+          (e) => e.message,
+          'message',
+          'No household has that code.',
+        ),
+      ),
+    );
+    expect(calls.single.$1, 'join_other_household');
   });
 
   test('an invite reads its code and when it runs out', () async {
-    answer = (_) => {
+    answer = (_, _) => {
       'code': 'ABCDEFGH',
       'expires_at': '2026-12-01T12:00:00+00:00',
     };
@@ -111,17 +152,17 @@ void main() {
     () async {
       final refused = RpcHouseholdsRepository(
         (fn, params) async => throw const PostgrestException(
-          message: 'You already have a household of your own.',
-          code: '23505',
+          message: 'A household needs a name.',
+          code: '22023',
         ),
       );
       await expectLater(
-        refused.createHousehold(name: 'x', currency: 'USD'),
+        refused.addHome(name: ' ', currency: 'USD', from: 'oak'),
         throwsA(
           isA<HouseholdRefused>().having(
             (e) => e.message,
             'message',
-            'You already have a household of your own.',
+            'A household needs a name.',
           ),
         ),
       );
@@ -133,7 +174,7 @@ void main() {
         ),
       );
       await expectLater(
-        broken.chooseHousehold('h1'),
+        broken.moveTo('oak'),
         throwsA(isA<PostgrestException>()),
       );
     },

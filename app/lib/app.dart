@@ -29,7 +29,10 @@ class AnsiApp extends ConsumerWidget {
       // not watched: what it reports is Account's to show.
       ..listen(healthSyncRunnerProvider, (_, _) {})
       // Carries the last release's fridge rows over to cookings, once.
-      ..listen(cookingCarryOverProvider, (_, _) {});
+      ..listen(cookingCarryOverProvider, (_, _) {})
+      // Keeps the household's Claude key status read, so a Claude door knows
+      // at its first tap whether to open the how-to sheet instead.
+      ..listen(claudeKeyProvider, (_, _) {});
     final theme = ansiThemeData();
     return MaterialApp.router(
       title: 'Ansi',

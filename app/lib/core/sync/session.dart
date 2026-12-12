@@ -5,18 +5,23 @@
 /// the household; a relaunch with a cached household connects offline and
 /// reconciles in the background. Auth events are serialised, never dropped.
 ///
-/// A phone is in one household at a time: the access token's `household_id`
-/// claim says which, and it is what PowerSync syncs. [SessionController.
-/// switchHousehold] moves the phone to another (0062): it waits for this
-/// phone's writes to upload, lets the server record the choice, re-issues the
-/// token, and re-syncs from empty. A token that arrives naming a different
-/// household than the phone holds moves it the same way.
+/// A phone shows one home at a time: the access token's `household_id` claim
+/// says which, and it is what PowerSync syncs. When the person's home changes
+/// (ADR-0020 §3), the phone follows: it notices (a token naming another home,
+/// or its own roster row saying it lives elsewhere), stops syncing down,
+/// uploads its queue by hand, then clears and re-syncs. A phone that cannot
+/// upload keeps working in the old home and tries again. The sequence:
+/// `docs/design-docs/households-and-homes.md` §4; its parts: `follow.dart`.
+/// [SessionController.switchHousehold] is the same follow, after the server
+/// records a choice made on this phone.
 library;
 
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:powersync/powersync.dart' show PowerSyncDatabase;
+import 'package:powersync/powersync.dart'
+    show PowerSyncBackendConnector, PowerSyncDatabase;
+import 'package:powersync/sqlite3_common.dart' show ResultSet;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -29,6 +34,8 @@ import 'connector.dart';
 import 'database.dart';
 import 'device_prefs.dart';
 import 'dropped_write.dart';
+import 'follow.dart';
+import 'sync_health.dart';
 
 part 'session.g.dart';
 
@@ -167,6 +174,21 @@ HouseholdCache householdCache(Ref ref) => SharedPrefsHouseholdCache();
 @Riverpod(keepAlive: true)
 Duration switchUploadWait(Ref ref) => const Duration(seconds: 15);
 
+/// Builds the connector PowerSync syncs through, which is also what a follow
+/// uploads through by hand. A provider so tests can fake the server.
+@Riverpod(keepAlive: true)
+PowerSyncBackendConnector Function() syncConnector(Ref ref) =>
+    () => AnsiConnector(
+      ref.read(supabaseClientProvider),
+      // The sync-health banner reads this list.
+      onDropped: ref.read(droppedWritesProvider.notifier),
+    );
+
+/// How long a follow that could not finish (no network, or an upload that
+/// would not go) waits before trying again. A provider so tests can drive it.
+@Riverpod(keepAlive: true)
+Duration followRetry(Ref ref) => const Duration(seconds: 30);
+
 /// [SessionController.switchHousehold] refused because this phone still holds
 /// writes the server has not seen. Moving would clear them.
 class PendingUploadsException implements Exception {
@@ -198,6 +220,25 @@ class SessionController extends _$SessionController {
   bool _hasQueued = false;
   Session? _queued;
 
+  /// A follow this phone owes: syncing down is stopped and the queue waits
+  /// to upload ([_follow]). The phone keeps working in the home it shows.
+  bool _held = false;
+
+  /// The owed follow moves even if the token still names this home: the
+  /// server recorded a choice ([switchHousehold], [_reconcile]).
+  bool _heldForce = false;
+
+  /// The next try at the owed follow.
+  Timer? _retry;
+
+  /// This person's own roster row in the home shown ([_watchRoster]).
+  StreamSubscription<ResultSet>? _roster;
+  String? _rosterHome;
+
+  /// The roster row last acted on ([rosterSignature]), so one row asks the
+  /// server once.
+  String? _rosterSeen;
+
   @override
   SessionState build() {
     final supabase = ref.watch(supabaseClientProvider);
@@ -205,7 +246,12 @@ class SessionController extends _$SessionController {
       supabase.auth,
       ref.read(crashSinkProvider),
     ).listen((data) => _handle(data.session));
-    ref.onDispose(() => _sub?.cancel());
+    listenSelf((_, next) => _watchRoster(next));
+    ref.onDispose(() {
+      _sub?.cancel();
+      _roster?.cancel();
+      _retry?.cancel();
+    });
     // A restored session does not re-emit, so handle the current one after
     // build returns. Read at execution time so a stale snapshot cannot
     // clobber an auth event that lands first.
@@ -249,6 +295,7 @@ class SessionController extends _$SessionController {
     final cache = ref.read(householdCacheProvider);
 
     if (session == null) {
+      _owe(held: false);
       if (state is SessionSignedOut) return;
       try {
         await db.disconnectAndClear();
@@ -264,14 +311,20 @@ class SessionController extends _$SessionController {
     if (state case SessionReady(
       session: final active,
     ) when active.userId == userId) {
-      // A routine token refresh. If the new token names another household
-      // (this sign-in has none of its own choice yet and followed one made on
-      // another phone), PowerSync would start syncing it under this phone's
-      // old household id, so the phone moves there properly.
+      // A routine token refresh, unless it names another home: the person
+      // moved, here or on another phone, and this one follows. PowerSync
+      // would otherwise sync the new home under the old one's id.
       final claimed = householdIdFromAccessToken(session.accessToken);
-      if (claimed != null && claimed != active.householdId) {
-        await _move(userId);
+      if (claimed == null) return;
+      if (claimed == active.householdId) {
+        // Moved back before this phone followed: nothing is owed.
+        if (_held && !_heldForce) await _resume(db);
+        return;
       }
+      // An owed follow's own retry finishes it. Starting another here would
+      // loop: each try refreshes the token, and that is this event.
+      if (_held) return;
+      await _follow(userId);
       return;
     }
 
@@ -279,14 +332,21 @@ class SessionController extends _$SessionController {
     try {
       final cached = await cache.read(userId);
       if (cached != null) {
-        // Already onboarded on this device: connect without the network and
-        // reconcile in the background.
-        await _connect(db);
+        // Already onboarded on this device: show it without the network. A
+        // token naming another home means the person moved while this phone
+        // was away, so it follows rather than syncing that home in.
+        final claimed = householdIdFromAccessToken(session.accessToken);
+        final moved = claimed != null && claimed != cached;
+        if (!moved) await _connect(db);
         state = SessionReady((
           userId: userId,
           householdId: cached,
         ), cookbookId: await _cookbookOf(db, cached));
-        unawaited(_reconcile(userId));
+        if (moved) {
+          await _follow(userId);
+        } else {
+          unawaited(_reconcile(userId));
+        }
         return;
       }
       await _establish(userId);
@@ -296,12 +356,10 @@ class SessionController extends _$SessionController {
   }
 
   /// The full path: resolve the household, connect, wait for the first sync,
-  /// seed the default book, cache. [refreshFirst] when the token in hand may
-  /// name a household this phone is leaving.
-  Future<void> _establish(String userId, {bool refreshFirst = false}) async {
+  /// seed the default book, cache.
+  Future<void> _establish(String userId) async {
     final db = ref.read(powerSyncDatabaseProvider);
     final auth = ref.read(supabaseClientProvider).auth;
-    if (refreshFirst) await auth.refreshSession();
     final householdId = await ref.read(ensureOnboardedProvider)();
     // A fresh sign-up's token lacks the `household_id` claim the sync rules
     // bucket on, and connecting with it yields an empty first sync that
@@ -345,24 +403,162 @@ class SessionController extends _$SessionController {
         )
       : SessionError('$e');
 
-  /// Moves this phone to the household its next token names: forget the
-  /// cache (so a failure retries on the full path), clear the local copy, and
-  /// take the full path. Runs under the session lock.
-  Future<void> _move(String userId) async {
+  /// Follows the person to the home their token names (ADR-0020 §3, the
+  /// design doc's §4). Runs under the session lock, from a ready session.
+  ///
+  /// 1. The caller noticed: a token naming another home, the roster row, a
+  ///    choice recorded on the server.
+  /// 2. Syncing down stops, so the new home's rows never land beside this
+  ///    one's.
+  /// 3. The queue uploads by hand ([uploadQueue]). It lands where it was
+  ///    made, because the server asks whether a row is in the caller's
+  ///    household, not whether it matches the claim.
+  /// 4. A fresh token confirms the phone is online and says where the person
+  ///    lives now. Unless [force], a token naming this home (moved back) or
+  ///    none resumes syncing here and nothing else happens.
+  /// 5. Behind the connecting screen, the last writes go up, the local copy
+  ///    is cleared and the new home syncs.
+  ///
+  /// Until step 5 starts, a failure (offline, an upload that will not go)
+  /// keeps the phone working in the old home, with syncing down stopped, and
+  /// tries again after [followRetryProvider], on "Try now" ([reconnect]), or
+  /// at the next launch. Nothing queued is cleared before it is up. A failure
+  /// once the copy is cleared lands as a [SessionError] whose retry finishes
+  /// the move.
+  Future<void> _follow(String userId, {bool force = false}) async {
+    final current = state;
+    if (current is! SessionReady || current.session.userId != userId) return;
+    final home = current.session.householdId;
     final db = ref.read(powerSyncDatabaseProvider);
-    state = const SessionConnecting(moving: true);
+    final auth = ref.read(supabaseClientProvider).auth;
+    final connector = ref.read(syncConnectorProvider)();
+
+    await db.disconnect();
+    _owe(held: true, force: force);
     try {
+      if (!await uploadQueue(db, connector)) return _scheduleRetry();
+      await auth.refreshSession();
+      final named = householdIdFromAccessToken(
+        auth.currentSession?.accessToken,
+      );
+      if (!_heldForce && (named == null || named == home)) {
+        return await _resume(db);
+      }
+      // Writes made while the queue went up go too, now that nothing new
+      // can be written.
+      state = const SessionConnecting(moving: true);
+      if (!await uploadQueue(db, connector)) {
+        state = current;
+        return _scheduleRetry();
+      }
+    } on Exception {
+      if (state is! SessionReady) state = current;
+      return _scheduleRetry();
+    }
+
+    _owe(held: false);
+    try {
+      // Forgotten first, so a failure below retries on the full path.
       await ref.read(householdCacheProvider).forget(userId);
       await db.disconnectAndClear();
-      await _establish(userId, refreshFirst: true);
+      await _establish(userId);
     } on Exception catch (e) {
       state = _failure(e);
     }
   }
 
+  /// Records whether a follow is owed; clearing it also cancels its retry
+  /// and stops the stall clock.
+  void _owe({required bool held, bool force = false}) {
+    _held = held;
+    _heldForce = held && (_heldForce || force);
+    if (held) return;
+    _retry?.cancel();
+    ref.read(followUploadFailingProvider.notifier).clear();
+  }
+
+  /// Syncs the home shown again: the follow is no longer owed.
+  Future<void> _resume(PowerSyncDatabase db) async {
+    _owe(held: false);
+    await _connect(db);
+  }
+
+  /// The follow could not finish: the sync-health clock starts (the banner's
+  /// "Try now" is [reconnect]), and it tries again later.
+  void _scheduleRetry() {
+    ref.read(followUploadFailingProvider.notifier).failed(DateTime.now());
+    _retry?.cancel();
+    _retry = Timer(ref.read(followRetryProvider), _retryFollow);
+  }
+
+  void _retryFollow() {
+    if (!ref.mounted || !_held) return;
+    final current = state;
+    if (current is! SessionReady) return;
+    if (_busy) return _scheduleRetry();
+    unawaited(_exclusive(() => _follow(current.session.userId)));
+  }
+
+  /// Watches this person's own roster row in the home shown, for the move
+  /// it reports before the token does ([livesElsewhere]). Re-pointed each
+  /// time the home shown changes; stopped without a session.
+  void _watchRoster(SessionState next) {
+    final home = next is SessionReady ? next.session.householdId : null;
+    if (home == _rosterHome) return;
+    unawaited(_roster?.cancel());
+    _roster = null;
+    _rosterHome = home;
+    _rosterSeen = null;
+    if (next is! SessionReady || home == null) return;
+    final member = memberIdFromAccessToken(
+      ref.read(supabaseClientProvider).auth.currentSession?.accessToken,
+    );
+    if (member == null) return;
+    final userId = next.session.userId;
+    _roster = ref
+        .read(powerSyncDatabaseProvider)
+        .watch(ownRosterRowSql, parameters: [member])
+        .listen(
+          (rows) {
+            if (rows.isEmpty || !livesElsewhere(rows.first, home)) return;
+            final seen = rosterSignature(rows.first);
+            if (seen != _rosterSeen) unawaited(_askWhereTheyLive(userId, seen));
+          },
+          // A watch on a closing database; the next session watches anew.
+          onError: (Object _) {},
+        );
+  }
+
+  /// The roster says the person lives elsewhere: a fresh token says whether
+  /// this phone should follow. While a sign-in's token names its own choice
+  /// (0062), it still names this home, and nothing happens.
+  Future<void> _askWhereTheyLive(String userId, String seen) async {
+    // Work under way, or an owed follow, gets there on its own.
+    if (_busy || _held) return;
+    await _exclusive(() async {
+      final current = state;
+      if (current is! SessionReady || current.session.userId != userId) {
+        return;
+      }
+      final auth = ref.read(supabaseClientProvider).auth;
+      try {
+        await auth.refreshSession();
+      } on Exception {
+        // Offline: the token's next refresh carries the same news.
+        return;
+      }
+      _rosterSeen = seen;
+      final named = householdIdFromAccessToken(
+        auth.currentSession?.accessToken,
+      );
+      if (named == null || named == current.session.householdId) return;
+      await _follow(userId);
+    });
+  }
+
   /// Waits for this phone's queued writes to upload, up to
   /// [switchUploadWaitProvider]; throws [PendingUploadsException] if some
-  /// remain. Clearing the local copy would lose them.
+  /// remain. Leaving a household would see them refused.
   Future<void> _awaitUploads(PowerSyncDatabase db) async {
     final deadline = DateTime.now().add(ref.read(switchUploadWaitProvider));
     while (await db.getNextCrudTransaction() != null) {
@@ -373,14 +569,15 @@ class SessionController extends _$SessionController {
     }
   }
 
-  /// Moves this phone into another household.
+  /// Moves this phone into another household or home.
   ///
-  /// [choose] is the server call that records the choice for this sign-in
-  /// (switch, create or join) and returns the household. It runs only once
-  /// this phone's writes have uploaded, and the phone moves only once it has
-  /// succeeded, so a refused choice changes nothing here: its error is
-  /// rethrown. The move itself never throws; a failure lands as a
-  /// [SessionError] whose retry finishes it.
+  /// [choose] is the server call that records the choice (switch, create or
+  /// join) and returns the home. It runs only once this phone's writes have
+  /// uploaded, because leaving a household would see them refused, and the
+  /// phone follows only once it has succeeded, so a refused choice changes
+  /// nothing here: its error is rethrown. The follow itself never throws; a
+  /// failure before the local copy is cleared keeps this home and tries
+  /// again, and one after lands as a [SessionError] whose retry finishes it.
   ///
   /// Online-only. Throws [SessionBusyException] unless a session is
   /// established and no other session work is running.
@@ -394,24 +591,19 @@ class SessionController extends _$SessionController {
       await _awaitUploads(ref.read(powerSyncDatabaseProvider));
       final householdId = await choose();
       if (householdId == current.session.householdId) return;
-      await _move(userId);
+      await _follow(userId, force: true);
     });
   }
 
-  Future<void> _connect(PowerSyncDatabase db) => db.connect(
-    connector: AnsiConnector(
-      ref.read(supabaseClientProvider),
-      // The sync-health banner reads this list.
-      onDropped: ref.read(droppedWritesProvider.notifier),
-    ),
-  );
+  Future<void> _connect(PowerSyncDatabase db) =>
+      db.connect(connector: ref.read(syncConnectorProvider)());
 
   /// Re-runs `ensure_onboarded` behind a cached session, to heal drift.
   ///
-  /// The server answers with the household this phone's token acts in. If it
-  /// is not the cached one (the phone left it elsewhere, or the token
-  /// followed a choice made on another phone), the local copy belongs to the
-  /// wrong household, so the phone moves rather than relabelling it.
+  /// The server answers with the home this phone's token acts in. If it is
+  /// not the cached one (the phone left it elsewhere, or the token followed
+  /// a choice made on another phone), the local copy belongs to the wrong
+  /// home, so the phone follows rather than relabelling it.
   Future<void> _reconcile(String userId) async {
     final String householdId;
     try {
@@ -425,17 +617,24 @@ class SessionController extends _$SessionController {
     ) when active.userId == userId) {
       if (active.householdId == householdId) return;
       // Busy means an auth event is being handled; the next launch heals.
-      if (_busy) return;
-      await _exclusive(() => _move(userId));
+      if (_busy || _held) return;
+      await _exclusive(() => _follow(userId, force: true));
     }
   }
 
   /// Restarts the sync connection, for the sync banner's "Try now".
   ///
   /// PowerSync stops uploading while disconnected until its own backoff
-  /// reconnects. A no-op unless a session is established.
+  /// reconnects. With a follow owed, it tries that instead, since connecting
+  /// would sync the new home beside this one. A no-op unless a session is
+  /// established.
   Future<void> reconnect() async {
-    if (state is! SessionReady) return;
+    final current = state;
+    if (current is! SessionReady) return;
+    if (_held) {
+      if (!_busy) await _exclusive(() => _follow(current.session.userId));
+      return;
+    }
     final db = ref.read(powerSyncDatabaseProvider);
     await db.disconnect();
     await _connect(db);

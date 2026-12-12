@@ -107,13 +107,34 @@ SyncHealth deriveSyncHealth({
   );
 }
 
+/// When this phone's hand upload began failing while it follows a move
+/// (`session.dart`), or null. PowerSync is disconnected then, so its own
+/// `uploadError` says nothing, and this is the stall clock instead.
+@Riverpod(keepAlive: true)
+class FollowUploadFailing extends _$FollowUploadFailing {
+  @override
+  DateTime? build() => null;
+
+  /// A try at the follow did not get the queue up. The first one starts the
+  /// clock.
+  void failed(DateTime at) => state ??= at;
+
+  /// The queue went up, or the follow is no longer owed.
+  void clear() => state = null;
+}
+
 /// The app's single answer to "are my changes getting through?". Keep-alive
 /// so the "since" timestamp survives a tab switch.
 @Riverpod(keepAlive: true)
 Stream<SyncHealth> syncHealth(Ref ref) {
   final db = ref.watch(powerSyncDatabaseProvider);
   final drops = ref.watch(droppedWritesProvider);
-  return watchSyncHealth(db, drops: drops, onDispose: ref.onDispose);
+  return watchSyncHealth(
+    db,
+    drops: drops,
+    followFailingSince: ref.watch(followUploadFailingProvider),
+    onDispose: ref.onDispose,
+  );
 }
 
 /// Whether the sync connection is live right now.
@@ -137,9 +158,13 @@ Stream<bool> watchServerReachable(PowerSyncDatabase db) async* {
 }
 
 /// [syncHealthProvider]'s body, with the database passed in for tests.
+///
+/// [followFailingSince] is [FollowUploadFailing]'s clock, used when
+/// PowerSync reports no upload error of its own.
 Stream<SyncHealth> watchSyncHealth(
   PowerSyncDatabase db, {
   List<DroppedWrite> drops = const [],
+  DateTime? followFailingSince,
   void Function(void Function())? onDispose,
   DateTime Function() clock = DateTime.now,
   Duration tick = _tick,
@@ -187,7 +212,7 @@ Stream<SyncHealth> watchSyncHealth(
       deriveSyncHealth(
         queued: stats.count,
         lastSyncedAt: status.lastSyncedAt,
-        uploadFailingSince: uploadFailingSince,
+        uploadFailingSince: uploadFailingSince ?? followFailingSince,
         uploading: status.uploading,
         drops: drops,
         now: clock(),

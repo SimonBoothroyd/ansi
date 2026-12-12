@@ -17,6 +17,7 @@ import '../../../core/words.dart';
 import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_more_trigger.dart';
 import '../../../shared/ansi_tap.dart';
+import '../../../shared/claude_how_to.dart';
 import '../../../shared/dashed_border_box.dart';
 import '../../../shared/dotted_leader.dart';
 import '../../../shared/format.dart';
@@ -312,7 +313,10 @@ class EmptyShelf extends StatelessWidget {
                 child: DashedAction(
                   icon: FLucideIcons.download,
                   label: 'import one',
-                  onTap: () => context.pushOnce(_route('/import')),
+                  onTap: () => openClaudeDoor(
+                    context,
+                    () => context.pushOnce(_route('/import')),
+                  ),
                 ),
               ),
             ],
@@ -511,7 +515,10 @@ class SectionAddMenu extends StatelessWidget {
               title: const Text('Import a recipe'),
               onPress: () {
                 unawaited(controller.hide());
-                context.pushOnce(_route('/import'));
+                openClaudeDoor(
+                  context,
+                  () => context.pushOnce(_route('/import')),
+                );
               },
             ),
           ],

@@ -10,6 +10,7 @@ import 'dart:async';
 import 'package:ansi/core/sync/dropped_write.dart';
 import 'package:ansi/core/sync/sync_health.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../helpers/test_db.dart';
 
@@ -121,6 +122,32 @@ void main() {
     // app is still silent.
     expect(DroppedWrite.fromJson(_drop().toJson()), _drop());
   });
+  test('a follow whose hand upload keeps failing stalls on its own clock, '
+      'since PowerSync is disconnected and reports no error', () async {
+    final (db, dir) = await openTestDb();
+    addTearDown(() => closeTestDb(db, dir));
+    await db.execute('INSERT INTO book (id, name) VALUES (?, ?)', ['b1', 'B']);
+
+    final health = await watchSyncHealth(
+      db,
+      followFailingSince: DateTime.now().subtract(const Duration(minutes: 6)),
+    ).firstWhere((h) => h is! SyncSettled);
+
+    expect(health, isA<SyncStalled>());
+    expect((health as SyncStalled).queued, 1);
+  });
+
+  test('the follow clock starts once and clears', () {
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    final clock = c.read(followUploadFailingProvider.notifier)
+      ..failed(_minutesAgo(9))
+      ..failed(_minutesAgo(1));
+    expect(c.read(followUploadFailingProvider), _minutesAgo(9));
+    clock.clear();
+    expect(c.read(followUploadFailingProvider), isNull);
+  });
+
   test('the watcher stops quietly when the database closes under it', () async {
     // Sign-out and a smoke's teardown close the database while the tick and
     // the status stream still fire. A query on a closed database throws

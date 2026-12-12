@@ -20,15 +20,18 @@ gone.
 - [x] `family` exists with the old cookbook ids. Household RLS (the row's
       home or family is the caller's) replaces the claim comparison, and a
       queued write made before a move lands after it (pgTAP).
-- [ ] Every sign-in follows a move: it notices, stops syncing down, uploads,
-      then re-syncs (Dart tests on the session).
-- [ ] Account shows one household, its homes as rows (a tap moves you), and
+- [x] Every sign-in follows a move: it notices, stops syncing down, uploads,
+      then re-syncs (Dart tests on the session). The parts are
+      `core/sync/follow.dart`; the order is `SessionController._follow`; the
+      tests are `follow_test.dart` and `session_test.dart` → *following a
+      move*, against 0062's per-sign-in claim and the household RLS.
+- [x] Account shows one household, its homes as rows (a tap moves you), and
       the household's acts on the header.
 - [x] `set-claude-key` checks, seals (AES-256-GCM, the household id as
       additional data) and stores in Vault. The four functions open the key
       with the KEK. Two KEK slots, re-sealed on use, and an unreadable key
       reads *paste it again* (Deno tests).
-- [ ] A keyless Claude door opens the one how-to sheet; the Claude screen
+- [x] A keyless Claude door opens the one how-to sheet; the Claude screen
       embeds the same widget (widget test: one source for the words).
 - [x] No key, no decrypted value and no Anthropic header reaches a log or an
       error body (structural test). `vault.decrypted_secrets` and the key
@@ -114,6 +117,12 @@ contracts below are fixed up front, so lanes don't wait on each other's code.
   members: [{id, name, here}]}], key: {state, last4}}`.
 - The functions' error `code`s: `no_key`, `key_refused`, `no_credit`, `busy`,
   `key_unreadable`.
+- The local schema (`core/sync/schema.dart`) declares `family` with those
+  three synced columns, and `household_member.lives_in` (text, the home's
+  id). A phone notices a move by its own roster row (the `member_id`
+  claim's): `lives_in` naming another home once the stream sends it, else
+  `here` = 0. Either only makes it ask for a fresh token. It moves when that
+  token's `household_id` names another home.
 
 | Lane | Scope (files it owns) | Done when | Depends on |
 |---|---|---|---|
@@ -219,6 +228,32 @@ one row per person makes a rejoin start fresh, as ruled.
   rebases on `origin/main` before it pushes `branch:main`. The simulator
   gate runs once, on the integrated `main`, before `ship`.
 
+**Lane D, as built** (on `plan/0068-d-ui`, not yet on `main`):
+
+- [x] `HouseholdsRepository` on `my_household()` (its members' `me` names
+      the caller's rows): `household()`, `moveTo`, `addHome`,
+      `startHousehold` (`start_new_household`), `joinHousehold`
+      (`join_other_household`) and `makeInvite`. Start and Join are one
+      atomic call each, then the session's move to the home it returns.
+- [x] Account: the homes as rows (`you live here`, `Move here`; a tap goes
+      through `SessionController.switchHousehold`, its signature unchanged),
+      the household's four acts behind the header's `⋯`, and the ordinary
+      leave confirm inside Start and Join, naming the deletion for the last
+      one out.
+- [x] `ClaudeKeyRepository`: the status from the local `family` row (null
+      until it syncs), and `set-claude-key` with `{key}` or `{remove: true}`.
+      Account's *Claude key* row and Account → Claude (`/account/claude`):
+      status, an obscured write-only field, Remove, and the how-to.
+- [x] `shared/claude_how_to.dart`: the one how-to widget, its sheet ending in
+      *Set up in Account*, and `openClaudeDoor`, used by the four doors
+      (the three import doors, *Scan a receipt*, *Read a label*,
+      `showAskSheet`). A door opens as usual while the key is unknown.
+- [x] The four remote repositories turn the five key codes, in a JSON
+      refusal or a streamed `error` event, into the same sentences.
+- [x] Widget and repository tests; the structure guards, `make analyze` and
+      `make test` green.
+- [ ] Landed on `main`, after A, B and C.
+
 ## Decision log
 
 - 2026-12-11 — **One household per person, many homes** (owner; ADR-0020).
@@ -256,6 +291,11 @@ one row per person makes a rejoin start fresh, as ruled.
   service still sees both, as pointers that open nothing (SECURITY.md).
 
 ## Notes / open questions
+
+- `set-claude-key`'s remove body (`{remove: true}`) and the key codes riding
+  in `{error, code}` (and a streamed `error` event's `code`) are lane D's
+  reading of the contract; lane B confirms or the client changes in one
+  place each.
 
 - Whether any member has rows in two homes of one household on cloud is
   unknown until a read-only check before step 4. The merge handles it either

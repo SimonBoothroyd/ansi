@@ -14,17 +14,26 @@
 ///   no uncaught error, the session and the member id stand, and an expired
 ///   session still signs out;
 /// - switching household waits for this phone's uploads, lets the server
-///   choose first, and only then clears and re-syncs; a token that names
-///   another household moves the phone the same way.
+///   choose first, and only then follows;
+/// - following a move (ADR-0020 §3): the roster row saying the person lives
+///   elsewhere asks for a fresh token; a token naming another home stops
+///   syncing down, uploads the queue by hand, then clears and re-syncs; an
+///   offline phone keeps its home with nothing cleared and follows once its
+///   queue is up; a refused upload is dropped and reported and the follow
+///   goes on; a token still naming this home changes nothing.
 library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show SocketException;
 
 import 'package:ansi/core/observability/crash_sink.dart';
-
+import 'package:ansi/core/sync/connector.dart';
 import 'package:ansi/core/sync/database.dart';
+import 'package:ansi/core/sync/dropped_write.dart';
+import 'package:ansi/core/sync/follow.dart';
 import 'package:ansi/core/sync/session.dart';
+import 'package:ansi/core/sync/sync_health.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:mocktail/mocktail.dart';
@@ -44,12 +53,57 @@ class _FakeDb extends Fake implements PowerSyncDatabase {
 
   final List<String> log;
 
-  /// Whether a write is still queued for upload.
+  /// Whether a write is still queued for upload: one book, put.
   bool pending = false;
 
   @override
-  Future<CrudTransaction?> getNextCrudTransaction() async =>
-      pending ? _FakeCrud() : null;
+  Future<CrudTransaction?> getNextCrudTransaction() async => pending
+      ? CrudTransaction(
+          transactionId: 1,
+          crud: [
+            CrudEntry(1, UpdateType.put, 'book', 'b9', 1, {
+              'household_id': 'hh-1',
+              'name': 'Queued',
+            }),
+          ],
+          complete: ({String? writeCheckpoint}) async => pending = false,
+        )
+      : null;
+
+  @override
+  Future<void> disconnect() async {
+    log.add('disconnect');
+  }
+
+  /// What the roster watch ([ownRosterRowSql]) sees; a test adds rows.
+  final roster = StreamController<ResultSet>.broadcast(sync: true);
+
+  /// The member id each roster watch was opened for.
+  final watchedMembers = <Object?>[];
+
+  @override
+  Stream<ResultSet> watch(
+    String sql, {
+    List<Object?> parameters = const [],
+    Duration throttle = const Duration(milliseconds: 30),
+    Iterable<String>? triggerOnTables,
+  }) {
+    expect(sql, ownRosterRowSql);
+    watchedMembers.add(parameters.single);
+    return roster.stream;
+  }
+
+  /// Puts this person's own roster row on the watch.
+  void rosterRow({Object? here, String? livesIn, String updatedAt = 't1'}) =>
+      roster.add(
+        ResultSet(
+          ['here', 'lives_in', 'updated_at'],
+          null,
+          [
+            [here, livesIn, updatedAt],
+          ],
+        ),
+      );
 
   @override
   Future<void> connect({
@@ -111,7 +165,53 @@ class _FakeDb extends Fake implements PowerSyncDatabase {
   );
 }
 
-class _FakeCrud extends Fake implements CrudTransaction {}
+/// The server end of the hand upload: logs each try, and fails the way no
+/// network does while [offline].
+class _FakeConnector extends PowerSyncBackendConnector {
+  _FakeConnector(this.log);
+
+  final List<String> log;
+  bool offline = false;
+
+  @override
+  Future<PowerSyncCredentials?> fetchCredentials() async => null;
+
+  @override
+  Future<void> uploadData(PowerSyncDatabase database) async {
+    log.add('upload');
+    if (offline) throw const SocketException('Failed host lookup');
+    await (await database.getNextCrudTransaction())?.complete();
+  }
+}
+
+/// Refuses every write, as RLS does a row outside the caller's household.
+class _RefusingTarget implements UploadTarget {
+  static const refusal = PostgrestException(
+    message: 'new row violates row-level security policy',
+    code: '42501',
+  );
+
+  @override
+  Future<void> upsert(
+    String table,
+    Map<String, dynamic> row, {
+    required bool ignoreDuplicates,
+  }) async => throw refusal;
+
+  @override
+  Future<void> update(String table, String id, Map<String, dynamic> v) async =>
+      throw refusal;
+
+  @override
+  Future<String?> idWhere(String table, Map<String, Object> key) async => null;
+}
+
+class _RecordingDrops implements DroppedWriteSink {
+  final writes = <DroppedWrite>[];
+
+  @override
+  void dropped(DroppedWrite write) => writes.add(write);
+}
 
 class _MemoryCache implements HouseholdCache {
   final Map<String, String> values = {};
@@ -190,6 +290,8 @@ void main() {
   late List<String> log;
   late Future<String> Function() onboard;
   late _RecordingCrashSink crashes;
+  late PowerSyncBackendConnector connector;
+  late Duration retryAfter;
 
   setUp(() {
     crashes = _RecordingCrashSink();
@@ -198,6 +300,8 @@ void main() {
     authEvents = StreamController<AuthState>.broadcast(sync: true);
     log = [];
     db = _FakeDb(log);
+    connector = _FakeConnector(log);
+    retryAfter = const Duration(hours: 1);
     cache = _MemoryCache();
     onboard = () async {
       log.add('rpc');
@@ -213,7 +317,10 @@ void main() {
     });
   });
 
-  tearDown(() => authEvents.close());
+  tearDown(() async {
+    await authEvents.close();
+    await db.roster.close();
+  });
 
   ProviderContainer container() {
     final c = ProviderContainer(
@@ -223,6 +330,8 @@ void main() {
         householdCacheProvider.overrideWithValue(cache),
         ensureOnboardedProvider.overrideWithValue(() => onboard()),
         switchUploadWaitProvider.overrideWithValue(Duration.zero),
+        syncConnectorProvider.overrideWithValue(() => connector),
+        followRetryProvider.overrideWith((ref) => retryAfter),
         crashSinkProvider.overrideWithValue(crashes),
         // Env is unconfigured under test, so the provider's own body yields
         // null; drive the real stream over the fake auth instead.
@@ -475,8 +584,9 @@ void main() {
 
         expect(log, [
           'choose',
-          'disconnectAndClear',
+          'disconnect',
           'refresh',
+          'disconnectAndClear',
           'rpc',
           'refresh',
           'connect',
@@ -575,6 +685,272 @@ void main() {
       await _settle();
 
       expect(log, isEmpty);
+      expect(c.read(currentHouseholdIdProvider), 'hh-1');
+    });
+  });
+
+  group('following a move', () {
+    /// A ready phone in hh-1, signed in as member m1 there.
+    Future<ProviderContainer> ready() async {
+      final c = container();
+      final session = _memberSession('u1', 'm1', householdId: 'hh-1');
+      when(() => auth.currentSession).thenReturn(session);
+      authEvents.add(AuthState(AuthChangeEvent.signedIn, session));
+      await _settle();
+      expect(c.read(currentHouseholdIdProvider), 'hh-1');
+      onboard = () async {
+        log.add('rpc');
+        return 'hh-2';
+      };
+      log.clear();
+      return c;
+    }
+
+    /// The next refresh returns a token naming [home].
+    void nextTokenNames(String home) {
+      when(() => auth.refreshSession()).thenAnswer((_) async {
+        log.add('refresh');
+        when(
+          () => auth.currentSession,
+        ).thenReturn(_memberSession('u1', 'm9', householdId: home));
+        return AuthResponse();
+      });
+    }
+
+    /// A token naming [home] arrives, as a refresh does after a move made
+    /// on another phone.
+    void tokenArrives(String home) {
+      final session = _memberSession('u1', 'm9', householdId: home);
+      when(() => auth.currentSession).thenReturn(session);
+      authEvents.add(AuthState(AuthChangeEvent.tokenRefreshed, session));
+    }
+
+    /// From a token in hand naming hh-2: the queue is up, so a fresh token,
+    /// the clear, and the new home's first sync.
+    const followed = [
+      'refresh',
+      'disconnectAndClear',
+      'rpc',
+      'refresh',
+      'connect',
+      'waitForFirstSync',
+      'ensureDefaultBook',
+    ];
+
+    SessionState stateOf(ProviderContainer c) =>
+        c.read(sessionControllerProvider);
+
+    test('the roster row saying you live elsewhere asks for a token, and '
+        'follows the home it names', () async {
+      final c = await ready();
+      expect(db.watchedMembers, ['m1'], reason: 'its own row, by the claim');
+      nextTokenNames('hh-2');
+
+      db.rosterRow(here: 0);
+      await _settle();
+
+      expect(log, ['refresh', 'disconnect', ...followed]);
+      expect(c.read(currentHouseholdIdProvider), 'hh-2');
+      expect(cache.values, {'u1': 'hh-2'});
+      expect(db.watchedMembers, ['m1', 'm9'], reason: 'the new home’s row');
+    });
+
+    test('lives_in naming another home is the same signal', () async {
+      final c = await ready();
+      nextTokenNames('hh-2');
+
+      db.rosterRow(here: 1, livesIn: 'hh-2');
+      await _settle();
+
+      expect(c.read(currentHouseholdIdProvider), 'hh-2');
+    });
+
+    test('a token still naming this home changes nothing: the sign-in keeps '
+        'its own choice (0062), and one row asks once', () async {
+      final c = await ready();
+      nextTokenNames('hh-1');
+
+      db.rosterRow(here: 0);
+      await _settle();
+      expect(log, ['refresh']);
+
+      db.rosterRow(here: 0);
+      await _settle();
+      expect(log, ['refresh'], reason: 'the same row again');
+
+      db.rosterRow(here: 0, updatedAt: 't2');
+      await _settle();
+      expect(log, ['refresh', 'refresh'], reason: 'a changed row asks again');
+      expect(c.read(currentHouseholdIdProvider), 'hh-1');
+    });
+
+    test('a roster row saying here asks nothing', () async {
+      final c = await ready();
+
+      db
+        ..rosterRow(here: 1)
+        // Synced before 0062: no here at all.
+        ..rosterRow(updatedAt: 't2');
+      await _settle();
+
+      expect(log, isEmpty);
+      expect(c.read(currentHouseholdIdProvider), 'hh-1');
+    });
+
+    test('a token naming another home stops syncing down and uploads the '
+        'queue before anything is cleared', () async {
+      final c = await ready();
+      db.pending = true;
+
+      tokenArrives('hh-2');
+      await _settle();
+
+      expect(log, ['disconnect', 'upload', ...followed]);
+      expect(db.pending, isFalse);
+      expect(c.read(currentHouseholdIdProvider), 'hh-2');
+    });
+
+    test('offline with a queue: the phone keeps its home, clears nothing, '
+        'syncs nothing in, and follows once the queue is up', () async {
+      final c = await ready();
+      final server = connector as _FakeConnector;
+      db.pending = true;
+      server.offline = true;
+
+      tokenArrives('hh-2');
+      await _settle();
+
+      expect(log, ['disconnect', 'upload']);
+      expect(
+        stateOf(c),
+        isA<SessionReady>().having(
+          (s) => s.session.householdId,
+          'home',
+          'hh-1',
+        ),
+      );
+      expect(db.pending, isTrue, reason: 'nothing queued is lost');
+      expect(cache.values, {'u1': 'hh-1'});
+      expect(
+        c.read(followUploadFailingProvider),
+        isNotNull,
+        reason: 'the sync-health stall clock runs while PowerSync is off',
+      );
+
+      // "Try now" while still offline tries the follow, never a plain
+      // connect, which would sync the new home in beside this one.
+      await c.read(sessionControllerProvider.notifier).reconnect();
+      await _settle();
+      expect(log, ['disconnect', 'upload', 'disconnect', 'upload']);
+
+      server.offline = false;
+      await c.read(sessionControllerProvider.notifier).reconnect();
+      await _settle();
+
+      expect(log.skip(4), ['disconnect', 'upload', ...followed]);
+      expect(c.read(currentHouseholdIdProvider), 'hh-2');
+      expect(c.read(followUploadFailingProvider), isNull);
+    });
+
+    test('an owed follow tries again on its own', () async {
+      retryAfter = Duration.zero;
+      final c = await ready();
+      final server = connector as _FakeConnector;
+      db.pending = true;
+      server.offline = true;
+
+      tokenArrives('hh-2');
+      await _settle();
+      expect(c.read(currentHouseholdIdProvider), 'hh-1');
+      expect(log, isNot(contains('disconnectAndClear')));
+
+      server.offline = false;
+      await _settle();
+      await _settle();
+
+      expect(c.read(currentHouseholdIdProvider), 'hh-2');
+    });
+
+    test('offline with nothing queued: nothing is cleared until a fresh token '
+        'proves the phone online', () async {
+      final c = await ready();
+      when(
+        () => auth.refreshSession(),
+      ).thenThrow(AuthRetryableFetchException(message: 'Failed host lookup'));
+
+      tokenArrives('hh-2');
+      await _settle();
+
+      expect(log, ['disconnect']);
+      expect(c.read(currentHouseholdIdProvider), 'hh-1');
+      expect(cache.values, {'u1': 'hh-1'});
+    });
+
+    test('an offline relaunch whose token names another home shows the '
+        'cached one without syncing the new one in', () async {
+      cache.values['u1'] = 'hh-1';
+      db.pending = true;
+      final server = connector as _FakeConnector..offline = true;
+      when(
+        () => auth.currentSession,
+      ).thenReturn(_memberSession('u1', 'm9', householdId: 'hh-2'));
+      onboard = () async {
+        log.add('rpc');
+        return 'hh-2';
+      };
+
+      final c = container();
+      await _settle();
+
+      expect(c.read(currentHouseholdIdProvider), 'hh-1');
+      expect(log, ['disconnect', 'upload']);
+
+      server.offline = false;
+      await c.read(sessionControllerProvider.notifier).reconnect();
+      await _settle();
+      expect(c.read(currentHouseholdIdProvider), 'hh-2');
+      expect(db.pending, isFalse);
+    });
+
+    // 0062's RLS trusts the claim, so a write made in the old home and
+    // uploaded under a token naming the new one is refused there; 0063's
+    // household RLS lands it (the test above).
+    test('a refused upload is dropped and reported, and the follow goes '
+        'on', () async {
+      final drops = _RecordingDrops();
+      connector = AnsiConnector.withTarget(_RefusingTarget(), onDropped: drops);
+      final c = await ready();
+      db.pending = true;
+
+      tokenArrives('hh-2');
+      await _settle();
+
+      expect(drops.writes.single.code, '42501');
+      expect(drops.writes.single.rowId, 'b9');
+      expect(c.read(currentHouseholdIdProvider), 'hh-2');
+    });
+
+    test('moved back before following: nothing is owed and this home syncs '
+        'again', () async {
+      final c = await ready();
+      final server = connector as _FakeConnector;
+      db.pending = true;
+      server.offline = true;
+      tokenArrives('hh-2');
+      await _settle();
+      expect(log, ['disconnect', 'upload']);
+
+      tokenArrives('hh-1');
+      await _settle();
+      expect(log, ['disconnect', 'upload', 'connect']);
+
+      server.offline = false;
+      await c.read(sessionControllerProvider.notifier).reconnect();
+      await _settle();
+      expect(log.skip(3), [
+        'disconnect',
+        'connect',
+      ], reason: 'an ordinary reconnect, with no follow owed');
       expect(c.read(currentHouseholdIdProvider), 'hh-1');
     });
   });

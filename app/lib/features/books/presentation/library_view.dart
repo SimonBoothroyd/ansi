@@ -23,6 +23,7 @@ import '../../../shared/ansi_layout.dart';
 import '../../../shared/ansi_scroll.dart';
 import '../../../shared/ansi_search_field.dart';
 import '../../../shared/ansi_tap.dart';
+import '../../../shared/claude_how_to.dart';
 import '../../../shared/dashed_border_box.dart';
 import '../../../shared/dotted_leader.dart';
 import '../../../shared/guarded_navigation.dart';
@@ -184,7 +185,8 @@ class _NoHits extends StatelessWidget {
         DashedAction(
           icon: FLucideIcons.download,
           label: 'import a recipe instead',
-          onTap: () => context.pushOnce('/import'),
+          onTap: () =>
+              openClaudeDoor(context, () => context.pushOnce('/import')),
         ),
       ],
     );

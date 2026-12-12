@@ -1,6 +1,8 @@
 import 'package:ansi/core/theme/ansi_theme.dart';
 import 'package:ansi/core/theme/ansi_tokens.dart';
 import 'package:ansi/core/units/macros.dart';
+import 'package:ansi/features/account/data/household_providers.dart';
+import 'package:ansi/features/account/domain/claude_key_repository.dart';
 import 'package:ansi/features/books/data/book_providers.dart';
 import 'package:ansi/features/books/domain/book.dart';
 import 'package:ansi/features/books/domain/book_collapse_store.dart';
@@ -10,6 +12,7 @@ import 'package:ansi/features/recipes/data/recipe_providers.dart';
 import 'package:ansi/features/recipes/domain/recipe.dart';
 import 'package:ansi/features/recipes/domain/recipe_macros.dart';
 import 'package:ansi/shared/ansi_search_field.dart';
+import 'package:ansi/shared/claude_how_to.dart';
 import 'package:ansi/shared/dashed_border_box.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -247,6 +250,27 @@ void main() {
     // nothing that ends a session, has ever belonged behind a plus.
     expect(find.text('New book'), findsNothing);
     expect(find.text('Sign out'), findsNothing);
+  });
+
+  testWidgets('with no Claude key, Import a recipe opens the how-to sheet', (
+    tester,
+  ) async {
+    filterForuiSemanticsAssertions();
+    await tester.pumpWidget(
+      _host([
+        ..._repo(_library),
+        claudeKeyProvider.overrideWithValue(ClaudeKey.none),
+      ]),
+    );
+    await tester.pump();
+
+    await tester.tap(_sectionAdd('Weeknight'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import a recipe'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Claude needs a key'), findsOneWidget);
+    expect(find.byType(ClaudeHowTo), findsOneWidget);
   });
 
   testWidgets('the header is a field and a link — no menus at '

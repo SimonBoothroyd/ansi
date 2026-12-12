@@ -1,45 +1,84 @@
-/// The households a person is in, and the doors between them (0062). Pure
-/// Dart.
+/// The household a person is in, its homes, and the doors that change them.
+/// Pure Dart.
 ///
-/// A person owns at most one household and may be in others by invite; each
-/// phone is in one of them at a time. Everything here is a server fact, so
-/// every door is online-only. Moving the phone itself is the session's job
-/// (`SessionController.switchHousehold`); these only ask the server.
+/// A person is in one household (its people, their shared food and its
+/// homes) and lives in one of its homes (ADR-0020). Everything here is a
+/// server fact, so every door is online-only. Following a move on this phone
+/// is the session's job (`SessionController.switchHousehold`); these only ask
+/// the server.
 library;
 
-/// One household the signed-in person is in.
-class HouseholdChoice {
-  const HouseholdChoice({
+/// One person on a home's roster.
+class HomeMember {
+  const HomeMember({
+    required this.id,
+    required this.name,
+    this.here,
+    this.me = false,
+  });
+
+  /// Their `household_member` row.
+  final String id;
+  final String name;
+
+  /// They live in this home. Null reads as yes, as the server's `here` does.
+  final bool? here;
+
+  /// The row is the signed-in person's own, as the server says.
+  final bool me;
+}
+
+/// One of the household's homes: where it cooks.
+class Home {
+  const Home({
     required this.id,
     required this.name,
     required this.currency,
-    required this.owns,
-    required this.current,
-    required this.memberNames,
+    required this.weekStartsOn,
+    required this.members,
   });
 
+  /// Its `household` row.
   final String id;
   final String name;
 
   /// ISO 4217 code its money is in.
   final String currency;
 
-  /// The person made it (their one own household).
-  final bool owns;
+  /// ISO weekday, 1 = Monday.
+  final int weekStartsOn;
 
-  /// The household this phone is in.
-  final bool current;
+  /// Its roster, in roster order.
+  final List<HomeMember> members;
 
-  /// Its members' display names, in roster order.
-  final List<String> memberNames;
-
-  /// A household seats two people.
-  static const seats = 2;
-
-  bool get hasRoom => memberNames.length < seats;
+  /// The names of the people who live here, in roster order.
+  List<String> get livingHere => [
+    for (final m in members)
+      if (m.here ?? true) m.name,
+  ];
 }
 
-/// A one-use code that seats one person in a household.
+/// The signed-in person's household: its homes, in the order they were made.
+/// It has no name of its own and is shown by its homes (`Oak Road · Lisbon`).
+class Household {
+  const Household({required this.homes});
+
+  final List<Home> homes;
+
+  String get name => homes.map((h) => h.name).join(' · ');
+
+  /// Everyone in the household but the signed-in person, by name and once
+  /// each, in the order the homes list them.
+  List<String> get others {
+    final names = <String>[];
+    for (final m in [for (final h in homes) ...h.members]) {
+      if (!m.me && !names.contains(m.name)) names.add(m.name);
+    }
+    return names;
+  }
+}
+
+/// A one-use code that seats one person in a home.
 class HouseholdInvite {
   const HouseholdInvite({required this.code, required this.expiresAt});
 
@@ -50,30 +89,6 @@ class HouseholdInvite {
   /// `ABCD-EFGH`: read aloud or typed in two halves.
   String get display =>
       code.length == 8 ? '${code.substring(0, 4)}-${code.substring(4)}' : code;
-}
-
-/// Why a code seated nobody.
-enum JoinRefusal {
-  unknown('That code doesn’t match a household. Check it and try again.'),
-  expired('That code has run out. Ask for a new one.'),
-  used('That code has already been used. Ask for a new one.'),
-  full('That household already has two people.'),
-  slowDown('Too many codes that didn’t match. Try again in an hour.');
-
-  const JoinRefusal(this.message);
-
-  final String message;
-
-  /// The server's word for it (`join_household`), or null for one this build
-  /// does not know.
-  static JoinRefusal? fromWire(String? word) => switch (word) {
-    'unknown' => unknown,
-    'expired' => expired,
-    'used' => used,
-    'full' => full,
-    'slow_down' => slowDown,
-    _ => null,
-  };
 }
 
 /// The server refused a household change, and says why in [message] (a
@@ -87,41 +102,43 @@ class HouseholdRefused implements Exception {
   String toString() => message;
 }
 
-/// The households door. Every method is a server call and throws when the
+/// The household door. Every method is a server call and throws when the
 /// server cannot be reached; a refusal the person can act on is a
-/// [HouseholdRefused].
+/// [HouseholdRefused]. Each change returns the home the person is in
+/// afterwards, for the session to follow.
 abstract interface class HouseholdsRepository {
-  /// Every household the person is in, the phone's own marked
-  /// [HouseholdChoice.current].
-  Future<List<HouseholdChoice>> households();
+  /// The person's household and its homes (`my_household()`).
+  Future<Household> household();
 
-  /// Makes the person's own household, named [name], its money in
-  /// [currency]. With [shareFrom], it shares that household's cookbook
-  /// (recipes, books and ingredients: one set, edited from either) and starts
-  /// on its week start; without, it gets the starter ingredients. Weeks,
-  /// shopping, receipts and prices are its own either way. Records it as this
-  /// phone's choice and returns its id. Refused when they already own one.
-  Future<String> createHousehold({
+  /// Moves the person to live in [homeId], a home of their household.
+  Future<String> moveTo(String homeId);
+
+  /// Adds a home named [name], its money in [currency], to the household
+  /// [from] is a home of, and moves the person there. Its weeks, Shop,
+  /// receipts and prices start empty; the recipes and ingredients are
+  /// already the household's.
+  Future<String> addHome({
     required String name,
     required String currency,
-    String? shareFrom,
+    required String from,
+  });
+
+  /// Starts a fresh household with a first home named [name], its money in
+  /// [currency], and the starter ingredients, and takes the person out of
+  /// the household they were in, in one server transaction. The last one out
+  /// deletes it. A refusal changes nothing.
+  Future<String> startHousehold({
+    required String name,
+    required String currency,
   });
 
   /// Seats the person with an invite [code] (any case, dashes and spaces
-  /// ignored), records it as this phone's choice, and returns the household.
-  /// A code that seats nobody throws [HouseholdRefused] with its
-  /// [JoinRefusal] message.
-  Future<String> joinWithCode(String code);
+  /// ignored) and takes them out of the household they were in, in one
+  /// server transaction. A code that seats nobody throws [HouseholdRefused]
+  /// with the server's sentence, and changes nothing.
+  Future<String> joinHousehold(String code);
 
-  /// Records [householdId] as this phone's choice and returns it.
-  Future<String> chooseHousehold(String householdId);
-
-  /// A fresh code for this phone's household, replacing any unused one.
-  /// Refused when both seats are taken.
+  /// A fresh code for the home the person lives in, replacing any unused
+  /// one. Refused when the home is full.
   Future<HouseholdInvite> makeInvite();
-
-  /// Leaves [householdId]: never the person's last, and their own only when
-  /// nobody else is in it (it then goes too). Returns the household this
-  /// phone is in afterwards.
-  Future<String> leaveHousehold(String householdId);
 }

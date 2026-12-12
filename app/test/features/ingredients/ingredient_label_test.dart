@@ -13,12 +13,14 @@ import 'dart:async';
 
 import 'package:ansi/core/units/macros.dart';
 import 'package:ansi/core/units/units.dart';
+import 'package:ansi/features/account/domain/claude_key_repository.dart';
 import 'package:ansi/features/import/data/remote_import_repository.dart';
 import 'package:ansi/features/ingredients/domain/ingredient.dart';
 import 'package:ansi/features/ingredients/domain/ingredient_repository.dart';
 import 'package:ansi/features/ingredients/domain/label_reading.dart';
 import 'package:ansi/features/ingredients/presentation/ingredient_detail_view.dart';
 import 'package:ansi/features/ingredients/presentation/label_read_progress.dart';
+import 'package:ansi/shared/claude_how_to.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -102,6 +104,31 @@ void main() {
       await tester.pumpAndSettle();
       return (repo, reader);
     }
+
+    testWidgets('with no Claude key the door opens the how-to sheet', (
+      tester,
+    ) async {
+      filterForuiSemanticsAssertions();
+      tallScreen(tester);
+      final reader = FakeLabelReader(reading: usLabel);
+      await tester.pumpWidget(
+        host(
+          FakeIngredientRepo(const [oatcakes]),
+          at: editRoute('oatcakes'),
+          labelReader: reader,
+          intake: intakeAnswering(['/tmp/label.jpg']),
+          claudeKey: ClaudeKey.none,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Read a label'));
+      await tester.pumpAndSettle();
+      expect(find.text('Claude needs a key'), findsOneWidget);
+      expect(find.byType(ClaudeHowTo), findsOneWidget);
+      expect(find.text('Take a photo'), findsNothing);
+      expect(reader.asked, isEmpty);
+    });
 
     testWidgets('the door stands in the fill-it-in row, beside the other two', (
       tester,

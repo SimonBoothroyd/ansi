@@ -23,6 +23,7 @@ import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_sheet_shell.dart';
 import '../../../shared/ansi_tap.dart';
 import '../../../shared/ansi_toast.dart';
+import '../../../shared/claude_how_to.dart';
 import '../../../shared/guarded_navigation.dart';
 import '../../../shared/write.dart';
 import '../data/ask_voice.dart';
@@ -37,10 +38,17 @@ import 'ask_wiring.dart';
 
 /// Opens the sheet over the page that knows [screen]. [screen] is read at each
 /// question, so a stepper Ansi moved is what the next question scales to.
+/// With no Claude key it opens the how-to sheet instead.
 Future<void> showAskSheet(
   BuildContext context, {
   required AskScreen Function() screen,
 }) {
+  Future<void>? shown;
+  openClaudeDoor(context, () => shown = _showAsk(context, screen));
+  return shown ?? Future<void>.value();
+}
+
+Future<void> _showAsk(BuildContext context, AskScreen Function() screen) {
   final container = ProviderScope.containerOf(context, listen: false);
   final host = hostContextOf(context);
   return showAnsiSheet<void>(

@@ -13,6 +13,7 @@ import 'package:cross_file/cross_file.dart';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../account/domain/claude_key_repository.dart';
 import '../../import/data/remote_import_repository.dart';
 import '../domain/label_read_repository.dart';
 import '../domain/label_reading.dart';
@@ -65,6 +66,8 @@ class EdgeLabelRepository implements LabelReadRepository {
       response = await _functions.invoke('read-label', body: body);
     } on FunctionException catch (e) {
       final details = e.details;
+      final problem = ClaudeProblem.inBody(details);
+      if (problem != null) throw ClaudeKeyException(problem);
       // The server's own sentence wins: it knows what went wrong with THIS
       // photo, and it was written for a person.
       if (details is Map && details['error'] is String) {

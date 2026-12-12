@@ -376,7 +376,25 @@ const schema = Schema([
     // The person is in this household now (their latest choice, 0062), so a
     // new meal lists them. Server-written. Null reads as yes.
     Column.integer('here'),
+    // The home the person lives in, once the server keeps one row per person
+    // (ADR-0020). Server-written; null until then, and `here` decides. Their
+    // own row naming another home is how a phone notices a move
+    // (`follow.dart`).
+    Column.text('lives_in'),
     ..._audit,
+  ]),
+
+  // The household: its people's shared food and its homes (ADR-0020). Its id
+  // is the homes' `cookbook_id`. No name; it is shown by its homes. Only the
+  // Claude key's status syncs: the secret's id and the KEK's stay on the
+  // server, through the stream's explicit column list.
+  Table('family', [
+    // The key's last four characters, for `set · ends in ab12`. Null with
+    // no key.
+    Column.text('ai_key_last4'),
+    // none | set | refused | no_credit | unreadable. Null reads as none.
+    Column.text('ai_key_state'),
+    Column.text('updated_at'),
   ]),
 
   // Server-only columns the `select *` sync rule ships are not declared, so
