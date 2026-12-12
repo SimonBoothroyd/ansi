@@ -17,7 +17,7 @@
 -- Run by `supabase test db`.
 
 begin;
-select plan(40);
+select plan(42);
 
 -- Fixtures. Oak (A, B) and Lis (A) are two homes of one household; Pine (C)
 -- is another household. D has none.
@@ -50,6 +50,16 @@ select ok(has_function_privilege('authenticated', f, 'execute'), 'authenticated 
   from unnest(array['start_new_household(text, text)', 'join_other_household(text)']) as f;
 select ok(not has_function_privilege('anon', f, 'execute'), 'anon may not call ' || f)
   from unnest(array['start_new_household(text, text)', 'join_other_household(text)']) as f;
+
+-- Every deliberate refusal raises one of the four codes the app shows as a
+-- sentence (22023, 23505, 23514, 42501); the ones below, and in each section.
+set local role authenticated;
+set local request.jwt.claims = '{"role":"authenticated"}';
+select throws_ok($$ select start_new_household('X', 'USD') $$, '42501',
+  'Sign in to start a household.', 'a start with no person is refused as 42501');
+select throws_ok($$ select join_other_household('ABCDEFGH') $$, '42501',
+  'Sign in to join a household.', 'and so is a join');
+reset role;
 
 -- ---------------------------------------------------------------------------
 -- 1 · my_household() marks the caller's own rows.
