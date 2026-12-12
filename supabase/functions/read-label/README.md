@@ -58,16 +58,16 @@ likely to get backwards. Its schema is checked by
 (shared with the import doors; the app already downscales). More than one is a
 400: a panel is one panel, and the form has one set of fields.
 
-| Status | Body               | When                                       |
-| ------ | ------------------ | ------------------------------------------ |
-| 200    | the `LabelReading` | it read                                    |
-| 400    | `{error}`          | the body is not one usable image           |
-| 422    | `{error}`          | something the person can act on            |
-| 504    | `{error}`          | out of time; nothing was saved             |
-| 403    | `{error, code}`    | `no_key`, `key_unreadable`, `key_refused`  |
-| 402    | `{error, code}`    | `no_credit`: the household's credit is out |
-| 503    | `{error, code}`    | `busy`: Claude answered 429 or 529         |
-| 500    | `{error}`          | anything else — the detail goes to the log |
+| Status | Body               | When                                                                  |
+| ------ | ------------------ | --------------------------------------------------------------------- |
+| 200    | the `LabelReading` | it read                                                               |
+| 400    | `{error}`          | the body is not one usable image                                      |
+| 422    | `{error}`          | something the person can act on                                       |
+| 504    | `{error}`          | out of time; nothing was saved                                        |
+| 403    | `{error, code}`    | `no_key`, `key_unreadable`, `key_refused`                             |
+| 402    | `{error, code}`    | `no_credit`: the household's credit is out, or a spend cap is reached |
+| 503    | `{error, code}`    | `busy`: Claude answered 429 (not a spend cap) or 529                  |
+| 500    | `{error}`          | anything else — the detail goes to the log                            |
 
 The contract is `_shared/label_types.ts`, mirrored in Dart at
 `app/lib/features/ingredients/domain/label_reading.dart`. Both ends coerce the
@@ -103,5 +103,5 @@ per-100-ml beverage) plus a skewed phone photo and a kilojoule-only pack: 55 of
 ## Deploy
 
 `deploy-supabase.yml` ships it by name beside the two import doors. No secret of
-its own: it opens the household's key with the shared `CLAUDE_KEY_KEK`
-([cloud-setup §3b](../../../docs/cloud-setup.md)).
+its own: it opens the household's key with the shared KEK,
+`CLAUDE_KEY_KEK_A`/`_B` ([cloud-setup §3b](../../../docs/cloud-setup.md)).

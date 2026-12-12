@@ -8,7 +8,8 @@
 // describes. There is no second tier, because there is nothing to structure
 // afterwards — a label IS the structure.
 //
-// A live call needs ANTHROPIC_API_KEY; constructing the adapter does not.
+// The key is always the caller's: a household's own, opened by
+// `_shared/claude_door.ts`, or an eval runner's. No environment default.
 
 import { pinnedSampling } from "./sampling.ts";
 import type { LabelAdapter, LabelReading } from "../label_types.ts";
@@ -30,7 +31,6 @@ import {
 import {
   extractJson,
   IMAGE_MEDIA_TYPE,
-  requireKey,
   resizeForUpload,
   streamJson,
   toBase64,
@@ -85,7 +85,8 @@ export function decodeClaudeLabel(res: unknown): LabelReading {
 }
 
 export interface ClaudeLabelAdapterOptions {
-  apiKey?: string; // defaults to ANTHROPIC_API_KEY
+  /** The key to call with: a household's own (`claude_door.ts`), or an eval's. */
+  apiKey: string;
   model?: string; // defaults to the shared pin
   maxTokens?: number;
   name?: string;
@@ -104,10 +105,10 @@ export class ClaudeLabelAdapter implements LabelAdapter {
   /** Optional benchmark observer; unset in production. */
   onCall?: ProviderCallSink;
 
-  constructor(opts: ClaudeLabelAdapterOptions = {}) {
+  constructor(opts: ClaudeLabelAdapterOptions) {
     this.model = opts.model ?? CLAUDE_HAIKU_MODEL;
     this.name = opts.name ?? "claude-haiku-label";
-    this.#apiKey = opts.apiKey ?? requireKey("ANTHROPIC_API_KEY", "Claude");
+    this.#apiKey = opts.apiKey;
     this.#maxTokens = opts.maxTokens ?? DEFAULT_MAX_TOKENS;
     this.#idleTimeoutMs = opts.idleTimeoutMs;
     this.#deadlineMs = opts.deadlineMs;

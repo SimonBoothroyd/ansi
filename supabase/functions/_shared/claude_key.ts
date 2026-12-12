@@ -6,11 +6,12 @@
 //   seal   AES-256-GCM through WebCrypto, a fresh 12-byte IV per seal, and the
 //          household (family) id as additional data, so a ciphertext copied to
 //          another household does not open.
-//   slots  `CLAUDE_KEY_KEK` and `CLAUDE_KEY_KEK_PREVIOUS`, each
-//          `k<N>:<base64 of 32 random bytes>`. The slot with the HIGHER N is
-//          current and seals; the other only opens. A function secret cannot
-//          be read back, so a rotation never moves a value: the new KEK goes
-//          into the free slot under the next N (cloud-setup §3b). The stored
+//   slots  `CLAUDE_KEY_KEK_A` and `CLAUDE_KEY_KEK_B`, two equal slots, each
+//          `k<N>:<base64 of 32 random bytes>`. Neither name means current:
+//          whichever holds the HIGHER N seals, and either opens. A function
+//          secret cannot be read back, so a rotation never moves a value: the
+//          next KEK, under the next N, goes into the slot that does not seal
+//          (cloud-setup §3b). The stored
 //          `kek_id` names the KEK that sealed a key, and a key opened under
 //          the older one is re-sealed under the current one as it is used.
 //   lost   No slot opens it (the KEK was lost or retired): the household's state
@@ -20,10 +21,12 @@
 // or a KEK in a message. Errors name what failed, never with what.
 // `_shared/no_secret_logs.test.ts` holds it for every function.
 
-/** One KEK slot. Set once, at setup. */
-export const KEK_ENV = "CLAUDE_KEY_KEK";
-/** The other KEK slot, used by a rotation. Whichever has the higher id seals. */
-export const KEK_PREVIOUS_ENV = "CLAUDE_KEY_KEK_PREVIOUS";
+/** One KEK slot. Whichever slot holds the higher id seals. */
+export const KEK_A_ENV = "CLAUDE_KEY_KEK_A";
+/** The other KEK slot, its equal. */
+export const KEK_B_ENV = "CLAUDE_KEY_KEK_B";
+/** Both slots, in no order of meaning. */
+export const KEK_SLOTS = [KEK_A_ENV, KEK_B_ENV] as const;
 
 /** `family.ai_key_state`, as migration 0063 constrains it. */
 export type KeyState = "none" | "set" | "refused" | "no_credit" | "unreadable";
@@ -117,15 +120,15 @@ export async function keksFromEnv(
   get: (name: string) => string | undefined = (n) => Deno.env.get(n),
 ): Promise<Keks> {
   const slots: Kek[] = [];
-  for (const name of [KEK_ENV, KEK_PREVIOUS_ENV]) {
+  for (const name of KEK_SLOTS) {
     const raw = (get(name) ?? "").trim();
     if (raw !== "") slots.push(await parseKek(name, raw));
   }
   if (slots.length === 0) {
-    throw new KekConfigError(KEK_ENV, `is not set (nor ${KEK_PREVIOUS_ENV})`);
+    throw new KekConfigError(KEK_A_ENV, `is not set (nor ${KEK_B_ENV})`);
   }
   if (slots.length === 2 && slots[0].id === slots[1].id) {
-    throw new KekConfigError(KEK_PREVIOUS_ENV, `has the same id as ${KEK_ENV}`);
+    throw new KekConfigError(KEK_B_ENV, `has the same id as ${KEK_A_ENV}`);
   }
   slots.sort((a, b) => kekNumber(b) - kekNumber(a));
   return { current: slots[0], previous: slots[1] ?? null };

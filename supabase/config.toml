@@ -52,7 +52,7 @@ schemas = ["public"]
 # Edge functions. The import pipeline (step 8) is auth-scoped: the gateway
 # verifies the caller's JWT before the function runs, so `import-recipe` can trust
 # the `household_id` claim (the add_household_claim hook) it decodes from the
-# token. The Claude key is the household's own, opened with CLAUDE_KEY_KEK,
+# token. The Claude key is the household's own, opened with CLAUDE_KEY_KEK_A/_B,
 # which is passed at serve time via --env-file (the gitignored .env.local) —
 # never committed. See supabase/functions/set-claude-key.
 [functions.import-recipe]

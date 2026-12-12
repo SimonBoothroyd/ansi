@@ -26,7 +26,9 @@ Overrides/extends the root `AGENTS.md` for `supabase/`.
   ([README](./functions/set-claude-key/README.md)). The two no-SQL doors reach
   that key through migration 0063's key doors over REST, never a table. No
   key, header, sealed value or KEK reaches a log line or an error body
-  (`_shared/no_secret_logs.test.ts`). All five are deployed BY NAME in
+  (`_shared/no_secret_logs.test.ts`), and there is no server key to fall back
+  on: no function names `ANTHROPIC_API_KEY` or `IMPORT_ALLOWED_HOUSEHOLDS`
+  (`_shared/no_operator_key.test.ts`). All five are deployed BY NAME in
   `deploy-supabase.yml`.
 - `functions/share-recipe/` — a recipe's **public** share page (plan 0051),
   the one function deployed with no JWT check. It answers GET and HEAD on
@@ -153,8 +155,8 @@ its `raw` with the same Claude decoder the live call uses. It is a LOCAL switch
 and three things keep it that way, none of them a warning: the var appears in no
 deploy script and no `supabase secrets` row (the deployed functions' secrets
 are set by hand — [`cloud-setup`](../docs/cloud-setup.md) §3b); the loader
-**refuses** when `ANTHROPIC_API_KEY` or `CLAUDE_KEY_KEK` is set, so the
-environment that can really extract never serves a canned recipe; and the saved responses live under `evals/`, which is not
+**refuses** when either KEK slot (`CLAUDE_KEY_KEK_A` or `_B`) is set, so the
+environment that can open a household's key never serves a canned recipe; and the saved responses live under `evals/`, which is not
 part of the deployed function. `import-recipe/replay.test.ts` holds all three.
 
 `supabase functions serve` works the same way, with one wrinkle: it mounts only

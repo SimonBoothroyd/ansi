@@ -20,7 +20,9 @@ export interface FailureVoice {
  *   no_key          the household has set no Claude key
  *   key_unreadable  no KEK opens the stored key: paste it again
  *   key_refused     Anthropic answered 401/403 for it
- *   no_credit       Anthropic says the account's credit is too low
+ *   no_credit       Anthropic says the account's credit is too low, or that
+ *                   it has reached a spend limit (a 429 whose
+ *                   `error.details.error_code` names one)
  *   busy            Anthropic answered 429/529 (rate limit, overloaded)
  */
 export type KeyFailureCode =
@@ -50,8 +52,9 @@ export const KEY_FAILURES: Record<
   },
   no_credit: {
     status: 402,
-    error: "Your household's Claude account is out of credit. " +
-      "Add credit in the Anthropic console, then try again.",
+    error: "Your household's Claude account is out of credit " +
+      "or has reached its spend limit. " +
+      "Check it in the Anthropic console, then try again.",
   },
   busy: {
     status: 503,
@@ -76,29 +79,47 @@ export function keyFailure(code: KeyFailureCode): Failure {
   return { ...KEY_FAILURES[code], code };
 }
 
-/** The `error.type` of an Anthropic error body, or null when it has none. */
-function anthropicErrorType(body: string): string | null {
+/** An Anthropic error body's `error.type` and `error.details.error_code`. */
+function anthropicError(
+  body: string,
+): { type: string | null; code: string | null } {
   try {
     const parsed = JSON.parse(body) as Record<string, unknown>;
     const inner = parsed?.error as Record<string, unknown> | undefined;
     const type = inner?.type ?? parsed?.type;
-    return typeof type === "string" ? type : null;
+    const details = inner?.details as Record<string, unknown> | undefined;
+    const code = details?.error_code;
+    return {
+      type: typeof type === "string" ? type : null,
+      code: typeof code === "string" ? code : null,
+    };
   } catch {
-    return null;
+    return { type: null, code: null };
   }
 }
 
 /**
+ * The `error.details.error_code`s that say the account may spend no more: a
+ * 429 `rate_limit_error` carrying one is a spend cap, not a rate limit, and
+ * retrying does not help until the owner acts in the console. Anthropic lists
+ * the codes under `ErrorDetails`; an unknown code falls back to the type.
+ */
+const SPEND_LIMIT_CODES = new Set([
+  "enforced_spend_limit_reached", // the usage tier's monthly spend cap
+  "contract_spend_limit_reached", // the contract's spend limit
+]);
+
+/**
  * What Anthropic's answer says about the household's key, or null when it
- * says nothing about it. Read off the status and the error's `type`; the one
- * message read is the long-standing 400 for a credit balance too low, which
- * carries no type of its own.
+ * says nothing about it. Read off the status, the error's `type` and its
+ * `details.error_code`; the one message read is the long-standing 400 for a
+ * credit balance too low, which carries no type of its own.
  */
 export function claudeKeyFailure(
   e: unknown,
 ): "key_refused" | "no_credit" | "busy" | null {
   if (!(e instanceof ProviderHttpError)) return null;
-  const type = anthropicErrorType(e.body);
+  const { type, code } = anthropicError(e.body);
   if (e.status === 401 || e.status === 403) return "key_refused";
   if (type === "authentication_error" || type === "permission_error") {
     return "key_refused";
@@ -107,6 +128,8 @@ export function claudeKeyFailure(
   if (e.status === 400 && /credit balance is too low/i.test(e.body)) {
     return "no_credit";
   }
+  // Before the 429 rule: a spend cap answers 429 too, and is no rate limit.
+  if (code !== null && SPEND_LIMIT_CODES.has(code)) return "no_credit";
   if (e.status === 429 || e.status === 529) return "busy";
   // An overload or rate limit reported inside a stream that had begun.
   if (type === "overloaded_error" || type === "rate_limit_error") return "busy";

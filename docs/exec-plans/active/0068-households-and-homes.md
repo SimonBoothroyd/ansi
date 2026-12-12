@@ -33,8 +33,9 @@ gone.
 - [x] No key, no decrypted value and no Anthropic header reaches a log or an
       error body (structural test). `vault.decrypted_secrets` and the key
       columns are closed to `authenticated` and `anon` (pgTAP).
-- [ ] The server's key is adopted into the owner's household, and
-      `ANTHROPIC_API_KEY` and `IMPORT_ALLOWED_HOUSEHOLDS` are unset.
+- [ ] The owner's key is set in his household (pasted in Account →
+      *Claude*), and `ANTHROPIC_API_KEY` and `IMPORT_ALLOWED_HOUSEHOLDS` are
+      unset.
 - [ ] The writer release:
   - [ ] the two-household guard;
   - [ ] one member row per person, with `lives_in`;
@@ -64,18 +65,20 @@ a number, renumber here and in the lanes.
    - the key columns, and `my_household()`.
 
    The streams add `family`'s status columns. The functions add
-   `set-claude-key`, the sealed lookup, and the one-time adoption. The app
+   `set-claude-key` and the sealed lookup, and stop reading the server's key
+   and the allowlist. The app
    adds the session's follow, the new Account, the Claude screen and the
    how-to sheet. v0.43 phones carry on.
-   - **Owner gates:** set `CLAUDE_KEY_KEK` before the functions deploy;
+   - **Owner gates:** set `CLAUDE_KEY_KEK_A` before the functions deploy;
      approve the cloud migration and stream deploy (`deploy-supabase`); and
      approve `gh workflow run` for `sim` and `ship`.
-2. **The server's key moves.** There is no migration. The owner uses one
-   Claude feature, and Account → *Claude* reads `set · ends in …`. Then the
-   operator unsets `ANTHROPIC_API_KEY` and `IMPORT_ALLOWED_HOUSEHOLDS`.
-   There is no redeploy: without the server's key the lookup has only the
-   household's.
-   - **Owner gate:** unsetting the two secrets.
+2. **The owner's key goes in; the server's goes.** There is no migration.
+   Simon pastes his key in Account → *Claude*, which then reads `set · ends
+   in …`. Then the operator unsets `ANTHROPIC_API_KEY` and
+   `IMPORT_ALLOWED_HOUSEHOLDS`. There is no redeploy: no function reads
+   either. Between the step-1 deploy and the paste, his household's Claude
+   doors answer `no_key`.
+   - **Owner gates:** pasting the key; unsetting the two secrets.
 3. **Gate: every phone runs the reader release.** The owner's word.
 4. **The writer release.** Migration `0064_one_household.sql`:
    - the guard, which names anyone in two households and refuses;
@@ -86,8 +89,8 @@ a number, renumber here and in the lanes.
    - `ensure_onboarded` without the automatic household;
    - Start, Join (with a home), Add a home and Delete a home.
 
-   The streams send members by family. The functions delete the adoption
-   path. The app adds the first-sign-in screen and the new doors.
+   The streams send members by family. The app adds the first-sign-in
+   screen and the new doors.
    - **Owner gates:** the same as step 1, minus the KEK.
 5. **Independent, after step 1:** the Shop counts in the home's priced pack.
    It is app-only.
@@ -115,7 +118,7 @@ contracts below are fixed up front, so lanes don't wait on each other's code.
 | Lane | Scope (files it owns) | Done when | Depends on |
 |---|---|---|---|
 | **A · schema** | `supabase/migrations/0063_*`; `supabase/tests/{households,onboarding,rls_household_isolation}.sql` and a new `claude_key.sql`; both stream YAMLs; `docs/generated/db-schema.md`; `docs/SECURITY.md`. Starts from the held branch's 0063 SQL (`git show plan/0067-households-equal:…`) | pgTAP green on an isolated stack (`ansiproof`); a write queued under one home's claim lands after a move to another home; Vault closed to clients; stream drift check green | — |
-| **B · functions** | `supabase/functions/_shared/claude_key.ts` (seal, open, two slots, re-seal, adoption); `set-claude-key/`; the four functions switched to the lookup and the error codes; `_shared/auth.ts` keeping the allowlist only for adoption; `config.toml`; `docs/cloud-setup.md` §3b; the function READMEs | Deno tests: seal/open round trip, the wrong household's additional data refuses, a previous-slot key is re-sealed, each Anthropic status maps to its code, the no-log structural test | A's column names (the contract); lands after A |
+| **B · functions** | `supabase/functions/_shared/claude_key.ts` (seal, open, two slots, re-seal); `set-claude-key/`; the four functions switched to the lookup and the error codes; `_shared/auth.ts` without the allowlist; `config.toml`; `docs/cloud-setup.md` §3b; the function READMEs | Deno tests: seal/open round trip, the wrong household's additional data refuses, a previous-slot key is re-sealed, each Anthropic status maps to its code, the no-log structural test | A's column names (the contract); lands after A |
 | **C · session** | `app/lib/core/sync/` (`session.dart`, `schema.dart` gaining `family`), their tests; `docs/design-docs/errors-and-sync-health.md` if any wording moves | the follow: notices its own row's `here` or a changed claim, stops sync, uploads, clears, re-syncs; unit tests for each step and for an offline phone | — |
 | **D · account and Claude UI** | `app/lib/features/account/**` (the repository on `my_household()`, homes as rows, the Claude screen); a shared how-to widget under `app/lib/shared/`; the keyless entry in the four doors (`features/import`, `features/receipts`, the label read in `features/ingredients`, `features/ask`); `docs/product-specs/product-spec.md`; `docs/product-specs/board/account.html`; `ARCHITECTURE.md` | widget tests: homes as rows, a tap moves through `SessionController` (its signature unchanged), a keyless door opens the sheet, the Claude screen embeds the same widget; Forui only | the contracts; C's `schema.dart` for the family row (lands after C) |
 
@@ -156,12 +159,13 @@ contracts below are fixed up front, so lanes don't wait on each other's code.
 not yet on `main`):
 
 - [x] `_shared/claude_key.ts`: AES-256-GCM through WebCrypto, a fresh IV per
-      seal, the family id as additional data; two KEK slots,
-      `CLAUDE_KEY_KEK` and `CLAUDE_KEY_KEK_PREVIOUS`, each `k<N>:<base64>`,
-      where **the higher `N` seals** (a secret cannot be read back, so a
-      rotation writes the next KEK into the free slot rather than moving the
-      old one); a key under the older KEK is re-sealed on use; a key no slot
-      opens is marked `unreadable`. A missing KEK is a 500, never a mark.
+      seal, the family id as additional data; two equal KEK slots,
+      `CLAUDE_KEY_KEK_A` and `CLAUDE_KEY_KEK_B`, each `k<N>:<base64>`, where
+      **the higher `N` seals** and either opens (a secret cannot be read
+      back, so a rotation writes the next KEK into the slot that does not
+      seal rather than moving the old one); a key under the older KEK is
+      re-sealed on use; a key no slot opens is marked `unreadable`. A
+      missing KEK is a 500, never a mark.
 - [x] `_shared/claude_key_rest.ts`: lane A's four doors over PostgREST as the
       service role, and the caller's household read **as the caller**
       (`household?id=eq.<claim>` under 0063's RLS), so `read-label` and `ask`
@@ -172,14 +176,19 @@ not yet on `main`):
       `config.toml` and `deploy-supabase.yml` by name.
 - [x] The four doors open the household's key in `_shared/claude_door.ts`:
       `no_key` and `key_unreadable` (403) before any model call; Anthropic's
-      401/403 → `key_refused`, credit too low → `no_credit` (402), 429/529 →
-      `busy` (503), each a `code` beside `error` in the JSON body or the SSE
+      401/403 → `key_refused`, credit too low or a spend cap (a 429 whose
+      `error.details.error_code` is `enforced_spend_limit_reached` or
+      `contract_spend_limit_reached`) → `no_credit` (402), any other
+      429/529 → `busy` (503), each a `code` beside `error` in the JSON body
+      or the SSE
       `error` frame; the state is marked, and a later good call clears it.
       The key is blanked out of anything thrown.
-- [x] `_shared/claude_key_adopt.ts`, one release only: an
-      `IMPORT_ALLOWED_HOUSEHOLDS` household with no key adopts
-      `ANTHROPIC_API_KEY`, sealed the same way. The allowlist gates nothing
-      else, and the per-door `auth.ts` files are gone.
+- [x] No server key and no allowlist: no function reads
+      `ANTHROPIC_API_KEY` or `IMPORT_ALLOWED_HOUSEHOLDS`
+      (`_shared/no_operator_key.test.ts`), the Claude adapters take the key
+      they are given and read no environment, and the per-door `auth.ts`
+      files are gone. Only the eval runners' factory (`adapters/mod.ts`,
+      imported by no function) reads the runner's own key.
 - [x] `_shared/no_secret_logs.test.ts` (source) and
       `_shared/claude_doors.test.ts` (runtime, sentinel secrets through the
       real adapters over a fake fetch).
@@ -187,8 +196,9 @@ not yet on `main`):
       `release.md` and `.env.local.template`.
 - [ ] A run against a real stack (the REST doors and RLS read): not done in
       the lane; Docker was not running.
-- [ ] The local setup script that seals a developer's key: not built; the
-      template's dev KEK plus adoption, or Account → *Claude*, stand in.
+- [x] Local dev: a dev KEK in `.env.local` (the template shows how, without
+      printing it), then Account → *Claude* or the one-line `set-claude-key`
+      call in its README. No setup script.
 
 **Must not run in parallel, or must not cross:**
 
@@ -215,9 +225,12 @@ not yet on `main`):
   never reached `main`.
 - 2026-12-11 — **RLS checks the household, not the claim**, so a move never
   refuses another phone's queued writes.
-- 2026-12-11 — **The server's key is adopted inside the functions**, so
-  nobody handles it, rather than pasted in the app or moved through a
-  service-role function mode.
+- 2026-12-12 — **The owner pastes his key in the app** (owner's ruling: "I
+  paste my key in the app"). No adoption path is built: the functions never
+  read the server's key, and it is unset after the paste.
+- 2026-12-12 — **The KEK slots are `CLAUDE_KEY_KEK_A` and `_B`**, equal
+  names, because a secret cannot be read back and so cannot be moved: the
+  higher id seals, whichever slot holds it.
 - 2026-12-11 — **Envelope encryption**: a functions-only KEK over Vault, the
   household id as additional data, two KEK slots re-sealed on use.
 - 2026-12-11 — **Sign-up stays off.** The operator keeps creating accounts.

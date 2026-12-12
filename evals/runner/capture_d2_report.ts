@@ -28,6 +28,7 @@ import {
   GPT_MINI_MODEL,
   GptMiniAdapter,
 } from "../../supabase/functions/_shared/adapters/mod.ts";
+import { requireKey } from "../../supabase/functions/_shared/adapters/http.ts";
 import { emptyUsage } from "../../supabase/functions/_shared/adapters/usage.ts";
 import { addUsage, costOf, usd } from "./pricing.ts";
 import { flattenLines } from "../../supabase/functions/_shared/adapters/schema.ts";
@@ -241,7 +242,9 @@ function provScore(
 async function capture(): Promise<RecipeReport[]> {
   const cases: GoldCase[] = await loadGold();
   const adapters: Record<ProviderKey, ExtractAdapter> = {
-    claude: new ClaudeHaikuAdapter(), // claude-haiku-4-5, ANTHROPIC_API_KEY
+    claude: new ClaudeHaikuAdapter({
+      apiKey: requireKey("ANTHROPIC_API_KEY", "Claude"),
+    }), // claude-haiku-4-5
     gpt: new GptMiniAdapter(), // GPT_MINI_MODEL, OPENAI_API_KEY
   };
   const reports: RecipeReport[] = [];

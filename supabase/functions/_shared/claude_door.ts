@@ -23,7 +23,6 @@ import {
   type KeyState,
   openFamilyKey,
 } from "./claude_key.ts";
-import { adoptOperatorKey } from "./claude_key_adopt.ts";
 import { restFamilyOf, restKeyDoors } from "./claude_key_rest.ts";
 import {
   claudeKeyFailure,
@@ -39,8 +38,6 @@ export interface KeyWiring {
   familyOf(req: Request, homeId: string): Promise<string | null>;
   doors: KeyDoors;
   keks(): Promise<Keks>;
-  /** The environment the one-time adoption reads (tests pass their own). */
-  env?: (name: string) => string | undefined;
 }
 
 /** The production wiring: the REST doors and the KEKs from the secrets. */
@@ -118,28 +115,10 @@ export async function openClaudeDoor(
     }
     const keks = await wiring.keks();
     const opened = await openFamilyKey(familyId, wiring.doors, keks, fn);
-    let apiKey: string;
-    let state: KeyState;
-    if (opened.kind === "key") {
-      apiKey = opened.apiKey;
-      state = opened.state;
-    } else if (opened.kind === "unreadable") {
-      return closed("key_unreadable");
-    } else {
-      // ADOPTION (one release; plan 0068 step 2). Delete with
-      // claude_key_adopt.ts.
-      const adopted = await adoptOperatorKey({
-        familyId,
-        homeId: caller.householdId,
-        doors: wiring.doors,
-        kek: keks.current,
-        fn,
-        get: wiring.env,
-      });
-      if (adopted === null) return closed("no_key");
-      apiKey = adopted;
-      state = "set";
-    }
+    // No key is no key: there is no server key to fall back on.
+    if (opened.kind === "none") return closed("no_key");
+    if (opened.kind === "unreadable") return closed("key_unreadable");
+    const { apiKey, state } = opened;
     return {
       apiKey,
       familyId,

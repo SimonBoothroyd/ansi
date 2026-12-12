@@ -9,8 +9,8 @@ import {
   assertRejects,
 } from "@std/assert";
 import {
-  KEK_ENV,
-  KEK_PREVIOUS_ENV,
+  KEK_A_ENV,
+  KEK_B_ENV,
   KekConfigError,
   keksFromEnv,
   last4,
@@ -81,7 +81,7 @@ Deno.test("seal — a damaged or foreign value opens nothing and never throws", 
 
 Deno.test("KEK — the secret's shape is checked, and the error never repeats it", async () => {
   const good = kekSecret("k1", 9);
-  assertEquals((await parseKek(KEK_ENV, good)).id, "k1");
+  assertEquals((await parseKek(KEK_A_ENV, good)).id, "k1");
   const short = `k1:${btoa("too short")}`;
   for (
     const raw of [
@@ -93,8 +93,11 @@ Deno.test("KEK — the secret's shape is checked, and the error never repeats it
       short,
     ]
   ) {
-    const e = await assertRejects(() => parseKek(KEK_ENV, raw), KekConfigError);
-    assert(e.message.startsWith(KEK_ENV));
+    const e = await assertRejects(
+      () => parseKek(KEK_A_ENV, raw),
+      KekConfigError,
+    );
+    assert(e.message.startsWith(KEK_A_ENV));
     if (raw.length > 4) assert(!e.message.includes(raw.slice(3)));
   }
 });
@@ -103,39 +106,41 @@ Deno.test("KEK — either slot may hold the current KEK: the higher id seals", a
   const env = (vars: Record<string, string>) => (n: string) => vars[n];
   await assertRejects(() => keksFromEnv(env({})), KekConfigError, "not set");
 
-  const one = await keksFromEnv(env({ [KEK_ENV]: kekSecret("k1", 1) }));
+  const one = await keksFromEnv(env({ [KEK_A_ENV]: kekSecret("k1", 1) }));
   assertEquals(one.current.id, "k1");
   assertEquals(one.previous, null);
 
-  // A rotation writes k2 into the free slot; nothing is read back or moved.
+  // A rotation writes k2 into the slot that does not seal; nothing is read
+  // back or moved.
   const rotating = await keksFromEnv(env({
-    [KEK_ENV]: kekSecret("k1", 1),
-    [KEK_PREVIOUS_ENV]: kekSecret("k2", 2),
+    [KEK_A_ENV]: kekSecret("k1", 1),
+    [KEK_B_ENV]: kekSecret("k2", 2),
   }));
   assertEquals([rotating.current.id, rotating.previous?.id], ["k2", "k1"]);
 
-  // Retired k1, then the next rotation reuses its slot for k3.
+  // k1 retired, then the next rotation writes k3 into the slot that does not
+  // seal: A, which is free.
   const after = await keksFromEnv(
-    env({ [KEK_PREVIOUS_ENV]: kekSecret("k2", 2) }),
+    env({ [KEK_B_ENV]: kekSecret("k2", 2) }),
   );
   assertEquals([after.current.id, after.previous], ["k2", null]);
   const next = await keksFromEnv(env({
-    [KEK_ENV]: kekSecret("k3", 3),
-    [KEK_PREVIOUS_ENV]: kekSecret("k2", 2),
+    [KEK_A_ENV]: kekSecret("k3", 3),
+    [KEK_B_ENV]: kekSecret("k2", 2),
   }));
   assertEquals([next.current.id, next.previous?.id], ["k3", "k2"]);
   // Ordered by number, not by spelling: k10 is newer than k9.
   const tens = await keksFromEnv(env({
-    [KEK_ENV]: kekSecret("k9", 9),
-    [KEK_PREVIOUS_ENV]: kekSecret("k10", 10),
+    [KEK_A_ENV]: kekSecret("k9", 9),
+    [KEK_B_ENV]: kekSecret("k10", 10),
   }));
   assertEquals(tens.current.id, "k10");
 
   await assertRejects(
     () =>
       keksFromEnv(env({
-        [KEK_ENV]: kekSecret("k1", 2),
-        [KEK_PREVIOUS_ENV]: kekSecret("k1", 1),
+        [KEK_A_ENV]: kekSecret("k1", 2),
+        [KEK_B_ENV]: kekSecret("k1", 1),
       })),
     KekConfigError,
     "same id",

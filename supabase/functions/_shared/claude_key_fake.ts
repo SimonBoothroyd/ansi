@@ -95,17 +95,12 @@ export function fakeFamilyOf(
   return Promise.resolve(signedIn && homeId === HOME ? FAMILY : null);
 }
 
-/** A whole wiring over the fake, with the given slots and environment. */
-export function fakeWiring(
-  doors: FakeDoors,
-  keks: Keks,
-  env: Record<string, string> = {},
-): KeyWiring {
+/** A whole wiring over the fake, with the given slots. */
+export function fakeWiring(doors: FakeDoors, keks: Keks): KeyWiring {
   return {
     familyOf: fakeFamilyOf,
     doors,
     keks: () => Promise.resolve(keks),
-    env: (name) => env[name],
   };
 }
 

@@ -16,11 +16,12 @@ sets it. The model is
   0063's four `service_role` doors: `claude_key_sealed`, `claude_key_store`,
   `claude_key_mark` and `claude_key_clear`.
 - **The key-encryption key (KEK)** lives only in the function secrets, in two
-  slots, `CLAUDE_KEY_KEK` and `CLAUDE_KEY_KEK_PREVIOUS`, each
-  `k<N>:<base64 of 32 bytes>`. The slot with the higher `N` seals; the other
-  only opens. A function secret cannot be read back, so a rotation never moves a
-  value: it writes the next `k<N>` into the free slot. The stored `kek_id` names
-  the KEK that sealed each key. Generating and rotating it:
+  equal slots, `CLAUDE_KEY_KEK_A` and `CLAUDE_KEY_KEK_B`, each
+  `k<N>:<base64 of 32 bytes>`. Neither name means current: whichever slot holds
+  the higher `N` seals, and either opens. A function secret cannot be read back,
+  so a rotation never moves a value: it writes the next `k<N>` into the slot
+  that does not seal. The stored `kek_id` names the KEK that sealed each key.
+  Generating and rotating it:
   [cloud-setup §3b](../../../docs/cloud-setup.md#3b-the-edge-functions-and-their-secrets).
 
 The database alone, a dump, or read-only SQL gets ciphertext; the secrets alone
@@ -60,14 +61,15 @@ check (listing models is free); the first real call marks it `no_credit`.
 
 ## What the four doors do with it
 
-| What happens                                                                                 | The household's state       | The door answers                      |
-| -------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------- |
-| no key set                                                                                   | `none`                      | `no_key` (403), before any model call |
-| no KEK slot opens it                                                                         | `unreadable`                | `key_unreadable` (403)                |
-| Anthropic answers 401/403                                                                    | `refused`                   | `key_refused`                         |
-| Anthropic says the credit balance is too low (402, `billing_error`, or the 400 that says so) | `no_credit`                 | `no_credit` (402)                     |
-| Anthropic answers 429 or 529, or an overload mid-stream                                      | unchanged                   | `busy` (503)                          |
-| a call succeeds                                                                              | back to `set` if it was not | the answer                            |
+| What happens                                                                                                                                           | The household's state       | The door answers                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- | ------------------------------------- |
+| no key set                                                                                                                                             | `none`                      | `no_key` (403), before any model call |
+| no KEK slot opens it                                                                                                                                   | `unreadable`                | `key_unreadable` (403)                |
+| Anthropic answers 401/403                                                                                                                              | `refused`                   | `key_refused`                         |
+| Anthropic says the credit balance is too low (402, `billing_error`, or the 400 that says so)                                                           | `no_credit`                 | `no_credit` (402)                     |
+| Anthropic answers 429 with `error.details.error_code` `enforced_spend_limit_reached` or `contract_spend_limit_reached` (a spend cap, not a rate limit) | `no_credit`                 | `no_credit` (402)                     |
+| Anthropic answers 429 or 529, or an overload mid-stream                                                                                                | unchanged                   | `busy` (503)                          |
+| a call succeeds                                                                                                                                        | back to `set` if it was not | the answer                            |
 
 On the two streaming doors a failure after the first byte arrives as the `error`
 frame, `{error, code}`; before it (no key, unreadable) it is a plain JSON
@@ -77,23 +79,31 @@ status. The words are `_shared/failures.ts`'s `KEY_FAILURES`; the codes are plan
 A key sealed under the older KEK opens, and is re-sealed under the current one
 and stored before the call goes on.
 
-## The one-time adoption (this release only)
+## No server key
 
-`_shared/claude_key_adopt.ts`: when a household has no key, the server's
-`ANTHROPIC_API_KEY` is set, and the household's home (or the household) is on
-`IMPORT_ALLOWED_HOUSEHOLDS`, the first Claude call seals the server's key
-exactly as this function does, stores it and uses it. Unset, the allowlist
-admits nobody. Once the owner's Account reads `set · ends in …`, the operator
-unsets both secrets; the writer release deletes the module, its test and the one
-call marked `ADOPTION` in `_shared/claude_door.ts`.
+There is none. A household with no key gets `no_key`; nothing falls back to an
+operator's key or an allowlist, and `_shared/no_operator_key.test.ts` fails if
+any function names `ANTHROPIC_API_KEY` or `IMPORT_ALLOWED_HOUSEHOLDS`. The
+adapters take the key they are given and read no environment.
 
 ## Local dev
 
 `make functions-up` serves with `--env-file .env.local`. Put a dev KEK there
-(`CLAUDE_KEY_KEK=k1:` followed by 32 random bytes in base64; see the template),
-then set your key through the app's Account → _Claude_, or keep
-`ANTHROPIC_API_KEY` and your household's id in `IMPORT_ALLOWED_HOUSEHOLDS` and
-let adoption move it on the first call. There is no fallback key.
+(`CLAUDE_KEY_KEK_A=k1:` followed by 32 random bytes in base64; see the
+template). Then set your key through the app's Account → _Claude_, or with one
+call as a signed-in user, the key read from your own shell and never typed onto
+a command line:
+
+```bash
+printf '{"key":"%s"}' "$MY_ANTHROPIC_KEY" | curl -sS \
+  "http://127.0.0.1:54321/functions/v1/set-claude-key" \
+  -H "Authorization: Bearer $USER_JWT" -H "apikey: $ANON" \
+  -H "content-type: application/json" --data-binary @-
+```
+
+`$USER_JWT` is a member's access token (`scripts/smoke_auth.sh` shows the
+password grant), `$ANON` the local anon key from `supabase status`. The answer
+is `{"key":{"state":"set","last4":"…"}}`.
 
 ## Tests
 
@@ -111,8 +121,10 @@ cd supabase/functions && deno task test
   written back to the state.
 - `_shared/claude_doors.test.ts` — each of the four doors: no key, refused, out
   of credit, busy, and success through a fake client.
-- `_shared/claude_key_adopt.test.ts` — adoption: allowlisted with no key, with
-  its own key, and not allowlisted.
+- `_shared/failures.test.ts` — each Anthropic answer to its code, the spend-cap
+  429 included.
+- `_shared/no_operator_key.test.ts` — no function names the server's key or the
+  allowlist.
 - `_shared/claude_key_rest.test.ts` — the REST binding of the doors.
 - `_shared/no_secret_logs.test.ts` — no key, header, sealed value or KEK in any
   function's log lines, error bodies or error messages.

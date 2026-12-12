@@ -1,7 +1,7 @@
 // Production wiring for `set-claude-key`: migration 0063's key doors and the
 // caller's household over REST (`_shared/claude_key_rest.ts`), the KEKs from
-// the function secrets (`CLAUDE_KEY_KEK`, and `CLAUDE_KEY_KEK_PREVIOUS` while
-// rotating), Anthropic's free models list as the check, and a permissive CORS
+// the function secrets (`CLAUDE_KEY_KEK_A` and `CLAUDE_KEY_KEK_B`; the higher
+// id seals), Anthropic's free models list as the check, and a permissive CORS
 // preflight.
 
 import { keksFromEnv } from "../_shared/claude_key.ts";

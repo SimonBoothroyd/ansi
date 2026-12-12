@@ -52,7 +52,7 @@ mutate live household data stays a human act.
 | `ask` edge function | `deploy-supabase.yml` → `supabase functions deploy` (same step, deployed by name beside them) | same run |
 | PowerSync sync streams ([`docker/powersync-cloud.streams.yaml`](../docker/powersync-cloud.streams.yaml)) | `deploy-supabase.yml` → `powersync deploy sync-config` | same run — also re-run after any cloud `db reset` |
 | `set-claude-key` edge function | `deploy-supabase.yml` → `supabase functions deploy` (same step, deployed by name beside them) | same run |
-| Function secrets (`CLAUDE_KEY_KEK`, which opens every household's own Claude key; `ANTHROPIC_API_KEY` and `IMPORT_ALLOWED_HOUSEHOLDS` only until the owner's household has adopted the server's key) | `supabase secrets set` | **human**, [cloud-setup §3b](./cloud-setup.md) |
+| Function secrets (the KEK slots `CLAUDE_KEY_KEK_A` and `CLAUDE_KEY_KEK_B`, which open every household's own Claude key; no Anthropic key — the old `ANTHROPIC_API_KEY` and `IMPORT_ALLOWED_HOUSEHOLDS` are unset once the owner has pasted his household's key in Account → *Claude*) | `supabase secrets set` | **human**, [cloud-setup §3b](./cloud-setup.md) |
 | Template vocab reseed | `deploy-supabase.yml` → `seed_vocab.sql` → `seed_usda.sql` → `seed_usda_index.sql`, in that order | Actions → Run workflow with **`reseed_template`** ticked (re-runnable since migration `0020`) |
 | Rolling a reseed onto existing households | [`supabase/rollout_ingredient_refresh.sql`](../supabase/rollout_ingredient_refresh.sql) (`ingredient` columns) + [`supabase/rollout_measure_refresh.sql`](../supabase/rollout_measure_refresh.sql) (measures), preview then run | **human**, [cloud-setup §2b](./cloud-setup.md) |
 | Dashboard settings (auth hook, JWT audience, public sign-up) | Dashboards | **human**, cloud-setup's checklist |
@@ -644,8 +644,8 @@ reads the token — do not.
   `rollout_measure_refresh.sql` for measures. Preview first — each reports the
   per-household blast radius — then run it, then re-run the preview: every
   leg should read 0.
-- **Set function secrets.** `CLAUDE_KEY_KEK` (and the two the one-time
-  adoption still reads) are `supabase secrets set` only ([cloud-setup
+- **Set function secrets.** The KEK slots `CLAUDE_KEY_KEK_A` and
+  `CLAUDE_KEY_KEK_B` are `supabase secrets set` only ([cloud-setup
   §3b](./cloud-setup.md)). CI has no business holding them, and `supabase
   secrets list` shows names, not values.
 - **Touch dashboard-only settings.** Auth hook, JWT audience, public sign-up —

@@ -17,6 +17,17 @@ const anthropic = (status: number, type: string, message = "x") =>
     JSON.stringify({ type: "error", error: { type, message } }),
   );
 
+/** An Anthropic error that carries an `error.details.error_code`. */
+const coded = (status: number, type: string, error_code: string) =>
+  new ProviderHttpError(
+    "Claude",
+    status,
+    JSON.stringify({
+      type: "error",
+      error: { type, message: "x", details: { error_code } },
+    }),
+  );
+
 Deno.test("key failures — each Anthropic answer maps to its code", () => {
   const cases: [ProviderHttpError, string | null][] = [
     [anthropic(401, "authentication_error"), "key_refused"],
@@ -31,6 +42,23 @@ Deno.test("key failures — each Anthropic answer maps to its code", () => {
       "no_credit",
     ],
     [anthropic(429, "rate_limit_error"), "busy"],
+    // A spend cap answers 429 `rate_limit_error` too, but with a code that
+    // says retrying will not help: it is the owner's to fix, like credit.
+    [
+      coded(429, "rate_limit_error", "enforced_spend_limit_reached"),
+      "no_credit",
+    ],
+    [
+      coded(429, "rate_limit_error", "contract_spend_limit_reached"),
+      "no_credit",
+    ],
+    // Inside a stream that had begun, the status is the stream's own.
+    [
+      coded(503, "rate_limit_error", "enforced_spend_limit_reached"),
+      "no_credit",
+    ],
+    // An unknown code falls back to the type.
+    [coded(429, "rate_limit_error", "some_future_code"), "busy"],
     [anthropic(529, "overloaded_error"), "busy"],
     // An overload inside a stream that had begun (`anthropicAssembler`).
     [anthropic(503, "overloaded_error"), "busy"],

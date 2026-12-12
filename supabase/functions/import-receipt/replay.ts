@@ -7,9 +7,10 @@
 // Local only, held by two locks:
 //   1. it is off unless `RECEIPT_EXTRACT_FIXTURE` names a file, which no deploy
 //      script or `supabase secrets` row sets;
-//   2. it refuses to load when `ANTHROPIC_API_KEY` or `CLAUDE_KEY_KEK` (which
-//      opens a household's own key) is set.
+//   2. it refuses to load when either KEK slot (`CLAUDE_KEY_KEK_A` or `_B`,
+//      which open a household's own key) is set.
 
+import { KEK_SLOTS } from "../_shared/claude_key.ts";
 import type {
   ReceiptAdapter,
   ReceiptExtraction,
@@ -72,13 +73,14 @@ export function replayReceiptAdapter(
 
 /**
  * The replay adapter named by {@link REPLAY_FIXTURE_ENV}, or `null` when the
- * switch is off. Throws when the switch is on beside a real key, or when the
+ * switch is off. Throws when the switch is on where a household's key can be
+ * opened, or when the
  * file cannot be replayed.
  */
 export function replayReceiptAdapterFromEnv(): ReceiptAdapter | null {
   const path = Deno.env.get(REPLAY_FIXTURE_ENV);
   if (!path || path.trim() === "") return null;
-  const real = ["ANTHROPIC_API_KEY", "CLAUDE_KEY_KEK"].find((name) =>
+  const real = KEK_SLOTS.find((name) =>
     (Deno.env.get(name) ?? "").trim() !== ""
   );
   if (real) {

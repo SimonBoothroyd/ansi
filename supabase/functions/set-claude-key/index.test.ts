@@ -182,7 +182,7 @@ Deno.test("body — what the door takes, and that it never repeats a key", () =>
 
 Deno.test("misconfigured — no KEK is a 500, and the key is not even checked", async () => {
   const d = await deps("ok");
-  d.keks = () => Promise.reject(new Error("CLAUDE_KEY_KEK is not set"));
+  d.keks = () => Promise.reject(new Error("CLAUDE_KEY_KEK_A is not set"));
   const [res, said] = await quietly(() => makeHandler(d)(post({ key: KEY })));
   assertEquals(res.status, 500);
   assertEquals(d.checked, []);

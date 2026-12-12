@@ -111,7 +111,7 @@ Deno.test("door — a server with no KEK is a 500 that names nothing", async () 
   const wiring = {
     ...fakeWiring(doors, { current: await kek("k1", 1), previous: null }),
     keks: () =>
-      Promise.reject(new KekConfigError("CLAUDE_KEY_KEK", "is not set")),
+      Promise.reject(new KekConfigError("CLAUDE_KEY_KEK_A", "is not set")),
   };
   const r = req();
   const [door, said] = await quietly(() =>
@@ -120,7 +120,7 @@ Deno.test("door — a server with no KEK is a 500 that names nothing", async () 
   assert(isClosed(door));
   assertEquals(door.status, 500);
   assertEquals(door.body, { error: "read-label is not configured" });
-  assert(said[0].includes("CLAUDE_KEY_KEK is not set"));
+  assert(said[0].includes("CLAUDE_KEY_KEK_A is not set"));
   assertEquals(
     doors.row().state,
     "set",

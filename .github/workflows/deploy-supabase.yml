@@ -24,9 +24,9 @@ name: deploy-supabase
 #     data and stays human-run. The TEMPLATE reseed (§2) graduated onto this
 #     button on 2026-09-03 behind the `reseed_template` input: the template is
 #     member-less, no device writes to it, and 0020 made the seed re-runnable.
-#   * Function secrets — CLAUDE_KEY_KEK (and, until the owner's household has
-#     adopted it, ANTHROPIC_API_KEY and IMPORT_ALLOWED_HOUSEHOLDS) are managed
-#     with `supabase secrets set` (cloud-setup §3b), never from here.
+#   * Function secrets — the KEK slots CLAUDE_KEY_KEK_A and CLAUDE_KEY_KEK_B
+#     are managed with `supabase secrets set` (cloud-setup §3b), never from
+#     here.
 #     Values live only in the Supabase project; CI has no business holding them.
 #   * Dashboard-only settings (auth hook, JWT audience, public sign-up) — see
 #     the checklist in cloud-setup.md. (Sync streams graduated out of that

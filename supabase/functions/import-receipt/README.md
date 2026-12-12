@@ -110,8 +110,8 @@ be the container's.
 
 Two locks keep this local, neither of them a warning: the variable appears in no
 deploy script and no `supabase secrets` row, and the loader **refuses** when
-`ANTHROPIC_API_KEY` or `CLAUDE_KEY_KEK` is set — one of which a deployed
-function always has, or it could not open a household's key at all.
+either KEK slot (`CLAUDE_KEY_KEK_A` or `CLAUDE_KEY_KEK_B`) is set, which a
+deployed function always is, or it could not open a household's key at all.
 `replay.test.ts` holds both. A replay needs no key: it skips the household's.
 
 ## Fixtures — and the one that is never committed
@@ -170,5 +170,6 @@ deno task golden-receipt                           # rewrite the payload golden
 ## Deploy
 
 `deploy-supabase.yml` ships it by name beside `import-recipe`. Its one secret is
-the shared `CLAUDE_KEY_KEK` ([cloud-setup §3b](../../../docs/cloud-setup.md)):
-the household pays with its own key, the same key for every Claude door.
+the shared KEK, `CLAUDE_KEY_KEK_A`/`_B`
+([cloud-setup §3b](../../../docs/cloud-setup.md)): the household pays with its
+own key, the same key for every Claude door.
