@@ -105,7 +105,9 @@ async function main() {
     ),
   );
   const calls: ProviderCall[] = [];
-  const adapter = new ClaudeAskAdapter();
+  const adapter = new ClaudeAskAdapter({
+    apiKey: Deno.env.get("ANTHROPIC_API_KEY")!,
+  });
   adapter.onCall = (c) => calls.push(c);
 
   let moves = 0;

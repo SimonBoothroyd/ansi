@@ -13,7 +13,11 @@
 
 import type { LabelAdapter, LabelReading } from "../_shared/label_types.ts";
 import { ImportError } from "../_shared/errors.ts";
-import { failureFor as sharedFailureFor } from "../_shared/failures.ts";
+import {
+  type Failure,
+  failureBody,
+  failureFor as sharedFailureFor,
+} from "../_shared/failures.ts";
 import { jsonResponse, parseImages } from "../_shared/http_edge.ts";
 
 export { ImportError };
@@ -69,7 +73,7 @@ export function parseRequestBody(
  * What a person is told when the read throws, and the status that carries it.
  * The shapes are `_shared/failures.ts`'s, shared with both import doors.
  */
-export function failureFor(e: unknown): { status: number; error: string } {
+export function failureFor(e: unknown): Failure {
   return sharedFailureFor(e, { fn: "read-label", subject: "label" });
 }
 
@@ -93,7 +97,7 @@ export function makeHandler(
       return jsonResponse(200, await readLabel(parsed.request, deps));
     } catch (e) {
       const failure = failureFor(e);
-      return jsonResponse(failure.status, { error: failure.error });
+      return jsonResponse(failure.status, failureBody(failure));
     }
   };
 }

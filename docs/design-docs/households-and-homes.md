@@ -202,10 +202,11 @@ food, but not the same prices, brands or shops.
 **Where it lives: two locks (envelope encryption).**
 
 - **The key-encryption key (KEK)** is a random 256-bit key held only in the
-  edge functions' secrets, as `CLAUDE_KEY_KEK` (an id and the key). A
-  function secret can't be read back by SQL or the CLI. It is generated
-  straight into the secret, so nobody sees it: `supabase secrets set
-  CLAUDE_KEY_KEK=k1:$(openssl rand -base64 32)`. No copy is kept, because
+  edge functions' secrets, in one of two equal slots, `CLAUDE_KEY_KEK_A` and
+  `CLAUDE_KEY_KEK_B` (each an id `k<N>` and the key). A function secret can't
+  be read back by SQL or the CLI. It is generated straight into the secret,
+  so nobody sees it: `supabase secrets set
+  CLAUDE_KEY_KEK_A=k1:$(openssl rand -base64 32)`. No copy is kept, because
   losing it costs only a re-entry (below).
 - **The ciphertext** is the Anthropic key sealed with AES-256-GCM (WebCrypto
   in Deno), with a fresh 12-byte IV. The household's id is the additional
@@ -236,8 +237,9 @@ Decrypting needs both.
 **Using it.** The four functions (`import-recipe`, `import-receipt`,
 `read-label`, `ask`) read the caller's household from the verified token,
 read its ciphertext from Vault as the service role, open it with the KEK in
-memory, and call Anthropic. This replaces `IMPORT_ALLOWED_HOUSEHOLDS`
-entirely: a household pays for its own calls.
+memory, and call Anthropic. This replaces `IMPORT_ALLOWED_HOUSEHOLDS` and
+the server's `ANTHROPIC_API_KEY` entirely: a household pays for its own calls,
+and a household with no key has no Claude. Nothing falls back.
 
 **How to get a key: one sheet, two places.**
 
@@ -258,43 +260,36 @@ entirely: a household pays for its own calls.
 | What happens | Ansi does |
 |---|---|
 | Anthropic refuses the key (401 or 403) | status *refused*. Every Claude door says *Your household's Claude key was refused. Set a new one in Account.* |
-| Credit balance too low | status *out of credit*, and the doors say so. The next good call clears it |
-| Busy (429 or 529) | *Claude is busy. Try again in a minute.* The status is unchanged |
+| Credit balance too low, or a spend cap reached (a 429 whose `error.details.error_code` names one) | status *out of credit*, and the doors say so. The next good call clears it |
+| Busy (any other 429, or 529) | *Claude is busy. Try again in a minute.* The status is unchanged |
 | The ciphertext won't open (the KEK is lost or was retired) | status *paste it again*. The doors say *Ansi can no longer read your household's Claude key. Paste it again in Account.* Nothing else is lost |
 
-**Rotating the KEK: two slots, re-sealed as they are used.**
+**Rotating the KEK: two equal slots, re-sealed as they are used.** Neither
+slot name means current: whichever holds the higher `k<N>` seals, and either
+opens. A secret can't be read back, so a rotation never moves a value.
 
-1. The operator moves the current value to `CLAUDE_KEY_KEK_PREVIOUS` and
-   generates a new `CLAUDE_KEY_KEK` (id `k2`), both straight into the
-   secrets.
+1. The operator generates the next KEK (id `k2`) straight into the slot that
+   does not seal (`CLAUDE_KEY_KEK_B`, say). From the next call it seals.
 2. A function opens a ciphertext with whichever KEK its stored id names. If
-   that is the previous one, it re-seals the key with the current KEK and
-   writes it back.
+   that is the older one, it re-seals the key with the newer KEK and writes it
+   back.
 3. A read-only query counts the households still on the old id. When it
-   reads 0, or after a set time, the operator unsets the previous KEK. A
+   reads 0, or after a set time, the operator unsets the old slot. A
    household that didn't use Claude in that window sees *paste it again*.
+   The next rotation writes `k3` into that free slot.
 
 No operator-run bulk job is needed, so nobody handles the service-role key.
 
-**The server's key moves to the owner's household, then goes.** A function secret
-can't be read back, so the move happens inside the functions, and nobody
-handles the key.
+**The server's key goes.** The owner sets his household's key like any
+member: he pastes it under Account → *Claude*. The operator then unsets
+`ANTHROPIC_API_KEY` and `IMPORT_ALLOWED_HOUSEHOLDS`, which no function reads.
+No code moves a server key into a household.
 
-- For one release, the key lookup adopts the server's key when three things
-  hold: the caller's household has no key, `ANTHROPIC_API_KEY` is set, and
-  the household is on `IMPORT_ALLOWED_HOUSEHOLDS`. It seals the server's key
-  with the KEK, exactly as `set-claude-key` does, stores it, and uses it.
-  The allowlist names only the owner's household, so no other household can
-  take it.
-- The owner uses one Claude feature. Account → *Claude* then reads `set ·
-  ends in …`.
-- The operator unsets both secrets. The adoption path can never fire again,
-  and the next release deletes it.
-
-**Local dev.** A setup script generates a dev KEK into the local functions'
-uncommitted env file. It then seals the developer's own key for the dev
-household by calling `set-claude-key` as the dev user, the same path the app
-uses. The functions have no fallback key.
+**Local dev.** A dev KEK goes into the local functions' uncommitted env file
+(`.env.local`, generated without printing it). The developer then sets their
+own key for the dev household through Account → *Claude*, or with one
+`set-claude-key` call as the dev user, the same path the app uses. The
+functions have no fallback key.
 
 **The honest limits.**
 
@@ -337,8 +332,8 @@ anywhere.
 | Step (cloud-setup) | After |
 |---|---|
 | `IMPORT_ALLOWED_HOUSEHOLDS`, and adding each new household to it (§3b) | **gone** |
-| `ANTHROPIC_API_KEY` (§3b) | **gone**, after the move above |
-| `CLAUDE_KEY_KEK` (§6) | **new, one-time**: generated straight into the secrets; again only on a rotation |
+| `ANTHROPIC_API_KEY` (§3b) | **gone**, once the owner has pasted his key in Account → *Claude* |
+| `CLAUDE_KEY_KEK_A` / `_B` (§6) | **new, one-time**: generated straight into the secrets; again only on a rotation |
 | Seating a new account in a household, or provisioning a partner | **gone**: the first sign-in chooses |
 | Creating each person's account (Authentication → Users), sign-up staying off (§3c) | **stays, per person** |
 | Adding each person as a Google OAuth test user (§1.5) | **stays, per person**: the consent screen stays in *Testing* |

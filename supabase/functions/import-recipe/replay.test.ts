@@ -76,25 +76,35 @@ Deno.test("replay — a file that is not a run case fails at wiring, not as an e
 });
 
 Deno.test("replay — off unless the env var names something", () => {
-  withEnv({ [REPLAY_FIXTURE_ENV]: null, ANTHROPIC_API_KEY: null }, () => {
+  withEnv({
+    [REPLAY_FIXTURE_ENV]: null,
+    CLAUDE_KEY_KEK_A: null,
+    CLAUDE_KEY_KEK_B: null,
+  }, () => {
     assertEquals(replayAdapterFromEnv(), null);
   });
-  withEnv({ [REPLAY_FIXTURE_ENV]: "   ", ANTHROPIC_API_KEY: null }, () => {
+  withEnv({
+    [REPLAY_FIXTURE_ENV]: "   ",
+    CLAUDE_KEY_KEK_A: null,
+    CLAUDE_KEY_KEK_B: null,
+  }, () => {
     assertEquals(replayAdapterFromEnv(), null);
   });
 });
 
-Deno.test("replay — REFUSES to load where a real key can extract", () => {
-  // A deployed environment always has the key, so it can never serve a canned
-  // recipe even with the switch set.
-  withEnv(
-    { [REPLAY_FIXTURE_ENV]: "/does/not/matter", ANTHROPIC_API_KEY: "sk-ant-x" },
-    () => {
-      assertThrows(
-        replayAdapterFromEnv,
-        Error,
-        "refusing to serve a saved recipe",
-      );
-    },
-  );
+Deno.test("replay — REFUSES to load where a household's key can be opened", () => {
+  // A deployed environment always holds a KEK, so it can never serve a canned
+  // recipe even with the switch set. Either slot counts.
+  for (const [slot, other] of [["A", "B"], ["B", "A"]]) {
+    withEnv(
+      {
+        [REPLAY_FIXTURE_ENV]: "/does/not/matter",
+        [`CLAUDE_KEY_KEK_${slot}`]: "k1:not-read-here",
+        [`CLAUDE_KEY_KEK_${other}`]: null,
+      },
+      () => {
+        assertThrows(replayAdapterFromEnv, Error, `has CLAUDE_KEY_KEK_${slot}`);
+      },
+    );
+  }
 });

@@ -7,8 +7,10 @@
 // Local only, held by two locks:
 //   1. it is off unless `RECEIPT_EXTRACT_FIXTURE` names a file, which no deploy
 //      script or `supabase secrets` row sets;
-//   2. it refuses to load when `ANTHROPIC_API_KEY` is set.
+//   2. it refuses to load when either KEK slot (`CLAUDE_KEY_KEK_A` or `_B`,
+//      which open a household's own key) is set.
 
+import { KEK_SLOTS } from "../_shared/claude_key.ts";
 import type {
   ReceiptAdapter,
   ReceiptExtraction,
@@ -71,17 +73,20 @@ export function replayReceiptAdapter(
 
 /**
  * The replay adapter named by {@link REPLAY_FIXTURE_ENV}, or `null` when the
- * switch is off. Throws when the switch is on beside a real key, or when the
+ * switch is off. Throws when the switch is on where a household's key can be
+ * opened, or when the
  * file cannot be replayed.
  */
 export function replayReceiptAdapterFromEnv(): ReceiptAdapter | null {
   const path = Deno.env.get(REPLAY_FIXTURE_ENV);
   if (!path || path.trim() === "") return null;
-  if ((Deno.env.get("ANTHROPIC_API_KEY") ?? "").trim() !== "") {
+  const real = KEK_SLOTS.find((name) =>
+    (Deno.env.get(name) ?? "").trim() !== ""
+  );
+  if (real) {
     throw new Error(
-      `${REPLAY_FIXTURE_ENV} is set in an environment that has ` +
-        `ANTHROPIC_API_KEY — refusing to serve a saved receipt where the real ` +
-        `reader is available`,
+      `${REPLAY_FIXTURE_ENV} is set in an environment that has ${real} — ` +
+        `refusing to serve a saved receipt where the real reader is available`,
     );
   }
   return replayReceiptAdapter(JSON.parse(Deno.readTextFileSync(path)), path);

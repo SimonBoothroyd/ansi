@@ -1,8 +1,9 @@
 // Production wiring for `import-receipt`, the twin of `import-recipe/live.ts`:
-// `ClaudeReceiptAdapter` over the same pinned model; a household-scoped
+// `ClaudeReceiptAdapter` over the same pinned model, on the household's own
+// Claude key (`_shared/claude_door.ts`); a household-scoped
 // `sqlVocabMatcher` and `sqlReceiptMemory` over Postgres (`SUPABASE_DB_URL`,
 // service role), where the household comes only from the verified token; auth
-// (`auth.ts`); and a permissive CORS preflight.
+// (`_shared/auth.ts`); and a permissive CORS preflight.
 //
 // There is no recipe-title tier, and nothing writes: the only SQL is four
 // SELECTs (`no_alias.test.ts`). The app writes the receipt at Save.
@@ -15,7 +16,12 @@ import { type SqlExecutor, sqlVocabMatcher } from "../_shared/match_db.ts";
 import { sqlReceiptMemory } from "../_shared/receipt_memory.ts";
 import { sqlDateOrder } from "../_shared/receipt_household.ts";
 import { CORS_HEADERS, jsonResponse, withCors } from "../_shared/http_edge.ts";
-import { readCaller } from "./auth.ts";
+import { readCaller } from "../_shared/auth.ts";
+import {
+  isClosed,
+  liveKeyWiring,
+  openClaudeDoor,
+} from "../_shared/claude_door.ts";
 import { replayReceiptAdapterFromEnv } from "./replay.ts";
 import { makeHandler, type ReceiptDeps } from "./index.ts";
 
@@ -42,10 +48,7 @@ function executor(): SqlExecutor {
     sql.unsafe(text, params as unknown[]) as unknown as Promise<T[]>;
 }
 
-function buildDeps(householdId: string): ReceiptDeps {
-  // Off in every deployed environment; see `replay.ts`.
-  const adapter: ReceiptAdapter = replayReceiptAdapterFromEnv() ??
-    new ClaudeReceiptAdapter();
+function buildDeps(householdId: string, adapter: ReceiptAdapter): ReceiptDeps {
   const exec = executor();
   const matcher = sqlVocabMatcher(exec, householdId);
   return {
@@ -67,10 +70,25 @@ async function handle(req: Request): Promise<Response> {
 
   let deps: ReceiptDeps;
   try {
-    deps = buildDeps(caller.householdId);
+    // Off in every deployed environment; see `replay.ts`.
+    let adapter: ReceiptAdapter | null = replayReceiptAdapterFromEnv();
+    if (!adapter) {
+      const door = await openClaudeDoor(
+        req,
+        caller,
+        liveKeyWiring(),
+        "import-receipt",
+      );
+      if (isClosed(door)) {
+        return withCors(jsonResponse(door.status, door.body));
+      }
+      adapter = door.watch(new ClaudeReceiptAdapter({ apiKey: door.apiKey }));
+    }
+    deps = buildDeps(caller.householdId, adapter);
   } catch (e) {
-    // A missing ANTHROPIC_API_KEY or SUPABASE_DB_URL is a server misconfig → a
-    // 500. The detail goes to the function log, never to the caller.
+    // A refused replay switch or a missing SUPABASE_DB_URL is a server
+    // misconfig → a 500. The detail goes to the function log, never to the
+    // caller.
     console.error(
       `import-receipt: dependency wiring failed: ${
         e instanceof Error ? e.stack ?? e.message : String(e)

@@ -12,8 +12,8 @@
 // plain call's budget, and the stream assembler (`claude.ts`) folds text only;
 // tool calls and thinking signatures would need their own deltas assembled.
 //
-// A live call needs ANTHROPIC_API_KEY; constructing the adapter does not
-// when a key is passed.
+// The key is always the caller's: a household's own, opened by
+// `_shared/claude_door.ts`, or an eval runner's. No environment default.
 
 import type {
   AskAdapter,
@@ -24,7 +24,7 @@ import type {
 import { ImportError } from "../errors.ts";
 import type { ProviderCallSink } from "../types.ts";
 import { ASK_SYSTEM_PROMPT, ASK_TOOLS } from "../prompts/ask.ts";
-import { postJson, requireKey } from "./http.ts";
+import { postJson } from "./http.ts";
 import { anthropicUsage, emitCall } from "./usage.ts";
 
 /** The ask door's pin. The complete id: no alias, no date suffix. */
@@ -83,7 +83,8 @@ export function decodeAskReply(res: unknown): AskReply {
 }
 
 export interface ClaudeAskAdapterOptions {
-  apiKey?: string; // defaults to ANTHROPIC_API_KEY
+  /** The key to call with: a household's own (`claude_door.ts`), or an eval's. */
+  apiKey: string;
   model?: string; // defaults to CLAUDE_ASK_MODEL
   maxTokens?: number;
   /** Fetch seam for tests. */
@@ -98,9 +99,9 @@ export class ClaudeAskAdapter implements AskAdapter {
   /** Optional observer (evals); unset in production. */
   onCall?: ProviderCallSink;
 
-  constructor(opts: ClaudeAskAdapterOptions = {}) {
+  constructor(opts: ClaudeAskAdapterOptions) {
     this.model = opts.model ?? CLAUDE_ASK_MODEL;
-    this.#apiKey = opts.apiKey ?? requireKey("ANTHROPIC_API_KEY", "Claude");
+    this.#apiKey = opts.apiKey;
     this.#maxTokens = opts.maxTokens ?? DEFAULT_MAX_TOKENS;
     this.#fetchImpl = opts.fetchImpl;
   }

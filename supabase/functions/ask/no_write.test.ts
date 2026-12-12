@@ -12,7 +12,6 @@ import { assert } from "@std/assert";
 const OWNED = [
   "ask/index.ts",
   "ask/live.ts",
-  "ask/auth.ts",
   "_shared/ask_types.ts",
   "_shared/prompts/ask.ts",
   "_shared/adapters/claude_ask.ts",

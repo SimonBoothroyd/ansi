@@ -48,6 +48,7 @@ export {
   validateExtractionResult,
 } from "./schema.ts";
 export { MissingKeyError, ProviderHttpError } from "./http.ts";
+import { requireKey } from "./http.ts";
 
 import type { ExtractAdapter, ExtractionResult } from "../types.ts";
 import {
@@ -101,15 +102,28 @@ const BENCH_BUDGETS = { idleTimeoutMs: 240_000, deadlineMs: 600_000 };
  * provider's key env var is unset; keyless callers fall back to the mock.
  */
 export function buildProvider(name: ProviderName): ExtractAdapter {
+  // The eval runners' own key. No function reads it: a door calls Claude only
+  // with the household's key (`_shared/claude_door.ts`), and
+  // `_shared/no_operator_key.test.ts` holds that.
+  const apiKey = () => requireKey("ANTHROPIC_API_KEY", "Claude");
   switch (name) {
     case "claude-haiku":
-      return new ClaudeHaikuAdapter();
+      return new ClaudeHaikuAdapter({ apiKey: apiKey() });
     case "claude-haiku-5-5":
-      return new ClaudeHaikuAdapter({ model: CLAUDE_IMPORT_MODEL, name });
+      return new ClaudeHaikuAdapter({
+        apiKey: apiKey(),
+        model: CLAUDE_IMPORT_MODEL,
+        name,
+      });
     case "claude-haiku-4-5":
-      return new ClaudeHaikuAdapter({ model: CLAUDE_HAIKU_MODEL, name });
+      return new ClaudeHaikuAdapter({
+        apiKey: apiKey(),
+        model: CLAUDE_HAIKU_MODEL,
+        name,
+      });
     case "claude-haiku-5-5-low":
       return new ClaudeHaikuAdapter({
+        apiKey: apiKey(),
         model: CLAUDE_IMPORT_MODEL,
         name,
         effort: "low",
@@ -117,12 +131,14 @@ export function buildProvider(name: ProviderName): ExtractAdapter {
       });
     case "claude-sonnet":
       return new ClaudeHaikuAdapter({
+        apiKey: apiKey(),
         model: CLAUDE_SONNET_MODEL,
         name,
         ...BENCH_BUDGETS,
       });
     case "claude-sonnet-low":
       return new ClaudeHaikuAdapter({
+        apiKey: apiKey(),
         model: CLAUDE_SONNET_MODEL,
         name,
         effort: "low",
@@ -130,12 +146,14 @@ export function buildProvider(name: ProviderName): ExtractAdapter {
       });
     case "claude-opus":
       return new ClaudeHaikuAdapter({
+        apiKey: apiKey(),
         model: CLAUDE_OPUS_MODEL,
         name,
         ...BENCH_BUDGETS,
       });
     case "claude-opus-low":
       return new ClaudeHaikuAdapter({
+        apiKey: apiKey(),
         model: CLAUDE_OPUS_MODEL,
         name,
         effort: "low",

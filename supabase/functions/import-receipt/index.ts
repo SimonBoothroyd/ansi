@@ -29,7 +29,11 @@ import {
   itemMatchInputs,
 } from "../_shared/receipt_assemble.ts";
 import { ImportError } from "../_shared/errors.ts";
-import { failureFor as sharedFailureFor } from "../_shared/failures.ts";
+import {
+  type Failure,
+  failureBody,
+  failureFor as sharedFailureFor,
+} from "../_shared/failures.ts";
 import {
   HEARTBEAT_INTERVAL_MS,
   jsonResponse,
@@ -225,7 +229,7 @@ export function parseRequestBody(
  * carry it had the answer not started streaming. The shapes are
  * `_shared/failures.ts`'s, shared with import-recipe.
  */
-export function failureFor(e: unknown): { status: number; error: string } {
+export function failureFor(e: unknown): Failure {
   return sharedFailureFor(e, { fn: "import-receipt", subject: "receipt" });
 }
 
@@ -238,7 +242,8 @@ export function failureFor(e: unknown): { status: number; error: string } {
 //   `stage`     `{stage, elapsed_ms}` — one per stage as it completes
 //   `heartbeat` `{elapsed_ms}`        — mid-stage: the model is producing
 //   `result` the `ReceiptPayload`     — last, on success
-//   `error`     `{error}`             — last, instead, on failure
+//   `error`     `{error, code?}`      — last, instead, on failure; `code`
+//                                       names a household-key failure
 //
 // The status is committed before the work runs, so a failure after the first
 // byte arrives as an `error` event; anything known before the pipeline starts
@@ -271,7 +276,7 @@ function streamReceipt(
         );
         send("result", payload);
       } catch (e) {
-        send("error", { error: failureFor(e).error });
+        send("error", failureBody(failureFor(e)));
       } finally {
         controller.close();
       }
