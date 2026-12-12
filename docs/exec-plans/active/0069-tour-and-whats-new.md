@@ -113,8 +113,8 @@ Steps 1–2 land together. 3 and 4 depend on them, not on each other.
 
 ## The welcome tour
 
-Draft, through a fact review against `app/lib` and a copy edit against the
-0057 rules; the owner approves every line. Each card is a kicker, a title and
+Approved by the owner, after a fact review against `app/lib` and a copy
+edit against the 0057 rules. Each card is a kicker, a title and
 a line. Titles take no full stop. `{n}` is five or six; `{home}` is the home
 the person is in.
 
@@ -133,7 +133,7 @@ brand-new household's empty Shop the card shows centred, with no hole.
 
 ## The homes note
 
-Draft, under the same review. Kicker *New in 0.44*; sheet title **Homes**.
+Approved, under the same review. Kicker *New in 0.44*; sheet title **Homes**.
 Ids not in the welcome tour are new `TourAnchor`s on the Library header and
 Account (`households_section.dart`).
 
@@ -169,6 +169,7 @@ reader gates and ship the two together.
   (owner: *"not every little thing needs it, but big new (esp. more hidden
   UIs) feats should get them"*). The builder writes it, `/ship` asks the
   question, and `docs-ready` makes every minor release answer it.
+- 2026-12-12 — **The copy is approved** (owner), as the two tables stand.
 - 2026-12-12 — **Six welcome stops, At home? among them** (owner asked for
   an At home vs To buy explainer; a copy edit kept it its own stop, since
   it's the one thing a newcomer won't find alone). A fact review replaced the
@@ -210,8 +211,9 @@ reader gates and ship the two together.
 - **Account door (option F) not ruled.** This plan builds the smallest
   version: one *Replay the welcome tour* row, no release history, no way to
   reopen an old sheet. The owner may want more.
-- **Copy is a draft until the owner approves it** (the two tables above),
-  and `copy_rules_test` covers `features/tour/domain` once it exists.
+- **The copy is approved** (the two tables above). A build that needs a
+  string changed puts it to the owner and through a fresh editor first.
+  `copy_rules_test` covers `features/tour/domain` once it exists.
 - **Per person instead of per phone** would mean a `member` column, a
   migration and a sync-rules change. Only if a second phone replaying the
   tour annoys.
