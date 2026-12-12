@@ -32,6 +32,7 @@ import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_more_trigger.dart';
 import '../../../shared/ansi_sheet_shell.dart';
 import '../../../shared/ansi_toast.dart';
+import '../../../shared/tour_anchor.dart';
 import '../../../shared/write.dart';
 import '../data/household_providers.dart';
 import '../domain/households_repository.dart';
@@ -49,65 +50,77 @@ class HouseholdHomesSection extends ConsumerWidget {
     final here = session is SessionReady ? session.session.householdId : null;
 
     if (household == null || household.homes.isEmpty) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const _Header(),
-          FItemGroup(
-            children: [
-              FItem(
-                prefix: const Icon(FLucideIcons.house),
-                title: Text(
-                  listing.isLoading && reachable
-                      ? 'Finding your household…'
-                      : 'Your household needs a connection',
-                ),
-                subtitle: listing.hasError || !reachable
-                    ? const Text('Moving, inviting and joining happen online')
-                    : null,
-                onPress: listing.hasError
-                    ? () => ref.invalidate(myHouseholdProvider)
-                    : null,
+      return _Section(
+        header: const _Header(),
+        rows: FItemGroup(
+          children: [
+            FItem(
+              prefix: const Icon(FLucideIcons.house),
+              title: Text(
+                listing.isLoading && reachable
+                    ? 'Finding your household…'
+                    : 'Your household needs a connection',
               ),
-            ],
-          ),
-        ],
+              subtitle: listing.hasError || !reachable
+                  ? const Text('Moving, inviting and joining happen online')
+                  : null,
+              onPress: listing.hasError
+                  ? () => ref.invalidate(myHouseholdProvider)
+                  : null,
+            ),
+          ],
+        ),
       );
     }
 
     final current = household.homes.where((h) => h.id == here).firstOrNull;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _Header(household: household, current: current),
-        FItemGroup(
-          children: [
-            for (final home in household.homes)
-              FItem(
-                key: ValueKey('home-${home.id}'),
-                prefix: Icon(
-                  home.id == here ? FLucideIcons.house : FLucideIcons.doorOpen,
-                ),
-                title: Text(home.name),
-                subtitle: Text(homeLine(home)),
-                suffix: Text(
-                  home.id == here ? 'you live here' : 'Move here',
-                  style: ansiMono(
-                    size: 11,
-                    color: home.id == here
-                        ? AnsiColors.muted
-                        : AnsiColors.herbDeep,
-                  ),
-                ),
-                onPress: home.id == here
-                    ? null
-                    : () => unawaited(_move(context, home)),
+    return _Section(
+      header: _Header(household: household, current: current),
+      rows: FItemGroup(
+        children: [
+          for (final home in household.homes)
+            FItem(
+              key: ValueKey('home-${home.id}'),
+              prefix: Icon(
+                home.id == here ? FLucideIcons.house : FLucideIcons.doorOpen,
               ),
-          ],
-        ),
-      ],
+              title: Text(home.name),
+              subtitle: Text(homeLine(home)),
+              suffix: Text(
+                home.id == here ? 'you live here' : 'Move here',
+                style: ansiMono(
+                  size: 11,
+                  color: home.id == here
+                      ? AnsiColors.muted
+                      : AnsiColors.herbDeep,
+                ),
+              ),
+              onPress: home.id == here
+                  ? null
+                  : () => unawaited(_move(context, home)),
+            ),
+        ],
+      ),
     );
   }
+}
+
+/// The header over the rows. The rows, whichever state they are in, are the
+/// tour's `account.homes`: both homes releases keep them.
+class _Section extends StatelessWidget {
+  const _Section({required this.header, required this.rows});
+
+  final Widget header;
+  final Widget rows;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      header,
+      TourAnchor(id: 'account.homes', child: rows),
+    ],
+  );
 }
 
 /// The section's header: its name, and the household's acts behind `⋯`.

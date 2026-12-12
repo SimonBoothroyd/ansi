@@ -7,6 +7,15 @@ import 'package:forui/forui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/theme/ansi_theme.dart';
+import 'tour_anchor.dart';
+
+/// The four destinations, in the shell's branch order.
+const _items = [
+  (FLucideIcons.library, 'Library'),
+  (FLucideIcons.calendarDays, 'Week'),
+  (FLucideIcons.cookingPot, 'Cook'),
+  (FLucideIcons.shoppingBasket, 'Shop'),
+];
 
 class AnsiBottomNav extends StatelessWidget {
   const AnsiBottomNav({required this.shell, super.key});
@@ -20,11 +29,12 @@ class AnsiBottomNav extends StatelessWidget {
       // Re-tapping the selected tab sends that branch back to its root.
       onChange: (i) =>
           shell.goBranch(i, initialLocation: i == shell.currentIndex),
-      children: const [
-        _NavItem(icon: FLucideIcons.library, label: 'Library'),
-        _NavItem(icon: FLucideIcons.calendarDays, label: 'Week'),
-        _NavItem(icon: FLucideIcons.cookingPot, label: 'Cook'),
-        _NavItem(icon: FLucideIcons.shoppingBasket, label: 'Shop'),
+      children: [
+        for (final (i, (icon, label)) in _items.indexed)
+          TourAnchor(
+            id: kNavAnchorIds[i],
+            child: _NavItem(icon: icon, label: label),
+          ),
       ],
     );
   }

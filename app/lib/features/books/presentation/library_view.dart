@@ -27,6 +27,7 @@ import '../../../shared/claude_how_to.dart';
 import '../../../shared/dashed_border_box.dart';
 import '../../../shared/dotted_leader.dart';
 import '../../../shared/guarded_navigation.dart';
+import '../../../shared/tour_anchor.dart';
 import '../../../shared/write.dart';
 import '../../account/presentation/account_view.dart';
 import '../../ask/presentation/ask_door.dart';
@@ -102,9 +103,12 @@ class LibraryView extends HookConsumerWidget {
               suffixes: [
                 const AskDoor(),
                 if (!AnsiShell.of(context).beside)
-                  FHeaderAction(
-                    icon: const Icon(FLucideIcons.users),
-                    onPress: () => context.pushOnce(kAccountRoute),
+                  TourAnchor(
+                    id: 'library.account',
+                    child: FHeaderAction(
+                      icon: const Icon(FLucideIcons.users),
+                      onPress: () => context.pushOnce(kAccountRoute),
+                    ),
                   ),
               ],
             ),

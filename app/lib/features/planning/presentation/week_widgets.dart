@@ -18,6 +18,7 @@ import '../../../core/words.dart';
 import '../../../shared/ansi_chip.dart';
 import '../../../shared/ansi_tap.dart';
 import '../../../shared/ansi_toast.dart';
+import '../../../shared/tour_anchor.dart';
 import '../../../shared/write.dart';
 import '../../account/data/household_providers.dart';
 import '../../cook_plan/domain/leftovers.dart';
@@ -528,6 +529,12 @@ class AddMealLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The phone's day card and the wide day pane each draw one add door, and
+    // only one of them is on screen, so the anchor lives here.
+    return TourAnchor(id: 'week.add', child: _line());
+  }
+
+  Widget _line() {
     return AnsiTap(
       onTap: onTap,
       // The whole line is the target, so the whole line highlights.

@@ -21,6 +21,7 @@ import '../../../shared/ansi_scroll.dart';
 import '../../../shared/cost_words.dart';
 import '../../../shared/guarded_navigation.dart';
 import '../../../shared/sync_status_line.dart';
+import '../../../shared/tour_anchor.dart';
 import '../../../shared/write.dart';
 import '../../ask/domain/ask_screen.dart';
 import '../../ask/presentation/ask_door.dart';
@@ -1649,53 +1650,59 @@ class ShopToggle extends ConsumerWidget {
     final index = checking ? 1 : 0;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-      child: FTabs(
-        control: FTabControl.lifted(
-          index: index,
-          onChange: (i) {
-            final pass = ref.read(shopCheckingProvider.notifier);
-            i == 1 ? pass.start() : pass.done();
-          },
-        ),
-        style: FTabsStyleDelta.delta(
-          decoration: DecorationDelta.value(
-            BoxDecoration(
-              color: AnsiColors.paper,
-              border: Border.all(color: AnsiColors.line),
-              borderRadius: BorderRadius.circular(11),
-            ),
-          ),
-          indicatorDecoration: DecorationDelta.value(
-            BoxDecoration(
-              color: AnsiColors.surface,
-              borderRadius: BorderRadius.circular(8),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x1418211C),
-                  offset: Offset(0, 1),
-                  blurRadius: 2,
-                ),
-              ],
-            ),
-          ),
-          padding: const EdgeInsetsGeometryDelta.value(EdgeInsets.all(3)),
-          height: 32,
-          spacing: 0,
-        ),
-        children: [
-          for (var i = 0; i < _labels.length; i++)
-            FTabEntry(
-              label: Text(
-                _labels[i],
-                style: ansiMono(
-                  size: 10.5,
-                  color: i == index ? AnsiColors.ink : AnsiColors.muted,
-                ),
-              ),
-              child: const SizedBox.shrink(),
-            ),
-        ],
+      // The toggle as a whole, not either half: the tour points at it and
+      // does not switch it.
+      child: TourAnchor(id: 'shop.at_home', child: _tabs(ref, index)),
+    );
+  }
+
+  Widget _tabs(WidgetRef ref, int index) {
+    return FTabs(
+      control: FTabControl.lifted(
+        index: index,
+        onChange: (i) {
+          final pass = ref.read(shopCheckingProvider.notifier);
+          i == 1 ? pass.start() : pass.done();
+        },
       ),
+      style: FTabsStyleDelta.delta(
+        decoration: DecorationDelta.value(
+          BoxDecoration(
+            color: AnsiColors.paper,
+            border: Border.all(color: AnsiColors.line),
+            borderRadius: BorderRadius.circular(11),
+          ),
+        ),
+        indicatorDecoration: DecorationDelta.value(
+          BoxDecoration(
+            color: AnsiColors.surface,
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x1418211C),
+                offset: Offset(0, 1),
+                blurRadius: 2,
+              ),
+            ],
+          ),
+        ),
+        padding: const EdgeInsetsGeometryDelta.value(EdgeInsets.all(3)),
+        height: 32,
+        spacing: 0,
+      ),
+      children: [
+        for (var i = 0; i < _labels.length; i++)
+          FTabEntry(
+            label: Text(
+              _labels[i],
+              style: ansiMono(
+                size: 10.5,
+                color: i == index ? AnsiColors.ink : AnsiColors.muted,
+              ),
+            ),
+            child: const SizedBox.shrink(),
+          ),
+      ],
     );
   }
 }

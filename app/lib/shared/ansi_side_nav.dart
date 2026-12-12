@@ -13,6 +13,7 @@ import '../core/theme/ansi_theme.dart';
 import '../core/theme/ansi_tokens.dart';
 import 'ansi_layout.dart';
 import 'guarded_navigation.dart';
+import 'tour_anchor.dart';
 
 /// The full sidebar's width.
 const double kAnsiSidebarWidth = 188;
@@ -93,14 +94,17 @@ class AnsiSideNav extends StatelessWidget {
       FSidebarGroup(
         children: [
           for (final (i, d) in _destinations.indexed)
-            _Item(
-              icon: d.icon,
-              label: d.label,
-              rail: _rail,
-              selected: i == index,
-              // `go`, not a push: a destination replaces the stack, which is
-              // also how a pushed page is left behind.
-              onPress: () => context.goOnce(d.route),
+            TourAnchor(
+              id: kNavAnchorIds[i],
+              child: _Item(
+                icon: d.icon,
+                label: d.label,
+                rail: _rail,
+                selected: i == index,
+                // `go`, not a push: a destination replaces the stack, which
+                // is also how a pushed page is left behind.
+                onPress: () => context.goOnce(d.route),
+              ),
             ),
         ],
       ),
