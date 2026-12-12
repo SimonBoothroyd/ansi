@@ -58,7 +58,9 @@ export const KEY_FAILURES: Record<
   },
   busy: {
     status: 503,
-    error: "Claude is busy. Try again in a minute.",
+    error: "Claude is busy, or your Ansi workspace has reached its " +
+      "monthly limit. Try again in a minute, or check the limit in the " +
+      "Anthropic console.",
   },
 };
 

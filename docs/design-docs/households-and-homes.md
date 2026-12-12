@@ -20,7 +20,7 @@ The model in five lines:
 4. A first sign-in chooses **Start a household** or **Join with a code**.
 5. Each household brings its **own Claude key**, set in the app and held
    encrypted on the server. With no key, the Claude features say why they
-   can't run. The operator's key moves to his household once, and then the
+   can't run. The owner pastes his own key like anyone else, and then the
    allowlist and the server's key are gone.
 
 ---
@@ -151,9 +151,10 @@ made. The claim only decides what syncs down.
 
 **How a phone follows:**
 
-1. **It notices.** Its own roster row says where it lives, and syncs. A
-   token naming another home is the same signal, which ADR-0019's claim
-   watcher already acts on.
+1. **It notices.** Its own roster row says where it lives, and syncs
+   (`lives_in`, which arrives null until 0064 sends it; until then the
+   row's `here` going to 0). A token naming another home is the same
+   signal, which ADR-0019's claim watcher already acts on.
 2. **It stops syncing down**, so the new home's rows never land beside the
    old one's.
 3. **It uploads its queue.** This succeeds, because the rows are in the
@@ -165,8 +166,10 @@ An offline phone keeps working in the old home and follows once its edits
 are up. A write the server refuses for its own reasons is reported as today
 ([errors-and-sync-health](./errors-and-sync-health.md)).
 
-**Leaving is different.** Start or Join waits for this phone's uploads, as
-today's switch does. Edits still queued on *another* phone for the household
+**Leaving is different.** Start and Join are each one server call
+(`start_new_household`, `join_other_household`), so leaving the old
+household and arriving in the new one happen in one transaction or not at
+all. Each waits for this phone's uploads, as today's switch does. Edits still queued on *another* phone for the household
 you left are refused, because you are no longer in it. The confirm can't
 know about them; this is the one way an edit is lost, and only by leaving.
 
@@ -246,10 +249,10 @@ and a household with no key has no Claude. Nothing falls back.
 - The text lives once, in one widget:
   - what the key is for: import, receipts, labels and Ask, paid by the
     household's own Anthropic account;
-  - how to get one: sign in at the Anthropic console, then *API keys* →
-    *Create key*;
-  - the advice: make a **separate key named Ansi**, and set a **monthly spend
-    limit** for it in the console.
+  - how to get one: sign in at the Anthropic console, make a **workspace for
+    Ansi** with a **monthly spend limit**, and create a key named Ansi in
+    it;
+  - then paste it into Ansi under Account → *Claude*.
 - **A Claude door with no key** stays visible. Tapping it opens that
   widget as a sheet, ending in *Set up in Account* (→ Account → *Claude*).
 - **The Claude screen** shows the same widget beside the paste field,
@@ -261,7 +264,7 @@ and a household with no key has no Claude. Nothing falls back.
 |---|---|
 | Anthropic refuses the key (401 or 403) | status *refused*. Every Claude door says *Your household's Claude key was refused. Set a new one in Account.* |
 | Credit balance too low, or a spend cap reached (a 429 whose `error.details.error_code` names one) | status *out of credit*, and the doors say so. The next good call clears it |
-| Busy (any other 429, or 529) | *Claude is busy. Try again in a minute.* The status is unchanged |
+| Busy (any other 429, or 529), which may be the workspace's own monthly limit | *Claude is busy, or your Ansi workspace has reached its monthly limit. Try again in a minute, or check the limit in the Anthropic console.* The status is unchanged |
 | The ciphertext won't open (the KEK is lost or was retired) | status *paste it again*. The doors say *Ansi can no longer read your household's Claude key. Paste it again in Account.* Nothing else is lost |
 
 **Rotating the KEK: two equal slots, re-sealed as they are used.** Neither

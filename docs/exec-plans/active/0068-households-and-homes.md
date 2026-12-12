@@ -1,6 +1,6 @@
 # Exec plan: one household, many homes, and a household's own Claude key
 
-- **Status:** active (planned, not started)
+- **Status:** active (the reader release is integrated on `plan/0068-reader`, not landed)
 - **Owner:** agent (lanes), owner gates
 - **Roadmap step:** — (owner's ask)
 - **Created:** 2026-12-11
@@ -114,12 +114,17 @@ contracts below are fixed up front, so lanes don't wait on each other's code.
   `none | set | refused | no_credit | unreadable`. It syncs `id`,
   `ai_key_last4`, `ai_key_state` and `updated_at`.
 - `my_household()` returns `{homes: [{id, name, currency, week_starts_on,
-  members: [{id, name, here}]}], key: {state, last4}}`.
+  members: [{id, name, here, me}]}], key: {state, last4}}`, where `me`
+  marks the caller's own rows.
+- Start and Join are one atomic call each: `start_new_household(name,
+  currency)` and `join_other_household(code)`, each returning the home to
+  move to.
 - The functions' error `code`s: `no_key`, `key_refused`, `no_credit`, `busy`,
   `key_unreadable`.
 - The local schema (`core/sync/schema.dart`) declares `family` with those
   three synced columns, and `household_member.lives_in` (text, the home's
-  id). A phone notices a move by its own roster row (the `member_id`
+  id), which arrives null until 0064 adds the server column and its stream
+  entry. A phone notices a move by its own roster row (the `member_id`
   claim's): `lives_in` naming another home once the stream sends it, else
   `here` = 0. Either only makes it ask for a fresh token. It moves when that
   token's `household_id` names another home.
@@ -213,9 +218,28 @@ not yet on `main`):
       printing it), then Account → *Claude* or the one-line `set-claude-key`
       call in its README. No setup script.
 
-**Owed to 0064:** rejoining a home restores the old member row in the
-reader release (`household_member` is unique on home and person); 0064's
-one row per person makes a rejoin start fresh, as ruled.
+**Lane C, as built** (on `plan/0068-c-session`, carried by lane D's
+branch; not yet on `main`):
+
+- [x] Every sign-in follows a move: a token naming another home, or its
+      own roster row (`lives_in`, else `here` = 0) prompting a fresh token.
+      It stops syncing down, uploads its queue by hand through the
+      connector, confirms with a fresh token, then clears and re-syncs. A
+      phone that cannot upload keeps working in the old home and retries;
+      a refused write is dropped and reported as before.
+- [x] The local schema gains `family` and `household_member.lives_in`; sync
+      health runs a stall clock for a follow whose upload keeps failing.
+
+**Owed to 0064** (the reader release does not do these):
+
+- **A rejoin starts fresh.** In the reader, rejoining a home restores the
+  old member row (`household_member` is unique on home and person).
+- **No seat cap.** The reader keeps two seats per home.
+- **The person merge**: one member row per person, re-pointing eaters and
+  ticks, with `lives_in` and its stream entry (until then the phone reads
+  `lives_in` as null and follows `here`).
+- **The two-household guard**, which names anyone in two households and
+  refuses.
 
 **Must not run in parallel, or must not cross:**
 
@@ -292,19 +316,14 @@ one row per person makes a rejoin start fresh, as ruled.
 
 ## Notes / open questions
 
-- `set-claude-key`'s remove body (`{remove: true}`) and the key codes riding
-  in `{error, code}` (and a streamed `error` event's `code`) are lane D's
-  reading of the contract; lane B confirms or the client changes in one
-  place each.
-
 - Whether any member has rows in two homes of one household on cloud is
   unknown until a read-only check before step 4. The merge handles it either
   way.
 - Health Connect's "what was sent" memory is per phone, so a phone that
   follows a move may resend or skip a meal (carried over from 0066).
-- A local dev stack needs a dev KEK in the functions' uncommitted env file,
-  set up by a script that then seals the developer's key through
-  `set-claude-key`.
+- A local dev stack needs a dev KEK in the functions' uncommitted env file;
+  the developer then sets their key through Account → *Claude* or one
+  `set-claude-key` call. There is no setup script.
 
 ## Step-done checklist
 
