@@ -8,6 +8,9 @@
   and its currency chosen once (9) stand, now per home.
 - **Model:** [`design-docs/households-and-homes.md`](../design-docs/households-and-homes.md).
 - **Plan:** [0068](../exec-plans/active/0068-households-and-homes.md).
+- **Amended** (2026-12-12, Simon: *"I paste my key in the app"*): the
+  server's key is not adopted by the functions (11).
+  The KEK lives in two slots, `CLAUDE_KEY_KEK_A` and `CLAUDE_KEY_KEK_B` (9).
 
 ## Context
 
@@ -75,16 +78,20 @@ Earlier rulings that still hold:
    function secrets, with the household id as additional data, and the
    ciphertext is stored in Vault (*"i need this to be secure given how
    sensitive this is"*). It is write-only from the client and shown by its
-   last four characters. A KEK id beside each ciphertext lets two KEKs live
-   together during a rotation, and each key is re-sealed as it is used.
+   last four characters. The KEK lives in two slots, `CLAUDE_KEY_KEK_A` and
+   `CLAUDE_KEY_KEK_B`, each with a `k<N>` id: the higher id seals, either
+   opens, and a rotation writes into the slot that doesn't seal. The id
+   beside each ciphertext names its KEK, and a key under the lower id is
+   re-sealed as it is used.
 10. **With no key, a Claude door stays visible**, opens one shared how-to
     sheet, and links to Account (*"when no key is set we can have a popup
     show how to enable, and similar on the screen where you can add the
     token"*). This replaces `IMPORT_ALLOWED_HOUSEHOLDS`.
-11. **The server's key moves into the owner's household, then goes**
-    (*"migrate to my household then remove it entirely"*). For one release,
-    the functions seal `ANTHROPIC_API_KEY` into an allowlisted household that
-    has no key, at its first Claude call. Then both secrets are unset.
+11. **The server's key goes** (*"migrate to my household then remove it
+    entirely"*, then *"I paste my key in the app"*). The owner pastes his
+    key under Account → *Claude*, like any household. Then the operator
+    unsets `ANTHROPIC_API_KEY` and `IMPORT_ALLOWED_HOUSEHOLDS`. The functions
+    never adopt the server's key.
 12. **Per-home differences stay layers on the shared food.** The Shop counts
     in the home's priced pack. A local stand-in is *Edit for this week*. A
     standing per-home version of a recipe waits until weekly swaps prove
@@ -103,7 +110,7 @@ Earlier rulings that still hold:
 | A new household's ingredients | the starter vocabulary |
 | Removing a member | no |
 | Move: phone or account | the account |
-| The server's Claude key | migrate to the owner's household, then remove |
+| The server's Claude key | the owner pastes his key in the app, then both secrets are unset |
 | Sign-up | off, as today |
 | A Claude door with no key | visible, explains, links to Account, with a how-to sheet |
 | Someone in two households at the migration | not the case today; a guard refuses, with no merge logic |
@@ -141,7 +148,7 @@ Earlier rulings that still hold:
 - **The operator's per-person steps** drop to creating the account, adding
   the Google test user, and, for Android, the Play testers list. Both
   allowlist steps and the server's key are gone, and a new secret,
-  `CLAUDE_KEY_KEK`, is set once.
+  `CLAUDE_KEY_KEK_A`, is set once (`_B` only for a rotation).
 - **Readers ship before writers.** The household RLS and `family` land
   first, and only widen, so v0.43 phones carry on. The claim from where you
   live, the member merge and the new doors wait until every phone runs the

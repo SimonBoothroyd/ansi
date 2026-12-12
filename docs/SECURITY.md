@@ -10,9 +10,9 @@ Hobby scale, but the basics are non-negotiable.
 - **Claude keys are server-side only** and never ship in the Flutter bundle
   (ADR-0004). Each household brings its own Anthropic key
   ([ADR-0020](./decisions/0020-one-household-many-homes.md)), held sealed in
-  Vault (*A household's Claude key*, below). The server's own
-  `ANTHROPIC_API_KEY` function secret stays only until it is adopted into the
-  owner's household, and is then unset.
+  Vault (*A household's Claude key*, below). The functions have no key of
+  their own: once the owner has pasted his household's key in the app, the
+  operator unsets `ANTHROPIC_API_KEY` and `IMPORT_ALLOWED_HOUSEHOLDS`.
 - The Supabase **anon key** is public by design; it is *not* a secret. Real
   protection comes from Row-Level Security, below.
 - **A hosted web build publishes every `--dart-define` it was compiled with.**
@@ -111,8 +111,9 @@ Hobby scale, but the basics are non-negotiable.
 - **A household's Claude key** (0063, design
   [§6](./design-docs/households-and-homes.md#6-the-households-claude-key)):
   two locks. The edge functions seal the key with AES-256-GCM under a KEK
-  that lives only in their secrets (`CLAUDE_KEY_KEK`, and
-  `CLAUDE_KEY_KEK_PREVIOUS` during a rotation), with the family id as
+  that lives only in their secrets, in two slots, `CLAUDE_KEY_KEK_A` and
+  `CLAUDE_KEY_KEK_B` (the higher `k<N>` seals, either opens, and a rotation
+  writes into the slot that doesn't seal), with the family id as
   additional data, and the database stores only that ciphertext, in Vault
   (`vault.secrets`, encrypted again at rest). `family` holds four
   server-only columns: the Vault secret's id, the KEK id, the last four and

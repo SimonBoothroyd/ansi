@@ -70,8 +70,8 @@ comment on column family.ai_key_secret_id is
   'AES-256-GCM under a KEK only the edge functions hold, with the family id '
   'as additional data. Server-only; never synced.';
 comment on column family.ai_key_kek_id is
-  'The id of the KEK that sealed the key (CLAUDE_KEY_KEK or _PREVIOUS). A '
-  'function that opens a key under the previous KEK re-seals it. Server-only.';
+  'The id (k<N>) of the KEK that sealed the key, from CLAUDE_KEY_KEK_A or _B. '
+  'A function that opens a key under the lower id re-seals it. Server-only.';
 comment on column family.ai_key_last4 is
   'The key''s last four characters, shown as "set · ends in ab12". Synced.';
 comment on column family.ai_key_state is
@@ -315,7 +315,7 @@ comment on function claude_key_sealed(uuid) is
   'unknown or deleted household. service_role only.';
 
 -- Stores a sealed key, replacing any before it, and marks it set. Also the
--- re-seal under a new KEK, and the one-time adoption of the server's key.
+-- re-seal under the sealing KEK.
 create or replace function claude_key_store(
   p_family uuid,
   p_sealed text,

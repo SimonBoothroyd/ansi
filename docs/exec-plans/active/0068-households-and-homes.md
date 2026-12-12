@@ -156,6 +156,10 @@ contracts below are fixed up front, so lanes don't wait on each other's code.
 - [x] `docs/SECURITY.md` and `docs/generated/db-schema.md`.
 - [ ] Landed on `main`.
 
+**Owed to 0064:** rejoining a home restores the old member row in the
+reader release (`household_member` is unique on home and person); 0064's
+one row per person makes a rejoin start fresh, as ruled.
+
 **Must not run in parallel, or must not cross:**
 
 - Only **A** writes a migration, a stream YAML or the generated schema.
