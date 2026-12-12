@@ -334,16 +334,16 @@ select is(
     'homes', jsonb_build_array(
       jsonb_build_object('id', '5aaaaaaa-0000-0000-0000-000000000001', 'name', 'Home',
         'currency', 'USD', 'week_starts_on', 7,
-        'members', '[{"id":"5bbbbbbb-0000-0000-0000-000000000001","name":"Simon","here":true},
-                     {"id":"5bbbbbbb-0000-0000-0000-000000000002","name":"Wren","here":false}]'::jsonb),
+        'members', '[{"id":"5bbbbbbb-0000-0000-0000-000000000001","name":"Simon","here":true,"me":false},
+                     {"id":"5bbbbbbb-0000-0000-0000-000000000002","name":"Wren","here":false,"me":true}]'::jsonb),
       jsonb_build_object('id', current_setting('test.new'), 'name', 'Abroad',
         'currency', 'EUR', 'week_starts_on', 7,
         'members', jsonb_build_array(jsonb_build_object(
           'id', (select id from household_member
                   where household_id = current_setting('test.new')::uuid),
-          'name', 'Wren', 'here', true)))),
+          'name', 'Wren', 'here', true, 'me', true)))),
     'key', '{"state":"none","last4":null}'::jsonb),
-  'my_household(): Home then Abroad, each with its members, and no key yet');
+  'my_household(): Home then Abroad, each with its members (hers marked me), and no key yet');
 
 -- ---------------------------------------------------------------------------
 -- 3 · Invites.

@@ -5,7 +5,8 @@
 -- `family` is the household, and its id is the old cookbook id. A `household`
 -- row is a home. The nine cookbook tables and `recipe_share` point at the
 -- family. Members are equal: no owners and no start cap. An invite names its
--- home. Each family holds a sealed Claude key in Vault (functions only).
+-- home, and Start and Join each move a person in one transaction. Each family
+-- holds a sealed Claude key in Vault (functions only).
 --
 -- THE LAST RELEASE (v0.43.x) keeps working. Every RLS policy becomes a
 -- superset of the one it replaces: a row whose home or family is the
@@ -457,7 +458,8 @@ as $$
                'week_starts_on', h.week_starts_on,
                'members', coalesce((
                  select jsonb_agg(jsonb_build_object(
-                          'id', m.id, 'name', m.display_name, 'here', m.here)
+                          'id', m.id, 'name', m.display_name, 'here', m.here,
+                          'me', m.auth_user_id is not distinct from auth.uid())
                           order by m.sort_order, m.created_at, m.id)
                    from household_member m
                   where m.household_id = h.id and m.deleted_at is null),
@@ -474,7 +476,8 @@ $$;
 
 comment on function my_household() is
   'The caller''s household: {homes: [{id, name, currency, week_starts_on, '
-  'members: [{id, name, here}]}], key: {state, last4}}. Never an account id, '
+  'members: [{id, name, here, me}]}], key: {state, last4}}. `me` marks the '
+  'caller''s own rows. Never an account id, '
   'never the key or its Vault id. Online-only.';
 
 revoke execute on function my_household() from public, anon;
@@ -772,10 +775,46 @@ begin
 end;
 $$;
 
--- Leaves a home, never the caller's last. The last live member out deletes
--- it and expires its codes; when that was its household's last live home,
--- the household goes too, and its Claude key leaves Vault. When the caller
--- was here, they are here where they land.
+-- One person out of one home. The last live member out deletes the home
+-- (soft) and expires its codes; when that was its household's last live home,
+-- the household goes too, and its Claude key leaves Vault. Every door that
+-- takes someone out of a home goes through it. Server-only.
+create or replace function leave_home(p_uid uuid, p_home uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_fam uuid;
+begin
+  update household_member
+     set deleted_at = now(), here = false, updated_at = now()
+   where household_id = p_home and auth_user_id = p_uid and deleted_at is null;
+
+  if not exists (select 1 from household_member
+                  where household_id = p_home and deleted_at is null) then
+    update household set deleted_at = now(), updated_at = now()
+     where id = p_home and deleted_at is null
+    returning cookbook_id into v_fam;
+    update household_invite set expires_at = now()
+     where household_id = p_home and used_at is null
+       and expires_at > now();
+
+    if v_fam is not null and not exists (
+      select 1 from household where cookbook_id = v_fam and deleted_at is null
+    ) then
+      perform claude_key_clear(v_fam);
+      update family set deleted_at = now(), updated_at = now() where id = v_fam;
+    end if;
+  end if;
+end;
+$$;
+
+revoke execute on function leave_home(uuid, uuid) from public, anon, authenticated;
+
+-- Leaves a home, never the caller's last (v0.43's door). When the caller was
+-- here, they are here where they land.
 create or replace function leave_household(p_household_id uuid)
 returns uuid
 language plpgsql
@@ -785,7 +824,6 @@ as $$
 declare
   uid    uuid := auth.uid();
   mem    household_member;
-  v_fam  uuid;
   v_next uuid;
 begin
   if uid is null then
@@ -814,25 +852,7 @@ begin
     raise exception 'This is your only household.' using errcode = '23514';
   end if;
 
-  update household_member
-     set deleted_at = now(), updated_at = now()
-   where id = mem.id;
-
-  if not exists (select 1 from household_member
-                  where household_id = p_household_id and deleted_at is null) then
-    update household set deleted_at = now(), updated_at = now()
-     where id = p_household_id
-    returning cookbook_id into v_fam;
-    update household_invite set expires_at = now()
-     where household_id = p_household_id and used_at is null
-       and expires_at > now();
-
-    if not exists (select 1 from household
-                    where cookbook_id = v_fam and deleted_at is null) then
-      perform claude_key_clear(v_fam);
-      update family set deleted_at = now(), updated_at = now() where id = v_fam;
-    end if;
-  end if;
+  perform leave_home(uid, p_household_id);
 
   v_next := current_household_id();
   if mem.here then
@@ -846,3 +866,174 @@ comment on function leave_household(uuid) is
   'Leaves a home the caller is in, never their last. The last live member '
   'out deletes it, and its household with its Claude key when no live home '
   'is left (0063). Returns the home this sign-in is in afterwards.';
+
+-- ---------------------------------------------------------------------------
+-- 7. Start and Join, each one transaction: the person lands in exactly one
+--    household, or nothing changes.
+-- ---------------------------------------------------------------------------
+
+-- A new household with its own family and the starter ingredients. The
+-- caller leaves every other home they are in (leave_home's rules), lives in
+-- the new one, and keeps their usual portion.
+create or replace function start_new_household(p_name text, p_currency text)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid    uuid := auth.uid();
+  v_name text := nullif(btrim(coalesce(p_name, '')), '');
+  v_cur  text := upper(btrim(coalesce(p_currency, '')));
+  factor numeric;
+  hh     uuid;
+  old    uuid;
+begin
+  if uid is null then
+    raise exception 'Sign in to start a household.' using errcode = '42501';
+  end if;
+  if v_name is null then
+    raise exception 'A home needs a name.' using errcode = '22023';
+  end if;
+  if v_cur !~ '^[A-Z]{3}$' then
+    raise exception 'Not a currency code: %', coalesce(p_currency, 'null')
+      using errcode = '22023';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('ensure_onboarded'));
+
+  select m.portion_factor into factor
+    from household_member m
+   where m.id = current_member_id();
+
+  insert into household (name, currency, backfilled_at)
+  values (v_name, v_cur, now())
+  returning id into hh;
+  perform clone_template_vocab(hh);
+
+  insert into household_member (household_id, display_name, auth_user_id,
+    sort_order, portion_factor)
+  values (hh, member_display_name(uid), uid, 0, coalesce(factor, 1));
+
+  for old in
+    select m.household_id from household_member m
+     where m.auth_user_id = uid and m.deleted_at is null
+       and m.household_id <> hh
+  loop
+    perform leave_home(uid, old);
+  end loop;
+
+  perform choose_household(uid, hh);
+  return hh;
+end;
+$$;
+
+comment on function start_new_household(text, text) is
+  'Starts a household (a fresh family, the starter ingredients, one home '
+  'named p_name in p_currency) and moves the caller there, out of every '
+  'other home they were in, in one transaction. Returns the new home''s id.';
+
+-- Joins the home a code names. Out of every home of any other household in
+-- the same transaction; a code for a home of the caller's own household
+-- leaves nothing. A code that matches nothing is counted and answers null
+-- (a raise would roll the count back); every other refusal raises.
+create or replace function join_other_household(p_code text)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid    uuid := auth.uid();
+  v_code text := upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
+  inv    household_invite;
+  v_fam  uuid;
+  seats  int;
+  prior  household_member;
+  old    uuid;
+begin
+  if uid is null then
+    raise exception 'Sign in to join a household.' using errcode = '42501';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('ensure_onboarded'));
+
+  if (select count(*) from household_invite_miss
+       where auth_user_id = uid and at > now() - interval '1 hour') >= 10 then
+    raise exception 'Too many codes didn''t match. Try again in an hour.'
+      using errcode = '23514';
+  end if;
+
+  select i.* into inv
+    from household_invite i
+    join household h on h.id = i.household_id and h.deleted_at is null
+   where i.code = v_code;
+
+  if not found then
+    insert into household_invite_miss (auth_user_id) values (uid);
+    return null;
+  end if;
+
+  select cookbook_id into v_fam from household where id = inv.household_id;
+
+  if not exists (select 1 from household_member
+                  where household_id = inv.household_id and auth_user_id = uid
+                    and deleted_at is null) then
+    if inv.used_at is not null then
+      raise exception 'That code has been used. Ask for a new one.'
+        using errcode = '23514';
+    end if;
+    if inv.expires_at <= now() then
+      raise exception 'That code has expired. Ask for a new one.'
+        using errcode = '23514';
+    end if;
+
+    select count(*) into seats
+      from household_member
+     where household_id = inv.household_id and deleted_at is null;
+    if seats >= 2 then
+      raise exception 'That home already has two people.'
+        using errcode = '23514';
+    end if;
+
+    select * into prior
+      from household_member
+     where household_id = inv.household_id and auth_user_id = uid;
+    if found then
+      update household_member
+         set deleted_at = null, sort_order = seats, updated_at = now()
+       where id = prior.id;
+    else
+      insert into household_member (household_id, display_name, auth_user_id,
+        sort_order)
+      values (inv.household_id, member_display_name(uid), uid, seats);
+    end if;
+
+    update household_invite set used_at = now(), used_by = uid where id = inv.id;
+  end if;
+
+  for old in
+    select m.household_id
+      from household_member m
+      join household h on h.id = m.household_id
+     where m.auth_user_id = uid and m.deleted_at is null
+       and h.cookbook_id <> v_fam
+  loop
+    perform leave_home(uid, old);
+  end loop;
+
+  perform choose_household(uid, inv.household_id);
+  return inv.household_id;
+end;
+$$;
+
+comment on function join_other_household(text) is
+  'Joins the home an invite code names and moves the caller there, out of '
+  'every home of any other household, in one transaction. A code for the '
+  'caller''s own household leaves nothing. Returns the home''s id; null for '
+  'a code that matches nothing (counted: ten an hour pause joins).';
+
+revoke execute on function start_new_household(text, text) from public, anon;
+revoke execute on function join_other_household(text) from public, anon;
+grant execute on function start_new_household(text, text) to authenticated;
+grant execute on function join_other_household(text) to authenticated;

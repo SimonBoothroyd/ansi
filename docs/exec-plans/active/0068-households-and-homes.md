@@ -126,12 +126,16 @@ contracts below are fixed up front, so lanes don't wait on each other's code.
       `household.cookbook_id` and the ten shared tables' foreign keys on it;
       every policy on `my_home_ids()`, `my_family_ids()` and, for
       `meal_eaten`'s writes, `my_member_ids()`; the four key columns;
-      `my_household()`; and four `service_role`-only doors for lane B:
+      `my_household()`, whose members carry `me`; `start_new_household(name,
+      currency)` and `join_other_household(code)`, each one transaction that
+      leaves every home of the old household (a code for a home of one's own
+      household leaves nothing; a code that matches nothing is counted and
+      answers null); and four `service_role`-only doors for lane B:
       `claude_key_sealed(family)` → `(sealed, kek_id, state, last4)`,
       `claude_key_store(family, sealed, kek_id, last4)`,
       `claude_key_mark(family, state)` and `claude_key_clear(family)`.
 - [x] pgTAP green from zero on `ansiproof`: every suite, with
-      `claude_key.sql` new and `households.sql`, `onboarding.sql` and
+      `claude_key.sql` and `start_and_join.sql` new and `households.sql`, `onboarding.sql` and
       `rls_household_isolation.sql` grown. `supabase db lint` is clean.
 - [x] The upgrade over 0062-shaped data, built through v0.43's own calls on
       `ansiproof` and replayed with `ON_ERROR_STOP`. It covers a person with

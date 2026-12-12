@@ -55,8 +55,12 @@ Hobby scale, but the basics are non-negotiable.
   `household_session` and `family` have RLS on and **no client grant**: they
   are reached only through `create_household_invite`, `join_household`,
   `switch_household`, `create_household`, `leave_household`,
-  `my_households` and `my_household`, which return names and member ids and
-  never account ids. `create_household` with `p_share_from` adds a home only
+  `my_households`, `my_household`, `start_new_household` and
+  `join_other_household`, which return names and member ids and never
+  account ids. Start and Join each run in one transaction, so a person never
+  ends half-moved between two households; Join keeps the code checks and the
+  pause, and a code that matches nothing answers null rather than raising,
+  so its miss is still counted. `create_household` with `p_share_from` adds a home only
   to a household the caller is a live member of. The last live member out of
   a home deletes it (soft); when it was the household's last live home, the
   household goes too, and its Claude key leaves Vault.

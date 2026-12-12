@@ -10,6 +10,13 @@ assertions in `begin … rollback` so runs leave no residue.
   roles but readable by `service_role`. Within one household (0063), a write
   queued in one home lands after its person moves to another, and is refused
   once they leave. New table? Add one setup row + one `iso_case` row.
+- `start_and_join.sql` — Start and Join, one transaction each (0063): a
+  fresh household with the starter ingredients; leaving every home of the
+  old household, the last one out deleting a home and the last home its
+  household and key; a code for a home of one's own household leaves
+  nothing; a code that matches nothing answers null and is counted, ten an
+  hour pause; used, expired and full codes refuse; a failure halfway changes
+  nothing; `my_household()`'s `me`.
 - `claude_key.sql` — a household's Claude key (0063): `family`, its four key
   columns, `vault.secrets`, `vault.decrypted_secrets` and Vault's functions
   are closed to `authenticated` and `anon`; the four `claude_key_*` doors run
