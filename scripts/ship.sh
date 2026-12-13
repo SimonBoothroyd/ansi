@@ -140,11 +140,22 @@ cmd_notes() {
   awk -F' [|] ' '{ print $3 }' <<< "$row"
 }
 
-# The docs say the version shipped: its §3d row exists, and the roadmap's
-# "On main, not yet tagged" says Nothing (its rows have moved to Shipped).
+# The release notes the app shows after an update, one entry per tag.
+RELEASE_NOTES=app/lib/features/tour/domain/release_notes.dart
+
+# The docs say the version shipped: its §3d row exists, a minor release has
+# decided on a tour, and the roadmap's "On main, not yet tagged" says Nothing
+# (its rows have moved to Shipped).
 cmd_docs_ready() {
   local version="${1:?usage: ship.sh docs-ready <version>}" pending
   cmd_notes "$version" > /dev/null
+  # A minor (any feat) answers on purpose: a release note for its tag, or
+  # `no tour` in its §3d row. A patch is never asked.
+  if [[ "$version" =~ \.0$ ]] \
+    && ! grep -qF "'$version'" "$RELEASE_NOTES" 2> /dev/null \
+    && ! grep -F -m1 "| \`$version\` |" docs/release.md | grep -qF 'no tour'; then
+    die "$version is a feature release with no tour decision: add its note to $RELEASE_NOTES (a new screen, a new door, or something moved or hidden), or write \`no tour\` in its docs/release.md §3d row"
+  fi
   pending="$(awk '/^## On main, not yet tagged/ { on = 1; next } /^## / { on = 0 } on && NF' docs/exec-plans/roadmap.md)"
   if [ "$pending" != "Nothing." ]; then
     echo "$pending" >&2

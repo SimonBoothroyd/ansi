@@ -199,7 +199,7 @@ stops it sooner.
 
 | Job | Does |
 |-----|------|
-| `plan` | the version (never an existing tag, never behind the last); every subject since the last tag typed; **the docs say it shipped** — a §3d row for the version, and the roadmap's *On main, not yet tagged* reading `Nothing.`; the cloud work the commits owe is ticked ([`ship.sh deploy`](../scripts/ship.sh) reads it off the paths); the latest `app`, `backend`, `docs` and `commits` runs on `main` green (it waits up to 20 min for one still running) |
+| `plan` | the version (never an existing tag, never behind the last); every subject since the last tag typed; **the docs say it shipped** — a §3d row for the version, a minor release's tour decided (an entry for the tag in `app/lib/features/tour/domain/release_notes.dart`, or `no tour` in its §3d row), and the roadmap's *On main, not yet tagged* reading `Nothing.`; the cloud work the commits owe is ticked ([`ship.sh deploy`](../scripts/ship.sh) reads it off the paths); the latest `app`, `backend`, `docs` and `commits` runs on `main` green (it waits up to 20 min for one still running) |
 | `sim` | the whole simulator suite ([`sim.yml`](../.github/workflows/sim.yml)) on the commit about to be tagged |
 | `deploy` | [`deploy-supabase.yml`](../.github/workflows/deploy-supabase.yml), when ticked |
 | `tag` | the annotated tag on that commit, the GitHub Release with the §3d row as its notes, then `release.yml` started **on the tag** and watched to the end |

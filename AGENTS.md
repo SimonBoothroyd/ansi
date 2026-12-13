@@ -85,6 +85,13 @@ Full rules: [`board/README.md`](./docs/product-specs/board/README.md).
   (`commits.yml`, the `commit-msg` hook): the release bump is read off them.
 - **Releases are one button, Actions → ship** — an agent uses the `/ship`
   skill. Never push a tag by hand from an agent session; it cannot.
+- **A big or hidden feature ships with its tour.** A new screen, a new door,
+  or something that moves or hides what people already use gets a release
+  note with stops: the lane that builds it adds its `TourAnchor`s and its
+  entry in `features/tour/domain/release_notes.dart` in the same change. Not
+  every change needs one; a minor release with none says `no tour` in its
+  `docs/release.md` §3d row (`ship.sh docs-ready` checks). How:
+  [`app/lib/features/tour/README.md`](./app/lib/features/tour/README.md).
 - **No pull requests: work lands by pushing to `main`.** Commit on a branch in
   a worktree, then `git push origin <branch>:main`; fetch first, since local
   `main` lags `origin/main`.

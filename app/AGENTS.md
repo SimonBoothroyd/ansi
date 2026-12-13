@@ -131,6 +131,16 @@ the router hands the shells, so the shells never import the feature.
   else. Inset reads (`viewInsetsOf`, `paddingOf`) are not viewport reads and are
   fine. The whole picture:
   [`../docs/design-docs/wide-screen.md`](../docs/design-docs/wide-screen.md).
+- **A feature people would not find alone ships with its tour stop.** A new
+  screen, a new door, or something moved or hidden (behind a `⋯`, a
+  long-press, a header icon, Account) gets a `TourAnchor(id: '…')` on the
+  control and a bullet naming it in the next release's note
+  (`features/tour/domain/release_notes.dart`), in the same change, while the
+  feature is fresh. Anchors go on chrome and the first rows a screen builds,
+  never deep in a lazy list; one id per widget, the same id on the phone and
+  wide forms. `test/structure/tour_anchors_exist_test.dart` holds that every
+  stop's anchor exists, once. The engine and the rules:
+  [`lib/features/tour/README.md`](lib/features/tour/README.md).
 - **Printed words follow the [copy rules](../docs/exec-plans/active/0057-copy-pass.md)**,
   held by `test/structure/copy_rules_test.dart`: fix the string, not its allowlist.
 - **Reads come from PowerSync's local SQLite** as watched queries, surfaced as

@@ -24,6 +24,15 @@ Read the roadmap's **On main, not yet tagged**
 If `version` fails on an untyped subject, the bump cannot be trusted: say so
 rather than guess, and use the `version` override only with the user's word.
 
+**A feature release decides on a tour.** Read the range's `feat` commits and
+ask of each: is it a new screen, a new door, or something that moves or hides
+what people already use (behind a `⋯`, a long-press, a header icon,
+Account)? If one is and `app/lib/features/tour/domain/release_notes.dart` has
+no entry for this version, **stop and say so** before dispatching: the lane
+that built it owes the note and its `TourAnchor`s. If none is, the §3d row
+you write in step 2 says `no tour`. A patch is never asked. `ship.sh
+docs-ready` fails a minor release that has neither.
+
 **Confirm with the user before dispatching** unless they already asked you to
 ship: the version, whether it deploys Supabase or reseeds, and the one-line
 summary. A release reaches both phones.

@@ -156,9 +156,24 @@ EOF
 check "the notes are the What cell" 'Cook says portions; `×2` stays' "$("$SHIP" notes v0.1.1 2> /dev/null)"
 check "no row is an error" "1" "$("$SHIP" notes v0.1.2 > /dev/null 2>&1; echo $?)"
 check "a roadmap still listing work is not ready" "1" "$("$SHIP" docs-ready v0.1.1 > /dev/null 2>&1; echo $?)"
-sed -i 's/^- \*\*Cook says portions.\*\*$/Nothing./' docs/exec-plans/roadmap.md
+# -i.bak: BSD sed (macOS) reads a bare -i's next word as the suffix.
+sed -i.bak 's/^- \*\*Cook says portions.\*\*$/Nothing./' docs/exec-plans/roadmap.md && rm docs/exec-plans/roadmap.md.bak
 check "the row and Nothing. are ready" "ok" "$("$SHIP" docs-ready v0.1.1 2> /dev/null)"
 check "but not for a version with no row" "1" "$("$SHIP" docs-ready v0.1.2 > /dev/null 2>&1; echo $?)"
+
+# --- a feature release decides on a tour ----------------------------------------
+
+echo '| `v0.2.0` | 2026-09-03 | Homes | — |' >> docs/release.md
+check "a minor with no note and no answer is not ready" "1" "$("$SHIP" docs-ready v0.2.0 > /dev/null 2>&1; echo $?)"
+check "and says why" "1" "$("$SHIP" docs-ready v0.2.0 2>&1 | grep -c 'no tour decision')"
+mkdir -p app/lib/features/tour/domain
+echo "  ReleaseNote(id: 'v0.2.0', title: 'Homes', bullets: [])," > app/lib/features/tour/domain/release_notes.dart
+check "a minor with its release note is ready" "ok" "$("$SHIP" docs-ready v0.2.0 2> /dev/null)"
+rm app/lib/features/tour/domain/release_notes.dart
+echo '| `v0.3.0` | 2026-09-04 | Faster sync; no tour | — |' >> docs/release.md
+check "a minor whose row says no tour is ready" "ok" "$("$SHIP" docs-ready v0.3.0 2> /dev/null)"
+echo '| `v0.3.1` | 2026-09-05 | A fix | — |' >> docs/release.md
+check "a patch is never asked" "ok" "$("$SHIP" docs-ready v0.3.1 2> /dev/null)"
 
 echo "ship.sh: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
