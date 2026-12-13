@@ -57,9 +57,8 @@ The detail is in the plan; the landing dates are in the
     order.
 
 12. [Plan 0069](./active/0069-tour-and-whats-new.md): the welcome tour and
-    what's new — designed, not built; homes' reader release waits for it, and
-    its first note is homes. The copy is approved; a ruling on the Account
-    door comes before the build lane.
+    what's new — built and on main, untagged; it ships with homes' reader
+    release as `v0.44.0`, and its first note is homes.
 
 The web app is served from GitHub Pages ([release.md §6.1](../release.md#61-the-host));
 one browser sign-in on it is still to be walked.
@@ -83,8 +82,8 @@ operator statement is owed there.
   release note as a sheet whose *Take the tour* walks only its new things.
   The first note is Homes, so every phone that already had the app meets
   homes through it. Account gains *Replay the welcome tour*. No migration.
-  Before the tag: the owner's phone look and a desk look, and `tour` on the
-  sim suite.
+  Simulator look done; the Week stop points at today and *At home?* rides on
+  the Shop stop's line. Still owed: a desk look.
 
 ## Shipped
 
