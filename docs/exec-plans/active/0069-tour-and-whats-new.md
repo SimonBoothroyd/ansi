@@ -244,4 +244,4 @@ done and moving this file to `completed/`.
 - [ ] Tech-debt rows **added** for corners knowingly cut, and **retired** (or
       narrowed) for debt this step paid off.
 - [x] New migrations or seed changes? None.
-- [ ] `make ci` green.
+- [x] `make ci` green.
