@@ -2,7 +2,7 @@
 ///
 /// The model plans; this checks. A plan the model submits is held to the
 /// kitchen and the cooks the cook described, and every rule it breaks comes
-/// back as one sentence the model can act on. The same rules run after a
+/// back as a short message the model can act on. The same rules run after a
 /// nudge, which can break them; the timeline shows those in amber.
 library;
 
@@ -67,7 +67,7 @@ class FeastViolation {
 
   final FeastRule rule;
 
-  /// One sentence, in clock times and the tasks' own words.
+  /// What broke, in clock times and the tasks' own words.
   final String message;
 
   /// The tasks it concerns, in plan order.
@@ -107,7 +107,7 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
       out.add(
         FeastViolation(
           FeastRule.duplicateId,
-          'Two tasks share the id "${t.id}"; every task needs its own.',
+          'Two tasks share the id "${t.id}". Every task needs its own.',
           taskIds: [t.id],
         ),
       );
@@ -130,7 +130,7 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
       out.add(
         FeastViolation(
           FeastRule.dishWithoutTasks,
-          '${d.title} has no tasks; every dish on the menu needs a way to '
+          '${d.title} has no tasks. Every dish on the menu needs a way to '
           'the table.',
         ),
       );
@@ -217,7 +217,7 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
           out.add(
             FeastViolation(
               FeastRule.unknownStation,
-              '${name(t)} uses hob ring $ring; this kitchen has '
+              '${name(t)} uses hob ring $ring. This kitchen has '
               '${setup.kitchen.hobRings}.',
               taskIds: [t.id],
             ),
@@ -234,7 +234,7 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
       out.add(
         FeastViolation(
           FeastRule.beforeTheDay,
-          '${name(t)} starts before the day begins; everything is cooked '
+          '${name(t)} starts before the day begins. Everything is cooked '
           'on the day.',
           taskIds: [t.id],
         ),
@@ -288,7 +288,7 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
           FeastViolation(
             FeastRule.waitsTooLong,
             '${name(t)} is done at ${at(t.end)} and waits $wait min for the '
-            'table at ${at(setup.serveAt)}; it holds $holds.',
+            'table at ${at(setup.serveAt)}. It holds $holds.',
             taskIds: [t.id],
           ),
         );
@@ -301,7 +301,7 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
             FeastViolation(
               FeastRule.waitsTooLong,
               '${name(t)} is done at ${at(t.end)} and waits $wait min for '
-              '${name(n)} at ${at(n.start)}; it holds $holds.',
+              '${name(n)} at ${at(n.start)}. It holds $holds.',
               taskIds: [t.id, n.id],
             ),
           );
@@ -329,7 +329,7 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
             FeastRule.ovenTwoTemperatures,
             '${_capitalised(oven)} is at ${sa.tempC}°C for ${name(a)} and '
             '${sb.tempC}°C for '
-            '${name(b)} at $from; an oven has one temperature.',
+            '${name(b)} at $from. An oven has one temperature.',
             taskIds: [a.id, b.id],
           ),
         );
@@ -380,7 +380,7 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
     out.add(
       FeastViolation(
         FeastRule.notCovered,
-        'No task covers $ref; every step, timer and prepared line needs one.',
+        'No task covers $ref. Every step, timer and prepared line needs one.',
       ),
     );
   }
