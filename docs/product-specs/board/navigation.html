@@ -15,7 +15,7 @@
 <header class="view-head">
     <p class="kicker"><a href="./index.html">Ansi · the board</a></p>
     <h1 class="view-title">Navigation &amp; the shell</h1>
-    <p class="view-status">built · matches code 2026-09-20 · <code>core/router</code> · <code>shared/ansi_tab_shell.dart</code> · <a href="../../design-docs/navigation.md">navigation.md</a> · <a href="../../exec-plans/completed/0025-field-test-round-three.md">plan 0025</a> · wide: differs 2026-09-20: the shell, the rail, the neutral chrome and the dialogs are built as drawn, except that a pushed page's back control is the header chevron it already carries rather than the word <code>‹ Library</code>, and a modal's barrier stops at the content pane, so the sidebar stays clickable beside it · timers: matches code 2026-10-08 · <a href="../../exec-plans/active/0050-recipe-timers.md">plan 0050</a> · the tour and what&rsquo;s new: <span class="prop">proposed</span>, phone and wide · <a href="../../exec-plans/active/0069-tour-and-whats-new.md">plan 0069</a></p>
+    <p class="view-status">built · matches code 2026-09-20 · <code>core/router</code> · <code>shared/ansi_tab_shell.dart</code> · <a href="../../design-docs/navigation.md">navigation.md</a> · <a href="../../exec-plans/completed/0025-field-test-round-three.md">plan 0025</a> · wide: differs 2026-09-20: the shell, the rail, the neutral chrome and the dialogs are built as drawn, except that a pushed page's back control is the header chevron it already carries rather than the word <code>‹ Library</code>, and a modal's barrier stops at the content pane, so the sidebar stays clickable beside it · timers: matches code 2026-10-08 · <a href="../../exec-plans/active/0050-recipe-timers.md">plan 0050</a> · the tour and what&rsquo;s new: built · matches code 2026-12-12, not yet seen on a phone or a desk · wide: differs 2026-12-12: a card hangs under or over its hole rather than beside it, and the release tour&rsquo;s first stop shows centred, because the sidebar&rsquo;s Account door carries no anchor · <a href="../../exec-plans/active/0069-tour-and-whats-new.md">plan 0069</a></p>
     <p class="view-blurb">One bar that never moves, one place a tap can go, and one stated rule for back. The bar is the fixed point in every transition.</p>
 </header>
 
@@ -252,11 +252,11 @@
 
 </div>
 
-<h2 class="wide-rule">The tour and what&rsquo;s new &middot; proposed</h2>
+<h2 class="wide-rule">The tour and what&rsquo;s new</h2>
 
 <div class="board">
-    <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The tour &middot; welcome</b> &middot; the first shell after a sign-in, once per phone: the app dims, nothing is cut out, and one card asks</p>
+    <div class="frame">
+        <p class="frame-name"><b>The tour &middot; welcome</b> &middot; the first shell after a sign-in, once per phone: the app dims, nothing is cut out, and one card asks</p>
         <div class="phone tour-on"><div class="notch"></div><div class="screen">
             <div class="abar lib-abar3">
                 <div class="lib-hfield"><span class="mag">⌕</span><span style="color:var(--muted)">Search recipes</span></div>
@@ -279,8 +279,8 @@
         <p class="conv-note" style="margin:10px 4px 0">The overlay sits above the shell, so the dim covers the bar too. <b>Not now</b> and the system back gesture both end it; either way it is seen. Five stops, not six, when the household has one home.</p>
     </div>
 
-    <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The tour &middot; stop 1, Library in the bar</b> &middot; the tour opens on Library and cuts the hole round its destination (<code>nav.library</code>)</p>
+    <div class="frame">
+        <p class="frame-name"><b>The tour &middot; stop 1, Library in the bar</b> &middot; the tour opens on Library and cuts the hole round its destination (<code>nav.library</code>)</p>
         <div class="phone tour-on"><div class="notch"></div><div class="screen">
             <div class="abar lib-abar3">
                 <div class="lib-hfield"><span class="mag">⌕</span><span style="color:var(--muted)">Search recipes</span></div>
@@ -302,8 +302,8 @@
         <p class="conv-note" style="margin:10px 4px 0">Near the foot of the screen the card sits above the hole and points down at it.</p>
     </div>
 
-    <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The tour &middot; stop 2, Week&rsquo;s add</b> &middot; the hole is cut round <code>week.add</code>, wherever it was laid out; the card hangs under it and points</p>
+    <div class="frame">
+        <p class="frame-name"><b>The tour &middot; stop 2, Week&rsquo;s add</b> &middot; the hole is cut round <code>week.add</code>, wherever it was laid out; the card hangs under it and points</p>
         <div class="phone tour-on"><div class="notch"></div><div class="screen">
             <div class="wkhdr"><span class="chev">‹</span><span class="wt"><span class="now"></span>This week<span class="dt">14 Dec</span><span class="caret">▾</span></span><span class="chev">›</span></div>
             <div class="lensrow"><span class="lbl">for</span><span class="pchip on">Everyone</span><span class="pchip"><span class="av a">A</span>Ada</span><span class="pchip"><span class="av j">J</span>Jun</span></div>
@@ -323,8 +323,8 @@
         <p class="conv-note" style="margin:10px 4px 0">The hole is the anchor&rsquo;s own measured box, rounded, with a white ring. Between stops the hole glides to the next anchor; with reduced motion it jumps. Taps inside the hole do nothing during the tour.</p>
     </div>
 
-    <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The tour &middot; stop 3, Cook in the bar</b> &middot; the tour opens Cook and cuts the hole round its destination (<code>nav.cook</code>)</p>
+    <div class="frame">
+        <p class="frame-name"><b>The tour &middot; stop 3, Cook in the bar</b> &middot; the tour opens Cook and cuts the hole round its destination (<code>nav.cook</code>)</p>
         <div class="phone tour-on"><div class="notch"></div><div class="screen">
             <div class="wkhdr"><span class="chev">‹</span><span class="wt"><span class="now"></span>This week<span class="dt">14 Dec</span><span class="caret">▾</span></span><span class="chev">›</span></div>
             <div class="cook">
@@ -348,8 +348,8 @@
         <p class="conv-note" style="margin:10px 4px 0">Stop 4 is the same kind of stop: the tour opens the Shop and cuts the hole round its destination (<code>nav.shop</code>), with <i>4 of 6 &middot; Shop</i>, <b>One list for the week</b>.</p>
     </div>
 
-    <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The tour &middot; stop 5, the Shop&rsquo;s toggle</b> &middot; still on the Shop, the hole moves up to <i>To buy &middot; At home?</i> (<code>shop.at_home</code>)</p>
+    <div class="frame">
+        <p class="frame-name"><b>The tour &middot; stop 5, the Shop&rsquo;s toggle</b> &middot; still on the Shop, the hole moves up to <i>To buy &middot; At home?</i> (<code>shop.at_home</code>)</p>
         <div class="phone tour-on"><div class="notch"></div><div class="screen">
                 <div class="wkhdr"><span class="hact ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg></span><span class="wk-ask" style="visibility:hidden;margin:0 6px 0 0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span><span class="chev">‹</span><span class="wt"><span class="now"></span>This week<span class="dt">14 Dec</span><span class="caret">▾</span></span><span class="chev">›</span><span class="hact" title="Receipts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg></span><span class="wk-ask"><svg viewBox="0 0 24 24" role="img" aria-label="Ask Ansi"><title>Ask Ansi</title><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span></div>
                 <div class="er-shopsync"><span class="sy"></span><span class="st">Synced · 14:02</span><span class="st" style="margin-left:auto">≈ $51 at the cheapest</span></div>
@@ -370,8 +370,8 @@
         <p class="conv-note" style="margin:10px 4px 0">The toggle is the anchor, not either half of it. The tour points at it and does not switch it.</p>
     </div>
 
-    <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The tour &middot; stop 6, the home you live in</b> &middot; only when the household has two or more homes: the tour pushes Account and cuts the hole round the homes (<code>account.homes</code>)</p>
+    <div class="frame">
+        <p class="frame-name"><b>The tour &middot; stop 6, the home you live in</b> &middot; only when the household has two or more homes: the tour pushes Account and cuts the hole round the homes (<code>account.homes</code>)</p>
         <div class="phone tour-on"><div class="notch"></div><div class="screen">
             <div class="abar"><span class="back">‹</span><span class="ttl">Account</span><span style="width:14px"></span></div>
             <p class="lib-mcap" style="margin-top:2px;display:flex">household<span style="margin-left:auto;color:var(--ink)">⋯</span></p>
@@ -396,8 +396,8 @@
         <p class="conv-note" style="margin:10px 4px 0">The title names the home this person is in. <b>Done</b> ends the tour on Account. With one home the tour stops at 5, and every kicker reads <i>of 5</i>.</p>
     </div>
 
-    <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>What&rsquo;s new &middot; the sheet</b> &middot; on the first launch after an update that carries a note, over whatever tab opens, once</p>
+    <div class="frame">
+        <p class="frame-name"><b>What&rsquo;s new &middot; the sheet</b> &middot; on the first launch after an update that carries a note, over whatever tab opens, once</p>
         <div class="phone tour-on"><div class="notch"></div><div class="screen" style="min-height:660px">
             <div class="abar lib-abar3">
                 <div class="lib-hfield"><span class="mag">⌕</span><span style="color:var(--muted)">Search recipes</span></div>
@@ -417,7 +417,7 @@
             <div class="tour-dim"></div>
             <div class="tour-sheet">
                 <div class="ts-grab"></div>
-                <div class="ts-k">New in [0.44]</div>
+                <div class="ts-k">New in 0.44</div>
                 <div class="ts-t">Homes</div>
                 <div class="wn"><span class="wn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><div><div class="wn-h">Homes are on Account<span class="wn-tag">on the tour</span></div><div class="wn-l">Open it from the <svg class="inl" viewBox="0 0 24 24" aria-label="users"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> at the top of Library. Add a home or invite someone there.</div></div></div>
                 <div class="wn"><span class="wn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><div><div class="wn-h">One household, more than one home<span class="wn-tag">on the tour</span></div><div class="wn-l">Recipes and ingredients are shared. Each home keeps its own week, Shop, prices and currency.</div></div></div>
@@ -430,12 +430,12 @@
         <p class="conv-note" style="margin:10px 4px 0">One row per bullet, in the note&rsquo;s order. A bullet that names an anchor says <b>on the tour</b>, and the button counts them; the Claude key has no stop. No bullet with an anchor, no button: <b>Got it</b> alone. A drag down is <b>Got it</b>.</p>
     </div>
 
-    <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>What&rsquo;s new &middot; the release tour, stop 1</b> &middot; <b>Take the tour</b> walks only the bullets that name an anchor, in the sheet&rsquo;s order; the first is the Account door at the top of Library (<code>library.account</code>)</p>
+    <div class="frame">
+        <p class="frame-name"><b>What&rsquo;s new &middot; the release tour, stop 1</b> &middot; <b>Take the tour</b> walks only the bullets that name an anchor, in the sheet&rsquo;s order; the first is the Account door at the top of Library (<code>library.account</code>)</p>
         <div class="phone tour-on"><div class="notch"></div><div class="screen">
             <div class="abar lib-abar3">
                 <div class="lib-hfield"><span class="mag">⌕</span><span style="color:var(--muted)">Search recipes</span></div>
-                <span class="id3 tour-hole" style="color:var(--herb-deep)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-label="Account"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><div class="tour-card" style="top:calc(100% + 14px);right:-14px;width:312px"><div class="tc-arr up" style="right:22px"></div><div class="tc-k">New in [0.44] &middot; 1 of 3</div><div class="tc-t">Homes are on Account</div><div class="tc-b">Open it from the <svg class="inl" viewBox="0 0 24 24" aria-label="users"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> at the top of Library. Add a home or invite someone there.</div><div class="tc-foot"><span class="tc-skip">Skip</span><span class="tc-dots"><i class="on"></i><i></i><i></i></span><span class="tc-next">Next</span></div></div></span>
+                <span class="id3 tour-hole" style="color:var(--herb-deep)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-label="Account"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><div class="tour-card" style="top:calc(100% + 14px);right:-14px;width:312px"><div class="tc-arr up" style="right:22px"></div><div class="tc-k">New in 0.44 &middot; 1 of 3</div><div class="tc-t">Homes are on Account</div><div class="tc-b">Open it from the <svg class="inl" viewBox="0 0 24 24" aria-label="users"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> at the top of Library. Add a home or invite someone there.</div><div class="tc-foot"><span class="tc-skip">Skip</span><span class="tc-dots"><i class="on"></i><i></i><i></i></span><span class="tc-next">Next</span></div></div></span>
             </div>
             <div class="book-card" style="margin-top:2px">
                 <div class="book-top"><div class="lib-bhead"><div class="bn-wrap"><div class="bn">Our Cookbook</div><div class="bc">42 recipes · 3 sections</div></div><div class="ctl"><span>⌄</span><span>⋯</span></div></div></div>
@@ -452,8 +452,8 @@
         <p class="conv-note" style="margin:10px 4px 0">The same engine and the same card as the welcome tour; the kicker counts the release&rsquo;s stops. The door is pointed at, not opened: the next stop pushes Account itself.</p>
     </div>
 
-    <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>What&rsquo;s new &middot; the release tour, stop 2</b> &middot; the homes (<code>account.homes</code>); stop 3 is a second card on the same hole</p>
+    <div class="frame">
+        <p class="frame-name"><b>What&rsquo;s new &middot; the release tour, stop 2</b> &middot; the homes (<code>account.homes</code>); stop 3 is a second card on the same hole</p>
         <div class="phone tour-on"><div class="notch"></div><div class="screen">
             <div class="abar"><span class="back">‹</span><span class="ttl">Account</span><span style="width:14px"></span></div>
             <p class="lib-mcap" style="margin-top:2px;display:flex">household<span style="margin-left:auto;color:var(--ink)">⋯</span></p>
@@ -462,7 +462,7 @@
                     <div class="mi"><span class="ic">⌂</span><span class="lb"><b>Oak Road</b><br><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted)">Sam</span></span><span style="margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--herb-deep)">Move here</span></div>
                     <div class="mi"><span class="ic">⌂</span><span class="lb"><b>Lisbon</b><br><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted)">Wren · €</span></span><span style="margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted)">you live here</span></div>
                 </div>
-                <div class="tour-card" style="top:calc(100% + 14px);left:-6px;right:-6px"><div class="tc-arr up" style="left:28px"></div><div class="tc-k">New in [0.44] &middot; 2 of 3</div><div class="tc-t">One household, more than one home</div><div class="tc-b">Recipes and ingredients are shared. Each home keeps its own week, Shop, prices and currency.</div><div class="tc-foot"><span class="tc-skip">Skip</span><span class="tc-dots"><i></i><i class="on"></i><i></i></span><span class="tc-next">Next</span></div></div>
+                <div class="tour-card" style="top:calc(100% + 14px);left:-6px;right:-6px"><div class="tc-arr up" style="left:28px"></div><div class="tc-k">New in 0.44 &middot; 2 of 3</div><div class="tc-t">One household, more than one home</div><div class="tc-b">Recipes and ingredients are shared. Each home keeps its own week, Shop, prices and currency.</div><div class="tc-foot"><span class="tc-skip">Skip</span><span class="tc-dots"><i></i><i class="on"></i><i></i></span><span class="tc-next">Next</span></div></div>
             </div>
             <p class="lib-mcap">claude</p>
             <div class="lib-menu"><div class="mi"><span class="ic">✦</span><span class="lb">Claude key<br><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--herb-deep)">set · ends in ab12</span></span><span style="margin-left:auto">›</span></div></div>
@@ -475,11 +475,11 @@
             <p class="lib-mcap">this device</p>
             <div class="lib-menu"><div class="acc-row"><span class="who" style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted)">Synced · just now</span></div></div>
         </div></div>
-        <p class="conv-note" style="margin:10px 4px 0">When two stops share an anchor the hole stays put and only the card changes: stop 3 reads <i>New in [0.44] &middot; 3 of 3</i>, <b>Say which home you&rsquo;re in</b>, and says <b>Done</b>. The tour ends where the last stop left the app.</p>
+        <p class="conv-note" style="margin:10px 4px 0">When two stops share an anchor the hole stays put and only the card changes: stop 3 reads <i>New in 0.44 &middot; 3 of 3</i>, <b>Say which home you&rsquo;re in</b>, and says <b>Done</b>. The tour ends where the last stop left the app.</p>
     </div>
 
-    <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The tour &middot; an anchor that is not there</b> &middot; stop 5 on a brand-new household&rsquo;s empty Shop: no ingredient row, so no toggle, so the card is centred and nothing is cut out</p>
+    <div class="frame">
+        <p class="frame-name"><b>The tour &middot; an anchor that is not there</b> &middot; stop 5 on a brand-new household&rsquo;s empty Shop: no ingredient row, so no toggle, so the card is centred and nothing is cut out</p>
         <div class="phone tour-on"><div class="notch"></div><div class="screen">
                 <div class="wkhdr"><span class="hact ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg></span><span class="wk-ask" style="visibility:hidden;margin:0 6px 0 0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span><span class="chev">‹</span><span class="wt"><span class="now"></span>This week<span class="dt">14 Dec</span><span class="caret">▾</span></span><span class="chev">›</span><span class="hact" title="Receipts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg></span><span class="wk-ask"><svg viewBox="0 0 24 24" role="img" aria-label="Ask Ansi"><title>Ask Ansi</title><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span></div>
                 <div class="er-shopsync"><span class="sy"></span><span class="st">Synced · just now</span></div>
@@ -684,8 +684,8 @@
         <p class="wide-cap">On wide the dock is <b>the opened list, always open, in the sidebar</b>, above the footer door, rather than float over the page: the outer shell already draws the sidebar beside every pushed route, so the timers stay put through a push, exactly as the destinations do. Same order, same four states, same tap; the 188 px column wraps a title to two lines, as the phone&rsquo;s list does, and a desk has room to show every timer, so there is no +N. The <b>band</b> crosses the content pane only &mdash; the sidebar is not covered, so the row that rang is still beside it. The browser tab carries the count, as on the phone-width web, and the <b>sun</b> beside the heading says the wake lock holds.</p>
     </div>
 
-    <div class="frame wide prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>wide &middot; the tour on the sidebar</b> &middot; stop 3 as the phone draws it in the bar: the sidebar&rsquo;s Cook carries the same anchor id, so the hole is cut there and the card sits beside it</p>
+    <div class="frame wide">
+        <p class="frame-name"><b>wide &middot; the tour on the sidebar</b> &middot; stop 3 as the phone draws it in the bar: the sidebar&rsquo;s Cook carries the same anchor id, so the hole is cut there and the card sits beside it</p>
         <div class="desk">
             <div class="lip"><i></i><i></i><i></i></div>
             <div class="dscreen tour-on">

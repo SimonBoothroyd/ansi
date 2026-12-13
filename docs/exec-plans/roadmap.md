@@ -76,7 +76,15 @@ operator statement is owed there.
   set `CLAUDE_KEY_KEK_A`, then ship (it runs `deploy-supabase`: `0063`, the
   streams and `set-claude-key`); then the owner pastes his key in Account →
   Claude and the operator unsets `ANTHROPIC_API_KEY` and
-  `IMPORT_ALLOWED_HOUSEHOLDS`. The tag waits for the tutorial overlay.
+  `IMPORT_ALLOWED_HOUSEHOLDS`. It ships with the tour below, as `v0.44.0`.
+- **The welcome tour and what's new** (plan 0069): a spotlight tour of
+  Library, Week, Cook, Shop and *At home?* (and the home you're in, with two)
+  on a phone's first shell after a sign-in, once; after an update, the newest
+  release note as a sheet whose *Take the tour* walks only its new things.
+  The first note is Homes, so every phone that already had the app meets
+  homes through it. Account gains *Replay the welcome tour*. No migration.
+  Before the tag: the owner's phone look and a desk look, and `tour` on the
+  sim suite.
 
 ## Shipped
 

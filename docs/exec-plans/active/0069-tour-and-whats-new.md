@@ -1,6 +1,6 @@
 # Exec plan: the welcome tour, and what's new
 
-- **Status:** draft (designed, not built)
+- **Status:** built, not yet shipped (ships with homes as `v0.44.0`)
 - **Owner:** agent
 - **Roadmap step:** — (owner's ask)
 - **Created:** 2026-12-11
@@ -21,41 +21,41 @@ that note's tour, not the welcome tour.
 
 ## Acceptance criteria
 
-- [ ] **Tour engine**: one overlay in `shared/` that dims the app, cuts a
+- [x] **Tour engine**: one overlay in `shared/` that dims the app, cuts a
       rounded hole round a named anchor, and shows a callout card (kicker,
       title, line, Skip, step dots, Next/Done). The hole glides between
       steps; with reduced motion it jumps. Built from Forui and our own
       widgets only.
-- [ ] **Anchors**: `TourAnchor(id: 'week.add', child: …)` registers its
+- [x] **Anchors**: `TourAnchor(id: 'week.add', child: …)` registers its
       element while mounted. A step names an anchor id and the route it lives
       on. The engine goes to the route, waits for the anchor (a short
       timeout), scrolls it into view, then measures it. No anchor in time →
       the card shows centred with no hole, and the tour goes on.
-- [ ] **Guard**: a structure test fails when a tour or release note names an
+- [x] **Guard**: a structure test fails when a tour or release note names an
       anchor id that no `TourAnchor` in `app/lib` carries, or when two
       `TourAnchor`s carry the same id.
-- [ ] **Welcome tour** on the first shell this phone shows after a sign-in,
+- [x] **Welcome tour** on the first shell this phone shows after a sign-in,
       once per phone. A phone that already had the app (a cached household)
       counts as having seen it, so existing users never get it on upgrade.
-- [ ] **What's new**: release notes as a list in code, newest first, each
+- [x] **What's new**: release notes as a list in code, newest first, each
       with an id (its tag), a headline per bullet, a line, and an optional
       anchor plus route. On launch, the newest note this phone has not seen
       shows as a sheet, once. A phone that has just had the welcome tour marks
       every note seen. A release with no note shows nothing.
-- [ ] **The release tour visits only the new things**: *Take the tour* runs
+- [x] **The release tour visits only the new things**: *Take the tour* runs
       one step per bullet that names an anchor, in the sheet's order. A
       bullet without one (Fixes) has no stop. The sheet marks each bullet
       that has a stop *on the tour*, and the button counts them. No bullet
       with an anchor → no button.
-- [ ] **The homes note** is the first entry in the list, so every phone
+- [x] **The homes note** is the first entry in the list, so every phone
       that already had the app shows it on its first launch of the release
       that ships this plan, whichever release homes itself shipped in. Its
       bullets and stops are in *The homes note* below.
-- [ ] **The welcome tour** is the six stops in *The welcome tour* below.
+- [x] **The welcome tour** is the six stops in *The welcome tour* below.
       The homes stop shows only when the household has more than one home,
       so the count is five or six, and the cards say which.
-- [ ] **Replay**: one Account row, *Replay the welcome tour*.
-- [ ] **Every feature release decides on a tour.** Not every change needs
+- [x] **Replay**: one Account row, *Replay the welcome tour*.
+- [x] **Every feature release decides on a tour.** Not every change needs
       one. A new screen, a new door, or something that moves or hides what
       people already use (behind a ⋯, a long-press, a header icon, Account)
       gets a release-note entry with stops. Three places hold this:
@@ -69,20 +69,22 @@ that note's tour, not the welcome tour.
       `release_notes.dart` has an entry for its version or its `release.md`
       §3d row says `no tour`. Every feature release then answers on purpose,
       and patch releases are never asked.
-- [ ] Neither the tour nor the sheet opens over a sheet, a dialog, the
+- [x] Neither the tour nor the sheet opens over a sheet, a dialog, the
       connecting view or a deep-linked page; it waits for the shell to be
       idle. The system back gesture skips.
-- [ ] Seen-state lives in `DevicePrefs` under one new prefix, `ansi.tour.`,
+- [x] Seen-state lives in `DevicePrefs` under one new prefix, `ansi.tour.`,
       and is **not** in `sweptOnSignOut`. Signing out must not replay the
       tour.
 - [ ] Smoke: the integration harness seeds the seen keys, so existing
       scenarios never meet the overlay. One new scenario walks the welcome
-      tour on a fresh install and skips a second run.
-- [ ] Tests: the engine (step order, the missing-anchor fallback, skip,
+      tour on a fresh install and skips a second run. *(Written:
+      `SmokeStack.pumpApp(tour:)` and `integration_test/tour_test.dart`; not
+      yet run on a simulator or the `sim` workflow.)*
+- [x] Tests: the engine (step order, the missing-anchor fallback, skip,
       reduced motion), the note picker (newest unseen, fresh install marks
       all seen, no-anchor bullets drop out), the guard, and widget tests of
       the sheet and the Account row.
-- [ ] Docs: this plan, the board (`navigation.html` for the overlay, the
+- [x] Docs: this plan, the board (`navigation.html` for the overlay, the
       sheet and the release tour; `account.html` for the row), a
       `features/tour/README.md`, `ARCHITECTURE.md`'s standing table.
 
@@ -163,6 +165,14 @@ reader gates and ship the two together.
 
 ## Decision log
 
+- 2026-12-12 — **Built.** Three calls the tables left open: *Replay the
+  welcome tour* starts at stop 1, without the card that asks (the person
+  just said yes); a phone that skipped releases is shown only the newest
+  note, and showing it marks every older one seen; on wide the Library
+  header's Account door is not drawn, so the release tour's first stop shows
+  centred there (the sidebar's Account door could carry it, under another
+  id, if the desk look wants a hole).
+
 - 2026-12-12 — **Renumbered from 0068**, which households-and-homes took on
   main first.
 - 2026-12-12 — **Big or hidden features get a tour before they ship**
@@ -205,9 +215,9 @@ reader gates and ship the two together.
 
 ## Notes / open questions
 
-- **Anchors on Account must survive both homes releases.** `account.homes`
-  sits on the section's home rows, which both releases keep. Re-read it
-  against `households_section.dart` when building.
+- **Anchors on Account survive both homes releases.** `account.homes` wraps
+  the household section's rows in every state (finding, offline, the
+  homes), which both releases keep.
 - **Account door (option F) not ruled.** This plan builds the smallest
   version: one *Replay the welcome tour* row, no release history, no way to
   reopen an old sheet. The owner may want more.
@@ -227,11 +237,11 @@ done and moving this file to `completed/`.
 
 - [ ] Roadmap row updated: status flipped, one line on what shipped and what was
       deliberately deferred.
-- [ ] `ARCHITECTURE.md`'s standing table matches reality for every area touched.
-- [ ] `app/AGENTS.md` "Current focus" and command list still true.
+- [x] `ARCHITECTURE.md`'s standing table matches reality for every area touched.
+- [x] `app/AGENTS.md` "Current focus" and command list still true.
 - [ ] Feature steps: `make test-sim` run on a booted simulator (the UI paths CI
       can't reach), and the result recorded here.
 - [ ] Tech-debt rows **added** for corners knowingly cut, and **retired** (or
       narrowed) for debt this step paid off.
-- [ ] New migrations or seed changes? None planned.
+- [x] New migrations or seed changes? None.
 - [ ] `make ci` green.

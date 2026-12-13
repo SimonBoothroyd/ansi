@@ -1,5 +1,5 @@
 /// The `SharedPreferences` keys this app writes per device: never synced, and
-/// swept together on sign-out.
+/// swept together on sign-out unless a prefix says it outlives the session.
 ///
 /// These are viewing or connection facts about this phone, not household
 /// data. The prefixes live here so `SharedPrefsHouseholdCache.clear` can sweep
