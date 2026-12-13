@@ -52,13 +52,9 @@ The detail is in the plan; the landing dates are in the
 
 11. [Plan 0068](./active/0068-households-and-homes.md): one household, many
     homes, and the household's own Claude key (ADR-0020) — the reader release
-    is on main, **held untagged until plan 0069's tour ships with it**; then
-    its owner gates, and the writer release `0064` follows the plan's ship
-    order.
-
-12. [Plan 0069](./active/0069-tour-and-whats-new.md): the welcome tour and
-    what's new — built and on main, untagged; it ships with homes' reader
-    release as `v0.44.0`, and its first note is homes.
+    shipped as `v0.44.0` with plan 0069's tour; then its owner gates (the
+    owner's key paste, unsetting the shared key), and the writer release
+    `0064` follows the plan's ship order.
 
 The web app is served from GitHub Pages ([release.md §6.1](../release.md#61-the-host));
 one browser sign-in on it is still to be walked.
@@ -67,23 +63,7 @@ operator statement is owed there.
 
 ## On main, not yet tagged
 
-- **One household, many homes — the reader release** (plan 0068, ADR-0020):
-  homes as rows on Account, Start and Join each one transaction, every
-  sign-in follows a move without losing a queued edit, and each household's
-  own Claude key sealed under `CLAUDE_KEY_KEK_A`/`_B` with a how-to sheet at
-  every Claude door. Migration `0063` is **not on cloud**. Before the tag:
-  set `CLAUDE_KEY_KEK_A`, then ship (it runs `deploy-supabase`: `0063`, the
-  streams and `set-claude-key`); then the owner pastes his key in Account →
-  Claude and the operator unsets `ANTHROPIC_API_KEY` and
-  `IMPORT_ALLOWED_HOUSEHOLDS`. It ships with the tour below, as `v0.44.0`.
-- **The welcome tour and what's new** (plan 0069): a spotlight tour of
-  Library, Week, Cook and Shop (and the home you're in, with two)
-  on a phone's first shell after a sign-in, once; after an update, the newest
-  release note as a sheet whose *Take the tour* walks only its new things.
-  The first note is Homes, so every phone that already had the app meets
-  homes through it. Account gains *Replay the welcome tour*. No migration.
-  Simulator look done; the Week stop points at today and *At home?* rides on
-  the Shop stop's line. Still owed: a desk look.
+Nothing.
 
 ## Shipped
 
@@ -181,6 +161,8 @@ rows below, in that order.)
 | — | Scaled step amounts read as said — the step's own word agrees with its figure (2 mugs, ½ can), a spoon amount from half a cup is said in cups, a vague word never scales, and an amount with no word swaps only its number. No migrations | `v0.43.0` | — |
 | — | Households — a household of one's own and one-use invite codes; each phone in one household, moved from Account; a household started from another shares its cookbook and keeps its own weeks, receipts, prices and currency (chosen once); a new meal lists who is here. Migration `0062`, with the sync config | `v0.43.0` | [0066](./active/0066-households.md) |
 | — | A European receipt's date reads day-first — a slashed date whose numbers allow one reading takes it, a dotted one is day-first, any other follows the household's currency (month-first in USD and CAD); month names in six European languages. No migrations | `v0.43.1` | [0066](./active/0066-households.md) |
+| — | Homes — one household, many homes: each home its own weeks, Shop, prices and currency, recipes and ingredients shared; homes on Account (add, invite, say which home you are in, other phones follow); each household's own Claude key, sealed on the server. Migration `0063` | `v0.44.0` | [0068](./active/0068-households-and-homes.md) |
+| — | The welcome tour and what's new — a spotlight tour of Library, Week, Cook and Shop (and the home you are in, with two) once per phone; after an update, the newest release note as a sheet whose tour walks only its new things; Replay on Account. No migrations | `v0.44.0` | [0069](./active/0069-tour-and-whats-new.md) |
 
 ## Stretch
 
