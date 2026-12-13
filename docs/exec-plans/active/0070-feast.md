@@ -73,6 +73,13 @@ All 2026-12-13, from the planning conversation.
   so we get actual numbers and make an informed decision?"* See *The eval*.
   An MCP door, where the owner plans in Claude on his subscription, was
   weighed. It stays a possible later door over the same tools.
+- **The owner answers the cook's questions in the first eval runs.** In the
+  subscription runs the owner, live, answers the agent's questions, starting
+  with the Christmas case. Scripted answers come later, written from what he
+  chose, so the runs can be repeated.
+- **The real Christmas recipes are imported first.** They are not in Ansi
+  yet, and the owner is putting them in. The Christmas case is built from
+  them, never from stand-ins.
 
 ## The shape
 
@@ -157,7 +164,8 @@ The cost and quality questions are answered before the in-app UI is built.
 
 - **The checker as a command.** `app/tool/feast_check.dart` reads a plan as
   JSON and prints each violation. It is the same Dart as the app's checker,
-  so the eval never keeps a second copy of the rules.
+  so the eval never keeps a second copy of the rules. It is built first,
+  while the Christmas recipes go into Ansi.
 - **The cases** (`evals/datasets/feast/`). Each case is a meal as the app
   would send it (recipes, lines with notes, method tokens, servings), plus a
   kitchen, the cooks and a serving time. It also scripts how the cook
@@ -258,10 +266,6 @@ before then.
 
 - **Where the plan lives.** A synced table (a migration, a sync rule and
   `make ci-full`) or a column on the meal?
-- **The real Christmas recipes.** Are all six in Ansi yet? The first eval
-  case is built from them.
-- **The cook in the eval.** Should a scripted answer list or a second
-  subagent playing the cook answer the agent's questions?
 
 ## Decision log
 
