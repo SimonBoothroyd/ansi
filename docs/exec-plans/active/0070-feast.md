@@ -59,6 +59,20 @@ All 2026-12-13, from the planning conversation.
 - **Nudge always shifts and never replans.** When the cooks fall behind or
   get ahead, everything not yet started slides by the nudge. A nudge never
   calls the agent, so it works offline and does exactly what it says.
+- **A running timer stays put.** A nudge moves only tasks that have not
+  started. What is already in the oven or on the hob is a fact, and a clash
+  the shift causes shows in amber.
+- **The kitchen is remembered per home** (ADR-0020). The agent asks once
+  (ovens, shelves, rings), and later feasts in that home confirm it.
+- **Frame A is built as drawn.** No softening pass before Christmas.
+- **The agent runs on the API; measurements choose the model.** Feast runs
+  in the app on the household's key, as Ask does. The cost worried the owner
+  most (*"with opus how expensive would this be??"*), so the model, the
+  effort and the cap on turns are chosen from numbers, not guessed: *"Can we
+  aim to do on the api, but eval it using subagents (I.e. my subscription)
+  so we get actual numbers and make an informed decision?"* See *The eval*.
+  An MCP door, where the owner plans in Claude on his subscription, was
+  weighed. It stays a possible later door over the same tools.
 
 ## The shape
 
@@ -137,35 +151,81 @@ frames A, B and C. Frames A and C are to be drawn onto the board as a new
 - Timers start from the plan and use the existing app-wide timers
   (`features/timers`, plan 0050), each labelled dish · task.
 
+## The eval: subscription runs first, then a paid check
+
+The cost and quality questions are answered before the in-app UI is built.
+
+- **The checker as a command.** `app/tool/feast_check.dart` reads a plan as
+  JSON and prints each violation. It is the same Dart as the app's checker,
+  so the eval never keeps a second copy of the rules.
+- **The cases** (`evals/datasets/feast/`). Each case is a meal as the app
+  would send it (recipes, lines with notes, method tokens, servings), plus a
+  kitchen, the cooks and a serving time. It also scripts how the cook
+  answers the agent's questions. The first case is the owner's real
+  Christmas menu, followed by two or three smaller ones (a Sunday roast, a
+  two-dish weeknight). Keyless scorers (`runner/score_feast.ts`, with
+  self-tests in `run.sh`) score a plan on:
+  - the checker passing
+  - no tasks the night before
+  - prep grouped across dishes
+  - line notes turned into tasks
+  - the number of questions asked
+  - any hard facts a case states (Yorkshires last, the roast rests)
+- **Subscription runs.** Claude Code subagents play the feast agent, using
+  the real system prompts and tool descriptions. They call `feast_check`,
+  and the case's script answers their questions. Each model and effort
+  pairing (Opus 5.5, Sonnet 5.5) runs every case several times. A run
+  records:
+  - its plan and transcript (local only, `runs/`)
+  - its scores
+  - its turns and questions
+  - the token count the subagent reports
+- **Reading the tokens honestly.** A subagent's count includes Claude Code's
+  own instructions and tools, so it overstates input. Output, thinking
+  included, is the closer guide, and it is most of the cost. Each count is
+  priced through `runner/pricing.ts`, and the overstatement is said beside
+  every figure.
+- **A paid check before deciding.** `runner/run_feast_live.ts` runs two or
+  three cases through the real `feast` function on the API, and compares
+  billed tokens against the subagent numbers.
+- **The decision:** the model, the effort and the cap on turns per feast,
+  written into this plan's *Decision log* with the figures behind them.
+
 ## Approach (slices, in build order)
 
 1. **Domain.** The task, breakdown and plan models, the checker, and the
-   nudge shift. Pure Dart, with tests.
-2. **The `feast` function.**
+   nudge shift. Pure Dart, with tests. The `feast_check` command.
+2. **The prompts and the eval.** The breakdown and collation prompts, the
+   tool schemas, the cases and their scorers, and the subscription runs.
+   This slice ends with a decision on the model, the effort and the turn
+   cap.
+3. **The `feast` function.**
    - A new relay beside `ask`, using the same household-key door
-     (ADR-0020) and its own model pin (Opus, adaptive thinking).
+     (ADR-0020) and the model pin and effort that slice 2 chose.
    - It streams: Ask's 30 s, unstreamed budget cannot hold an Opus turn
      with thinking.
    - Its tools: `ask_cook`, `check_plan` and `submit_plan`.
-3. **Breakdown and its cache.** The breakdown's prompt and schema, and the
-   cache keyed on content.
-4. **The question sheet and the collation loop.** *Plan the feast* on a Week
+   - The turn cap. Past it, the agent stops and shows its best plan with
+     what still clashes.
+   - The paid check from slice 2 runs here.
+4. **Breakdown and its cache.** The cache keyed on content.
+5. **The question sheet and the collation loop.** *Plan the feast* on a Week
    meal slot, then the kitchen and the cooks (asked by the agent), the
    questions, and the saved plan.
-5. **The timeline, read-only.** A on wide screens, C on the phone.
-6. **Live.**
+6. **The timeline, read-only.** A on wide screens, C on the phone.
+7. **Live.**
    - Tick a task as done.
    - The plan's timers start themselves, and *start by* prompts fire.
    - The Now cards.
    - Nudge ± minutes.
-7. **Lanes on several devices.** The plan, ticks and nudges sync, each
+8. **Lanes on several devices.** The plan, ticks and nudges sync, each
    member follows their own lane, and guests are names.
-8. **The tour and a release note** (golden rule), the evals, and the
-   simulator gate.
+9. **The tour and a release note** (golden rule), and the simulator
+   gate.
 
-**Cut order if Christmas gets tight:** 7 first (one shared device, every lane
-on it), then the phone layout (tablet only), then the *start by* prompts.
-Slices 1–6 on the tablet is the smallest feast worth cooking from.
+**Cut order if Christmas gets tight:** slice 8 first (one shared device,
+every lane on it), then the phone layout (tablet only), then the *start by*
+prompts. Slices 1–7 on the tablet is the smallest feast worth cooking from.
 
 **The calendar.** A release has to reach both phones before 25 December.
 Leave room for the simulator gate and the Play internal track (`/ship`)
@@ -188,29 +248,31 @@ before then.
 - [ ] Tick, the plan's own timers, and Nudge (shift only, offline).
 - [ ] Members' lanes on their own phones. A guest's lane on the shared
       device.
-- [ ] A Feast eval dimension (`evals/`) over a gold set that includes this
-      Christmas dinner.
+- [ ] A Feast eval dimension (`evals/`) over cases that include this
+      Christmas dinner. Subscription runs and a paid check are recorded,
+      and the model, the effort and the turn cap are chosen from them.
 - [ ] Board `feast.html`. This plan, the roadmap, `ARCHITECTURE.md` and the
       feature README are updated. A tour and a release note.
 
 ## Open questions
 
-- **The kitchen.** Remember it per home (ADR-0020) once the agent has asked,
-  or ask every feast?
 - **Where the plan lives.** A synced table (a migration, a sync rule and
   `make ci-full`) or a column on the meal?
-- **Running timers and nudges.** A nudge moves only tasks not yet started.
-  Does a running timer stay exactly as it is? It is a fact on the stove.
-- **Softening frame A.** More words, softer shapes, a less grid-like
-  background, or leave it as a planner.
-- **Cost.** Opus with thinking runs on the household's own key. Should one
-  feast be capped at a number of model turns?
+- **The real Christmas recipes.** Are all six in Ansi yet? The first eval
+  case is built from them.
+- **The cook in the eval.** Should a scripted answer list or a second
+  subagent playing the cook answer the agent's questions?
 
 ## Decision log
 
 - 2026-12-13 — Direction agreed in conversation (see *Rulings so far*). An
   earlier proposal had a deterministic backward scheduler place the tasks;
   the owner preferred agent synthesis, and the code kept the checker's role.
+- 2026-12-13 — First cost estimate, before any measurement: about $2–4 for a
+  six-dish feast planned from scratch on Opus 5.5 ($4 / $20 per million
+  tokens, $0.20 for cache reads), mostly output and thinking. A plan made
+  again from cached breakdowns costs about $1–2. These figures are what
+  slice 2 measures, and they set no decision.
 
 ## Step-done checklist
 
