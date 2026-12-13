@@ -51,14 +51,18 @@ AnsiWideShell(…)))`, so the dim covers the sidebar as well as the page.
 | Id | Carried by |
 |---|---|
 | `nav.library` · `nav.week` · `nav.cook` · `nav.shop` | the bottom bar and the side nav (`kNavAnchorIds`) |
-| `week.add` | `AddMealLine`, the Week's one add door (phone card or wide pane) |
+| `week.add` | `AddMealLine(anchor: true)`: on the phone Week, today's card (the first day's in another week); on wide, the day pane's add door |
 | `shop.at_home` | `ShopToggle`, drawn only while the Shop holds an ingredient row |
 | `library.account` | the Library header's Account door (phone only: on wide the sidebar carries Account) |
 | `account.homes` | the home rows of Account's household section, in every state |
 
 Anchors go on chrome and the first rows a screen builds, never deep in a lazy
 list. `test/structure/tour_anchors_exist_test.dart` fails when a tour names an
-id no `TourAnchor` carries, or when two carry one id.
+id no `TourAnchor` carries, or when two carry one id in source. An anchor drawn
+more than once (one per card in a list) is a single `TourAnchor` that only one
+instance turns on, as `AddMealLine`'s `anchor` flag does: in debug the registry
+reports two anchors mounted with one id once a frame settles, which fails the
+widget test that drew them.
 
 ## What a launch shows
 

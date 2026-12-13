@@ -6,8 +6,8 @@
 /// that no widget carries is a stop whose card shows centred, with no hole,
 /// on every phone, and nothing fails. A renamed or deleted anchor would do
 /// exactly that to the welcome tour or a release note. Two widgets carrying
-/// one id is the other half of the bug: the registry keeps whichever mounted
-/// last, so the hole lands on the wrong one.
+/// one id is the other half of the bug: the hole lands on whichever mounted
+/// last.
 ///
 /// **What it reads.** The ids carried: every `TourAnchor(id: '…'` in
 /// `lib/` (comments blanked, strings kept), plus the four destinations in
@@ -20,6 +20,11 @@
 /// (`TourAnchor(id: someVariable)`) is not seen, and neither is a stop named
 /// outside the tour's domain folder. Both are deliberate: an anchor id is a
 /// literal at the widget so this scan can read it.
+///
+/// Nor can it see one literal drawn many times, as a row widget in a list is:
+/// that is the registry's half. In debug it reports two anchors mounted with
+/// one id (`test/shared/tour_anchor_test.dart`), and a widget that repeats
+/// takes a flag so only one instance carries the id (`AddMealLine.anchor`).
 library;
 
 import 'dart:io';

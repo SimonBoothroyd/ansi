@@ -511,6 +511,7 @@ class AddMealLine extends StatelessWidget {
   const AddMealLine({
     required this.empty,
     required this.onTap,
+    this.anchor = false,
     this.padding = const EdgeInsets.fromLTRB(16, 10, 16, 12),
     this.divider = true,
     super.key,
@@ -527,11 +528,16 @@ class AddMealLine extends StatelessWidget {
   /// wide agenda, where rules only separate days.
   final bool divider;
 
+  /// Whether this line is the tour's `week.add` stop. The phone Week draws an
+  /// add line on each of its seven cards, so it passes true to one of them
+  /// (today's, or the first day's in another week); the wide day pane's one
+  /// add line always carries it.
+  final bool anchor;
+
   @override
   Widget build(BuildContext context) {
-    // The phone's day card and the wide day pane each draw one add door, and
-    // only one of them is on screen, so the anchor lives here.
-    return TourAnchor(id: 'week.add', child: _line());
+    final line = _line();
+    return anchor ? TourAnchor(id: 'week.add', child: line) : line;
   }
 
   Widget _line() {

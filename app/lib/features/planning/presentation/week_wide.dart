@@ -338,6 +338,8 @@ class _DayPane extends ConsumerWidget {
                       child: AddMealLine(
                         empty: entries.isEmpty,
                         onTap: onAddMeal,
+                        // So it is the tour's `week.add`.
+                        anchor: true,
                         padding: const EdgeInsets.symmetric(vertical: 11),
                       ),
                     ),

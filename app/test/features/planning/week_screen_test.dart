@@ -30,6 +30,7 @@ import 'package:ansi/features/recipes/domain/recipe_repository.dart';
 import 'package:ansi/features/recipes/presentation/recipe_view.dart';
 import 'package:ansi/features/recipes/presentation/recipe_view_models.dart'
     show servingsFromQuery;
+import 'package:ansi/shared/tour_anchor.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
@@ -44,6 +45,7 @@ import '../../helpers/fake_measure_repository.dart';
 import '../../helpers/fake_planning_repository.dart';
 import '../../helpers/fake_recipe_repository.dart';
 import '../../helpers/fake_week_variant_repository.dart';
+import '../../helpers/fonts.dart';
 import '../../helpers/forui_semantics.dart';
 import '../../helpers/macro_line.dart';
 import '../../helpers/pump_app.dart';
@@ -2379,6 +2381,57 @@ void main() {
       // Three portions planned, cooked as two whole batches of two.
       expect(router.state.uri.queryParameters['servings'], '4');
       expect(find.text('4 servings'), findsOneWidget);
+    });
+  });
+
+  group("the tour's week.add", () {
+    // A Wednesday, in the week of Monday 7 December.
+    final wednesday = DateTime(2026, 12, 9, 12);
+    final monday = DateTime.utc(2026, 12, 7);
+
+    // The real faces, so the lens row fits a 402-point phone as it does on one.
+    setUpAll(loadAnsiFonts);
+
+    final anchors = find.byWidgetPredicate(
+      (w) => w is TourAnchor && w.id == 'week.add',
+    );
+
+    /// The phone Week, tall enough that all seven cards are built, so a
+    /// second anchor could not hide below the list's cache.
+    Future<void> pumpPhone(WidgetTester tester, DateTime weekStart) async {
+      tester.view
+        ..physicalSize = const Size(402, 2400)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pumpWeek(
+        tester,
+        extra: [
+          clockProvider.overrideWithValue(() => wednesday),
+          viewedWeekStartProvider.overrideWithBuild((ref, _) => weekStart),
+        ],
+      );
+      expect(find.byType(AddMealLine), findsNWidgets(7));
+    }
+
+    /// Whether the one anchor sits on [day]'s card: below its name, above the
+    /// next day's.
+    void expectOn(WidgetTester tester, String day, String next) {
+      expect(anchors, findsOneWidget);
+      final y = tester.getTopLeft(anchors).dy;
+      expect(y, greaterThan(tester.getTopLeft(find.text(day)).dy));
+      expect(y, lessThan(tester.getTopLeft(find.text(next)).dy));
+    }
+
+    testWidgets("is carried by today's add line alone", (tester) async {
+      await pumpPhone(tester, monday);
+      expectOn(tester, 'Wednesday', 'Thursday');
+    });
+
+    testWidgets("is the first day's add line in a week without today", (
+      tester,
+    ) async {
+      await pumpPhone(tester, monday.add(const Duration(days: 7)));
+      expectOn(tester, 'Monday', 'Tuesday');
     });
   });
 }

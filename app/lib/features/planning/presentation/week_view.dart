@@ -392,6 +392,9 @@ class _DayCard extends ConsumerWidget {
         // `nothing planned`.
         AddMealLine(
           empty: visible.isEmpty,
+          // The tour's one `week.add`: today's card, or the first day's when
+          // today is not in the week on screen.
+          anchor: dayOfWeek == (todayDayOfWeek ?? 0),
           onTap: () => _addMealFlow(
             context,
             ref,
