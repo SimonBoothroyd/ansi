@@ -125,7 +125,12 @@ class _BulletRow extends StatelessWidget {
                       if (onTour) ...[
                         const TextSpan(text: '  '),
                         TextSpan(
-                          text: kNoteOnTheTour.toUpperCase(),
+                          // Joined by no-break spaces: a title too long for
+                          // the line takes the whole tag to the next one.
+                          text: kNoteOnTheTour.toUpperCase().replaceAll(
+                            ' ',
+                            '\u00A0',
+                          ),
                           style: ansiMono(
                             size: 9,
                             color: AnsiColors.herb,

@@ -19,6 +19,7 @@ import 'package:ansi/features/tour/presentation/tour_launcher.dart';
 import 'package:ansi/shared/ansi_tour.dart';
 import 'package:ansi/shared/tour_anchor.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
 import 'package:go_router/go_router.dart';
@@ -163,6 +164,9 @@ void _seen({bool welcome = false, List<String> notes = const []}) =>
       if (notes.isNotEmpty) TourSeenStore.notesKey: notes,
     });
 
+/// The sheet's tag, its words held together by no-break spaces.
+const _tag = 'ON\u00A0THE\u00A0TOUR';
+
 void main() {
   // The sheet's buttons are measured: the test font's square glyphs would
   // overflow a label that fits a phone.
@@ -250,10 +254,7 @@ void main() {
 
       expect(find.text('NEW IN 0.44'), findsOneWidget);
       expect(find.text('Homes'), findsOneWidget);
-      expect(
-        find.textContaining('ON THE TOUR', findRichText: true),
-        findsNWidgets(3),
-      );
+      expect(find.textContaining(_tag, findRichText: true), findsNWidgets(3));
       expect(
         find.textContaining('One Claude key per household', findRichText: true),
         findsOneWidget,
@@ -262,6 +263,40 @@ void main() {
       expect(find.text('Got it'), findsOneWidget);
       // Seen as it opens, so a second launch never shows it again.
       expect((await TourSeenStore().read()).notes, contains('v0.44.0'));
+    });
+
+    testWidgets('the tag never breaks inside itself, on the longest title', (
+      tester,
+    ) async {
+      _seen(welcome: true);
+      await _pump(tester);
+      await _launch(tester);
+
+      const title = 'One household, more than one home';
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.byWidgetPredicate(
+          (w) => w is RichText && w.text.toPlainText().startsWith(title),
+        ),
+      );
+      final text = paragraph.text.toPlainText();
+      final at = text.indexOf(_tag);
+      expect(at, greaterThan(0));
+      final lines = {
+        for (final box in paragraph.getBoxesForSelection(
+          TextSelection(baseOffset: at, extentOffset: at + _tag.length),
+        ))
+          box.top,
+      };
+      expect(lines, hasLength(1), reason: 'the tag is one unbroken run');
+      // At 402 points the title fills its line, so the tag is the run that
+      // moved: this is the layout the tag used to break in.
+      final titleTop = paragraph
+          .getBoxesForSelection(
+            const TextSelection(baseOffset: 0, extentOffset: 1),
+          )
+          .first
+          .top;
+      expect(lines.single, greaterThan(titleTop));
     });
 
     testWidgets('Take the tour walks only the new things', (tester) async {
