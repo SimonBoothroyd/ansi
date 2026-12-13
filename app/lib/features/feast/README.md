@@ -22,7 +22,7 @@ feast/
                        length, a cook, a station, what it waits on, how long
                        its result holds, the recipe work it covers, its timer)
                        · nudged()
-    feast_check.dart   checkFeast() — every rule, one sentence each ·
+    feast_check.dart   checkFeast() — every rule, one message each ·
                        feastCheckReport() — the command's whole job
 app/tool/feast_check.dart   the checker as a command, for the eval
 ```
@@ -30,9 +30,9 @@ app/tool/feast_check.dart   the checker as a command, for the eval
 ## The model plans; the app checks
 
 The setup comes from the app and the cook, never from the model, and a plan
-is held to it by `checkFeast`. Each broken rule is one sentence in clock
+is held to it by `checkFeast`. Each broken rule is a short message in clock
 times and the tasks' own words, e.g. *The oven is at 180°C for "Roast cooks"
-(Roast) and 220°C for "Yorkshires bake" (Yorkshires) at 13:20; an oven has one
+(Roast) and 220°C for "Yorkshires bake" (Yorkshires) at 13:20. An oven has one
 temperature.* The rules:
 
 - every id is unique, every dish has a task, and every reference (dish,

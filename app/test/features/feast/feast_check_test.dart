@@ -124,7 +124,7 @@ void main() {
           FeastRule.unknownStation,
           (t) => t['g1']!['station'] = {'hob': 5},
         ).message,
-        contains('hob ring 5; this kitchen has 4'),
+        contains('hob ring 5. This kitchen has 4'),
       );
     });
   });
@@ -138,7 +138,7 @@ void main() {
       expect(found.map((v) => v.rule), contains(FeastRule.beforeTheDay));
       expect(
         found.firstWhere((v) => v.rule == FeastRule.beforeTheDay).message,
-        contains('everything is cooked on the day'),
+        contains('Everything is cooked on the day'),
       );
     });
 
@@ -173,7 +173,7 @@ void main() {
         t['r2']!['holds_minutes'] = 10;
       });
       expect(v.message, contains('waits 25 min for "Rest and carve"'));
-      expect(v.message, endsWith('it holds 10.'));
+      expect(v.message, endsWith('It holds 10.'));
     });
 
     test('nor for the table, when nothing follows it', () {
@@ -183,7 +183,7 @@ void main() {
       expect(
         v.message,
         '"Yorkshires bake" (Yorkshires) is done at 13:30 and waits 30 min '
-        'for the table at 14:00; it holds 0.',
+        'for the table at 14:00. It holds 0.',
       );
     });
   });
@@ -198,7 +198,7 @@ void main() {
       expect(
         v.message,
         'The oven is at 200°C for "Roast cooks" (Vegan roast) and 220°C for '
-        '"Yorkshires bake" (Yorkshires) at 12:50; an oven has one '
+        '"Yorkshires bake" (Yorkshires) at 12:50. An oven has one '
         'temperature.',
       );
     });
