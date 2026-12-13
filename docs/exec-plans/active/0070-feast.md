@@ -1,0 +1,227 @@
+# Exec plan: Feast — several recipes, one kitchen, one timeline
+
+- **Status:** draft — direction agreed with the owner, nothing built
+- **Owner:** Simon (rulings), agents in lanes
+- **Roadmap step:** — (owner's ask)
+- **Created:** 2026-12-13
+
+## Goal
+
+A meal on the Week that holds several recipes (Christmas Day · Dinner: vegan
+roast, Yorkshire puddings, stuffing, roasties, sprouts, gravy) can be turned
+into **one cooking plan for the day**: the prep first, grouped by task
+across dishes, then every step in a human order, on clock times, sharing one
+oven and one hob between however many cooks there are, and landing
+everything on the table at the serving time. An agent writes the plan, and
+asks the cook whenever a trade-off is theirs to make, such as one oven and
+three temperatures. The app checks the plan and draws it as a timeline you
+cook from: a tablet propped on the counter, or a phone.
+
+## Rulings so far
+
+All 2026-12-13, from the planning conversation.
+
+- **The agent does the synthesis.** A recipe step often holds several jobs
+  that can be split and reordered across dishes, and a line's note is work
+  too (*chopped*, *lentils, cooked*, *parsnips, boiled and mashed*). Turning
+  that into one plan is a model's job (Opus, with thinking), not a
+  scheduler's. *"We should do programmatic things where it makes sense, but
+  I imagine an opus agent with thinking mode could do synthesis."*
+- **The model plans; the app checks.** This mirrors Ask's *the model points;
+  the app counts*. The rules a plan must keep are pure Dart (see *The
+  checker*). A plan that breaks one goes back to the agent with the reasons,
+  and the cook never sees a plan that fails.
+- **Each recipe's breakdown is cached, not stored on the recipe.** It is
+  keyed on a hash of what it was read from, so an edited recipe simply
+  misses the cache. *"Recipes can be edited, and a cache seems the cleaner
+  pattern than unneeded repetitive annotation."*
+- **Everything happens on the day.** Prep comes first, but the agent never
+  suggests doing anything the night before. *"I'd assume the person is
+  making this all in one day, so prep could be done night before, but agent
+  shouldn't make suggestions to."*
+- **The cook comes in through questions with options.** The agent asks one
+  question at a time, with 2–4 options and an *Other* field for free text,
+  the way Claude Code asks. *"I imagine this working quite like when you
+  interactively ask me questions — give options with any free form 'other'
+  field."*
+- **The target is the whole feature, for Christmas Day 2026**, including how
+  many people are cooking.
+- **It starts from a Week meal slot.** A meal holding several recipes offers
+  *Plan the feast*. Servings and shopping already come from the Week.
+- **A lane per cook.** The agent asks who is cooking. Household members
+  follow their own lane on their own phone through sync. A guest is just a
+  name (*Mum*) who works from the shared tablet.
+- **Tablet: lanes by station. Phone: now and next.** On the canvas these
+  are frames A and C (see *The look*); frame B, a line per dish, lost. The
+  owner's caveat on A: *"it does look a bit calendar app like... Maybe some
+  softening or more text? But maybe not. I guess it is what it is, a
+  planner."* The look should be fun, not *"a corpo PM tool"*.
+- **Nudge always shifts and never replans.** When the cooks fall behind or
+  get ahead, everything not yet started slides by the nudge. A nudge never
+  calls the agent, so it works offline and does exactly what it says.
+
+## The shape
+
+```
+Week meal ──recipes, scaled lines + notes, method tokens──▶ Feast sheet (phone)
+                                                              │
+   1. breakdown, per recipe  ──cache hit?──▶ (skip)           │
+   2. collate: kitchen + cooks + serving time                 ▼
+      `feast` function ──▶ Claude (Opus, thinking) ──tool calls──▶ run HERE
+            ▲                                     ask_cook   → the question sheet
+            └──────── until submit_plan passes ── check_plan → the Dart checker
+                                                  submit_plan→ the checker, then save
+```
+
+- **Pass 1: breakdown (one recipe at a time, cached).** The recipe becomes
+  *tasks*. Each task has:
+  - an id
+  - its words
+  - a kind: hands-on, or passive (it cooks or waits)
+  - a duration range (from the step's `timer` tokens wherever they exist)
+  - what it holds: the oven and at what temperature, a hob ring, or nothing
+  - what it depends on
+  - what it came from: step keys and line-item ids
+  - how long its result can wait (roast: 30 min under foil; Yorkshires:
+    none)
+
+  Line notes become tasks here. The cache key is the recipe's content (its
+  lines, notes and method), its servings, the breakdown's schema version and
+  the model pin.
+- **Pass 2: collation.** The agent places the breakdowns against the kitchen
+  (ovens, shelves, rings), the cooks and the serving time. It gives every
+  task a clock time and a lane, and groups like prep across dishes (*Peel: 1.5
+  kg potatoes, 2 onions (1 stuffing, 1 gravy), 4 carrots*). It calls
+  `ask_cook` for each real trade-off: the oven's temperature, a dish that
+  waits longer than it holds, more hands-on work than there are hands.
+- **The plan is saved for that meal** and synced, so both phones and the
+  tablet see the same plan, the same ticks and the same nudges.
+
+## The checker (pure Dart, `features/feast/domain/`)
+
+- No oven is ever at two temperatures at once, and its shelves are never
+  overfilled.
+- A hob ring holds one thing at a time.
+- A cook does one hands-on task at a time.
+- Every task starts after the tasks it depends on have finished.
+- Every line note that names work, and every `timer` token, is covered by
+  some task.
+- Nothing waits longer than its result holds.
+- Every dish is ready by the serving time.
+- Nothing is scheduled before the day starts (no night before).
+
+`check_plan` returns every violation as a sentence, and the agent fixes it.
+The same rules run again after a nudge, which can break them: the timeline
+then flags the clash in amber rather than replanning.
+
+## The look
+
+The canvas *Feast timeline — vertical Gantt explorations* (a private
+claude.ai artifact, https://claude.ai/artifact/N8tyyG4tDSBpeUxG2cHUQn) holds
+frames A, B and C. Frames A and C are to be drawn onto the board as a new
+`feast.html`, marked proposed, before the UI is built.
+
+- **Time runs down the page.**
+  - Tablet (A): one lane per oven shelf, per hob ring and per cook. The
+    oven's temperature is a coloured strip that turns from amber to red
+    when it goes up.
+  - Phone (C): the cook's own lane, with the running timers as thin bars
+    beside it.
+- **Timers** are tinted bars that fill as they run, with a bell and the end
+  time at the bottom. **Hands-on tasks** are solid blocks in the dish's
+  colour. **Free time** is hatched, and says how long it is (*15 min free*).
+  A dashed line with a pill marks a change of oven temperature, and a gold
+  rule marks the serving time.
+- **A Now card per cook**: *8 minutes free*, then what is next, and at what
+  time.
+- Timers start from the plan and use the existing app-wide timers
+  (`features/timers`, plan 0050), each labelled dish · task.
+
+## Approach (slices, in build order)
+
+1. **Domain.** The task, breakdown and plan models, the checker, and the
+   nudge shift. Pure Dart, with tests.
+2. **The `feast` function.**
+   - A new relay beside `ask`, using the same household-key door
+     (ADR-0020) and its own model pin (Opus, adaptive thinking).
+   - It streams: Ask's 30 s, unstreamed budget cannot hold an Opus turn
+     with thinking.
+   - Its tools: `ask_cook`, `check_plan` and `submit_plan`.
+3. **Breakdown and its cache.** The breakdown's prompt and schema, and the
+   cache keyed on content.
+4. **The question sheet and the collation loop.** *Plan the feast* on a Week
+   meal slot, then the kitchen and the cooks (asked by the agent), the
+   questions, and the saved plan.
+5. **The timeline, read-only.** A on wide screens, C on the phone.
+6. **Live.**
+   - Tick a task as done.
+   - The plan's timers start themselves, and *start by* prompts fire.
+   - The Now cards.
+   - Nudge ± minutes.
+7. **Lanes on several devices.** The plan, ticks and nudges sync, each
+   member follows their own lane, and guests are names.
+8. **The tour and a release note** (golden rule), the evals, and the
+   simulator gate.
+
+**Cut order if Christmas gets tight:** 7 first (one shared device, every lane
+on it), then the phone layout (tablet only), then the *start by* prompts.
+Slices 1–6 on the tablet is the smallest feast worth cooking from.
+
+**The calendar.** A release has to reach both phones before 25 December.
+Leave room for the simulator gate and the Play internal track (`/ship`)
+before then.
+
+## Acceptance criteria
+
+- [ ] *Plan the feast* on a Week meal with two or more recipes.
+- [ ] The agent asks about the kitchen and the cooks, and about every
+      trade-off, each as one question with options and *Other*.
+- [ ] Every saved plan passes the checker. The checker has tests for each
+      rule.
+- [ ] A recipe edited after its breakdown was cached gets a fresh
+      breakdown. One that was not edited makes no model call.
+- [ ] Prep comes first, grouped by task across dishes, and is drawn from the
+      line notes.
+- [ ] Nothing in the plan comes before the day it is cooked.
+- [ ] Timeline A on wide screens and C on the phone: the timers' ends, the
+      *start by* points and the free time all visible.
+- [ ] Tick, the plan's own timers, and Nudge (shift only, offline).
+- [ ] Members' lanes on their own phones. A guest's lane on the shared
+      device.
+- [ ] A Feast eval dimension (`evals/`) over a gold set that includes this
+      Christmas dinner.
+- [ ] Board `feast.html`. This plan, the roadmap, `ARCHITECTURE.md` and the
+      feature README are updated. A tour and a release note.
+
+## Open questions
+
+- **The kitchen.** Remember it per home (ADR-0020) once the agent has asked,
+  or ask every feast?
+- **Where the plan lives.** A synced table (a migration, a sync rule and
+  `make ci-full`) or a column on the meal?
+- **Running timers and nudges.** A nudge moves only tasks not yet started.
+  Does a running timer stay exactly as it is? It is a fact on the stove.
+- **Softening frame A.** More words, softer shapes, a less grid-like
+  background, or leave it as a planner.
+- **Cost.** Opus with thinking runs on the household's own key. Should one
+  feast be capped at a number of model turns?
+
+## Decision log
+
+- 2026-12-13 — Direction agreed in conversation (see *Rulings so far*). An
+  earlier proposal had a deterministic backward scheduler place the tasks;
+  the owner preferred agent synthesis, and the code kept the checker's role.
+
+## Step-done checklist
+
+- [ ] Roadmap row updated: status flipped, one line on what shipped and what
+      was deliberately deferred.
+- [ ] `ARCHITECTURE.md`'s standing table matches reality for every area
+      touched.
+- [ ] `app/AGENTS.md` "Current focus" and command list still true.
+- [ ] `make test-sim` (or the `sim` dispatch from a cloud session) run, and
+      the result recorded here.
+- [ ] Tech-debt rows added for corners knowingly cut.
+- [ ] Any migration's cloud push recorded in the roadmap row and the
+      `docs/cloud-setup.md` ledger.
+- [ ] `make ci` green.
