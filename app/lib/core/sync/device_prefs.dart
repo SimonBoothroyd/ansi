@@ -29,7 +29,12 @@ abstract final class DevicePrefs {
   /// manage.
   static const healthPrefix = 'ansi.health.';
 
-  /// Every prefix above, in the order sign-out sweeps them.
+  /// `+ welcome` / `+ notes` → whether this phone has had the welcome tour,
+  /// and which release notes it has shown (`features/tour`). Not swept: the
+  /// tour is seen per phone, so signing out must not replay it.
+  static const tourPrefix = 'ansi.tour.';
+
+  /// Every prefix above that sign-out sweeps, in the order it sweeps them.
   static const sweptOnSignOut = [
     householdIdPrefix,
     bookCollapsedPrefix,

@@ -1,5 +1,6 @@
 /// `/account`: the household and its homes, its Claude key, the home this
-/// phone shows, this device's sync health, and the session. A pushed page,
+/// phone shows, this device's sync health and its welcome tour, and the
+/// session. A pushed page,
 /// not a fifth tab.
 library;
 
@@ -19,6 +20,7 @@ import '../../../shared/sync_health_row.dart';
 import '../../health/data/health_providers.dart';
 import '../../health/presentation/health_section.dart';
 import '../../planning/presentation/household_section.dart';
+import '../../tour/presentation/replay_tour_row.dart';
 import '../data/household_providers.dart';
 import '../domain/claude_key_repository.dart';
 import 'claude_view.dart';
@@ -59,7 +61,7 @@ class AccountView extends ConsumerWidget {
           // The quiet half of sync health. A stall or a refused write still
           // raises the shell's banner everywhere.
           const _Eyebrow('This device'),
-          FItemGroup(children: const [SyncHealthRow()]),
+          FItemGroup(children: const [SyncHealthRow(), ReplayTourRow()]),
           const SizedBox(height: 26),
 
           // Android only; draws nothing elsewhere.

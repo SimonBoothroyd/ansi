@@ -1,0 +1,172 @@
+/// What's new: the notes a release carries, newest first, and which one a
+/// phone shows on launch.
+///
+/// A note is its own tour. The bullets that name an anchor are the release
+/// tour's stops, in the sheet's order; a bullet without one (a fix, a key)
+/// is read on the sheet and has no stop. There is no second list to keep in
+/// step with the first.
+///
+/// Every feature release decides whether it needs a note: a new screen, a
+/// new door, or something that moves or hides what people already use gets
+/// one, written by the lane that builds it (`AGENTS.md`). `scripts/ship.sh
+/// docs-ready` fails a minor release whose tag has no entry here unless its
+/// `docs/release.md` row says `no tour`.
+library;
+
+import 'tour.dart';
+
+/// The mark a bullet's row wears. Named here and drawn by the sheet, which
+/// maps each to its Lucide glyph.
+enum NoteMark { users, house, mapPin, key }
+
+/// One thing a release changed, as the sheet prints it.
+class NoteBullet {
+  const NoteBullet({
+    required this.title,
+    required this.line,
+    required this.mark,
+    this.anchor,
+    this.route,
+  });
+
+  /// The row's headline. No full stop.
+  final String title;
+
+  /// The row's sentence. `{users}` in it is the Lucide users glyph, drawn
+  /// inline ([kUsersGlyph]).
+  final String line;
+
+  final NoteMark mark;
+
+  /// The `TourAnchor` id the release tour points at, or null for a bullet
+  /// with no stop.
+  final String? anchor;
+
+  /// The location the anchor lives on, which the tour goes to first.
+  final String? route;
+
+  /// Whether the release tour stops here.
+  bool get onTheTour => anchor != null;
+}
+
+/// One release's note.
+class ReleaseNote {
+  const ReleaseNote({
+    required this.id,
+    required this.title,
+    required this.bullets,
+  });
+
+  /// The tag the note ships in: `v0.44.0`.
+  final String id;
+
+  /// The sheet's serif title.
+  final String title;
+
+  final List<NoteBullet> bullets;
+
+  /// `New in 0.44`: the tag without its `v` and its patch.
+  String get kicker => 'New in ${id.substring(1, id.lastIndexOf('.'))}';
+
+  /// The bullets the release tour stops at, in the sheet's order.
+  List<NoteBullet> get stops => [
+    for (final b in bullets)
+      if (b.onTheTour) b,
+  ];
+
+  /// The sheet's tour button, `Take the tour · 3 stops`, or null when no
+  /// bullet has a stop.
+  String? get tourButton => switch (stops.length) {
+    0 => null,
+    1 => 'Take the tour · 1 stop',
+    final n => 'Take the tour · $n stops',
+  };
+
+  /// The release tour: one card per stop, counted against the note's own
+  /// stops.
+  List<TourCard> get tour => [
+    for (final (i, b) in stops.indexed)
+      TourCard(
+        kicker: '$kicker · ${i + 1} of ${stops.length}',
+        title: b.title,
+        line: b.line,
+        anchor: b.anchor,
+        route: b.route,
+        progress: (at: i + 1, of: stops.length),
+        skip: 'Skip',
+        next: i == stops.length - 1 ? kTourDone : kTourNext,
+      ),
+  ];
+}
+
+/// The token a note's line writes for the Lucide users glyph.
+const kUsersGlyph = '{users}';
+
+/// The sheet's other button: it closes the sheet, as a drag down does.
+const kNoteGotIt = 'Got it';
+
+/// The tag beside a bullet that the release tour stops at.
+const kNoteOnTheTour = 'on the tour';
+
+/// Every release note, newest first. The first entry is the one a phone that
+/// has not seen it shows.
+const releaseNotes = <ReleaseNote>[
+  ReleaseNote(
+    id: 'v0.44.0',
+    title: 'Homes',
+    bullets: [
+      NoteBullet(
+        title: 'Homes are on Account',
+        line:
+            'Open it from the $kUsersGlyph at the top of Library. Add a home '
+            'or invite someone there.',
+        mark: NoteMark.users,
+        anchor: 'library.account',
+        route: kLibraryRoute,
+      ),
+      NoteBullet(
+        title: 'One household, more than one home',
+        line:
+            'Recipes and ingredients are shared. Each home keeps its own '
+            'week, Shop, prices and currency.',
+        mark: NoteMark.house,
+        anchor: 'account.homes',
+        route: kAccountTourRoute,
+      ),
+      NoteBullet(
+        title: 'Say which home you’re in',
+        line: 'Pick it on Account. Your other phones follow.',
+        mark: NoteMark.mapPin,
+        anchor: 'account.homes',
+        route: kAccountTourRoute,
+      ),
+      NoteBullet(
+        title: 'One Claude key per household',
+        line:
+            'It pays for import, receipts and Ask Ansi. One member sets it on '
+            'Account.',
+        mark: NoteMark.key,
+      ),
+    ],
+  ),
+];
+
+/// The note a launch shows: the newest in [notes] whose id is not in [seen],
+/// or null.
+ReleaseNote? noteToShow(List<ReleaseNote> notes, Set<String> seen) {
+  for (final note in notes) {
+    if (!seen.contains(note.id)) return note;
+  }
+  return null;
+}
+
+/// The ids showing [note] marks seen: it and every note older than it, so a
+/// phone that skipped releases is shown only the newest note, once.
+Set<String> seenByShowing(List<ReleaseNote> notes, ReleaseNote note) {
+  final at = notes.indexWhere((n) => n.id == note.id);
+  return {
+    note.id,
+    if (at >= 0)
+      for (final older in notes.skip(at + 1)) older.id,
+  };
+}

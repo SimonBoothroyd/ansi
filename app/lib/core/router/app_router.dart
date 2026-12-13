@@ -33,8 +33,10 @@ import '../../features/recipes/presentation/recipe_view_models.dart'
     show servingsFromQuery;
 import '../../features/shopping/presentation/shopping_view.dart';
 import '../../features/timers/presentation/timer_chrome.dart';
+import '../../features/tour/presentation/tour_launcher.dart';
 import '../../shared/ansi_layout.dart';
 import '../../shared/ansi_tab_shell.dart';
+import '../../shared/ansi_tour.dart';
 import '../../shared/ansi_wide_shell.dart';
 import '../observability/crash_sink.dart';
 import '../sync/auth_events.dart';
@@ -192,9 +194,16 @@ GoRouter router(Ref ref) {
         navigatorKey: ansiShellNavigatorKey,
         // The timers' band and dock sit inside the pane, around whatever the
         // shell navigator shows; a desk's sidebar holds their list.
-        builder: (context, state, child) => AnsiWideShell(
-          sidebarExtra: const TimerSideList(),
-          child: TimerFrame(child: child),
+        // The tour's dim spans the window, the sidebar included, so its
+        // overlay sits over the wide shell; the launcher waits for an idle
+        // shell before it shows anything.
+        builder: (context, state, child) => AnsiTourOverlay(
+          child: TourLauncher(
+            child: AnsiWideShell(
+              sidebarExtra: const TimerSideList(),
+              child: TimerFrame(child: child),
+            ),
+          ),
         ),
         routes: [
           // Not `.indexedStack`: that constructor leaves no hook for the

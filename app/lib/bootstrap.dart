@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/config/env.dart';
 import 'core/observability/crash_sink.dart';
 import 'core/sync/database.dart';
+import 'features/tour/data/tour_seen_store.dart';
 import 'shared/ansi_toast.dart';
 
 /// Boots the app inside a guarded zone with a single [ProviderScope] root.
@@ -31,6 +33,9 @@ void bootstrap() {
         anonKey: Env.supabaseAnonKey,
       );
       final db = await openAnsiDatabase();
+      // Before the session can cache a household, so a phone that had the
+      // app before tours existed is told apart from a fresh install.
+      await settleUpgradedPhone(await SharedPreferences.getInstance());
       sink = ToastCrashSink(() => ansiToastAnchor.currentContext);
       runApp(
         ProviderScope(
