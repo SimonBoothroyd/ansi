@@ -75,6 +75,12 @@ evals/datasets/extraction/gold/*.json
 evals/datasets/extraction/gold/_INDEX.md
 evals/runs/*/
 
+# The feast cases are LOCAL ONLY. A case copies the owner's recipes whole —
+# their lines, notes and method — from his household, and some of them are
+# from books and sites. Only the contract (feast/_SCHEMA.md) and the exporter
+# that reads them (runner/build_feast_case.ts) are tracked.
+evals/datasets/feast/*.json
+
 # The OWNER's real receipts, for the receipt import's replay harness. A receipt
 # carries a card's last four and a loyalty number, and this repo is public, so
 # none of them may be committed. The fixtures that ARE tracked

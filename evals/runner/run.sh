@@ -3,6 +3,8 @@
 #   - normalization (raw → match_text, §7) against the hand-labelled set.
 #   - the scorers' own self-tests, so a miscalibrated scorer fails loudly
 #     instead of quietly reporting flattering numbers.
+#   - the local feast cases' validity (feast_case.test.ts), which skips where
+#     no case is present, as on CI: the cases are gitignored.
 #   - extraction D2 (sanitize on the reconstructed gold text) with the keyless
 #     MOCK adapter.
 #   - matching / bands (§6) through the real cascade.

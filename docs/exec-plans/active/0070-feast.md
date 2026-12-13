@@ -1,6 +1,6 @@
 # Exec plan: Feast — several recipes, one kitchen, one timeline
 
-- **Status:** active — slice 1 (the domain and the checker) built on `claude/dazzling-feynman-jqix0q`
+- **Status:** active — slice 1 (the domain and the checker) built, slice 2 begun (the case contract and the Christmas case), on `claude/dazzling-feynman-jqix0q`
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask)
 - **Created:** 2026-12-13
@@ -261,6 +261,19 @@ before then.
   lines and steps count as work is decided when the setup is built (slice
   2), not by the checker. Tests in `test/features/feast/` cover each rule.
   `make analyze` is clean.
+- **Slice 2 — the first case.** `evals/datasets/feast/_SCHEMA.md` is the case
+  contract: the recipes as the app would send them (scaled lines with notes,
+  method tokens with keyed steps and timers), the setup the checker reads,
+  the facts the recipes state, and the cook script. The Christmas case
+  (`christmas.json`) is local only, like the extraction corpus, and is built by
+  `evals/runner/build_feast_case.ts` from the owner's household through the
+  read-only `supabase` CLI. The rule for which line notes are work lives in
+  `evals/runner/feast_case.ts`, and `feast_case.test.ts` checks every local
+  case against the contract (skipped on CI). The kitchen, the cooks and the
+  serving time are placeholders that no plan can pass against, until the
+  owner answers live; the cook script is empty until then. The case's setup
+  parses in `feast_check.dart`. Still to come in this slice: the prompts, the
+  tool schemas, `score_feast.ts`, the smaller cases and the runs.
 
 ## Acceptance criteria
 

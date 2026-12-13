@@ -34,6 +34,8 @@ datasets/extraction/gold/_SCHEMA.md the gold contract + every owner ruling
 datasets/extraction/gold/_INDEX.md  per-file confidence, rulings, what is open
 datasets/extraction/images/         the 12 source photos (GITIGNORED)
 datasets/ask/cases.jsonl            Ask Ansi: screen + question → first tool, answer (HAND-written)
+datasets/feast/_SCHEMA.md           the feast case contract: recipes, setup, facts, cook script
+datasets/feast/*.json               the feast cases, the owner's recipes copied whole (GITIGNORED)
 reports/                            capture_d2_report.ts output (GITIGNORED — derived)
 runs/                               persisted PAID runs (LOCAL ONLY — see runs/README.md)
 runner/run.sh                       runs every keyless scorer (make evals)
@@ -51,6 +53,9 @@ runner/capture_d2_report.ts         per-line Claude-vs-GPT HTML report (needs ke
 runner/score_ask.ts                 Ask Ansi scorers: first move, the move after it, no invented number
 runner/score_ask.test.ts            their self-tests + the dataset's validity (run in run.sh)
 runner/run_ask_live.ts              the ask door through the real model (needs a key)
+runner/feast_case.ts                feast cases: the work-note rule, scaling, the validity check
+runner/feast_case.test.ts           its self-tests + every local case's validity (run in run.sh)
+runner/build_feast_case.ts          builds a feast case from a household's rows (read-only CLI)
 runner/EXTRACTION.md                the extraction rubric, stages, paths, ledger, cost
 ```
 
@@ -63,6 +68,13 @@ gold fix is re-scored from it (`score_extraction.ts --rescore`) instead of
 re-bought. What is tracked is the contract (`gold/_SCHEMA.md`), the runner and
 the READMEs; a fresh clone scores normalization and matching and reports the
 extraction dimension as skipped. To build your own corpus: `../README.md`.
+
+**The feast cases are local-only too.** A case copies a household's recipes
+whole (lines, notes and method), so `datasets/feast/*.json` is gitignored and
+built on the owner's machine by `runner/build_feast_case.ts`, which reads the
+cloud through `supabase db query --remote --read-only` and nothing else. What is
+tracked is the contract (`datasets/feast/_SCHEMA.md`), the exporter and the
+validity test, which skips, saying so, where no case is present.
 
 **Score honestly.** The scorers grade every number this harness reports, so they
 are themselves tested in `run.sh`. Two standing rules, both learned the hard way
