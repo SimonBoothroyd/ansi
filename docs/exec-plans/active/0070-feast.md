@@ -1,6 +1,6 @@
 # Exec plan: Feast — several recipes, one kitchen, one timeline
 
-- **Status:** draft — direction agreed with the owner, nothing built
+- **Status:** active — slice 1 (the domain and the checker) built on `claude/dazzling-feynman-jqix0q`
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask)
 - **Created:** 2026-12-13
@@ -239,13 +239,25 @@ prompts. Slices 1–7 on the tablet is the smallest feast worth cooking from.
 Leave room for the simulator gate and the Play internal track (`/ship`)
 before then.
 
+## Progress
+
+- **Slice 1 — built.** `features/feast/domain/`: the clock, the setup, the
+  plan, `nudged`, and `checkFeast`. Each rule in *The checker* is one
+  `FeastRule` with one sentence, and `app/tool/feast_check.dart` runs it as a
+  command. One rule was added beyond the list above: the waits may not go
+  round in a circle, since zero-minute tasks could otherwise satisfy a
+  circular order. Coverage reads `required_sources` from the setup. Which
+  lines and steps count as work is decided when the setup is built (slice
+  2), not by the checker. Tests in `test/features/feast/` cover each rule.
+  `make analyze` is clean.
+
 ## Acceptance criteria
 
 - [ ] *Plan the feast* on a Week meal with two or more recipes.
 - [ ] The agent asks about the kitchen and the cooks, and about every
       trade-off, each as one question with options and *Other*.
-- [ ] Every saved plan passes the checker. The checker has tests for each
-      rule.
+- [ ] Every saved plan passes the checker.
+- [x] The checker has tests for each rule.
 - [ ] A recipe edited after its breakdown was cached gets a fresh
       breakdown. One that was not edited makes no model call.
 - [ ] Prep comes first, grouped by task across dishes, and is drawn from the
