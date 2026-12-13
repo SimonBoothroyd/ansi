@@ -1,0 +1,491 @@
+/// The rules every feast plan keeps. Pure Dart.
+///
+/// The model plans; this checks. A plan the model submits is held to the
+/// kitchen and the cooks the cook described, and every rule it breaks comes
+/// back as one sentence the model can act on. The same rules run after a
+/// nudge, which can break them; the timeline shows those in amber.
+library;
+
+import 'dart:convert';
+
+import 'package:meta/meta.dart';
+
+import 'feast_clock.dart';
+import 'feast_plan.dart';
+import 'feast_setup.dart';
+
+enum FeastRule {
+  /// Two tasks share an id.
+  duplicateId,
+
+  /// A task names a dish the setup does not have.
+  unknownDish,
+
+  /// A dish has no task at all.
+  dishWithoutTasks,
+
+  /// A hands-on task names no cook, or one the setup does not have.
+  unknownCook,
+
+  /// A task waits on a task the plan does not have, or on itself.
+  unknownDependency,
+
+  /// The tasks' waits go round in a circle.
+  dependencyCycle,
+
+  /// A station names an oven, shelf or ring the kitchen does not have.
+  unknownStation,
+
+  /// A task starts before midnight of the feast's day.
+  beforeTheDay,
+
+  /// A task is still going at the serving time.
+  notReadyByServing,
+
+  /// A task starts before a task it waits on has finished.
+  startsTooEarly,
+
+  /// A result waits longer than it holds.
+  waitsTooLong,
+
+  /// One oven is asked for two temperatures at once.
+  ovenTwoTemperatures,
+
+  /// Two tasks hold the same shelf or ring at once.
+  stationDoubleBooked,
+
+  /// A cook has two hands-on tasks at once.
+  cookDoubleBooked,
+
+  /// Recipe work no task covers.
+  notCovered,
+}
+
+@immutable
+class FeastViolation {
+  const FeastViolation(this.rule, this.message, {this.taskIds = const []});
+
+  final FeastRule rule;
+
+  /// One sentence, in clock times and the tasks' own words.
+  final String message;
+
+  /// The tasks it concerns, in plan order.
+  final List<String> taskIds;
+
+  Map<String, Object?> toJson() => {
+    'rule': rule.name,
+    'message': message,
+    if (taskIds.isNotEmpty) 'tasks': taskIds,
+  };
+
+  @override
+  String toString() => message;
+}
+
+/// Every rule [plan] breaks against [setup], in the order of [FeastRule] and
+/// then of the plan's tasks. An empty list is a plan that may be saved.
+List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
+  final out = <FeastViolation>[];
+  final tasks = plan.tasks;
+  final byId = <String, FeastTask>{};
+  for (final t in tasks) {
+    byId.putIfAbsent(t.id, () => t);
+  }
+
+  String name(FeastTask t) {
+    final dish = setup.dishById(t.dish)?.title;
+    return dish == null ? '"${t.label}"' : '"${t.label}" ($dish)';
+  }
+
+  String at(int minutes) => formatClock(minutes);
+
+  // Identity and references.
+  final seen = <String>{};
+  for (final t in tasks) {
+    if (!seen.add(t.id)) {
+      out.add(
+        FeastViolation(
+          FeastRule.duplicateId,
+          'Two tasks share the id "${t.id}"; every task needs its own.',
+          taskIds: [t.id],
+        ),
+      );
+    }
+  }
+  for (final t in tasks) {
+    if (setup.dishById(t.dish) == null) {
+      out.add(
+        FeastViolation(
+          FeastRule.unknownDish,
+          '"${t.label}" belongs to dish "${t.dish}", which is not on the '
+          'menu.',
+          taskIds: [t.id],
+        ),
+      );
+    }
+  }
+  for (final d in setup.dishes) {
+    if (!tasks.any((t) => t.dish == d.id)) {
+      out.add(
+        FeastViolation(
+          FeastRule.dishWithoutTasks,
+          '${d.title} has no tasks; every dish on the menu needs a way to '
+          'the table.',
+        ),
+      );
+    }
+  }
+  for (final t in tasks) {
+    if (t.kind != FeastTaskKind.hands) continue;
+    final cook = t.cook;
+    if (cook == null) {
+      out.add(
+        FeastViolation(
+          FeastRule.unknownCook,
+          '${name(t)} is hands-on but names no cook.',
+          taskIds: [t.id],
+        ),
+      );
+    } else if (setup.cookById(cook) == null) {
+      out.add(
+        FeastViolation(
+          FeastRule.unknownCook,
+          '${name(t)} is given to "$cook", who is not one of the cooks.',
+          taskIds: [t.id],
+        ),
+      );
+    }
+  }
+  for (final t in tasks) {
+    for (final dep in t.after) {
+      if (dep == t.id) {
+        out.add(
+          FeastViolation(
+            FeastRule.unknownDependency,
+            '${name(t)} waits on itself.',
+            taskIds: [t.id],
+          ),
+        );
+      } else if (!byId.containsKey(dep)) {
+        out.add(
+          FeastViolation(
+            FeastRule.unknownDependency,
+            '${name(t)} waits on "$dep", which is not a task in the plan.',
+            taskIds: [t.id],
+          ),
+        );
+      }
+    }
+  }
+  final cycle = _findCycle(tasks, byId);
+  if (cycle != null) {
+    out.add(
+      FeastViolation(
+        FeastRule.dependencyCycle,
+        'These tasks wait on each other in a circle: '
+        '${cycle.map((id) => name(byId[id]!)).join(' → ')}.',
+        taskIds: cycle,
+      ),
+    );
+  }
+  for (final t in tasks) {
+    switch (t.station) {
+      case OvenStation(:final ovenId, :final shelf):
+        final oven = setup.kitchen.ovenById(ovenId);
+        if (oven == null) {
+          out.add(
+            FeastViolation(
+              FeastRule.unknownStation,
+              '${name(t)} uses oven "$ovenId", which this kitchen does not '
+              'have.',
+              taskIds: [t.id],
+            ),
+          );
+        } else if (shelf > oven.shelves) {
+          out.add(
+            FeastViolation(
+              FeastRule.unknownStation,
+              '${name(t)} uses shelf $shelf of ${oven.name}, which has '
+              '${oven.shelves}.',
+              taskIds: [t.id],
+            ),
+          );
+        }
+      case HobStation(:final ring):
+        if (ring > setup.kitchen.hobRings) {
+          out.add(
+            FeastViolation(
+              FeastRule.unknownStation,
+              '${name(t)} uses hob ring $ring; this kitchen has '
+              '${setup.kitchen.hobRings}.',
+              taskIds: [t.id],
+            ),
+          );
+        }
+      case null:
+        break;
+    }
+  }
+
+  // The day and the table.
+  for (final t in tasks) {
+    if (t.start < 0) {
+      out.add(
+        FeastViolation(
+          FeastRule.beforeTheDay,
+          '${name(t)} starts before the day begins; everything is cooked '
+          'on the day.',
+          taskIds: [t.id],
+        ),
+      );
+    }
+  }
+  for (final t in tasks) {
+    if (t.end > setup.serveAt) {
+      out.add(
+        FeastViolation(
+          FeastRule.notReadyByServing,
+          '${name(t)} runs ${at(t.start)}–${at(t.end)}, past serving at '
+          '${at(setup.serveAt)}.',
+          taskIds: [t.id],
+        ),
+      );
+    }
+  }
+
+  // Order and waiting.
+  for (final t in tasks) {
+    for (final depId in t.after) {
+      final dep = byId[depId];
+      if (dep == null || dep.id == t.id) continue;
+      if (t.start < dep.end) {
+        out.add(
+          FeastViolation(
+            FeastRule.startsTooEarly,
+            '${name(t)} starts at ${at(t.start)}, but ${name(dep)} only '
+            'finishes at ${at(dep.end)}.',
+            taskIds: [dep.id, t.id],
+          ),
+        );
+      }
+    }
+  }
+  final followers = <String, List<FeastTask>>{};
+  for (final t in tasks) {
+    for (final depId in t.after) {
+      (followers[depId] ??= []).add(t);
+    }
+  }
+  for (final t in tasks) {
+    final holds = t.holdsMinutes;
+    if (holds == null) continue;
+    final next = followers[t.id];
+    if (next == null || next.isEmpty) {
+      final wait = setup.serveAt - t.end;
+      if (wait > holds) {
+        out.add(
+          FeastViolation(
+            FeastRule.waitsTooLong,
+            '${name(t)} is done at ${at(t.end)} and waits $wait min for the '
+            'table at ${at(setup.serveAt)}; it holds $holds.',
+            taskIds: [t.id],
+          ),
+        );
+      }
+    } else {
+      for (final n in next) {
+        final wait = n.start - t.end;
+        if (wait > holds) {
+          out.add(
+            FeastViolation(
+              FeastRule.waitsTooLong,
+              '${name(t)} is done at ${at(t.end)} and waits $wait min for '
+              '${name(n)} at ${at(n.start)}; it holds $holds.',
+              taskIds: [t.id, n.id],
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  // The kitchen and the hands.
+  for (var i = 0; i < tasks.length; i++) {
+    final a = tasks[i];
+    for (var j = i + 1; j < tasks.length; j++) {
+      final b = tasks[j];
+      if (!a.overlaps(b)) continue;
+      final from = at(a.start > b.start ? a.start : b.start);
+      final sa = a.station;
+      final sb = b.station;
+      if (sa is OvenStation &&
+          sb is OvenStation &&
+          sa.ovenId == sb.ovenId &&
+          sa.tempC != sb.tempC) {
+        final oven = setup.kitchen.ovenById(sa.ovenId)?.name ?? sa.ovenId;
+        out.add(
+          FeastViolation(
+            FeastRule.ovenTwoTemperatures,
+            '${_capitalised(oven)} is at ${sa.tempC}°C for ${name(a)} and '
+            '${sb.tempC}°C for '
+            '${name(b)} at $from; an oven has one temperature.',
+            taskIds: [a.id, b.id],
+          ),
+        );
+      }
+    }
+  }
+  for (var i = 0; i < tasks.length; i++) {
+    final a = tasks[i];
+    for (var j = i + 1; j < tasks.length; j++) {
+      final b = tasks[j];
+      if (!a.overlaps(b)) continue;
+      final from = at(a.start > b.start ? a.start : b.start);
+      final slot = _sameSlot(a.station, b.station, setup);
+      if (slot != null) {
+        out.add(
+          FeastViolation(
+            FeastRule.stationDoubleBooked,
+            '${name(a)} and ${name(b)} both need $slot at $from.',
+            taskIds: [a.id, b.id],
+          ),
+        );
+      }
+    }
+  }
+  for (var i = 0; i < tasks.length; i++) {
+    final a = tasks[i];
+    if (a.kind != FeastTaskKind.hands || a.cook == null) continue;
+    for (var j = i + 1; j < tasks.length; j++) {
+      final b = tasks[j];
+      if (b.kind != FeastTaskKind.hands || b.cook != a.cook) continue;
+      if (!a.overlaps(b)) continue;
+      final cook = setup.cookById(a.cook!)?.name ?? a.cook!;
+      final from = at(a.start > b.start ? a.start : b.start);
+      out.add(
+        FeastViolation(
+          FeastRule.cookDoubleBooked,
+          '$cook has ${name(a)} and ${name(b)} at once, from $from.',
+          taskIds: [a.id, b.id],
+        ),
+      );
+    }
+  }
+
+  // The recipes' work.
+  final covered = {for (final t in tasks) ...t.sources};
+  final missing = setup.requiredSources.difference(covered).toList()..sort();
+  for (final ref in missing) {
+    out.add(
+      FeastViolation(
+        FeastRule.notCovered,
+        'No task covers $ref; every step, timer and prepared line needs one.',
+      ),
+    );
+  }
+
+  final order = {for (final (i, t) in tasks.indexed) t.id: i};
+  int firstTask(FeastViolation v) => v.taskIds.isEmpty
+      ? -1
+      : v.taskIds.map((id) => order[id] ?? -1).reduce((a, b) => a < b ? a : b);
+  final indexed = out.indexed.toList()
+    ..sort((x, y) {
+      final byRule = x.$2.rule.index.compareTo(y.$2.rule.index);
+      if (byRule != 0) return byRule;
+      final byTask = firstTask(x.$2).compareTo(firstTask(y.$2));
+      return byTask != 0 ? byTask : x.$1.compareTo(y.$1);
+    });
+  return [for (final (_, v) in indexed) v];
+}
+
+String _capitalised(String words) =>
+    words.isEmpty ? words : '${words[0].toUpperCase()}${words.substring(1)}';
+
+/// The words for the slot two stations share, or `null` when they share
+/// none.
+String? _sameSlot(FeastStation? a, FeastStation? b, FeastSetup setup) {
+  if (a is OvenStation &&
+      b is OvenStation &&
+      a.ovenId == b.ovenId &&
+      a.shelf == b.shelf) {
+    final oven = setup.kitchen.ovenById(a.ovenId)?.name ?? a.ovenId;
+    return 'shelf ${a.shelf} of $oven';
+  }
+  if (a is HobStation && b is HobStation && a.ring == b.ring) {
+    return 'hob ring ${a.ring}';
+  }
+  return null;
+}
+
+/// The ids of one circle of waits, in order, or `null` when there is none.
+List<String>? _findCycle(List<FeastTask> tasks, Map<String, FeastTask> byId) {
+  const visiting = 1;
+  const done = 2;
+  final state = <String, int>{};
+  final path = <String>[];
+
+  List<String>? visit(String id) {
+    state[id] = visiting;
+    path.add(id);
+    for (final dep in byId[id]!.after) {
+      if (dep == id || !byId.containsKey(dep)) continue;
+      if (state[dep] == visiting) {
+        return [...path.sublist(path.indexOf(dep)), dep];
+      }
+      if (state[dep] == null) {
+        final found = visit(dep);
+        if (found != null) return found;
+      }
+    }
+    path.removeLast();
+    state[id] = done;
+    return null;
+  }
+
+  for (final t in tasks) {
+    if (state[t.id] == null) {
+      final found = visit(t.id);
+      if (found != null) return found;
+    }
+  }
+  return null;
+}
+
+/// The `feast_check` command's whole job, as a function: [input] is
+/// `{"setup": …, "plan": …}` as JSON.
+///
+/// Exit 0 with `ok` for a plan that passes; exit 1 with one violation per
+/// line (or a JSON list with [asJson]) for one that does not; exit 2 when the
+/// input is not a setup and a plan.
+({int exitCode, String output}) feastCheckReport(
+  String input, {
+  bool asJson = false,
+}) {
+  final FeastSetup setup;
+  final FeastPlan plan;
+  try {
+    final decoded = jsonDecode(input);
+    if (decoded is! Map) {
+      throw const FormatException('expected {"setup": …, "plan": …}');
+    }
+    setup = FeastSetup.fromJson(decoded['setup']);
+    plan = FeastPlan.fromJson(decoded['plan']);
+  } on FormatException catch (e) {
+    return asJson
+        ? (exitCode: 2, output: jsonEncode({'error': e.message}))
+        : (exitCode: 2, output: 'invalid: ${e.message}');
+  }
+  final violations = checkFeast(setup, plan);
+  if (asJson) {
+    return (
+      exitCode: violations.isEmpty ? 0 : 1,
+      output: const JsonEncoder.withIndent(
+        '  ',
+      ).convert([for (final v in violations) v.toJson()]),
+    );
+  }
+  return violations.isEmpty
+      ? (exitCode: 0, output: 'ok')
+      : (exitCode: 1, output: violations.map((v) => v.message).join('\n'));
+}
