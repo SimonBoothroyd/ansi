@@ -24,6 +24,7 @@ import 'dart:math';
 import 'package:ansi/app.dart';
 import 'package:ansi/core/config/env.dart';
 import 'package:ansi/core/sync/database.dart';
+import 'package:ansi/core/sync/device_prefs.dart';
 import 'package:ansi/core/sync/schema.dart';
 import 'package:ansi/core/sync/session.dart' show currentCookbookIdProvider;
 import 'package:ansi/features/account/data/household_providers.dart'
@@ -35,12 +36,14 @@ import 'package:ansi/features/import/data/import_repository_impl.dart';
 import 'package:ansi/features/import/data/sample_payloads.dart';
 import 'package:ansi/features/ingredients/barcode/barcode_add.dart'
     show OffLookup, offLookupProvider;
+import 'package:ansi/features/tour/data/tour_seen_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hooks_riverpod/misc.dart' show Override;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:powersync/powersync.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../off_fixture.dart';
@@ -163,10 +166,18 @@ class SmokeStack {
 
   /// Builds the app over the throwaway database, with any extra provider
   /// [overrides] a file needs.
+  ///
+  /// The simulator keeps one app install across files, and with it the
+  /// tour's seen-state, so every launch states it: [tour] null (the default)
+  /// marks the welcome and every release note seen, so a flow never meets
+  /// the overlay; `fresh` forgets them, as a new install would; `kept`
+  /// leaves what the last launch recorded, for the tour file's second run.
   Future<void> pumpApp(
     WidgetTester tester, {
     List<Override> overrides = const [],
+    TourStart? tour,
   }) async {
+    await _settleTour(tour);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -184,8 +195,9 @@ class SmokeStack {
   Future<void> openLibrary(
     WidgetTester tester, {
     List<Override> overrides = const [],
+    TourStart? tour,
   }) async {
-    await pumpApp(tester, overrides: overrides);
+    await pumpApp(tester, overrides: overrides, tour: tour);
     await pumpUntilFound(
       tester,
       find.text('Our Cookbook'),
@@ -274,6 +286,25 @@ class SmokeStack {
       await tester.pump(const Duration(milliseconds: 100));
     }
   }
+}
+
+/// How a launch finds the tour's seen-state ([SmokeStack.pumpApp]).
+enum TourStart {
+  /// Nothing seen: the welcome tour runs.
+  fresh,
+
+  /// Whatever the previous launch in this file recorded.
+  kept,
+}
+
+Future<void> _settleTour(TourStart? start) async {
+  if (start == TourStart.kept) return;
+  final prefs = await SharedPreferences.getInstance();
+  for (final key in prefs.getKeys().toList()) {
+    if (key.startsWith(DevicePrefs.tourPrefix)) await prefs.remove(key);
+  }
+  if (start == TourStart.fresh) return;
+  await TourSeenStore().markWelcome();
 }
 
 // -----------------------------------------------------------------------------

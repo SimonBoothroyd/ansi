@@ -280,7 +280,7 @@ race the slower emulator exposes (both recipe_editor flakes were a tap that
 did not wait for what it touched — see the next paragraph), otherwise a finding
 about the app.
 
-**It is a gate, not a step.** Twelve files, **over half an hour** on an
+**It is a gate, not a step.** Thirteen files, **over half an hour** on an
 unloaded machine — so run `FILE=<name>` while you are fixing, and the whole
 suite once before landing. Two things that have cost real hours here: piping
 the run through `tail` reports the pipe's exit status and turns a red suite
