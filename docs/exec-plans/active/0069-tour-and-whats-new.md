@@ -239,8 +239,8 @@ done and moving this file to `completed/`.
       deliberately deferred.
 - [x] `ARCHITECTURE.md`'s standing table matches reality for every area touched.
 - [x] `app/AGENTS.md` "Current focus" and command list still true.
-- [ ] Feature steps: `make test-sim` run on a booted simulator (the UI paths CI
-      can't reach), and the result recorded here.
+- [x] Feature steps: the simulator gate (`sim.yml`), all thirteen files green
+      on `cd2c50c9`, `tour` among them (run 49046053186).
 - [ ] Tech-debt rows **added** for corners knowingly cut, and **retired** (or
       narrowed) for debt this step paid off.
 - [x] New migrations or seed changes? None.
