@@ -16,7 +16,7 @@ import '../domain/release_notes.dart';
 import '../domain/tour.dart';
 
 /// How long the welcome tour waits for the server's count of homes before it
-/// goes ahead with five stops.
+/// goes ahead with four stops.
 const kHomesWait = Duration(seconds: 3);
 
 /// [line] as spans, with each [kUsersGlyph] drawn as the Lucide users glyph.
@@ -51,8 +51,8 @@ List<AnsiTourStep> stepsOf(Iterable<TourCard> cards) => [
   for (final card in cards) stepOf(card),
 ];
 
-/// The welcome tour for this household: six stops when it has two homes or
-/// more, else five. Offline, or slower than [kHomesWait], it is five.
+/// The welcome tour for this household: five stops when it has two homes or
+/// more, else four. Offline, or slower than [kHomesWait], it is four.
 ///
 /// [asking] false leaves out the card that asks, for a replay.
 Future<List<AnsiTourStep>> welcomeSteps(
@@ -71,7 +71,7 @@ Future<List<AnsiTourStep>> welcomeSteps(
     homes = household.homes.length;
     home = household.homes.where((h) => h.id == here).firstOrNull?.name;
   } on Exception {
-    // The count is a nicety: without it the tour is the five stops every
+    // The count is a nicety: without it the tour is the four stops every
     // household has.
   }
   return stepsOf(welcomeTour(homes: homes, home: home, asking: asking));

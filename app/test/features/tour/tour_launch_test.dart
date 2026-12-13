@@ -182,11 +182,11 @@ void main() {
     await _launch(tester);
 
     expect(find.text('A quick look round?'), findsOneWidget);
-    expect(find.text('5 stops. Replay any time from Account.'), findsOneWidget);
+    expect(find.text('4 stops. Replay any time from Account.'), findsOneWidget);
 
     await tester.tap(find.text('Show me'));
     await _arrive(tester);
-    expect(find.text('1 OF 5 · LIBRARY'), findsOneWidget);
+    expect(find.text('1 OF 4 · LIBRARY'), findsOneWidget);
     expect(find.text('Your recipes'), findsOneWidget);
 
     await tester.tap(find.text('Next'));
@@ -208,7 +208,7 @@ void main() {
     expect(seen.notes, allNotes.toSet());
   });
 
-  testWidgets('two homes make it six stops', (tester) async {
+  testWidgets('two homes make it five stops', (tester) async {
     _seen();
     await _pump(
       tester,
@@ -216,7 +216,7 @@ void main() {
     );
     await _launch(tester);
 
-    expect(find.text('6 stops. Replay any time from Account.'), findsOneWidget);
+    expect(find.text('5 stops. Replay any time from Account.'), findsOneWidget);
   });
 
   testWidgets('nothing opens over a deep-linked page until a tab is back', (

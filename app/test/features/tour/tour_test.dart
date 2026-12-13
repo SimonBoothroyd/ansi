@@ -7,22 +7,27 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('welcomeTour', () {
-    test('one home: the card that asks, then five stops', () {
+    test('one home: the card that asks, then four stops', () {
       final tour = welcomeTour(homes: 1, home: 'Oak Road');
 
-      expect(tour, hasLength(6));
+      expect(tour, hasLength(5));
       expect(tour.first.title, 'A quick look round?');
-      expect(tour.first.line, '5 stops. Replay any time from Account.');
+      expect(tour.first.line, '4 stops. Replay any time from Account.');
       expect(tour.first.skip, 'Not now');
       expect(tour.first.next, 'Show me');
       expect(tour.first.anchor, isNull);
       expect(tour.first.progress, isNull);
       expect(
         [for (final c in tour.skip(1)) c.anchor],
-        ['nav.library', 'week.add', 'nav.cook', 'nav.shop', 'shop.at_home'],
+        ['nav.library', 'week.add', 'nav.cook', 'nav.shop'],
       );
-      expect(tour[1].kicker, '1 of 5 · Library');
-      expect(tour.last.kicker, '5 of 5 · Shop');
+      expect(tour[1].kicker, '1 of 4 · Library');
+      expect(tour.last.kicker, '4 of 4 · Shop');
+      expect(
+        tour.last.line,
+        'Everything the week’s meals need, by aisle. Mark what you have in '
+        'At home?',
+      );
       expect(tour.last.next, 'Done');
       expect(tour[1].next, 'Next');
       expect(tour[1].skip, 'Skip tour');
@@ -31,23 +36,23 @@ void main() {
     test('two homes add the home this person is in', () {
       final tour = welcomeTour(homes: 2, home: 'Lisbon');
 
-      expect(tour.first.line, '6 stops. Replay any time from Account.');
-      expect(tour.last.kicker, '6 of 6 · Account');
+      expect(tour.first.line, '5 stops. Replay any time from Account.');
+      expect(tour.last.kicker, '5 of 5 · Account');
       expect(tour.last.title, 'You’re in Lisbon');
       expect(tour.last.anchor, 'account.homes');
       expect(tour.last.route, '/account');
-      expect(tour.last.progress, (at: 6, of: 6));
-      expect(tour[5].next, 'Next');
+      expect(tour.last.progress, (at: 5, of: 5));
+      expect(tour[4].next, 'Next');
     });
 
-    test('two homes with no name for this one stay at five', () {
-      expect(welcomeTour(homes: 2), hasLength(6));
+    test('two homes with no name for this one stay at four', () {
+      expect(welcomeTour(homes: 2), hasLength(5));
     });
 
     test('a replay leaves out the card that asks', () {
       final tour = welcomeTour(homes: 1, asking: false);
 
-      expect(tour, hasLength(5));
+      expect(tour, hasLength(4));
       expect(tour.first.title, 'Your recipes');
       expect(tour.first.route, '/');
     });

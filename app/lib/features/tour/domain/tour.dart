@@ -38,7 +38,7 @@ class TourCard {
     this.progress,
   });
 
-  /// The mono line over the title, `2 of 6 · Week`.
+  /// The mono line over the title, `2 of 4 · Week`.
   final String kicker;
 
   /// The serif title. No full stop.
@@ -63,7 +63,7 @@ class TourCard {
   final ({int at, int of})? progress;
 }
 
-/// The welcome tour: the card that asks, then five stops, or six when the
+/// The welcome tour: the card that asks, then four stops, or five when the
 /// household has two homes or more and [home] names the one this person is
 /// in.
 ///
@@ -111,17 +111,10 @@ List<TourCard> welcomeTour({
         (
           section: 'Shop',
           title: 'One list for the week',
-          line: 'Everything the week’s meals need, by aisle.',
-          anchor: 'nav.shop',
-          route: kShopRoute,
-        ),
-        (
-          section: 'Shop',
-          title: 'Count what’s in the cupboard',
           line:
-              'In At home?, say how much of each you have. To buy then shows '
-              'only the rest.',
-          anchor: 'shop.at_home',
+              'Everything the week’s meals need, by aisle. Mark what you have '
+              'in At home?',
+          anchor: 'nav.shop',
           route: kShopRoute,
         ),
         if (here != null)

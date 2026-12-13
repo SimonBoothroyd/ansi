@@ -78,7 +78,7 @@ operator statement is owed there.
   Claude and the operator unsets `ANTHROPIC_API_KEY` and
   `IMPORT_ALLOWED_HOUSEHOLDS`. It ships with the tour below, as `v0.44.0`.
 - **The welcome tour and what's new** (plan 0069): a spotlight tour of
-  Library, Week, Cook, Shop and *At home?* (and the home you're in, with two)
+  Library, Week, Cook and Shop (and the home you're in, with two)
   on a phone's first shell after a sign-in, once; after an update, the newest
   release note as a sheet whose *Take the tour* walks only its new things.
   The first note is Homes, so every phone that already had the app meets

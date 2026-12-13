@@ -8,7 +8,7 @@
 ## Goal
 
 A person who joins sees a short spotlight tour of the places that matter
-(Library, Week, Cook, Shop and its *At home?* pass, and the home they are in)
+(Library, Week, Cook, Shop, and the home they are in)
 and can skip it in one tap. After
 an update that carries notes, a sheet says what is new, and its *Take the
 tour* walks only those new things. Both run on one tour engine that points at
@@ -51,9 +51,9 @@ that note's tour, not the welcome tour.
       that already had the app shows it on its first launch of the release
       that ships this plan, whichever release homes itself shipped in. Its
       bullets and stops are in *The homes note* below.
-- [x] **The welcome tour** is the six stops in *The welcome tour* below.
+- [x] **The welcome tour** is the five stops in *The welcome tour* below.
       The homes stop shows only when the household has more than one home,
-      so the count is five or six, and the cards say which.
+      so the count is four or five, and the cards say which.
 - [x] **Replay**: one Account row, *Replay the welcome tour*.
 - [x] **Every feature release decides on a tour.** Not every change needs
       one. A new screen, a new door, or something that moves or hides what
@@ -117,7 +117,7 @@ Steps 1–2 land together. 3 and 4 depend on them, not on each other.
 
 Approved by the owner, after a fact review against `app/lib` and a copy
 edit against the 0057 rules. Each card is a kicker, a title and
-a line. Titles take no full stop. `{n}` is five or six; `{home}` is the home
+a line. Titles take no full stop. `{n}` is four or five; `{home}` is the home
 the person is in.
 
 | Stop | Anchor · route | Kicker · title · line |
@@ -126,12 +126,11 @@ the person is in.
 | 1 | `nav.library` · `/` | *1 of {n} · Library* · **Your recipes** · Write one, or import one from a link or a photo. |
 | 2 | `week.add` · Week | *2 of {n} · Week* · **Put a meal on a day** · A recipe, a food or a meal out, and who's eating. Each day adds up its kcal. |
 | 3 | `nav.cook` · Cook | *3 of {n} · Cook* · **What to cook, and how much** · One batch per dish, sized for every meal it feeds. |
-| 4 | `nav.shop` · Shop | *4 of {n} · Shop* · **One list for the week** · Everything the week's meals need, by aisle. |
-| 5 | `shop.at_home` · Shop | *5 of {n} · Shop* · **Count what's in the cupboard** · In At home?, say how much of each you have. To buy then shows only the rest. |
-| 6 | `account.homes` · `/account` | *6 of 6 · Account* · **You're in {home}** · Each home has its own weeks and Shop. Recipes are shared. |
+| 4 | `nav.shop` · Shop | *4 of {n} · Shop* · **One list for the week** · Everything the week's meals need, by aisle. Mark what you have in At home? |
+| 5 | `account.homes` · `/account` | *5 of 5 · Account* · **You're in {home}** · Each home has its own weeks and Shop. Recipes are shared. |
 
-Stop 5's toggle is drawn only while the Shop holds an ingredient row, so on a
-brand-new household's empty Shop the card shows centred, with no hole.
+Stop 2's hole is today's add line when today is in the week on screen, else
+the first day's; on wide it is the day pane's add door.
 
 ## The homes note
 
@@ -165,6 +164,12 @@ reader gates and ship the two together.
 
 ## Decision log
 
+- 2026-12-12 — **The At home? stop folds into Shop's line** (owner:
+  *"'Count what's in the cupboard' is so unclear, esp in the initial tour
+  where no tabs show up"*). A fresh editor drafted the options, and the owner
+  picked the fold: stop 4 ends *Mark what you have in At home?*, and the
+  welcome tour is four stops, or five with two homes or more. `shop.at_home`
+  is no longer an anchor.
 - 2026-12-12 — **Built.** Three calls the tables left open: *Replay the
   welcome tour* starts at stop 1, without the card that asks (the person
   just said yes); a phone that skipped releases is shown only the newest
@@ -180,7 +185,8 @@ reader gates and ship the two together.
   UIs) feats should get them"*). The builder writes it, `/ship` asks the
   question, and `docs-ready` makes every minor release answer it.
 - 2026-12-12 — **The copy is approved** (owner), as the two tables stand.
-- 2026-12-12 — **Six welcome stops, At home? among them** (owner asked for
+- 2026-12-12 — **Six welcome stops, At home? among them** (since folded
+  into Shop's line, above; owner asked for
   an At home vs To buy explainer; a copy edit kept it its own stop, since
   it's the one thing a newcomer won't find alone). A fact review replaced the
   first draft's Cook, timer and homes claims, which were false, and added

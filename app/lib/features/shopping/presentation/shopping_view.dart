@@ -21,7 +21,6 @@ import '../../../shared/ansi_scroll.dart';
 import '../../../shared/cost_words.dart';
 import '../../../shared/guarded_navigation.dart';
 import '../../../shared/sync_status_line.dart';
-import '../../../shared/tour_anchor.dart';
 import '../../../shared/write.dart';
 import '../../ask/domain/ask_screen.dart';
 import '../../ask/presentation/ask_door.dart';
@@ -1650,9 +1649,7 @@ class ShopToggle extends ConsumerWidget {
     final index = checking ? 1 : 0;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-      // The toggle as a whole, not either half: the tour points at it and
-      // does not switch it.
-      child: TourAnchor(id: 'shop.at_home', child: _tabs(ref, index)),
+      child: _tabs(ref, index),
     );
   }
 

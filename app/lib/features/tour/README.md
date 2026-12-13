@@ -52,7 +52,6 @@ AnsiWideShell(…)))`, so the dim covers the sidebar as well as the page.
 |---|---|
 | `nav.library` · `nav.week` · `nav.cook` · `nav.shop` | the bottom bar and the side nav (`kNavAnchorIds`) |
 | `week.add` | `AddMealLine(anchor: true)`: on the phone Week, today's card (the first day's in another week); on wide, the day pane's add door |
-| `shop.at_home` | `ShopToggle`, drawn only while the Shop holds an ingredient row |
 | `library.account` | the Library header's Account door (phone only: on wide the sidebar carries Account) |
 | `account.homes` | the home rows of Account's household section, in every state |
 
@@ -71,9 +70,9 @@ pushed, no sheet or dialog, no tour running. So it never opens over a sheet,
 the connecting view or a deep-linked page.
 
 1. The **welcome tour**, until this phone has had it. The first card asks
-   (*Not now* / *Show me*); the stops are Library, Week's add, Cook, Shop and
-   *At home?*, and *You're in {home}* on Account when the household has two
-   homes or more. Finished, skipped or declined, it records the welcome and
+   (*Not now* / *Show me*); the stops are Library, Week's add, Cook and Shop,
+   and *You're in {home}* on Account when the household has two homes or
+   more. Finished, skipped or declined, it records the welcome and
    every note as seen.
 2. Else the **newest release note** this phone has not seen, as a sheet. It is
    recorded seen as it opens, with every older note.

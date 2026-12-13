@@ -5,9 +5,8 @@
 /// Every other file launches with the tour marked seen
 /// (`SmokeStack.pumpApp`), so this is the one place the overlay meets the
 /// real shell, the real anchors and a household on the real stack. The
-/// household is the usual two people in one home, so the tour is five stops
-/// and the Shop is empty: stop 5's toggle is not drawn and its card shows
-/// centred, which is the missing-anchor path on a device.
+/// household is the usual two people in one home, so the tour is four stops
+/// and every one of them finds its anchor.
 ///
 /// Local gate `make test-sim FILE=tour`; CI runs it only on demand
 /// (`sim.yml`). Needs the local backend running (`make db-up`) and the usual
@@ -23,14 +22,13 @@ import 'package:integration_test/integration_test.dart';
 import 'support/drive.dart';
 import 'support/stack.dart';
 
-/// The welcome tour's five stops for a one-home household, and the button
+/// The welcome tour's four stops for a one-home household, and the button
 /// each one ends with.
 const _stops = [
   ('Your recipes', 'Next'),
   ('Put a meal on a day', 'Next'),
   ('What to cook, and how much', 'Next'),
-  ('One list for the week', 'Next'),
-  ('Count what’s in the cupboard', 'Done'),
+  ('One list for the week', 'Done'),
 ];
 
 void main() {
@@ -48,7 +46,7 @@ void main() {
     await stack.openLibrary(tester, tour: TourStart.fresh);
 
     await pumpUntilFound(tester, find.text('A quick look round?'));
-    expect(find.text('5 stops. Replay any time from Account.'), findsOneWidget);
+    expect(find.text('4 stops. Replay any time from Account.'), findsOneWidget);
     await tester.tap(find.text('Show me'));
 
     for (final (title, button) in _stops) {
