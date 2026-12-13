@@ -77,9 +77,20 @@ All 2026-12-13, from the planning conversation.
   subscription runs the owner, live, answers the agent's questions, starting
   with the Christmas case. Scripted answers come later, written from what he
   chose, so the runs can be repeated.
+- **One dish can be made whole, and the rest scale to match it.** For
+  Christmas the nut roast is made at its own full recipe, and every other
+  dish scales to the nut roast's servings, so the leftovers come in whole
+  portions. *"I'd normally want to make a nut roast full, then scale up the
+  rest to match so I have complete leftovers."* The feast asks whether a
+  dish sets the servings, and which. The servings are fixed before
+  breakdown, so each recipe's breakdown (and its cache key) uses the scaled
+  amounts.
+- **The Christmas menu is five dishes:** Nut Roast, Yorkshire Puddings,
+  Sage & Onion Stuffing, Roasties, and Easy Vegan Gravy.
 - **The real Christmas recipes are imported first.** They are not in Ansi
-  yet, and the owner is putting them in. The Christmas case is built from
-  them, never from stand-ins.
+  in Ansi, and the case is read from each recipe's share link: the page
+  embeds the recipe's own rows (lines with notes, method tokens, timers).
+  The case is built from them, never from stand-ins.
 
 ## The shape
 
