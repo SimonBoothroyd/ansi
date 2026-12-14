@@ -23,6 +23,9 @@ Map<String, Object?> setupJson() => {
     {'id': 'gravy', 'title': 'Gravy'},
   ],
   'required_sources': ['step:r1', 'timer:y1', 'line:g1'],
+  'timers': {
+    'y1': {'low_seconds': 1200, 'high_seconds': 1500},
+  },
 };
 
 /// The plan's tasks as the model writes them, keyed by id so a test can

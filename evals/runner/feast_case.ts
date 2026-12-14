@@ -279,6 +279,8 @@ export type FeastSetupJson = {
   cooks: { id: string; name: string }[];
   dishes: { id: string; title: string }[];
   required_sources: string[];
+  /** Every timer token's range, by its key: the checker's timer lengths. */
+  timers?: Record<string, { low_seconds: number; high_seconds: number }>;
 };
 
 export type FeastCase = {
@@ -350,11 +352,16 @@ export function recipesFromRows(
   rows: RecipeRows,
   order: string[],
   servings: number,
-): { recipes: CaseRecipe[]; required: string[] } {
+): {
+  recipes: CaseRecipe[];
+  required: string[];
+  timers: NonNullable<FeastSetupJson["timers"]>;
+} {
   const groups = rows.groups ?? [];
   const lines = rows.lines ?? [];
   const recipes: CaseRecipe[] = [];
   const required: string[] = [];
+  const timers: NonNullable<FeastSetupJson["timers"]> = {};
   const dishes = new Set<string>();
 
   for (const id of order) {
@@ -423,6 +430,10 @@ export function recipesFromRows(
             const tm = tok as { low_seconds: number; high_seconds: number };
             const tkey = `${key}.${++timerN}`;
             required.push(`timer:${tkey}`);
+            timers[tkey] = {
+              low_seconds: tm.low_seconds,
+              high_seconds: tm.high_seconds,
+            };
             text += timerText(tm.low_seconds, tm.high_seconds);
             return {
               t: "timer",
@@ -469,7 +480,7 @@ export function recipesFromRows(
       steps,
     });
   }
-  return { recipes, required };
+  return { recipes, required, timers };
 }
 
 // --- Validity ---------------------------------------------------------------
@@ -479,6 +490,7 @@ export function caseProblems(c: FeastCase): string[] {
   const out: string[] = [];
   const steps = new Set<string>();
   const timers = new Set<string>();
+  const ranges = new Map<string, string>();
   const lines = new Map<string, CaseLine>();
   for (const r of c.recipes) {
     if (Math.abs(r.scale - r.servings / r.servings_base) > 1e-3) {
@@ -507,7 +519,15 @@ export function caseProblems(c: FeastCase): string[] {
     for (const s of r.steps) {
       steps.add(s.key);
       for (const t of s.tokens) {
-        if (t.t === "timer") timers.add((t as { key: string }).key);
+        if (t.t === "timer") {
+          const tm = t as {
+            key: string;
+            low_seconds: number;
+            high_seconds: number;
+          };
+          timers.add(tm.key);
+          ranges.set(tm.key, `${tm.low_seconds}–${tm.high_seconds}`);
+        }
         if (t.t === "ref") {
           for (const ref of (t as { refs: string[] }).refs) {
             if (!r.groups.some((g) => g.lines.some((l) => l.id === ref))) {
@@ -565,6 +585,17 @@ export function caseProblems(c: FeastCase): string[] {
   }
   for (const ref of want) {
     if (!got.has(ref)) out.push(`required_sources is missing ${ref}.`);
+  }
+  const setupTimers = c.setup.timers ?? {};
+  for (const [key, range] of ranges) {
+    const t = setupTimers[key];
+    if (!t) out.push(`setup.timers is missing ${key}.`);
+    else if (`${t.low_seconds}–${t.high_seconds}` !== range) {
+      out.push(`setup.timers.${key} is not its token's ${range} s.`);
+    }
+  }
+  for (const key of Object.keys(setupTimers)) {
+    if (!ranges.has(key)) out.push(`setup.timers names ${key}, no timer.`);
   }
 
   for (const f of c.facts) {

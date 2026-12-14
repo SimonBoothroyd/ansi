@@ -46,6 +46,14 @@ export interface FeastSetupJson {
   dishes: { id: string; title: string }[];
   /** `step:<dish>.<n>`, `timer:<dish>.<n>.<m>`, `line:<uuid>`. */
   required_sources: string[];
+  /** Each recipe timer's range, keyed `<dish>.<n>.<m>` as `timer:` names it.
+   *  The checker holds the tasks covering one to at least its low end. */
+  timers?: Record<string, FeastTimerJson>;
+}
+
+export interface FeastTimerJson {
+  low_seconds: number;
+  high_seconds: number;
 }
 
 /** The part of the setup an answer settles. */

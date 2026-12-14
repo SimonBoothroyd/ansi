@@ -153,6 +153,10 @@ Week meal ──recipes, scaled lines + notes, method tokens──▶ Feast shee
 - Every task starts after the tasks it depends on have finished.
 - Every line note that names work, and every `timer` token, is covered by
   some task.
+- A timer is never cut short: the tasks covering it run for at least its low
+  end. The minutes counted are those in which one of them is running, so a
+  gap between them or a zero-minute task adds nothing. The lengths come from
+  the setup's `timers`; a setup without them has nothing to check.
 - Nothing waits longer than its result holds.
 - Every dish is ready by the serving time.
 - Nothing is scheduled before the day starts (no night before).
@@ -272,7 +276,8 @@ before then.
   `FeastRule` with one sentence, and `app/tool/feast_check.dart` runs it as a
   command. One rule was added beyond the list above: the waits may not go
   round in a circle, since zero-minute tasks could otherwise satisfy a
-  circular order. Coverage reads `required_sources` from the setup. Which
+  circular order. Coverage reads `required_sources` from the setup, and the
+  timers' lengths from its `timers` (each timer's range by key). Which
   lines and steps count as work is decided when the setup is built (slice
   2), not by the checker. Tests in `test/features/feast/` cover each rule.
   `make analyze` is clean.

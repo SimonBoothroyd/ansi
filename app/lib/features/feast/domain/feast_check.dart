@@ -59,6 +59,9 @@ enum FeastRule {
 
   /// Recipe work no task covers.
   notCovered,
+
+  /// A recipe timer runs for less than its low end.
+  timerCutShort,
 }
 
 @immutable
@@ -384,6 +387,29 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
       ),
     );
   }
+  for (final key in setup.timers.keys.toList()..sort()) {
+    final ref = 'timer:$key';
+    final covering = [
+      for (final t in tasks)
+        if (t.sources.contains(ref)) t,
+    ];
+    if (covering.isEmpty) continue;
+    final low = setup.timers[key]!.lowSeconds;
+    final given = _minutesRunning(covering);
+    if (given * 60 >= low) continue;
+    final ids = [for (final t in covering) t.id];
+    out.add(
+      FeastViolation(
+        FeastRule.timerCutShort,
+        covering.length == 1
+            ? '${name(covering.single)} runs $given min, but the recipe '
+                  'gives $ref at least ${_length(low)}.'
+            : '${_names(covering, setup)} run $ref for $given min between '
+                  'them, but the recipe gives it at least ${_length(low)}.',
+        taskIds: ids,
+      ),
+    );
+  }
 
   final order = {for (final (i, t) in tasks.indexed) t.id: i};
   int firstTask(FeastViolation v) => v.taskIds.isEmpty
@@ -397,6 +423,45 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
       return byTask != 0 ? byTask : x.$1.compareTo(y.$1);
     });
   return [for (final (_, v) in indexed) v];
+}
+
+/// The minutes in which at least one of [tasks] is running. A gap between
+/// them and a zero-minute task add nothing, so no split of a timer can be
+/// longer on paper than in the kitchen.
+int _minutesRunning(List<FeastTask> tasks) {
+  final spans = [for (final t in tasks) (t.start, t.end)]
+    ..sort((a, b) => a.$1.compareTo(b.$1));
+  var total = 0;
+  int? from;
+  int? to;
+  for (final (start, end) in spans) {
+    if (to == null || start > to) {
+      if (from != null) total += to! - from;
+      from = start;
+      to = end;
+    } else if (end > to) {
+      to = end;
+    }
+  }
+  if (from != null) total += to! - from;
+  return total;
+}
+
+/// `20 min`, or `90 s` for a timer that is not whole minutes.
+String _length(int seconds) =>
+    seconds % 60 == 0 ? '${seconds ~/ 60} min' : '$seconds s';
+
+/// `"Whisk" and "Bake" (Yorkshires)`: the tasks' words, then their dishes.
+String _names(List<FeastTask> tasks, FeastSetup setup) {
+  final labels = [for (final t in tasks) '"${t.label}"'];
+  final words = labels.length == 1
+      ? labels.single
+      : '${labels.sublist(0, labels.length - 1).join(', ')} and '
+            '${labels.last}';
+  final dishes = {
+    for (final t in tasks) setup.dishById(t.dish)?.title ?? t.dish,
+  };
+  return '$words (${dishes.join(', ')})';
 }
 
 String _capitalised(String words) =>

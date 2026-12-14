@@ -13,6 +13,9 @@ import 'package:meta/meta.dart';
 import 'feast_check.dart' show checkFeast;
 import 'feast_clock.dart';
 import 'feast_json.dart';
+import 'feast_setup.dart' show FeastTimer;
+
+export 'feast_setup.dart' show FeastTimer;
 
 enum FeastTaskKind {
   /// Takes a cook's hands for its whole length.
@@ -94,40 +97,6 @@ final class HobStation extends FeastStation {
 
   @override
   int get hashCode => ring.hashCode;
-}
-
-/// The recipe's own timer behind a task, in its own words' range.
-@immutable
-class FeastTimer {
-  const FeastTimer({required this.lowSeconds, required this.highSeconds})
-    : assert(lowSeconds <= highSeconds, 'a range runs low to high');
-
-  factory FeastTimer.fromJson(Object? json, String path) {
-    final map = readMap(json, path);
-    final low = readPositiveInt(map, 'low_seconds', path);
-    final high = readPositiveInt(map, 'high_seconds', path);
-    if (high < low) {
-      throw FormatException('$path: high_seconds is below low_seconds');
-    }
-    return FeastTimer(lowSeconds: low, highSeconds: high);
-  }
-
-  final int lowSeconds;
-  final int highSeconds;
-
-  Map<String, Object?> toJson() => {
-    'low_seconds': lowSeconds,
-    'high_seconds': highSeconds,
-  };
-
-  @override
-  bool operator ==(Object other) =>
-      other is FeastTimer &&
-      other.lowSeconds == lowSeconds &&
-      other.highSeconds == highSeconds;
-
-  @override
-  int get hashCode => Object.hash(lowSeconds, highSeconds);
 }
 
 @immutable

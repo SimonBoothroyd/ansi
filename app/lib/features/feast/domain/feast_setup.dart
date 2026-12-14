@@ -84,6 +84,41 @@ class FeastCook {
   Map<String, Object?> toJson() => {'id': id, 'name': name};
 }
 
+/// A recipe's own timer, in its own words' range: the setup's, by key, and a
+/// task's, behind it.
+@immutable
+class FeastTimer {
+  const FeastTimer({required this.lowSeconds, required this.highSeconds})
+    : assert(lowSeconds <= highSeconds, 'a range runs low to high');
+
+  factory FeastTimer.fromJson(Object? json, String path) {
+    final map = readMap(json, path);
+    final low = readPositiveInt(map, 'low_seconds', path);
+    final high = readPositiveInt(map, 'high_seconds', path);
+    if (high < low) {
+      throw FormatException('$path: high_seconds is below low_seconds');
+    }
+    return FeastTimer(lowSeconds: low, highSeconds: high);
+  }
+
+  final int lowSeconds;
+  final int highSeconds;
+
+  Map<String, Object?> toJson() => {
+    'low_seconds': lowSeconds,
+    'high_seconds': highSeconds,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is FeastTimer &&
+      other.lowSeconds == lowSeconds &&
+      other.highSeconds == highSeconds;
+
+  @override
+  int get hashCode => Object.hash(lowSeconds, highSeconds);
+}
+
 /// One recipe on the table.
 @immutable
 class FeastDish {
@@ -111,6 +146,7 @@ class FeastSetup {
     required this.cooks,
     required this.dishes,
     this.requiredSources = const {},
+    this.timers = const {},
   });
 
   factory FeastSetup.fromJson(Object? json, [String path = 'setup']) {
@@ -129,6 +165,15 @@ class FeastSetup {
       requiredSources: map.containsKey('required_sources')
           ? readStringList(map, 'required_sources', path).toSet()
           : const {},
+      timers: map['timers'] == null
+          ? const {}
+          : {
+              for (final MapEntry(:key, :value) in readMap(
+                map['timers'],
+                '$path.timers',
+              ).entries)
+                key: FeastTimer.fromJson(value, '$path.timers["$key"]'),
+            },
     );
   }
 
@@ -143,6 +188,11 @@ class FeastSetup {
   /// sources; which lines and steps count as work is decided where the
   /// setup is built, not here.
   final Set<String> requiredSources;
+
+  /// The recipes' timers in their own ranges, keyed as their refs name them
+  /// (`timer:<key>`). The tasks covering one give it at least its low end. A
+  /// setup without them has no lengths to hold a plan's timers to.
+  final Map<String, FeastTimer> timers;
 
   FeastCook? cookById(String id) {
     for (final cook in cooks) {
@@ -165,5 +215,10 @@ class FeastSetup {
     'dishes': [for (final d in dishes) d.toJson()],
     if (requiredSources.isNotEmpty)
       'required_sources': requiredSources.toList()..sort(),
+    if (timers.isNotEmpty)
+      'timers': {
+        for (final key in timers.keys.toList()..sort())
+          key: timers[key]!.toJson(),
+      },
   };
 }

@@ -187,7 +187,11 @@ if (import.meta.main) {
     : rows.recipes.find((r) => r.id === a.setBy);
   if (a.setBy !== null && !setter) usage(`--set-by ${a.setBy} was not found`);
   const servings = setter ? Number(setter.servings_base) : a.servings!;
-  const { recipes, required } = recipesFromRows(rows, a.ids, servings);
+  const { recipes, required, timers } = recipesFromRows(
+    rows,
+    a.ids,
+    servings,
+  );
 
   const out = new URL(`../datasets/feast/${a.id}.json`, import.meta.url);
   const old = await readOld(out);
@@ -213,6 +217,7 @@ if (import.meta.main) {
       cooks: known("cooks") as FeastCase["setup"]["cooks"],
       dishes: recipes.map((r) => ({ id: r.dish, title: r.title })),
       required_sources: required,
+      timers,
     },
     setup_unknowns: unknowns,
     facts: old?.facts ?? [],

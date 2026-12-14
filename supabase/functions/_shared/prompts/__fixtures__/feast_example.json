@@ -19,7 +19,11 @@
       "timer:roast-veg.2.1",
       "step:gravy.1",
       "timer:gravy.1.1"
-    ]
+    ],
+    "timers": {
+      "roast-veg.2.1": { "low_seconds": 2400, "high_seconds": 2700 },
+      "gravy.1.1": { "low_seconds": 600, "high_seconds": 900 }
+    }
   },
   "ask_cook": {
     "topic": "kitchen",

@@ -28,6 +28,7 @@ void main() {
     final setup = FeastSetup.fromJson(example['setup']);
     final plan = FeastPlan.fromJson(example['plan']);
     expect(plan.tasks, hasLength(5));
+    expect(setup.timers['gravy.1.1'], plan.taskById('g-1')!.timer);
     expect(checkFeast(setup, plan), isEmpty);
 
     final prep = plan.taskById('prep-1')!;

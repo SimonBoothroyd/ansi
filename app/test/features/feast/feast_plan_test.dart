@@ -28,7 +28,13 @@ void main() {
       final p = plan();
       expect(FeastPlan.fromJson(p.toJson()).toJson(), p.toJson());
       final s = setup();
+      expect(s.timers, {
+        'y1': const FeastTimer(lowSeconds: 1200, highSeconds: 1500),
+      });
       expect(FeastSetup.fromJson(s.toJson()).toJson(), s.toJson());
+      final bare = setup((s) => s.remove('timers'));
+      expect(bare.timers, isEmpty);
+      expect(bare.toJson(), isNot(contains('timers')));
     });
 
     test('ignores keys it does not know', () {
@@ -65,6 +71,23 @@ void main() {
         'plan.tasks[4].timer',
       );
       expectError((t) => t['r3']!['after'] = ['r2', ''], 'plan.tasks[2].after');
+    });
+
+    test("a setup's wrong timer names its key", () {
+      expect(
+        () => setup(
+          (s) => s['timers'] = {
+            'y1': {'low_seconds': 0, 'high_seconds': 60},
+          },
+        ),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            startsWith('setup.timers["y1"].low_seconds'),
+          ),
+        ),
+      );
     });
 
     test('a setup with no serving time is refused', () {

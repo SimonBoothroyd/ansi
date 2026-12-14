@@ -107,7 +107,9 @@ A plan's task covers recipe work by naming it in `sources`:
 
 `setup` is the JSON `FeastSetup.fromJson` reads, unchanged: `serve_at`,
 `kitchen {ovens [{id, name, shelves}], hob_rings}`, `cooks [{id, name}]`,
-`dishes [{id, title}]` and `required_sources`. `feast_check.dart` takes
+`dishes [{id, title}]`, `required_sources` and `timers` (every timer token's
+range by its key, `{"nut-roast.3.1": {"low_seconds": 3600, "high_seconds":
+3600}}`, so the checker can refuse a timer cut short). `feast_check.dart` takes
 `{"setup": <this>, "plan": …}`.
 
 **What the cook has not said yet is a placeholder.** The agent asks about the
@@ -127,8 +129,8 @@ placeholder that was never replaced. Once the owner's answers become the cook
 script, the field leaves `setup_unknowns` and holds his answer.
 
 `required_sources` is every step, every timer, and every line whose note is
-work. The exporter writes it; the validity test rebuilds it from the recipes
-and fails on any difference.
+work. The exporter writes it and `timers`; the validity test rebuilds both from
+the recipes and fails on any difference.
 
 ### What counts as work in a note
 

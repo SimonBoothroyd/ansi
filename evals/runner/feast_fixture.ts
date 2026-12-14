@@ -64,7 +64,11 @@ export function syntheticMeal(): FeastCase {
     ],
     recipe_measures: [],
   };
-  const { recipes, required } = recipesFromRows(rows, ["r1", "r2"], 4);
+  const { recipes, required, timers } = recipesFromRows(
+    rows,
+    ["r1", "r2"],
+    4,
+  );
   return {
     id: "meal",
     title: "Meal",
@@ -76,6 +80,7 @@ export function syntheticMeal(): FeastCase {
       ...structuredClone(PLACEHOLDER) as unknown as FeastCase["setup"],
       dishes: recipes.map((r) => ({ id: r.dish, title: r.title })),
       required_sources: required,
+      timers,
     },
     setup_unknowns: ["serve_at", "kitchen", "cooks"],
     facts: [

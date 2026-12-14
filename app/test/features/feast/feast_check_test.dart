@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:ansi/features/feast/domain/feast_check.dart';
+import 'package:ansi/features/feast/domain/feast_clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'feast_fixture.dart';
@@ -269,6 +270,58 @@ void main() {
       final v = only(FeastRule.notCovered, (t) => t['g1']!.remove('sources'));
       expect(v.message, startsWith('No task covers line:g1'));
     });
+
+    /// The Yorkshires' bake, [minutes] long, still ending at 13:30.
+    void bakeFor(Map<String, Map<String, Object?>> t, int minutes) {
+      t['y2']!['start'] = formatClock(13 * 60 + 30 - minutes);
+      t['y2']!['minutes'] = minutes;
+    }
+
+    test('a timer given its low end is kept', () {
+      expect(check((t) => bakeFor(t, 20)), isEmpty);
+    });
+
+    test('a timer is never cut short', () {
+      final v = only(FeastRule.timerCutShort, (t) => bakeFor(t, 3));
+      expect(
+        v.message,
+        '"Yorkshires bake" (Yorkshires) runs 3 min, but the recipe gives '
+        'timer:y1 at least 20 min.',
+      );
+      expect(v.taskIds, ['y2']);
+    });
+
+    test('a setup without timers has no lengths to hold it to', () {
+      expect(check((t) => bakeFor(t, 3), (s) => s.remove('timers')), isEmpty);
+    });
+
+    /// The bake split in two: [first] from 13:10, [second] ending at 13:30.
+    void splitBake(Map<String, Map<String, Object?>> t, int first, int second) {
+      t['y2']!['minutes'] = first;
+      t['y3'] = {
+        ...t['y2']!,
+        'id': 'y3',
+        'label': 'Yorkshires finish',
+        'start': formatClock(13 * 60 + 30 - second),
+        'minutes': second,
+        'after': ['y2'],
+      };
+    }
+
+    test('two tasks covering one timer count the minutes either runs', () {
+      expect(check((t) => splitBake(t, 10, 10)), isEmpty);
+
+      final gap = only(FeastRule.timerCutShort, (t) => splitBake(t, 5, 5));
+      expect(
+        gap.message,
+        '"Yorkshires bake" and "Yorkshires finish" (Yorkshires) run timer:y1 '
+        'for 10 min between them, but the recipe gives it at least 20 min.',
+      );
+      expect(gap.taskIds, ['y2', 'y3']);
+
+      final empty = only(FeastRule.timerCutShort, (t) => splitBake(t, 0, 0));
+      expect(empty.message, contains('for 0 min between them'));
+    });
   });
 
   test('violations come in rule order, then plan order', () {
@@ -316,6 +369,17 @@ void main() {
           'tasks': ['y1'],
         },
       ]);
+    });
+
+    test("reads the setup's timers", () {
+      final tasks = taskJson();
+      tasks['y2']!['start'] = '13:27';
+      tasks['y2']!['minutes'] = 3;
+      final report = feastCheckReport(
+        input(planOverride: {'tasks': tasks.values.toList()}),
+      );
+      expect(report.exitCode, 1);
+      expect(report.output, contains('at least 20 min'));
     });
 
     test('input that is not a setup and a plan is exit 2, naming the path', () {

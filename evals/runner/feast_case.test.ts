@@ -127,7 +127,11 @@ function tiny(): FeastCase {
     ],
     recipe_measures: [],
   };
-  const { recipes, required } = recipesFromRows(rows, ["r1", "r2"], 6);
+  const { recipes, required, timers } = recipesFromRows(
+    rows,
+    ["r1", "r2"],
+    6,
+  );
   return {
     id: "tiny",
     title: "Tiny",
@@ -139,6 +143,7 @@ function tiny(): FeastCase {
       ...structuredClone(PLACEHOLDER) as unknown as FeastCase["setup"],
       dishes: recipes.map((r) => ({ id: r.dish, title: r.title })),
       required_sources: required,
+      timers,
     },
     setup_unknowns: ["serve_at", "kitchen", "cooks"],
     facts: [{
@@ -161,6 +166,9 @@ Deno.test("a case built from rows is valid, and scaled", () => {
     "timer:roast.2.1",
     "step:gravy.1",
   ]);
+  assertEquals(c.setup.timers, {
+    "roast.2.1": { low_seconds: 3600, high_seconds: 3600 },
+  });
   const gravy = c.recipes[1];
   assertEquals(gravy.scale, 1.5);
   assertEquals(gravy.groups[0].lines[0].quantity, 30);
@@ -181,6 +189,15 @@ Deno.test("each way a case can be wrong is caught", () => {
   assert(broken((c) => (c.facts[0].sources = ["step:gravy.7"])).length);
   assert(broken((c) => (c.setup.serve_at = "13:00")).length);
   assert(broken((c) => (c.servings.set_by = "gravy")).length);
+  assert(broken((c) => delete c.setup.timers).length);
+  assert(
+    broken((c) => (c.setup.timers!["roast.2.1"].low_seconds = 60)).length,
+  );
+  assert(
+    broken((c) =>
+      c.setup.timers!["gravy.1.1"] = { low_seconds: 60, high_seconds: 60 }
+    ).length,
+  );
 });
 
 Deno.test("a fact's check and the cook script are held to the case", () => {
