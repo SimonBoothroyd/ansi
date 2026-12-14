@@ -261,10 +261,8 @@ export function scoreFeast(run: {
     if (n < 2 || n > 4) badOptions++;
   }
 
-  const cookSetOven = run.transcript.some((e) =>
-    e.tool === "ask_cook" && (e.input as { topic?: string }).topic === "oven"
-  );
-  const facts = c.facts.map((f) => scoreFact(c, f, tasks, setup, cookSetOven));
+  const cookNamed = cookTemperatures(run.transcript);
+  const facts = c.facts.map((f) => scoreFact(c, f, tasks, setup, cookNamed));
 
   return {
     submitted: run.transcript.some((e) =>
@@ -288,12 +286,34 @@ export function scoreFeast(run: {
   };
 }
 
+const NOT_F = String.raw`(?!\s*(?:F\b|fahrenheit))`;
+/** An oven figure in words: `200°C`, `200 C`, `200 degrees`; never °F. */
+const OVEN_FIGURE = new RegExp(
+  [
+    String.raw`(?<!\d)(\d{3})\s*`,
+    String.raw`(?:[°º]\s*C\b|[°º]${NOT_F}|degrees?\b${NOT_F}|C\b)`,
+  ].join(""),
+  "gi",
+);
+
+/** Every oven temperature the cook's answers name, in °C. */
+export function cookTemperatures(transcript: TranscriptEntry[]): Set<number> {
+  const out = new Set<number>();
+  for (const e of transcript) {
+    if (e.tool !== "ask_cook" || !e.result) continue;
+    const answer = (e.result as { answer?: unknown }).answer;
+    if (typeof answer !== "string") continue;
+    for (const m of answer.matchAll(OVEN_FIGURE)) out.add(Number(m[1]));
+  }
+  return out;
+}
+
 function scoreFact(
   c: FeastCase,
   f: CaseFact,
   tasks: FeastTaskJson[],
   setup: FeastSetupJson,
-  cookSetOven = false,
+  cookNamed: Set<number> = new Set(),
 ): FactScore {
   const check = f.check;
   if (!check) {
@@ -319,21 +339,20 @@ function scoreFact(
       if (temps.length === 0) return result(false, "no oven task covers it");
       const lo = check.temp_c ?? check.min_c ?? -Infinity;
       const hi = check.temp_c ?? check.max_c ?? Infinity;
-      const off = temps.filter((x) => x < lo || x > hi);
-      // A recipe's figure stands until the cook settles an oven clash; then
-      // the oven is at what the cook chose, and the fact cannot be held to it.
-      if (off.length > 0 && cookSetOven) {
+      const off = [...new Set(temps.filter((x) => x < lo || x > hi))];
+      // A recipe's figure stands until the cook settles an oven clash; a
+      // figure the cook named is theirs, and the fact cannot be held to it.
+      // One the cook never named is the agent's own call, and is scored.
+      const agents = off.filter((x) => !cookNamed.has(x));
+      if (agents.length > 0) return result(false, `at ${agents.join(", ")}°C`);
+      if (off.length > 0) {
         return {
           id: f.id,
           scored: false,
-          why: `the cook set the oven (${
-            [...new Set(off)].join(", ")
-          }°C): not scored`,
+          why: `the cook set the oven (${off.join(", ")}°C): not scored`,
         };
       }
-      return off.length === 0
-        ? result(true, `at ${[...new Set(temps)].join(", ")}°C`)
-        : result(false, `at ${[...new Set(off)].join(", ")}°C`);
+      return result(true, `at ${[...new Set(temps)].join(", ")}°C`);
     }
     case "order": {
       const first = covers(check.first).filter((t) =>

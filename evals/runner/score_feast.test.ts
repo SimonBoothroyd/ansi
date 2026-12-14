@@ -6,6 +6,7 @@ import type { FeastPlanJson } from "../../supabase/functions/_shared/feast_types
 import { syntheticMeal as meal } from "./feast_fixture.ts";
 import {
   clock,
+  cookTemperatures,
   dishOf,
   minutesRunning,
   resolveSetup,
@@ -282,6 +283,51 @@ Deno.test("once the cook settles an oven clash, a recipe's oven figure is not he
     scored: false,
     why: "the cook set the oven (200°C): not scored",
   });
+});
+
+Deno.test("an oven figure the cook never named is the agent's call, and is scored", () => {
+  const plan = goodPlan();
+  for (const i of [2, 3]) {
+    plan.tasks[i] = {
+      ...plan.tasks[i],
+      station: { oven: "oven", shelf: 1, temp_c: 200 },
+    };
+  }
+  const run = passing(plan);
+  run.transcript.unshift({
+    tool: "ask_cook",
+    input: { topic: "oven", question: "One oven, two temps?", options: [] },
+    result: { answer: "Bake first at 180°C, then turn it up to 220 C." },
+  });
+  assertEquals(scoreFeast(run).facts.find((f) => f.id === "bake-oven"), {
+    id: "bake-oven",
+    scored: true,
+    pass: false,
+    why: "at 200°C",
+  });
+});
+
+Deno.test("the cook's answers name oven figures in any of their words", () => {
+  const said = (answer: string) =>
+    [...cookTemperatures([{
+      tool: "ask_cook",
+      input: { topic: "oven" },
+      result: { answer },
+    }])].sort();
+  assertEquals(said("All at 200°C."), [200]);
+  assertEquals(said("200 C, then up to 240 degrees"), [200, 240]);
+  assertEquals(said("220º for the lot"), [220]);
+  assertEquals(said("500°F or as hot as it goes"), []);
+  assertEquals(said("450 degrees Fahrenheit"), []);
+  assertEquals(said("Half one. 4 rings, 2 shelves."), []);
+  assertEquals(
+    [...cookTemperatures([{
+      tool: "check_plan",
+      input: {},
+      result: { answer: "200°C" },
+    }])],
+    [],
+  );
 });
 
 Deno.test("an order fact waits only for the tasks that use the first result", () => {
