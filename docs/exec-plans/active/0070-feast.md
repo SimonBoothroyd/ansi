@@ -282,7 +282,8 @@ The cost and quality questions are answered before the in-app UI is built.
    - Its tools: `ask_cook`, `check_plan` and `submit_plan`.
    - The turn cap. Past it, the agent stops and shows its best plan with
      what still clashes.
-   - The paid check from slice 2 runs here.
+   - The paid check runs here, and the model, the effort and the turn cap
+     are chosen from it.
 4. **Breakdown and its cache.** The cache keyed on content.
 5. **The question sheet and the collation loop.** *Plan the feast* on a Week
    meal slot, then the kitchen and the cooks (asked by the agent), the
@@ -437,8 +438,9 @@ before then.
     nut roast standing 23 minutes against 20) on the second. Getting ready
     ends at 11:26, 11:53 and 11:55; components are made when their dish needs
     them (the Yorkshire batter whisked at 13:10 in one run).
-  - Still to come in this slice: the paid check, and the decision on the
-    model, the effort and the turn cap.
+  - The paid check, and with it the choice of model, effort and turn cap,
+    move to slice 3 (the owner's call): the `feast` function runs it on
+    measured usage. The runs so far favour Opus 5.5 at high.
 
 ## Acceptance criteria
 
