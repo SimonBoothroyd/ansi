@@ -19,7 +19,7 @@ cook from: a tablet propped on the counter, or a phone.
 
 ## Rulings so far
 
-All 2026-12-13, from the planning conversation.
+From the planning conversation and the first runs.
 
 - **The agent does the synthesis.** A recipe step often holds several jobs
   that can be split and reordered across dishes, and a line's note is work
@@ -39,6 +39,14 @@ All 2026-12-13, from the planning conversation.
   suggests doing anything the night before. *"I'd assume the person is
   making this all in one day, so prep could be done night before, but agent
   shouldn't make suggestions to."*
+- **Dry prep first, always.** Every job that needs nothing cooked
+  (chopping, peeling, grinding, beating eggs) is done before any heat goes
+  on, and the feast never asks. *"I kind of like doing all dry prep first,
+  so then I'm not 'up against the clock' when things are boiling."* The
+  time it costs is accepted: on Christmas, with two cooks, about 25 minutes
+  earlier. Work that needs something cooked or rested (mashing the boiled
+  parsnips, rolling the cooled stuffing) comes when that is ready, and an
+  empty oven warming up is not heat.
 - **The cook comes in through questions with options.** The agent asks one
   question at a time, with 2–4 options and an *Other* field for free text,
   the way Claude Code asks. *"I imagine this working quite like when you
@@ -137,8 +145,9 @@ Week meal ──recipes, scaled lines + notes, method tokens──▶ Feast shee
   the model pin.
 - **Pass 2: collation.** The agent places the breakdowns against the kitchen
   (ovens, shelves, rings), the cooks and the serving time. It gives every
-  task a clock time and a lane, and groups like prep across dishes (*Peel: 1.5
-  kg potatoes, 2 onions (1 stuffing, 1 gravy), 4 carrots*). It calls
+  task a clock time and a lane, puts all the dry prep before any heat, and
+  groups like prep across dishes (*Peel: 1.5 kg potatoes, 2 onions (1
+  stuffing, 1 gravy), 4 carrots*). It calls
   `ask_cook` for each real trade-off: the oven's temperature, a dish that
   waits longer than it holds, more hands-on work than there are hands.
 - **The plan is saved for that meal** and synced, so both phones and the
@@ -167,6 +176,12 @@ Week meal ──recipes, scaled lines + notes, method tokens──▶ Feast shee
   every job split from one step. A setup without `holds` goes by the plan's.
 - Every dish is ready by the serving time.
 - Nothing is scheduled before the day starts (no night before).
+- Dry prep first: every dry task ends by the time the first heated task
+  starts (`dryPrepAfterHeat`). A dry task is hands-on work at no station
+  that waits only on other dry tasks, directly or through what they wait
+  on; one that waits on a heated, resting or chilling task comes when that
+  is ready. A heated task is any oven or hob task except a preheat, which is
+  a passive oven task that waits on nothing.
 
 `check_plan` returns every violation as a sentence, and the agent fixes it.
 The same rules run again after a nudge, which can break them: the timeline
@@ -381,6 +396,12 @@ before then.
     a passive task citing no recipe source, which carries no hold of its
     own. It follows the cook's answer here, but an unsourced task is a way
     round the hold rule to watch.
+  - *Dry prep first.* Every saved run predates the rule, so its checker
+    result (above) is from before it. Re-scored on it at their recorded
+    usage, 27 of the 28 fail it: each puts its first pot or pan on while
+    chopping, grinding or whisking is still to do, its first late prep task
+    ending 1 to 20 minutes after the heat goes on. The one that keeps it
+    (the weeknight, Sonnet 3) already failed on a hold.
   - Still to come in this slice: the paid check, and the decision on the
     model, the effort and the turn cap.
 
@@ -393,8 +414,8 @@ before then.
 - [x] The checker has tests for each rule.
 - [ ] A recipe edited after its breakdown was cached gets a fresh
       breakdown. One that was not edited makes no model call.
-- [ ] Prep comes first, grouped by task across dishes, and is drawn from the
-      line notes.
+- [ ] Dry prep comes first, before any heat, grouped by task across
+      dishes, and is drawn from the line notes.
 - [ ] Nothing in the plan comes before the day it is cooked.
 - [ ] Timeline A on wide screens and C on the phone: the timers' ends, the
       *start by* points and the free time all visible.
