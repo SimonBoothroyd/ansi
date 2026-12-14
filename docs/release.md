@@ -50,6 +50,7 @@ mutate live household data stays a human act.
 | `import-receipt` edge function | `deploy-supabase.yml` → `supabase functions deploy` (same step, deployed by name beside it) | same run |
 | `read-label` edge function | `deploy-supabase.yml` → `supabase functions deploy` (same step, deployed by name beside them) | same run |
 | `ask` edge function | `deploy-supabase.yml` → `supabase functions deploy` (same step, deployed by name beside them) | same run |
+| `feast` edge function | `deploy-supabase.yml` → `supabase functions deploy` (same step, deployed by name beside them) | same run |
 | PowerSync sync streams ([`docker/powersync-cloud.streams.yaml`](../docker/powersync-cloud.streams.yaml)) | `deploy-supabase.yml` → `powersync deploy sync-config` | same run — also re-run after any cloud `db reset` |
 | `set-claude-key` edge function | `deploy-supabase.yml` → `supabase functions deploy` (same step, deployed by name beside them) | same run |
 | Function secrets (the KEK slots `CLAUDE_KEY_KEK_A` and `CLAUDE_KEY_KEK_B`, which open every household's own Claude key; no Anthropic key — the old `ANTHROPIC_API_KEY` and `IMPORT_ALLOWED_HOUSEHOLDS` are unset once the owner has pasted his household's key in Account → *Claude*) | `supabase secrets set` | **human**, [cloud-setup §3b](./cloud-setup.md) |
@@ -589,7 +590,7 @@ Actions → **deploy-supabase** → Run workflow. One job, in order:
 1. **link** — `supabase link --project-ref $SUPABASE_PROJECT_REF`
 2. **db push** — applies migrations the project has not seen (idempotent)
 3. **functions deploy** — ships `import-recipe`, `import-receipt`,
-   `read-label` and `ask`, each by name
+   `read-label`, `ask` and `feast`, each by name
 4. **sync streams** — validates then deploys
    `docker/powersync-cloud.streams.yaml` to the PowerSync instance
    (`powersync deploy sync-config`, CLI pinned). The CLI insists on a project

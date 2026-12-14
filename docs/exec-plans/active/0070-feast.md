@@ -1,6 +1,6 @@
 # Exec plan: Feast — several recipes, one kitchen, one timeline
 
-- **Status:** active — slice 1 (the domain and the checker) built, slice 2 built up to the subscription runs (prompts, tools, cases, scorer, runbook), on `claude/dazzling-feynman-jqix0q`
+- **Status:** active — slices 1 (the domain and the checker) and 2 (prompts, tools, cases, scorer, subscription runs) built; slice 3 (the `feast` function and the paid-check runner) built, its paid run, pin decision and deploy held for the owner; on `claude/dazzling-feynman-jqix0q`
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask)
 - **Created:** 2026-12-13
@@ -261,8 +261,9 @@ The cost and quality questions are answered before the in-app UI is built.
   priced through `runner/pricing.ts`, and the overstatement is said beside
   every figure.
 - **A paid check before deciding.** `runner/run_feast_live.ts` runs two or
-  three cases through the real `feast` function on the API, and compares
-  billed tokens against the subagent numbers.
+  three cases through the `feast` function's own adapter and prompts on the
+  API, answering the tools as the subscription helper does, and compares the
+  billed tokens, call by call, against the subagent numbers.
 - **The decision:** the model, the effort and the cap on turns per feast,
   written into this plan's *Decision log* with the figures behind them.
 
@@ -441,6 +442,49 @@ before then.
   - The paid check, and with it the choice of model, effort and turn cap,
     move to slice 3 (the owner's call): the `feast` function runs it on
     measured usage. The runs so far favour Opus 5.5 at high.
+- **Slice 3 — built; the paid run, the pin decision and the deploy are held
+  for the owner.**
+  - *The adapter.* `_shared/adapters/claude_feast.ts` pins
+    `CLAUDE_FEAST_MODEL = "claude-opus-5-5"` at `CLAUDE_FEAST_EFFORT = "high"`,
+    both provisional, and takes a model and an effort as options. Adaptive
+    thinking, no sampling parameters, no prefill, `tool_choice: auto`. It
+    streams from Anthropic and folds every block back verbatim (`thinking`
+    with its signature, `tool_use` with its input rebuilt from the deltas,
+    text). Two calls: `breakdown`, one recipe under the structured output
+    `FEAST_BREAKDOWN_SCHEMA`, checked against the schema and the dish; and
+    `collate`, one turn with `FEAST_TOOLS`. A cache breakpoint on the system
+    block (and the tools before it), and on a collation the automatic one on
+    the growing thread. A refusal comes back empty, as Ask's does; a turn cut
+    off at `max_tokens` is refused. One log line per call: model, effort,
+    input, output, cache read, cache write, stop reason.
+  - *The function.* `supabase/functions/feast/`, on Ask's pattern: the same
+    caller gate, household key and failure codes, and no SQL
+    (`no_write.test.ts`). `POST {mode: "breakdown", recipe}` or
+    `{mode: "collate", messages}`. The answer is server-sent events: a
+    `heartbeat` at once and every 10 s on the door's own clock (Opus thinks
+    in silence, so the model's output cannot be the heartbeat), then one
+    `result` (`{content, stop_reason, usage}`, or `{breakdown, stop_reason,
+    usage}`) or `error`. At `FEAST_TURN_CAP` (15, provisional) agent turns it
+    makes no call and answers 422 `turn_cap`. Caps: 31 messages (exactly the
+    turn cap's worth), 2 MB a collation, 256 KB a recipe. Deadlines: 240 s a
+    breakdown, 300 s a collation turn, inside the platform's 400 s wall
+    clock; the app (slice 5) is to wait 45 s of silence and 360 s in all.
+    `_shared/timeouts.test.ts` asserts the order. Registered in
+    `config.toml` and deployed by name in `deploy-supabase.yml`; the README
+    is the contract.
+  - *The paid-check runner.* `evals/runner/run_feast_live.ts` (`--case`,
+    `--model`, `--effort`, `--runs`, `--max-usd`, `--turn-cap`): pass 1 a
+    breakdown per recipe, pass 2 the collation loop, with `ask_cook`,
+    `check_plan` and `submit_plan` answered by the subscription helper's own
+    `callTool`. It saves each run as `<model>-<effort>-live-<n>/` beside the
+    subscription runs, with every call's billed usage (`calls.json`) and the
+    conversation (`messages.json`), scores it with `score_feast.ts`, and
+    prints the cost per pass beside the subscription runs' priced counts and
+    the estimate below. It stops once the priced spend passes `--max-usd`
+    ($5 by default). Its pure parts and the loop are tested over fakes; it
+    has not been run against the API.
+  - *Held for the owner.* The paid run itself; from it, the model, the
+    effort and the turn cap; and the function's first deploy.
 
 ## Acceptance criteria
 

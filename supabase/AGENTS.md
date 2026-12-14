@@ -19,16 +19,20 @@ Overrides/extends the root `AGENTS.md` for `supabase/`.
   A fourth, `ask/`, is Ansi's relay: the same gate, its own
   model pin, the conversation in and the assistant's blocks out, and no SQL
   either — the app runs every tool ([README](./functions/ask/README.md)).
-  All four spend the caller's **household's own Claude key**, sealed under a
+  A fifth, `feast/`, is the feast planner's relay on Ask's pattern: a recipe's
+  breakdown or one turn of the plan's conversation, streamed back behind
+  heartbeats because an Opus turn takes minutes, a turn cap, and no SQL
+  ([README](./functions/feast/README.md)).
+  All five spend the caller's **household's own Claude key**, sealed under a
   functions-only KEK and stored in Vault: `set-claude-key/` sets it, and
   `_shared/claude_door.ts` opens it per call and maps what Anthropic says of it
   to the `no_key`/`key_unreadable`/`key_refused`/`no_credit`/`busy` codes
-  ([README](./functions/set-claude-key/README.md)). The two no-SQL doors reach
+  ([README](./functions/set-claude-key/README.md)). The three no-SQL doors reach
   that key through migration 0063's key doors over REST, never a table. No
   key, header, sealed value or KEK reaches a log line or an error body
   (`_shared/no_secret_logs.test.ts`), and there is no server key to fall back
   on: no function names `ANTHROPIC_API_KEY` or `IMPORT_ALLOWED_HOUSEHOLDS`
-  (`_shared/no_operator_key.test.ts`). All five are deployed BY NAME in
+  (`_shared/no_operator_key.test.ts`). All six are deployed BY NAME in
   `deploy-supabase.yml`.
 - `functions/share-recipe/` — a recipe's **public** share page (plan 0051),
   the one function deployed with no JWT check. It answers GET and HEAD on

@@ -409,9 +409,9 @@ Dashboard at powersync.com → create an instance (free tier). Then:
 
 ## 3b. The edge functions and their secrets
 
-The Claude doors (`import-recipe`, `import-receipt`, `read-label`, `ask`) and
-`set-claude-key` are **not** deployed by `db push`: functions ship separately,
-and their secrets are set separately. `deploy-supabase.yml` deploys every
+The Claude doors (`import-recipe`, `import-receipt`, `read-label`, `ask`,
+`feast`) and `set-claude-key` are **not** deployed by `db push`: functions ship
+separately, and their secrets are set separately. `deploy-supabase.yml` deploys every
 function by name; the secrets below are set by hand.
 
 **Order matters: migrations before app builds.** `supabase db push` must run
@@ -426,12 +426,13 @@ supabase functions deploy import-recipe          # each function, by name
 supabase functions deploy import-receipt
 supabase functions deploy read-label
 supabase functions deploy ask
+supabase functions deploy feast
 supabase functions deploy set-claude-key
 ```
 
 **Each household pays for its own Claude calls.** A member pastes the
 household's Anthropic key under Account → *Claude*; `set-claude-key` checks it,
-seals it and stores it in Vault, and the four doors open it per call
+seals it and stores it in Vault, and the five doors open it per call
 ([its README](../supabase/functions/set-claude-key/README.md), the model's
 [§6](./design-docs/households-and-homes.md)). A household with no key gets
 `no_key`. The functions read no Anthropic key of their own: there is no
@@ -685,7 +686,7 @@ project, not because anything in it is secret.
 | 6 | PowerSync JWT audience (same screen) | Includes `authenticated` — without it every token 401s with `PSYNC_S2105` (§3.2). |
 | 7 | Sync Streams — deployed config matches [`docker/powersync-cloud.streams.yaml`](../docker/powersync-cloud.streams.yaml) | Deployed by the **deploy-supabase workflow** (release.md §4); dashboard paste is the fallback. Verify with `powersync pull instance` when in doubt — this is the one row no repo-side check can see, and stale streams starve devices silently (2026-09-01). Any manual dashboard edit is drift. |
 | 8 | **Public sign-up** (Supabase → Authentication → Sign In / Providers → "Allow new users to sign up") | **OFF** (§3c). The anon key is public by design, so an open sign-up lets a stranger provision a household. `cloud_verify.sh` checks this and fails if it's open. Turn it on only for the length of a `smoke_auth.sh` run, then off again. |
-| 9 | **Edge-function secrets** (`supabase secrets list`) | at least one KEK slot (`CLAUDE_KEY_KEK_A`, `CLAUDE_KEY_KEK_B`) present, both only mid-rotation; `ANTHROPIC_API_KEY` and `IMPORT_ALLOWED_HOUSEHOLDS` absent once the owner's household key is set (nothing reads them); the four Claude doors and `set-claude-key` deployed (§3b). Values are never readable — the listing shows names only, which is all this row checks. |
+| 9 | **Edge-function secrets** (`supabase secrets list`) | at least one KEK slot (`CLAUDE_KEY_KEK_A`, `CLAUDE_KEY_KEK_B`) present, both only mid-rotation; `ANTHROPIC_API_KEY` and `IMPORT_ALLOWED_HOUSEHOLDS` absent once the owner's household key is set (nothing reads them); the five Claude doors and `set-claude-key` deployed (§3b). Values are never readable — the listing shows names only, which is all this row checks. |
 
 ## Verify it — `scripts/cloud_verify.sh` + `scripts/smoke_auth.sh`
 
