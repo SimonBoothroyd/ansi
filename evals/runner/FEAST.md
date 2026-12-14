@@ -3,9 +3,9 @@
 The feast agent's model, effort and turn cap are chosen from measurements
 (the Feast exec plan). The first measurements are **subscription runs**: a
 Claude Code subagent plays the feast agent, on the owner's subscription, with
-the real prompts and tool descriptions. A paid check through the real `feast`
-function (`runner/run_feast_live.ts`, once that function exists) comes after,
-to compare the billed tokens with these.
+the real prompts and tool descriptions. The **paid check**
+(`runner/run_feast_live.ts`, below) comes after: the `feast` function's own
+adapter on the API, to compare the billed tokens with these.
 
 ## What makes a run honest
 
@@ -154,6 +154,45 @@ paid check is what turns them into a bill.
 - A turn here is one logged tool call. In the app each tool round is one
   model call, so a run's turns are the collation's calls, near enough, for
   setting the turn cap.
+
+## The paid check
+
+PAID: it spends real money on the API key in `ANTHROPIC_API_KEY`, and never
+runs in `run.sh`. One run is a whole feast through the `feast` function's own
+adapter and prompts (`_shared/adapters/claude_feast.ts`): a breakdown per
+recipe, then the collation loop, with `ask_cook` answered from the case's
+script and `check_plan` and `submit_plan` by the Dart checker, through the
+helper's own `callTool`. A question the script cannot answer ends the run
+(`needs_person`). It stops after a submit passes, at the turn cap, or once
+the priced spend of the whole invocation passes `--max-usd`.
+
+```
+cd evals
+deno run --allow-read --allow-write --allow-env=ANTHROPIC_API_KEY \
+  --allow-net=api.anthropic.com --allow-run=dart,git \
+  runner/run_feast_live.ts --case <case> [--case <case> …] \
+  [--model claude-opus-5-5] [--effort high] [--runs 1] [--max-usd 5] \
+  [--turn-cap 15]
+```
+
+The defaults are the function's own pin, effort and turn cap. Each run is
+saved as `runs/feast/<case>/<model>-<effort>-live-<n>/`, numbered apart from
+the subscription runs, with the same files (no `brief.md`) and:
+
+```
+calls.json        every call: its pass, dish or turn, billed usage (input,
+                  output, cache read, cache write), latency, stop, price
+messages.json     the collation as the app would hold it, thinking blocks too
+run.json          also `live`, and `billed`: the outcome, the turns, the caps
+                  and the usage and price per pass
+```
+
+It prints each call as it is billed, then the run's scores, the cost per pass
+(breakdown, collate, total), the largest output one call produced (what
+`max_tokens` must hold), the subscription runs of the same case, model and
+effort as priced (overstated), and, for Christmas at Opus 5.5 high, the plan's
+estimate. A call that fails after the model started is billed and not
+counted, so the printed total can run short of the bill by that call.
 
 ## After the Christmas runs
 

@@ -11,7 +11,9 @@
 //   deno task feast score <run> [--total-tokens n] [--input-tokens n --output-tokens n]
 //
 // A run lives in `runs/feast/<case>/<model>-<effort>-<n>/`, which is
-// gitignored with the rest of `runs/`: it holds the case's recipes.
+// gitignored with the rest of `runs/`: it holds the case's recipes. The paid
+// check (`run_feast_live.ts`) saves its runs beside them, as
+// `<model>-<effort>-live-<n>/`, through the same tools and scorer.
 
 import {
   breakdownUserTurn,
@@ -73,7 +75,7 @@ function runDir(arg: string | undefined): URL {
   return new URL(`file://${abs.replace(/\/?$/, "/")}`);
 }
 
-interface RunInfo {
+export interface RunInfo {
   case: string;
   model: string;
   effort: string;
@@ -84,6 +86,9 @@ interface RunInfo {
   finished?: string;
   reported?: Record<string, number>;
   cost?: Record<string, unknown>;
+  /** A paid run (`run_feast_live.ts`): what it was billed, call by call. */
+  live?: boolean;
+  billed?: Record<string, unknown>;
 }
 
 async function sha256(text: string): Promise<string> {
@@ -118,15 +123,27 @@ async function gitRev(): Promise<string | null> {
   }
 }
 
-/** The recipe the breakdown reads: the case's own, and the work it owes. */
-export function recipeTurns(c: FeastCase): { dish: string; turn: string }[] {
+/** The recipe the breakdown reads: the case's own, and the work it owes.
+ *  `recipe` and `owed` are what the adapter is handed; `turn` is the user
+ *  turn it builds from them. */
+export function recipeTurns(c: FeastCase): {
+  dish: string;
+  recipe: Record<string, unknown>;
+  owed: string[];
+  turn: string;
+}[] {
   return c.recipes.map((r) => {
     const { recipe_id: _, ...recipe } = r;
     const owed = c.setup.required_sources.filter((s) =>
       s.slice(s.indexOf(":") + 1).startsWith(`${r.dish}.`) ||
       r.groups.some((g) => g.lines.some((l) => s === `line:${l.id}`))
     );
-    return { dish: r.dish, turn: breakdownUserTurn(recipe, owed) };
+    return {
+      dish: r.dish,
+      recipe,
+      owed,
+      turn: breakdownUserTurn(recipe, owed),
+    };
   });
 }
 
@@ -230,7 +247,7 @@ async function nextRun(caseId: string, stem: string): Promise<number> {
   return n;
 }
 
-async function loadRun(dir: URL) {
+export async function loadRun(dir: URL) {
   const info = await readJson<RunInfo>(new URL("run.json", dir));
   const c = await readJson<FeastCase>(new URL(`${info.case}.json`, CASES));
   const transcript = await readJson<TranscriptEntry[]>(
@@ -338,14 +355,26 @@ async function checkTool(
     : { ok: false, violations: out.violations };
 }
 
-async function tool(args: string[]) {
-  const dir = runDir(args[0]);
-  const name = args[1];
-  const file = args[2] ?? die("name the input file");
-  const input = JSON.parse(await Deno.readTextFile(file));
+/** What one tool call came to: its result, or a question for a person. */
+export type ToolOutcome = { result: unknown } | { pending: true };
+
+/**
+ * One tool call of a run, as the app would answer it: validated, logged to
+ * `transcript.json`, and its side effects saved (a breakdown, the submitted
+ * plan). `ask_cook` is answered from the case's script; with no scripted
+ * answer the question is logged as waiting and the outcome is `pending`.
+ * Shared by the subscription helper's `tool` command and the paid check.
+ */
+export async function callTool(
+  dir: URL,
+  name: string,
+  input: unknown,
+): Promise<ToolOutcome> {
   const { c, transcript } = await loadRun(dir);
   const pending = transcript.find((e) => e.result === null);
-  if (pending) die("a question is waiting for its answer (feast_run answer)");
+  if (pending) {
+    throw new Error("a question is waiting for its answer (feast_run answer)");
+  }
   const log = async (result: unknown) => {
     transcript.push({
       tool: name as TranscriptEntry["tool"],
@@ -368,8 +397,7 @@ async function tool(args: string[]) {
         await Deno.mkdir(new URL("breakdowns/", dir), { recursive: true });
         await writeJson(new URL(`breakdowns/${dish}.json`, dir), input);
       }
-      console.log(JSON.stringify(result));
-      return;
+      return { result };
     }
     case "ask_cook": {
       const def = FEAST_TOOLS.find((t) => t.name === "ask_cook")!;
@@ -379,8 +407,7 @@ async function tool(args: string[]) {
       if (problems.length) {
         const result = { error: problems.join("; ") };
         await log(result);
-        console.log(JSON.stringify(result));
-        return;
+        return { result };
       }
       const topic = (input as { topic: string }).topic;
       const asked = transcript.filter((e) =>
@@ -390,17 +417,12 @@ async function tool(args: string[]) {
       const scripted = scriptAnswer(c, topic, asked);
       if (!scripted) {
         await log(null);
-        console.log(JSON.stringify({
-          pending: true,
-          note: "This question is for a person. Stop and hand it back.",
-        }));
-        Deno.exit(ASK_A_PERSON);
+        return { pending: true };
       }
       const result: AskCookResult = { answer: scripted.answer };
       if (scripted.setup) result.setup = scripted.setup;
       await log(result);
-      console.log(JSON.stringify(result));
-      return;
+      return { result };
     }
     case "check_plan":
     case "submit_plan": {
@@ -413,12 +435,32 @@ async function tool(args: string[]) {
         (result as { saved?: boolean }).saved = true;
       }
       await log(result);
-      console.log(JSON.stringify(result));
-      return;
+      return { result };
     }
     default:
-      die(`no tool ${name}`);
+      throw new Error(`no tool ${name}`);
   }
+}
+
+async function tool(args: string[]) {
+  const dir = runDir(args[0]);
+  const name = args[1];
+  const file = args[2] ?? die("name the input file");
+  const input = JSON.parse(await Deno.readTextFile(file));
+  let outcome: ToolOutcome;
+  try {
+    outcome = await callTool(dir, name, input);
+  } catch (e) {
+    die(e instanceof Error ? e.message : String(e));
+  }
+  if ("pending" in outcome) {
+    console.log(JSON.stringify({
+      pending: true,
+      note: "This question is for a person. Stop and hand it back.",
+    }));
+    Deno.exit(ASK_A_PERSON);
+  }
+  console.log(JSON.stringify(outcome.result));
 }
 
 async function answer(args: string[]) {
@@ -469,9 +511,18 @@ export function priceReported(
   return { usd: null, why: "no tokens reported" };
 }
 
-async function score(args: string[]) {
-  const dir = runDir(args[0]);
-  const { info, c, transcript } = await loadRun(dir);
+/**
+ * Scores a saved run and writes `check.json`, `scores.json` and the run's
+ * `finished` (and anything in [extra]) to `run.json`. Returns the summary
+ * lines. Shared by `score` and the paid check.
+ */
+export async function scoreRun(
+  dir: URL,
+  extra: Partial<RunInfo> = {},
+): Promise<
+  { info: RunInfo; scores: ReturnType<typeof scoreFeast>; text: string }
+> {
+  const { info: saved, c, transcript } = await loadRun(dir);
   let plan: FeastPlanJson | null = null;
   try {
     plan = await readJson<FeastPlanJson>(new URL("plan.json", dir));
@@ -491,7 +542,22 @@ async function score(args: string[]) {
     ? { error: `setup unknown: ${unknown.join(", ")}` }
     : await runChecker(setup, plan);
   const scores = scoreFeast({ case: c, plan, transcript, check });
+  const info: RunInfo = {
+    ...saved,
+    ...extra,
+    finished: new Date().toISOString(),
+  };
+  await writeJson(new URL("run.json", dir), info);
+  await writeJson(new URL("check.json", dir), check);
+  await writeJson(new URL("scores.json", dir), scores);
+  const text = `${info.case} · ${info.model} · ${info.effort} · run ${
+    info.live ? "live " : ""
+  }${info.n}\n${summary(scores)}`;
+  return { info, scores, text };
+}
 
+async function score(args: string[]) {
+  const dir = runDir(args[0]);
   const num = (name: string) => {
     const v = flag(args, name);
     return v === undefined ? undefined : Number(v);
@@ -505,20 +571,14 @@ async function score(args: string[]) {
       duration_ms: num("duration-ms"),
     }).filter(([, v]) => v !== undefined),
   ) as Record<string, number>;
-  info.finished = new Date().toISOString();
-  if (Object.keys(reported).length) info.reported = reported;
+  const extra: Partial<RunInfo> = {};
+  if (Object.keys(reported).length) extra.reported = reported;
   if (reported.total !== undefined || reported.output !== undefined) {
-    info.cost = priceReported(info.model, reported);
+    const { info } = await loadRun(dir);
+    extra.cost = priceReported(info.model, reported);
   }
-  await writeJson(new URL("run.json", dir), info);
-  await writeJson(new URL("check.json", dir), check);
-  await writeJson(new URL("scores.json", dir), scores);
-
-  console.log(
-    `${info.case} · ${info.model} · ${info.effort} · run ${info.n}\n${
-      summary(scores)
-    }`,
-  );
+  const { info, text } = await scoreRun(dir, extra);
+  console.log(text);
   const cost = info.cost as
     | { usd_low?: number; usd_high?: number; usd_total?: number }
     | undefined;
@@ -533,18 +593,22 @@ async function score(args: string[]) {
   }
 }
 
-async function start(args: string[]) {
-  const caseId = args[0] ?? die("name a case");
-  const model = flag(args, "model") ?? die("give --model");
-  const effort = flag(args, "effort") ?? die("give --effort");
+/**
+ * Makes a run's directory and its `run.json` and empty transcript. A paid
+ * run's directory is `<model>-<effort>-live-<n>/`, numbered apart from the
+ * subscription runs, and has no brief: no subagent reads one.
+ */
+export async function startRun(
+  caseId: string,
+  model: string,
+  effort: string,
+  opts: { live?: boolean } = {},
+): Promise<{ dir: URL; info: RunInfo; c: FeastCase }> {
   if (!/^[a-z0-9-]+$/.test(model) || !/^[a-z]+$/.test(effort)) {
-    die("--model and --effort are plain ids");
-  }
-  if (!priceRow(model)) {
-    console.error(`feast_run: ${model} has no pricing row; its cost reads n/a`);
+    throw new Error("--model and --effort are plain ids");
   }
   const c = await readJson<FeastCase>(new URL(`${caseId}.json`, CASES));
-  const stem = `${model}-${effort}`;
+  const stem = `${model}-${effort}${opts.live ? "-live" : ""}`;
   const n = await nextRun(caseId, stem);
   const dir = new URL(`${caseId}/${stem}-${n}/`, RUNS);
   await Deno.mkdir(new URL("work/", dir), { recursive: true });
@@ -556,18 +620,36 @@ async function start(args: string[]) {
     started: new Date().toISOString(),
     rev: await gitRev(),
     prompt_sha: await sha256(promptText()),
+    ...(opts.live ? { live: true } : {}),
   };
   await writeJson(new URL("run.json", dir), info);
   await writeJson(new URL("transcript.json", dir), []);
-  await Deno.writeTextFile(
-    new URL("brief.md", dir),
-    brief(c, dir.pathname, EVALS.pathname),
-  );
-  console.log(dir.pathname);
+  if (!opts.live) {
+    await Deno.writeTextFile(
+      new URL("brief.md", dir),
+      brief(c, dir.pathname, EVALS.pathname),
+    );
+  }
+  return { dir, info, c };
 }
 
-async function meal(args: string[]) {
-  const dir = runDir(args[0]);
+async function start(args: string[]) {
+  const caseId = args[0] ?? die("name a case");
+  const model = flag(args, "model") ?? die("give --model");
+  const effort = flag(args, "effort") ?? die("give --effort");
+  if (!priceRow(model)) {
+    console.error(`feast_run: ${model} has no pricing row; its cost reads n/a`);
+  }
+  try {
+    const { dir } = await startRun(caseId, model, effort);
+    console.log(dir.pathname);
+  } catch (e) {
+    die(e instanceof Error ? e.message : String(e));
+  }
+}
+
+/** The collation's first user turn, from the run's saved breakdowns. */
+export async function mealTurn(dir: URL): Promise<string> {
   const { c } = await loadRun(dir);
   const breakdowns = [];
   for (const r of c.recipes) {
@@ -577,18 +659,26 @@ async function meal(args: string[]) {
       );
     } catch (e) {
       if (e instanceof Deno.errors.NotFound) {
-        die(`no breakdown saved for ${r.dish} yet`);
+        throw new Error(`no breakdown saved for ${r.dish} yet`);
       }
       throw e;
     }
   }
-  console.log(collateUserTurn({
+  return collateUserTurn({
     title: c.title,
     day: c.day,
     servings: c.servings.target,
     setup: setupSoFar(c),
     breakdowns,
-  }));
+  });
+}
+
+async function meal(args: string[]) {
+  try {
+    console.log(await mealTurn(runDir(args[0])));
+  } catch (e) {
+    die(e instanceof Error ? e.message : String(e));
+  }
 }
 
 if (import.meta.main) {

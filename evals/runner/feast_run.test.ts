@@ -4,6 +4,7 @@
 
 import { assert, assertEquals } from "@std/assert";
 import {
+  breakdownUserTurn,
   FEAST_BREAKDOWN_PROMPT,
   FEAST_COLLATE_PROMPT,
 } from "../../supabase/functions/_shared/prompts/feast.ts";
@@ -38,6 +39,16 @@ Deno.test("each recipe's turn carries its own work and no recipe id", () => {
     "timer:soup.1.1",
   ]);
   assert(!("recipe_id" in soup));
+});
+
+Deno.test("the paid check hands the adapter what the subagents were shown", () => {
+  // The adapter builds its user turn from `recipe` and `owed`; it must be the
+  // very turn the subscription brief printed.
+  for (const t of recipeTurns(syntheticMeal())) {
+    assertEquals(breakdownUserTurn(t.recipe, t.owed), t.turn);
+    assertEquals(t.recipe.dish, t.dish);
+    assert(!("required_sources" in t.recipe));
+  }
 });
 
 Deno.test("the brief holds the real prompts, every tool and every recipe", () => {
