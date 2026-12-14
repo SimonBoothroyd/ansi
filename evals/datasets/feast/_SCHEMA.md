@@ -178,8 +178,8 @@ the plan's tasks whose sources name one of the fact's sources.
 | `ends_before_serving`   | the last task covering it ends `within_minutes` or less before serving |
 | `label`                 | some task covering it says `includes` (a scaled count)          |
 
-An `oven_temp` figure is the one to set on the case's oven, so it follows the
-case's ruling on fan.
+An `oven_temp` figure is the recipe's own figure (its fan figure when it gives
+two): the agent never converts between fan and conventional.
 
 ### The cook script
 

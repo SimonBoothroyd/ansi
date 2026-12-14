@@ -39,9 +39,8 @@ timer:<key>, line:<id>.
 passive unless the step keeps the cook busy (stirring).
 - kind: hands takes a cook for its whole length; passive cooks or waits by \
 itself.
-- place: oven, with temp_c as the recipe gives it and temp_fan true when the \
-recipe gives it as fan, false when conventional, null when it does not say; \
-hob for a pan on a ring; none otherwise. Preheating is a passive oven task.
+- place: oven, with temp_c the figure the recipe gives (its fan figure when it \
+gives two); hob for a pan on a ring; none otherwise. Preheating is a passive oven task.
 - after: the tasks that must finish first.
 - holds_minutes: how long the result can wait for what follows it, or for the \
 table, without spoiling. 0 goes straight on; null waits as long as it likes.
@@ -71,9 +70,7 @@ Ask the cook with ask_cook: one question at a time, 2 to 4 options, and the \
 cook may always answer in their own words instead. Ask only what is theirs to \
 say or decide:
 - what the setup leaves unknown: the kitchen (ask once: ovens, shelves, hob \
-rings, and whether the oven is fan), who is cooking, when to eat;
-- whether an oven figure is fan, when neither the recipe nor the cook has \
-said;
+rings), who is cooking, when to eat;
 - a real trade-off: one oven wanted at two temperatures at once, a dish that \
 would wait longer than it holds, more hands-on work at once than there are \
 cooks.
@@ -94,8 +91,8 @@ or reword tasks, but every source a breakdown cites is cited by some task.
 - A hands-on task names its cook, and a cook does one hands-on task at a \
 time. A passive task needs no cook.
 - An oven holds one temperature at a time and one dish per shelf. Give each \
-oven task its shelf and the temperature to set on this oven: when the oven is \
-fan and the recipe's figure is conventional, set it 20°C lower.
+oven task its shelf and the recipe's figure as the temperature to set. Never \
+convert between fan and conventional, and never ask which an oven is.
 - A hob ring holds one pan at a time.
 - Nothing waits longer than it holds, and every dish is ready by the serving \
 time.
@@ -170,11 +167,6 @@ export const FEAST_BREAKDOWN_SCHEMA = {
             type: "integer",
             description: "The oven figure as the recipe gives it.",
           }),
-          temp_fan: nullable({
-            type: "boolean",
-            description:
-              "True when the recipe's figure is fan, false when conventional.",
-          }),
           after: AFTER,
           sources: SOURCES,
           holds_minutes: nullable(HOLDS),
@@ -188,7 +180,6 @@ export const FEAST_BREAKDOWN_SCHEMA = {
           "minutes_high",
           "place",
           "temp_c",
-          "temp_fan",
           "after",
           "sources",
           "holds_minutes",

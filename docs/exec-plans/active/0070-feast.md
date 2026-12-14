@@ -85,6 +85,11 @@ All 2026-12-13, from the planning conversation.
   dish sets the servings, and which. The servings are fixed before
   breakdown, so each recipe's breakdown (and its cache key) uses the scaled
   amounts.
+- **The oven is set to the recipe's figure.** The agent never converts
+  between fan and conventional and never asks which an oven is; a recipe
+  that gives both is read at its fan figure. *"If the recipe says something
+  I set it. We should go in with this mentality (maybe assuming everything
+  is already fan)."*
 - **The Christmas menu is five dishes:** Nut Roast, Yorkshire Puddings,
   Sage & Onion Stuffing, Roasties, and Easy Vegan Gravy.
 - **The real Christmas recipes are imported first.** They are not in Ansi
@@ -264,8 +269,7 @@ before then.
 - **Slice 2 — built up to the runs.**
   - *The prompts and tools.* `supabase/functions/_shared/prompts/feast.ts`
     holds the breakdown prompt and its structured output (one recipe → tasks
-    with kind, minutes, place and oven figure as the recipe gives it, fan or
-    not, order, sources, hold, timer), the collation prompt, and the three
+    with kind, minutes, place and the oven figure the recipe gives, order, sources, hold, timer), the collation prompt, and the three
     tools: `ask_cook` (a topic, a question, 2–4 options; *Other* is always
     allowed; a kitchen, cooks or serve-time answer returns that part of the
     setup with its ids), `check_plan` and `submit_plan`. The plan schema is

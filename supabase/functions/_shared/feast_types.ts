@@ -68,9 +68,6 @@ export interface BreakdownTask {
   place: FeastPlace;
   /** The oven figure as the recipe gives it; null off the oven. */
   temp_c: number | null;
-  /** True when the recipe's figure is fan, false when conventional, null
-   *  when it does not say (or off the oven). */
-  temp_fan: boolean | null;
   after: string[];
   sources: string[];
   /** How long its result can wait; 0 goes straight on, null waits as long
