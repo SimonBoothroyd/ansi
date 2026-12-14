@@ -189,6 +189,136 @@ void main() {
     });
   });
 
+  group("a recipe's holds", () {
+    /// The setup with these breakdown holds, by breakdown task id.
+    void Function(Map<String, Object?>) holds(
+      Map<String, Map<String, Object?>> byId,
+    ) =>
+        (s) => s['holds'] = byId;
+
+    test('a plan may not lengthen the hold its recipe gives', () {
+      final found = check(
+        null,
+        holds({
+          'r2': {'holds_minutes': 10},
+        }),
+      );
+      expect(found.map((v) => v.rule), [
+        FeastRule.holdLoosened,
+        FeastRule.waitsTooLong,
+      ]);
+      expect(
+        found.first.message,
+        '"Roast cooks" (Vegan roast) holds 30 min in the plan, but its '
+        'recipe gives it 10 min. A plan may shorten a hold, never lengthen '
+        'it.',
+      );
+      expect(found.first.taskIds, ['r2']);
+      // The wait is held to the recipe's 10, not the plan's 30.
+      expect(found.last.message, contains('waits 25 min'));
+      expect(found.last.message, endsWith('It holds 10.'));
+    });
+
+    test('nor clear it where the recipe gives a number', () {
+      final found = check(
+        (t) => t['r2']!.remove('holds_minutes'),
+        holds({
+          'r2': {'holds_minutes': 10},
+        }),
+      );
+      expect(found.map((v) => v.rule), [
+        FeastRule.holdLoosened,
+        FeastRule.waitsTooLong,
+      ]);
+      expect(
+        found.first.message,
+        startsWith(
+          '"Roast cooks" (Vegan roast) waits as long as it likes in the '
+          'plan, but its recipe gives it 10 min.',
+        ),
+      );
+    });
+
+    test('a plan may shorten a hold, and is held to its own', () {
+      final roomy = holds({
+        'r2': {'holds_minutes': 60},
+      });
+      expect(check(null, roomy), isEmpty);
+      final v = only(
+        FeastRule.waitsTooLong,
+        (t) => t['r2']!['holds_minutes'] = 10,
+        roomy,
+      );
+      expect(v.message, endsWith('It holds 10.'));
+    });
+
+    test('a recipe hold of null sets no limit', () {
+      expect(
+        check(
+          (t) => t['r2']!['holds_minutes'] = 600,
+          holds({
+            'r2': {'holds_minutes': null},
+          }),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('a task with an id of its own is held to the loosest recipe task '
+        'it covers', () {
+      // The gravy simmers until 13:40 and waits 20 min for the table.
+      final twoJobs = holds({
+        'gravy-1': {
+          'holds_minutes': 5,
+          'sources': ['line:g1'],
+        },
+        'gravy-2': {
+          'holds_minutes': 10,
+          'sources': ['line:g1'],
+        },
+        // Cites work the plan's task does not, so it is not one it covers.
+        'gravy-3': {
+          'holds_minutes': 0,
+          'sources': ['line:g1', 'step:g9'],
+        },
+      });
+      final found = check(null, twoJobs);
+      expect(found.map((v) => v.rule), [
+        FeastRule.holdLoosened,
+        FeastRule.waitsTooLong,
+      ]);
+      expect(
+        found.first.message,
+        startsWith(
+          '"Gravy simmers" (Gravy) waits as long as it likes in the plan, '
+          'but the recipe tasks it covers hold at most 10 min.',
+        ),
+      );
+      expect(found.last.message, endsWith('It holds 10.'));
+      // One of them waits as long as it likes, so the merge may too.
+      expect(
+        check(
+          null,
+          holds({
+            'gravy-1': {
+              'holds_minutes': 5,
+              'sources': ['line:g1'],
+            },
+            'gravy-2': {
+              'holds_minutes': null,
+              'sources': ['line:g1'],
+            },
+          }),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('a setup without them goes by the plan, as before', () {
+      expect(check((t) => t['r2']!['holds_minutes'] = 600), isEmpty);
+    });
+  });
+
   group('the kitchen and the hands', () {
     test('an oven has one temperature at a time', () {
       final v = only(FeastRule.ovenTwoTemperatures, (t) {

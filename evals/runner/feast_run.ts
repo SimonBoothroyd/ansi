@@ -25,7 +25,9 @@ import {
 import { schemaProblems } from "../../supabase/functions/_shared/json_schema_lite.ts";
 import type {
   AskCookResult,
+  Breakdown,
   FeastCheckResult,
+  FeastHoldJson,
   FeastPlanJson,
   FeastSetupJson,
 } from "../../supabase/functions/_shared/feast_types.ts";
@@ -237,6 +239,50 @@ async function loadRun(dir: URL) {
   return { info, c, transcript };
 }
 
+/**
+ * Each breakdown task's hold, by its id, with the refs it cites: what the
+ * checker holds a plan's holds to. The breakdown read one recipe blind to
+ * the meal, so its hold is the recipe's, never the collation's to loosen.
+ */
+export function holdsFromBreakdowns(
+  breakdowns: Breakdown[],
+): Record<string, FeastHoldJson> {
+  const out: Record<string, FeastHoldJson> = {};
+  for (const b of breakdowns) {
+    for (const t of b.tasks) {
+      out[t.id] = { holds_minutes: t.holds_minutes, sources: [...t.sources] };
+    }
+  }
+  return out;
+}
+
+/** The breakdowns a run saved, one per dish it has one for. */
+async function savedBreakdowns(c: FeastCase, dir: URL): Promise<Breakdown[]> {
+  const out: Breakdown[] = [];
+  for (const r of c.recipes) {
+    try {
+      out.push(
+        await readJson<Breakdown>(new URL(`breakdowns/${r.dish}.json`, dir)),
+      );
+    } catch (e) {
+      if (!(e instanceof Deno.errors.NotFound)) throw e;
+    }
+  }
+  return out;
+}
+
+/** The setup a plan is checked against: the case's, the cook's answers, and
+ *  the holds from the run's own breakdowns. */
+async function checkSetup(
+  c: FeastCase,
+  transcript: TranscriptEntry[],
+  dir: URL,
+): Promise<{ setup: FeastSetupJson; unknown: string[] }> {
+  const { setup, unknown } = resolveSetup(c, transcript);
+  setup.holds = holdsFromBreakdowns(await savedBreakdowns(c, dir));
+  return { setup, unknown };
+}
+
 /** The app's checker on [plan], as `feast_check --json` reports it. */
 export async function runChecker(
   setup: FeastSetupJson,
@@ -267,9 +313,10 @@ export async function runChecker(
 async function checkTool(
   c: FeastCase,
   transcript: TranscriptEntry[],
+  dir: URL,
   input: unknown,
 ): Promise<FeastCheckResult> {
-  const { setup, unknown } = resolveSetup(c, transcript);
+  const { setup, unknown } = await checkSetup(c, transcript, dir);
   if (unknown.length > 0) {
     return {
       ok: false,
@@ -351,7 +398,7 @@ async function tool(args: string[]) {
     }
     case "check_plan":
     case "submit_plan": {
-      const result = await checkTool(c, transcript, input);
+      const result = await checkTool(c, transcript, dir, input);
       if (name === "submit_plan" && result.ok) {
         await writeJson(
           new URL("plan.json", dir),
@@ -431,7 +478,7 @@ async function score(args: string[]) {
     );
     plan = (last?.input as { plan?: FeastPlanJson } | undefined)?.plan ?? null;
   }
-  const { setup, unknown } = resolveSetup(c, transcript);
+  const { setup, unknown } = await checkSetup(c, transcript, dir);
   const check = plan === null
     ? null
     : unknown.length > 0

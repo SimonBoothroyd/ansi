@@ -49,11 +49,23 @@ export interface FeastSetupJson {
   /** Each recipe timer's range, keyed `<dish>.<n>.<m>` as `timer:` names it.
    *  The checker holds the tasks covering one to at least its low end. */
   timers?: Record<string, FeastTimerJson>;
+  /** Each breakdown task's hold, by the task's id, with the refs it cites:
+   *  the setup's, from the breakdowns, never the plan's. A plan task keeping
+   *  a breakdown task's id may hold no longer than it; one with an id of its
+   *  own, no longer than the loosest breakdown task whose every ref it
+   *  cites. */
+  holds?: Record<string, FeastHoldJson>;
 }
 
 export interface FeastTimerJson {
   low_seconds: number;
   high_seconds: number;
+}
+
+export interface FeastHoldJson {
+  /** null waits as long as it likes. */
+  holds_minutes: number | null;
+  sources: string[];
 }
 
 /** The part of the setup an answer settles. */

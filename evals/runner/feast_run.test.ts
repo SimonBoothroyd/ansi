@@ -10,6 +10,7 @@ import {
 import { syntheticMeal } from "./feast_fixture.ts";
 import {
   brief,
+  holdsFromBreakdowns,
   priceReported,
   promptText,
   recipeTurns,
@@ -60,4 +61,36 @@ Deno.test("a reported total is priced as a range; a split exactly", () => {
   });
   assertEquals(split.usd_total, 3);
   assertEquals(priceReported("no-such-model", { total: 1 }).usd, null);
+});
+
+Deno.test("each breakdown task's hold is kept by its id, with its refs", () => {
+  const task = (id: string, holds: number | null, sources: string[]) => ({
+    id,
+    label: id,
+    kind: "hands" as const,
+    minutes_low: 5,
+    minutes_high: 5,
+    place: "none" as const,
+    temp_c: null,
+    after: [],
+    sources,
+    holds_minutes: holds,
+    timer: null,
+  });
+  // One step split into two jobs whose holds differ: each keeps its own.
+  const holds = holdsFromBreakdowns([
+    {
+      dish: "soup",
+      tasks: [
+        task("soup-1", 10, ["step:soup.1"]),
+        task("soup-2", 0, ["step:soup.1"]),
+      ],
+    },
+    { dish: "bake", tasks: [task("bake-1", null, ["line:l1"])] },
+  ]);
+  assertEquals(holds, {
+    "soup-1": { holds_minutes: 10, sources: ["step:soup.1"] },
+    "soup-2": { holds_minutes: 0, sources: ["step:soup.1"] },
+    "bake-1": { holds_minutes: null, sources: ["line:l1"] },
+  });
 });

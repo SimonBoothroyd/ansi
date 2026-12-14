@@ -35,6 +35,21 @@ void main() {
       final bare = setup((s) => s.remove('timers'));
       expect(bare.timers, isEmpty);
       expect(bare.toJson(), isNot(contains('timers')));
+      final held = setup(
+        (s) => s['holds'] = {
+          'r2': {
+            'holds_minutes': 30,
+            'sources': ['step:r1'],
+          },
+          'r3': {'holds_minutes': null},
+        },
+      );
+      expect(held.holds['r2']!.minutes, 30);
+      expect(held.holds['r2']!.sources, {'step:r1'});
+      expect(held.holds['r3']!.minutes, isNull);
+      expect(FeastSetup.fromJson(held.toJson()).toJson(), held.toJson());
+      expect(s.holds, isEmpty);
+      expect(s.toJson(), isNot(contains('holds')));
     });
 
     test('ignores keys it does not know', () {
@@ -71,6 +86,23 @@ void main() {
         'plan.tasks[4].timer',
       );
       expectError((t) => t['r3']!['after'] = ['r2', ''], 'plan.tasks[2].after');
+    });
+
+    test("a setup's wrong hold names its task", () {
+      expect(
+        () => setup(
+          (s) => s['holds'] = {
+            'r2': {'holds_minutes': -5},
+          },
+        ),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            startsWith('setup.holds["r2"].holds_minutes'),
+          ),
+        ),
+      );
     });
 
     test("a setup's wrong timer names its key", () {

@@ -119,6 +119,37 @@ class FeastTimer {
   int get hashCode => Object.hash(lowSeconds, highSeconds);
 }
 
+/// How long one breakdown task's result holds, as the breakdown gave it, and
+/// the recipe work it cites. The breakdown read the recipe alone, so its hold
+/// is the recipe's: a plan may shorten it, never lengthen it.
+@immutable
+class FeastHold {
+  const FeastHold({required this.minutes, this.sources = const {}});
+
+  factory FeastHold.fromJson(Object? json, String path) {
+    final map = readMap(json, path);
+    return FeastHold(
+      minutes: map['holds_minutes'] == null
+          ? null
+          : readNonNegativeInt(map, 'holds_minutes', path),
+      sources: map['sources'] == null
+          ? const {}
+          : readStringList(map, 'sources', path).toSet(),
+    );
+  }
+
+  /// `null` waits as long as it likes.
+  final int? minutes;
+
+  /// `step:<key>`, `timer:<key>`, `line:<id>`.
+  final Set<String> sources;
+
+  Map<String, Object?> toJson() => {
+    'holds_minutes': minutes,
+    'sources': sources.toList()..sort(),
+  };
+}
+
 /// One recipe on the table.
 @immutable
 class FeastDish {
@@ -147,6 +178,7 @@ class FeastSetup {
     required this.dishes,
     this.requiredSources = const {},
     this.timers = const {},
+    this.holds = const {},
   });
 
   factory FeastSetup.fromJson(Object? json, [String path = 'setup']) {
@@ -174,6 +206,15 @@ class FeastSetup {
               ).entries)
                 key: FeastTimer.fromJson(value, '$path.timers["$key"]'),
             },
+      holds: map['holds'] == null
+          ? const {}
+          : {
+              for (final MapEntry(:key, :value) in readMap(
+                map['holds'],
+                '$path.holds',
+              ).entries)
+                key: FeastHold.fromJson(value, '$path.holds["$key"]'),
+            },
     );
   }
 
@@ -193,6 +234,13 @@ class FeastSetup {
   /// (`timer:<key>`). The tasks covering one give it at least its low end. A
   /// setup without them has no lengths to hold a plan's timers to.
   final Map<String, FeastTimer> timers;
+
+  /// Each breakdown task's hold, by the task's id. A plan task that keeps a
+  /// breakdown task's id holds no longer than it; one with an id of its own
+  /// (a merge, a split, a rename) holds no longer than the loosest of the
+  /// breakdown tasks whose every ref it cites. A setup without them has
+  /// only the plan's own holds to go by.
+  final Map<String, FeastHold> holds;
 
   FeastCook? cookById(String id) {
     for (final cook in cooks) {
@@ -219,6 +267,11 @@ class FeastSetup {
       'timers': {
         for (final key in timers.keys.toList()..sort())
           key: timers[key]!.toJson(),
+      },
+    if (holds.isNotEmpty)
+      'holds': {
+        for (final key in holds.keys.toList()..sort())
+          key: holds[key]!.toJson(),
       },
   };
 }

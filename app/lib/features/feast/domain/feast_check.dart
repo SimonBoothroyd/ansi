@@ -45,6 +45,9 @@ enum FeastRule {
   /// A task starts before a task it waits on has finished.
   startsTooEarly,
 
+  /// A task holds longer than its recipe's breakdown gives it.
+  holdLoosened,
+
   /// A result waits longer than it holds.
   waitsTooLong,
 
@@ -280,8 +283,37 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
       (followers[depId] ??= []).add(t);
     }
   }
+  // A hold is the recipe's: the breakdown's figure bounds the plan's, and
+  // the waits are held to the tighter of the two.
+  final limits = {for (final t in tasks) t.id: _holdLimit(t, setup)};
   for (final t in tasks) {
-    final holds = t.holdsMinutes;
+    final limit = limits[t.id];
+    if (limit == null) continue;
+    final given = t.holdsMinutes;
+    if (given != null && given <= limit.minutes) continue;
+    final plan = given == null
+        ? 'waits as long as it likes'
+        : 'holds $given min';
+    final recipe = limit.exact
+        ? 'its recipe gives it ${limit.minutes} min'
+        : 'the recipe tasks it covers hold at most ${limit.minutes} min';
+    out.add(
+      FeastViolation(
+        FeastRule.holdLoosened,
+        '${name(t)} $plan in the plan, but $recipe. A plan may shorten a '
+        'hold, never lengthen it.',
+        taskIds: [t.id],
+      ),
+    );
+  }
+  for (final t in tasks) {
+    final limit = limits[t.id]?.minutes;
+    final given = t.holdsMinutes;
+    final holds = given == null
+        ? limit
+        : limit == null || given <= limit
+        ? given
+        : limit;
     if (holds == null) continue;
     final next = followers[t.id];
     if (next == null || next.isEmpty) {
@@ -423,6 +455,31 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
       return byTask != 0 ? byTask : x.$1.compareTo(y.$1);
     });
   return [for (final (_, v) in indexed) v];
+}
+
+/// The longest [t]'s result may hold by its recipe's breakdown, or `null`
+/// when the breakdown sets no limit (or the setup has no breakdown holds).
+///
+/// A task that keeps a breakdown task's id is held to that task. One with an
+/// id of its own (a merge, a split, a rename) is held to the loosest of the
+/// breakdown tasks whose every ref it cites: a merge's result holds no
+/// longer than the longest of what it merged. Keying the holds by ref alone
+/// would not do: a step often holds several jobs, split into tasks whose
+/// holds differ, so the shortest would bind them all.
+({int minutes, bool exact})? _holdLimit(FeastTask t, FeastSetup setup) {
+  final own = setup.holds[t.id];
+  if (own != null) {
+    final m = own.minutes;
+    return m == null ? null : (minutes: m, exact: true);
+  }
+  int? loosest;
+  for (final h in setup.holds.values) {
+    if (h.sources.isEmpty || !t.sources.containsAll(h.sources)) continue;
+    final m = h.minutes;
+    if (m == null) return null;
+    if (loosest == null || m > loosest) loosest = m;
+  }
+  return loosest == null ? null : (minutes: loosest, exact: false);
 }
 
 /// The minutes in which at least one of [tasks] is running. A gap between
