@@ -33,9 +33,11 @@ Deno.test("the prompts name the rulings", () => {
   assert(FEAST_BREAKDOWN_PROMPT.includes("note names work"));
   assert(FEAST_BREAKDOWN_PROMPT.includes("scale them yourself"));
   assert(FEAST_BREAKDOWN_PROMPT.includes("required_sources"));
-  // The collation groups prep, asks one question at a time with options,
-  // asks about the kitchen once, and checks before it submits.
+  // The collation does the dry prep first and groups it, asks one question
+  // at a time with options, asks about the kitchen once, and checks before
+  // it submits.
   assert(FEAST_COLLATE_PROMPT.includes("Group like prep across dishes"));
+  assert(FEAST_COLLATE_PROMPT.includes("dry prep is done before any heat"));
   assert(FEAST_COLLATE_PROMPT.includes("one question at a time, 2 to 4"));
   assert(FEAST_COLLATE_PROMPT.includes("ask once"));
   assert(FEAST_COLLATE_PROMPT.includes("already fixed"));

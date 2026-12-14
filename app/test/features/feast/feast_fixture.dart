@@ -4,7 +4,8 @@ import 'package:ansi/features/feast/domain/feast_plan.dart';
 import 'package:ansi/features/feast/domain/feast_setup.dart';
 
 /// A small Sunday dinner that passes every rule: one oven with three
-/// shelves, four rings, two cooks, serving at 14:00.
+/// shelves, four rings, two cooks, serving at 14:00. The dry prep (the
+/// batter, the roast in) is done by 12:05, when the roast goes on.
 Map<String, Object?> setupJson() => {
   'serve_at': '14:00',
   'kitchen': {
@@ -68,7 +69,7 @@ Map<String, Map<String, Object?>> taskJson() => {
     'dish': 'yorks',
     'label': 'Whisk the batter',
     'kind': 'hands',
-    'start': '12:30',
+    'start': '11:45',
     'minutes': 10,
     'cook': 'ana',
   },

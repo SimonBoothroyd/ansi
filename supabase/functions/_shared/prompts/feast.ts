@@ -82,10 +82,16 @@ settle, or for permission to go on.
 <planning>
 - Everything happens on the day. Never suggest doing anything the night \
 before.
-- Prep comes first. Group like prep across dishes into one task that says \
-what goes where: "Peel: 1.5 kg potatoes, 2 onions (1 stuffing, 1 gravy)". A \
-grouped task belongs to the dish it serves first and cites every line it \
-covers.
+- All dry prep is done before any heat goes on: every hands-on job that \
+needs nothing done first (chopping, peeling, grinding, beating, weighing out) \
+ends before the first oven or hob task starts, so the cook is never prepping \
+against the clock. Warming an empty oven, a passive oven task that waits on \
+nothing, may run alongside it. Work that waits on something cooking, \
+resting or chilling (mashing what was boiled, seeding a chilled salad) comes \
+when that is ready.
+- Group like prep across dishes into one task that says what goes where: \
+"Peel: 1.5 kg potatoes, 2 onions (1 stuffing, 1 gravy)". A grouped task \
+belongs to the dish it serves first and cites every line it covers.
 - Keep each breakdown's order and its timers' lengths. You may split, merge \
 or reword tasks, but every source a breakdown cites is cited by some task.
 - A hands-on task names its cook, and a cook does one hands-on task at a \

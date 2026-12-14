@@ -319,6 +319,148 @@ void main() {
     });
   });
 
+  group('dry prep first', () {
+    test('dry prep done when the heat goes on passes', () {
+      // The batter ends at 11:55 and "Roast in" at 12:05, as the roast goes
+      // on: done by the heat is done in time.
+      expect(check((t) => t['y1']!['start'] = '11:55'), isEmpty);
+    });
+
+    test('dry prep still running once the heat is on fails', () {
+      final v = only(
+        FeastRule.dryPrepAfterHeat,
+        (t) => t['y1']!['start'] = '12:30',
+      );
+      expect(
+        v.message,
+        '"Whisk the batter" (Yorkshires) runs 12:30–12:40, but "Roast cooks" '
+        '(Vegan roast) puts the heat on at 12:05, and all dry prep is done '
+        'before the heat goes on.',
+      );
+      expect(v.taskIds, ['r2', 'y1']);
+    });
+
+    test('the first heat may be the hob, and every dry task after it is '
+        'named', () {
+      final found = check((t) => t['g1']!['start'] = '11:30');
+      expect(found.map((v) => (v.rule, v.taskIds.join(','))), [
+        (FeastRule.dryPrepAfterHeat, 'r1,g1'),
+        (FeastRule.dryPrepAfterHeat, 'y1,g1'),
+      ]);
+      expect(
+        found.last.message,
+        '"Whisk the batter" (Yorkshires) runs 11:45–11:55, but "Gravy '
+        'simmers" (Gravy) puts the heat on at 11:30, and all dry prep is '
+        'done before the heat goes on.',
+      );
+    });
+
+    test('hands-on work that waits on something heated is not dry', () {
+      // Plating waits on the carving, which waits on the roast: it comes
+      // when the heat has done its work.
+      expect(
+        check((t) {
+          t['r4'] = {
+            'id': 'r4',
+            'dish': 'roast',
+            'label': 'Plate the roast',
+            'kind': 'hands',
+            'start': '13:45',
+            'minutes': 5,
+            'cook': 'simon',
+            'after': ['r3'],
+          };
+        }),
+        isEmpty,
+      );
+    });
+
+    test('nor is work that waits on something resting', () {
+      // A chilled salad is seeded just before serving: it waits on the
+      // chilling, not on the heat.
+      void salad(Map<String, Map<String, Object?>> t) {
+        t['c1'] = {
+          'id': 'c1',
+          'dish': 'roast',
+          'label': 'Slice the cucumber',
+          'kind': 'hands',
+          'start': '11:40',
+          'minutes': 5,
+          'cook': 'simon',
+        };
+        t['c2'] = {
+          'id': 'c2',
+          'dish': 'roast',
+          'label': 'Chill the cucumber',
+          'kind': 'passive',
+          'start': '11:45',
+          'minutes': 60,
+          'after': ['c1'],
+        };
+        t['c3'] = {
+          'id': 'c3',
+          'dish': 'roast',
+          'label': 'Seed the cucumber',
+          'kind': 'hands',
+          'start': '13:55',
+          'minutes': 1,
+          'cook': 'ana',
+          'after': ['c2'],
+        };
+      }
+
+      expect(check(salad), isEmpty);
+      // The slicing is dry prep all the same.
+      final v = only(FeastRule.dryPrepAfterHeat, (t) {
+        salad(t);
+        t['c1']!['start'] = '12:10';
+        t['c2']!['start'] = '12:15';
+      });
+      expect(
+        v.message,
+        startsWith(
+          '"Slice the cucumber" (Vegan roast) runs '
+          '12:10–12:15',
+        ),
+      );
+    });
+
+    test('a preheat is not heat: dry prep may run while the oven warms', () {
+      // The oven warms from 11:30 with nothing in it and waits on nothing.
+      void preheat(Map<String, Map<String, Object?>> t) {
+        t['p1'] = {
+          'id': 'p1',
+          'dish': 'roast',
+          'label': 'Heat the oven to 200°C',
+          'kind': 'passive',
+          'start': '11:30',
+          'minutes': 15,
+          'station': {'oven': 'main', 'shelf': 2, 'temp_c': 200},
+        };
+        t['r2']!['after'] = ['r1', 'p1'];
+      }
+
+      expect(check(preheat), isEmpty);
+      // An oven task that waits on something has food in it: it is heat.
+      final v = only(FeastRule.dryPrepAfterHeat, (t) {
+        preheat(t);
+        t['p1']!['after'] = ['y1'];
+        t['y1']!['start'] = '11:15';
+        t['p1']!['label'] = 'Heat the oil';
+        t['r1']!['start'] = '11:45';
+        t['r1']!['minutes'] = 20;
+      });
+      expect(
+        v.message,
+        startsWith('"Roast in" (Vegan roast) runs 11:45–12:05'),
+      );
+      expect(
+        v.message,
+        contains('"Heat the oil" (Vegan roast) puts the heat on at 11:30'),
+      );
+    });
+  });
+
   group('the kitchen and the hands', () {
     test('an oven has one temperature at a time', () {
       final v = only(FeastRule.ovenTwoTemperatures, (t) {
@@ -370,21 +512,21 @@ void main() {
 
     test('a cook has one pair of hands', () {
       final v = only(FeastRule.cookDoubleBooked, (t) {
-        t['y1']!['cook'] = 'simon';
-        t['y1']!['start'] = '12:02';
+        t['r1']!['cook'] = 'ana';
+        t['r1']!['start'] = '11:50';
       });
       expect(
         v.message,
-        'Simon has "Roast in" (Vegan roast) and "Whisk the batter" '
-        '(Yorkshires) at once, from 12:02.',
+        'Ana has "Roast in" (Vegan roast) and "Whisk the batter" '
+        '(Yorkshires) at once, from 11:50.',
       );
     });
 
     test('back-to-back is not at once', () {
       expect(
         check((t) {
-          t['y1']!['cook'] = 'simon';
-          t['y1']!['start'] = '12:05';
+          t['r1']!['cook'] = 'ana';
+          t['r1']!['start'] = '11:55';
         }),
         isEmpty,
       );

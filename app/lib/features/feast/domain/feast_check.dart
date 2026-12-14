@@ -51,6 +51,9 @@ enum FeastRule {
   /// A result waits longer than it holds.
   waitsTooLong,
 
+  /// Dry prep still running once the heat is on.
+  dryPrepAfterHeat,
+
   /// One oven is asked for two temperatures at once.
   ovenTwoTemperatures,
 
@@ -345,6 +348,25 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
     }
   }
 
+  // Dry prep first: the cook is never on the clock with prep still to do.
+  final heat = _firstHeat(tasks);
+  if (heat != null) {
+    for (final t in tasks) {
+      if (t.end <= heat.start || !_isDry(t, byId)) continue;
+      out.add(
+        FeastViolation(
+          FeastRule.dryPrepAfterHeat,
+          '${name(t)} runs ${at(t.start)}–${at(t.end)}, but ${name(heat)} '
+          'puts the heat on at ${at(heat.start)}, and all dry prep is done '
+          'before the heat goes on.',
+          taskIds: tasks.indexOf(t) < tasks.indexOf(heat)
+              ? [t.id, heat.id]
+              : [heat.id, t.id],
+        ),
+      );
+    }
+  }
+
   // The kitchen and the hands.
   for (var i = 0; i < tasks.length; i++) {
     final a = tasks[i];
@@ -455,6 +477,47 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
       return byTask != 0 ? byTask : x.$1.compareTo(y.$1);
     });
   return [for (final (_, v) in indexed) v];
+}
+
+/// An oven warming up: a passive oven task that waits on nothing. It puts
+/// no food on the clock, so it may run during the dry prep.
+bool _isPreheat(FeastTask t) =>
+    t.kind == FeastTaskKind.passive &&
+    t.station is OvenStation &&
+    t.after.isEmpty;
+
+/// A task on the oven or the hob, other than a preheat.
+bool _isHeated(FeastTask t) => t.station != null && !_isPreheat(t);
+
+/// The heated task that starts first (the earlier in the plan on a tie), or
+/// `null` when nothing is heated.
+FeastTask? _firstHeat(List<FeastTask> tasks) {
+  FeastTask? first;
+  for (final t in tasks) {
+    if (!_isHeated(t)) continue;
+    if (first == null || t.start < first.start) first = t;
+  }
+  return first;
+}
+
+/// Dry prep: hands-on work at no station that waits only on other dry prep.
+/// Work that waits on something cooking, resting or marinating comes when
+/// that is ready: mashing what was boiled, or seeding a chilled salad just
+/// before serving.
+bool _isDry(FeastTask t, Map<String, FeastTask> byId) {
+  // Hands-on, at the board: not on the oven or hob, and not a wait.
+  bool atTheBoard(FeastTask t) =>
+      t.kind == FeastTaskKind.hands && t.station == null;
+  if (!atTheBoard(t)) return false;
+  final seen = <String>{t.id};
+  final queue = [...t.after];
+  while (queue.isNotEmpty) {
+    final dep = byId[queue.removeLast()];
+    if (dep == null || !seen.add(dep.id)) continue;
+    if (!atTheBoard(dep)) return false;
+    queue.addAll(dep.after);
+  }
+  return true;
 }
 
 /// The longest [t]'s result may hold by its recipe's breakdown, or `null`
