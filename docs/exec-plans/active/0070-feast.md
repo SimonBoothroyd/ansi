@@ -402,6 +402,14 @@ before then.
     chopping, grinding or whisking is still to do, its first late prep task
     ending 1 to 20 minutes after the heat goes on. The one that keeps it
     (the weeknight, Sonnet 3) already failed on a hold.
+  - *Christmas under dry prep first.* Opus 5.5 at high, three runs: all pass
+    the checker, group all three shared kinds of prep, keep every fact that
+    can be scored, and ask the same four questions. Two passed on the first
+    check, with the dry prep done by 11:44 and 11:56. The third first broke
+    the rule: its breakdown gave the Yorkshire batter a 60-minute hold, so
+    the batter, as dry prep, had to end before the heat and still be
+    poured within the hour. It re-timed to prep from 11:58, which leaves the
+    nut roast and Yorkshires no slack.
   - Still to come in this slice: the paid check, and the decision on the
     model, the effort and the turn cap.
 
