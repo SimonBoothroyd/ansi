@@ -1,4 +1,4 @@
-// The four Claude doors on a household's own key, each run as its `live.ts`
+// The five Claude doors on a household's own key, each run as its `live.ts`
 // runs it: the caller gate, `openClaudeDoor` over a fake key store, the door's
 // own handler, and — for every failure — the REAL Claude adapter over a fake
 // `fetch`, so the `x-api-key` header, the error path and the log lines are the
@@ -28,10 +28,12 @@ import { ClaudeHaikuAdapter } from "./adapters/claude.ts";
 import { ClaudeReceiptAdapter } from "./adapters/claude_receipt.ts";
 import { ClaudeLabelAdapter } from "./adapters/claude_label.ts";
 import { ClaudeAskAdapter } from "./adapters/claude_ask.ts";
+import { ClaudeFeastAdapter } from "./adapters/claude_feast.ts";
 import { makeHandler as recipeHandler } from "../import-recipe/index.ts";
 import { makeHandler as receiptHandler } from "../import-receipt/index.ts";
 import { makeHandler as labelHandler } from "../read-label/index.ts";
 import { makeHandler as askHandler } from "../ask/index.ts";
+import { makeHandler as feastHandler } from "../feast/index.ts";
 import type { ExtractionResult, RawLineItem } from "./types.ts";
 
 const KEY = "sk-ant-api03-SENTINEL-household-key-0000000000-z9z9";
@@ -78,7 +80,7 @@ function extraction(): ExtractionResult {
   } as unknown as ExtractionResult;
 }
 
-// --- The four doors ----------------------------------------------------------
+// --- The five doors ----------------------------------------------------------
 
 interface Door {
   fn: string;
@@ -181,6 +183,27 @@ const DOORS: Door[] = [
         }),
     }),
     handler: (adapter) => askHandler({ adapter }),
+  },
+  {
+    fn: "feast",
+    body: { mode: "collate", messages: [{ role: "user", content: "{}" }] },
+    live: (apiKey) => new ClaudeFeastAdapter({ apiKey, baseBackoffMs: 1 }),
+    fake: () => ({
+      model: "fake",
+      effort: "high",
+      collate: () =>
+        Promise.resolve({
+          content: [{ type: "text", text: "Planned." }],
+          stop_reason: "end_turn",
+          usage: {
+            input_tokens: 1,
+            output_tokens: 1,
+            cache_read_tokens: 0,
+            cache_write_tokens: 0,
+          },
+        }),
+    }),
+    handler: (adapter) => feastHandler({ adapter }),
   },
 ];
 

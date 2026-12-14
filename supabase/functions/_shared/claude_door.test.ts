@@ -1,5 +1,5 @@
 // Opening a household's key at a Claude door, and writing back what Anthropic
-// said of it. The four doors' own runs are in `claude_doors.test.ts`.
+// said of it. The five doors' own runs are in `claude_doors.test.ts`.
 
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import { ProviderHttpError } from "./adapters/http.ts";

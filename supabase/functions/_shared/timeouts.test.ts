@@ -24,6 +24,12 @@ import {
 } from "./adapters/claude.ts";
 import { LABEL_DEADLINE_MS } from "./adapters/claude_label.ts";
 import { ASK_DEADLINE_MS } from "./adapters/claude_ask.ts";
+import {
+  FEAST_BREAKDOWN_DEADLINE_MS,
+  FEAST_COLLATE_DEADLINE_MS,
+} from "./adapters/claude_feast.ts";
+import { FEAST_APP_SILENCE_MS, FEAST_APP_TOTAL_MS } from "../feast/index.ts";
+import { HEARTBEAT_INTERVAL_MS as FEAST_HEARTBEAT_MS } from "./http_edge.ts";
 import { HEARTBEAT_INTERVAL_MS } from "../import-recipe/index.ts";
 import {
   FETCH_TIMEOUT_MS,
@@ -182,6 +188,40 @@ Deno.test("the ask door's one call fits the idle timeout and the app's wait", ()
     askWorstCaseMs < appWaitMs,
     `an ask's worst case ${askWorstCaseMs}ms outlasts the app's ${appWaitMs}ms`,
   );
+});
+
+Deno.test("the feast door's turn fits the platform, and the app outwaits it", () => {
+  // `feast` streams: the status goes out at once, a heartbeat on the door's
+  // own clock keeps every gap short, and one model call is the whole turn.
+  // Opus thinks in silence, so the model leg has no idle rung of its own: its
+  // budget is the whole bound (`adapters/claude_feast.ts`).
+  const longestTurnMs = Math.max(
+    FEAST_BREAKDOWN_DEADLINE_MS,
+    FEAST_COLLATE_DEADLINE_MS,
+  ) + OVERHEAD_MS;
+  // The plan is the longest answer: it may think, then write every task.
+  assert(FEAST_BREAKDOWN_DEADLINE_MS <= FEAST_COLLATE_DEADLINE_MS);
+  assert(
+    longestTurnMs < PLATFORM_WALL_CLOCK_MS,
+    `a feast turn's worst case ${longestTurnMs}ms does not fit the ` +
+      `platform's ${PLATFORM_WALL_CLOCK_MS}ms wall clock`,
+  );
+  // Past the idle timeout: which is exactly what the heartbeat buys.
+  assert(longestTurnMs > PLATFORM_IDLE_TIMEOUT_MS);
+  // A heartbeat, with slack, is far inside the app's silence rung, which is
+  // inside the platform's idle timeout: the app gives up on a dead door
+  // before the gateway does, and never on a working one.
+  assert(FEAST_HEARTBEAT_MS + OVERHEAD_MS < FEAST_APP_SILENCE_MS);
+  assert(FEAST_APP_SILENCE_MS < PLATFORM_IDLE_TIMEOUT_MS);
+  // The door gives up first, with a sentence, before the app's total wait.
+  assert(
+    longestTurnMs < FEAST_APP_TOTAL_MS,
+    `a feast turn's worst case ${longestTurnMs}ms outlasts the app's ` +
+      `${FEAST_APP_TOTAL_MS}ms wait`,
+  );
+  assert(FEAST_APP_SILENCE_MS < FEAST_APP_TOTAL_MS);
+  // A retry is only started into a budget it could finish in.
+  assert(DEFAULT_MIN_ATTEMPT_MS < FEAST_BREAKDOWN_DEADLINE_MS);
 });
 
 Deno.test("the link path — intake plus one model call — is the lighter door", () => {

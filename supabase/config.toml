@@ -66,6 +66,13 @@ verify_jwt = true
 enabled = true
 verify_jwt = true
 
+# The feast planner's relay: the same JWT gate and household key as Ask; it
+# breaks a recipe down or relays one turn of the plan's conversation, streams
+# its answer, and touches no table (supabase/functions/feast).
+[functions.feast]
+enabled = true
+verify_jwt = true
+
 # A household sets or removes its own Claude key (plan 0068): the JWT gate,
 # then the home it names is read as the caller. The four Claude doors open
 # that key with the functions-only KEK (supabase/functions/set-claude-key).

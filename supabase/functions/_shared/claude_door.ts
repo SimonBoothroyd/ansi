@@ -1,7 +1,8 @@
-// The household's key at a Claude door (plan 0068). Each of the four doors
-// (`import-recipe`, `import-receipt`, `read-label`, `ask`) opens the caller's
-// household key here before it builds its adapter, and wraps that adapter so
-// what Anthropic says of the key is written back to the household's state:
+// The household's key at a Claude door (plan 0068). Each of the five doors
+// (`import-recipe`, `import-receipt`, `read-label`, `ask`, `feast`) opens the
+// caller's household key here before it builds its adapter, and wraps that
+// adapter so what Anthropic says of the key is written back to the household's
+// state:
 //
 //   no key                → `no_key` (403), before any model call
 //   no KEK opens it       → `key_unreadable` (403), and marked `unreadable`

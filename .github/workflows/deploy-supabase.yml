@@ -128,6 +128,7 @@ jobs:
           supabase functions deploy import-receipt
           supabase functions deploy read-label
           supabase functions deploy ask
+          supabase functions deploy feast
           # Where a household sets its own Claude key (plan 0068).
           supabase functions deploy set-claude-key
           # Public, no JWT (config.toml says so too): a recipe's share page.
