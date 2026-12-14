@@ -479,6 +479,14 @@ before then.
   tokens, $0.20 for cache reads), mostly output and thinking. A plan made
   again from cached breakdowns costs about $1–2. These figures are what
   slice 2 measures, and they set no decision.
+- 2026-12-14 — Second estimate, from the sizes Christmas run 8 actually
+  sent and produced (five breakdowns, four questions, one check, one
+  submit; Opus 5.5 at high): about $1.10–2.40 from scratch and $0.75–1.60
+  from cached breakdowns, at 3.5 characters a token. Input is about $0.10
+  of it; visible output (the breakdowns and the plan, sent twice) about
+  $0.25; the rest is thinking, which the subscription runs cannot see and
+  which sets the range. A second check adds about $0.30. The paid check
+  replaces this with measured usage.
 
 ## Step-done checklist
 
