@@ -300,8 +300,8 @@ before then.
     the cook script (answers by topic, the setup parts they settle, and
     `stand_in` for answers the owner has not given). Three local cases, built
     by `evals/runner/build_feast_case.ts` from the owner's household through
-    the read-only `supabase` CLI: Christmas (five dishes; kitchen, cooks and
-    serving time unknown, script empty, so the owner answers live), a Sunday
+    the read-only `supabase` CLI: Christmas (five dishes; its script is the
+    owner's answers from the first live run), a Sunday
     roast (Nut Roast, Roasties, Sesame-roasted Brussels, Easy Vegan Gravy)
     and a weeknight (Almond Butter Tofu Bowls, Japanese Cucumbers). An agent
     chose the two smaller menus and wrote their stand-in scripts (one fan
@@ -318,9 +318,19 @@ before then.
     `evals/runs/feast/` (local only) with its scores and its reported tokens,
     priced through `runner/pricing.ts` (Opus 5.5 and Sonnet 5.5 rows) with
     the overstatement said beside them.
-  - Still to come in this slice: the runs themselves (Christmas live with the
-    owner first), Christmas's cook script written from his answers, and the
-    decision on the model, the effort and the turn cap.
+  - *The first runs.* Christmas once at each pairing of Opus 5.5 and Sonnet
+    5.5 with low, medium and high effort; the owner answered the first (Opus,
+    high) live, and the rest answered from his script. All six submitted a
+    plan that passes the checker, with nothing the night before, every work
+    note done as prep, and the same four questions (kitchen, cooks, serving
+    time, the oven). Prep grouped across dishes is what separates them:
+    Opus medium and high and Sonnet high grouped two of three chances; Opus
+    low and Sonnet low and medium grouped none. Sonnet medium missed the
+    stuffing's scaled ball count. One run per pairing, so variance is
+    unmeasured, and the subagents' token counts are not comparable (four
+    runs lost their first leg's count to a spend limit).
+  - Still to come in this slice: repeat runs and the smaller cases, the paid
+    check, and the decision on the model, the effort and the turn cap.
 
 ## Acceptance criteria
 

@@ -201,7 +201,7 @@ An answer to `kitchen`, `cooks` or `serve_at` carries that part of the setup in
 field in `setup_unknowns`. `stand_in` marks an answer an agent wrote in the
 owner's absence, for him to keep or veto.
 
-**The Christmas script is empty on purpose**: the owner answers the agent live
-in the first subscription runs, and the script is written afterwards from what
-he chose, never guessed ahead of him. The smaller cases carry stand-in scripts
+**The Christmas script is the owner's own answers**, from the first live run:
+it was empty until he had answered the agent himself, never guessed ahead of
+him. A question it does not cover still goes to him. The smaller cases carry stand-in scripts
 so they can be re-run without him (`runner/FEAST.md`).
