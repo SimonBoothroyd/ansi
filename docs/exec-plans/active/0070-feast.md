@@ -157,7 +157,14 @@ Week meal ──recipes, scaled lines + notes, method tokens──▶ Feast shee
   end. The minutes counted are those in which one of them is running, so a
   gap between them or a zero-minute task adds nothing. The lengths come from
   the setup's `timers`; a setup without them has nothing to check.
-- Nothing waits longer than its result holds.
+- Nothing waits longer than its result holds. A hold is the recipe's: the
+  setup's `holds` carries each breakdown task's hold by its id, with the refs
+  it cites. A plan task keeping a breakdown task's id may hold no longer than
+  it, and one with an id of its own (a merge, a split, a rename) no longer
+  than the loosest breakdown task whose every ref it cites. A plan that
+  lengthens or clears one is refused (`holdLoosened`), and its waits are held
+  to the recipe's figure. Keyed by ref alone, the shortest hold would bind
+  every job split from one step. A setup without `holds` goes by the plan's.
 - Every dish is ready by the serving time.
 - Nothing is scheduled before the day starts (no night before).
 
@@ -330,24 +337,40 @@ before then.
     unmeasured, and the subagents' token counts are not comparable (four
     runs lost their first leg's count to a spend limit).
   - *The repeat runs.* Opus 5.5 and Sonnet 5.5 at high effort, three runs
-    each on all three cases: every plan passes the checker, with nothing the
-    night before. On Christmas, Opus grouped prep across dishes in all three
+    each on all three cases: nothing the night before in any, and every plan
+    passed the checker as it then stood (see below for the re-score). On Christmas, Opus grouped prep across dishes in all three
     runs (2, 2 and 3 of 3) and Sonnet in two (2, 0, 2); Sonnet once missed
     the stuffing's scaled ball count. On the weeknight Opus asked only the
     three setup questions every time; Sonnet twice also asked about a
     one-minute overlap.
-  - *What the runs exposed.*
-    - The checker trusts a task's `holds_minutes` from the plan. Four runs
-      raised or cleared a hold to pass (three Sonnet, one Opus), so a hold
-      must come from the breakdown, not the plan.
-    - The Sunday roast's stand-in script answers the oven with a line about
-      the sprouts that settles nothing, so the agents asked six or seven
-      questions and then took the fallback ("go with the option you would
-      recommend") and settled clashes themselves.
-    - An oven fact goes unscored once any oven question was asked, even
-      when the agent, not the cook, chose the temperature.
-  - Still to come in this slice: those three fixes, the paid check, and the
-    decision on the model, the effort and the turn cap.
+  - *What the runs exposed, now fixed.*
+    - Holds come from the breakdowns. The checker trusted a plan's
+      `holds_minutes`, and runs raised or cleared one to pass; now the
+      setup's `holds` (see *The checker*) bounds them, and the run helper
+      builds it from the run's own `breakdowns/` for `check_plan`,
+      `submit_plan` and `score`.
+    - The scripted cook decides. The Sunday roast's stand-in oven and timing
+      answers name the temperatures (nut roast and roasties together at
+      200°C, then 240°C for the sprouts with the roasties left in), and every
+      script's `any` fallback is *The first option.*, not a hand-back. The
+      case check refuses an answer that delegates.
+    - An oven fact yields only to a temperature the cook's answers name; a
+      figure the cook never named is the agent's call and is scored.
+  - *The re-score.* All 22 saved runs, re-scored on these fixes at their
+    recorded usage. Six plans now fail the checker, each on `holdLoosened`
+    and `waitsTooLong`: Sunday roast Sonnet 1 (the roasties 35 min against
+    the breakdown's 20) and Opus 2 (the nut roast's rest cleared against 30,
+    then waiting 96 min); the weeknight's three Sonnet runs (the sesame, or
+    the bowls, held 1–15 min against 0); and Christmas Sonnet 3 (an oven
+    preheat cleared against the breakdown's 30, waiting 45). On the Sunday
+    roast five of six runs lose an oven fact to temperatures the cook never
+    named (the nut roast at 200°C in three, the roasties at 260°C in two,
+    the sprouts at 200°C in two). Those runs were answered by the old
+    script, so the Sunday roast and the weeknight want re-running on the new
+    one before they count. Christmas's facts are unchanged: the owner's *All
+    at 200°C* still exempts 200.
+  - Still to come in this slice: the Sunday roast and weeknight re-runs, the
+    paid check, and the decision on the model, the effort and the turn cap.
 
 ## Acceptance criteria
 

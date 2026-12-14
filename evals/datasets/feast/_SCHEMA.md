@@ -110,7 +110,8 @@ A plan's task covers recipe work by naming it in `sources`:
 `dishes [{id, title}]`, `required_sources` and `timers` (every timer token's
 range by its key, `{"nut-roast.3.1": {"low_seconds": 3600, "high_seconds":
 3600}}`, so the checker can refuse a timer cut short). `feast_check.dart` takes
-`{"setup": <this>, "plan": …}`.
+`{"setup": <this>, "plan": …}`. A case carries no `holds`: a run's helper adds
+them from that run's own breakdowns (`runner/FEAST.md`).
 
 **What the cook has not said yet is a placeholder.** The agent asks about the
 kitchen, the cooks and the serving time, and the case must not invent them.
@@ -181,7 +182,10 @@ the plan's tasks whose sources name one of the fact's sources.
 | `label`                 | some task covering it says `includes` (a scaled count)          |
 
 An `oven_temp` figure is the recipe's own figure (its fan figure when it gives
-two): the agent never converts between fan and conventional.
+two): the agent never converts between fan and conventional. A plan's oven
+figure outside it is exempt only when the cook's answers name that
+temperature (*All at 200°C* exempts 200); any other is the agent's own call
+and fails the fact.
 
 ### The cook script
 
@@ -200,6 +204,15 @@ An answer to `kitchen`, `cooks` or `serve_at` carries that part of the setup in
 `setup`, as the app's own sheet would, and a non-empty script answers every
 field in `setup_unknowns`. `stand_in` marks an answer an agent wrote in the
 owner's absence, for him to keep or veto.
+
+**A scripted answer is the cook's own choice, and never hands the decision
+back to the agent.** The cook decides every clash, so an answer about the oven
+or the timing settles it in words that name the temperatures ("Nut roast and
+roasties in together at 200°C; when the nut roast comes out, turn it up to
+240°C for the sprouts"), and the `any` fallback picks (*The first option.*)
+rather than delegating (*go with the option you would recommend*). The case
+check refuses an answer that delegates (`HANDS_IT_BACK` in
+`runner/feast_case.ts`).
 
 **The Christmas script is the owner's own answers**, from the first live run:
 it was empty until he had answered the agent himself, never guessed ahead of

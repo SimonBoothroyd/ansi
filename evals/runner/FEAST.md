@@ -15,7 +15,11 @@ to compare the billed tokens with these.
   and input schema, verbatim. `run.json` records a hash of them
   (`prompt_sha`). Compare only runs with the same hash.
 - **The app's own checker.** `check_plan` and `submit_plan` run
-  `app/tool/feast_check.dart`, the same Dart the app checks a plan with.
+  `app/tool/feast_check.dart`, the same Dart the app checks a plan with. The
+  setup it checks against is the case's, the cook's answers, and the holds
+  from the run's own `breakdowns/` (each breakdown task's hold by its id), so
+  a plan can shorten a recipe's hold but never lengthen it. `score` builds
+  the setup the same way.
 - **The helper keeps the record.** Every tool call goes through
   `runner/feast_run.ts`, which validates the input and logs the call and its
   result to `transcript.json` itself. The agent never writes its own
@@ -23,6 +27,11 @@ to compare the billed tokens with these.
 - **The cook's answers come from outside the agent.** For a scripted case they
   come from the case's `cook_script`, which the agent never sees. For
   Christmas they come live from the owner.
+- **The cook decides.** A scripted answer is the cook's own choice, and one
+  about the oven or the timing names the temperatures it settles on. It never
+  hands the decision back ("go with the option you would recommend"): an
+  agent told to choose settles the clash itself, which the owner's ruling
+  forbids. The case check refuses such an answer.
 
 ## Before the first run
 
@@ -118,7 +127,12 @@ a question's; prep grouped across dishes where two dishes' notes share a work
 word; every working line note covered, and covered as prep; the questions, by
 topic, the kitchen asked once, 2–4 options each; the case's facts that carry a
 check (the rest are reported as needing a judge); turns (collation tool
-calls) and breakdowns.
+calls) and breakdowns. An oven fact yields only to a temperature the cook's
+answers name (`200°C`, `200 C`, `200 degrees`): a figure the cook never named
+is the agent's own call and is scored.
+
+To re-score a saved run (after a checker or scorer change), run `score` again
+with the usage its `run.json` already records, so the price stays put.
 
 ## Reading the tokens
 
