@@ -7,6 +7,7 @@ import {
   FEAST_BREAKDOWN_PROMPT,
   FEAST_COLLATE_PROMPT,
 } from "../../supabase/functions/_shared/prompts/feast.ts";
+import type { BreakdownTask } from "../../supabase/functions/_shared/feast_types.ts";
 import { syntheticMeal } from "./feast_fixture.ts";
 import {
   brief,
@@ -64,7 +65,12 @@ Deno.test("a reported total is priced as a range; a split exactly", () => {
 });
 
 Deno.test("each breakdown task's hold is kept by its id, with its refs", () => {
-  const task = (id: string, holds: number | null, sources: string[]) => ({
+  const task = (
+    id: string,
+    holds: number | null,
+    sources: string[],
+    prep = false,
+  ) => ({
     id,
     label: id,
     kind: "hands" as const,
@@ -75,6 +81,7 @@ Deno.test("each breakdown task's hold is kept by its id, with its refs", () => {
     after: [],
     sources,
     holds_minutes: holds,
+    prep,
     timer: null,
   });
   // One step split into two jobs whose holds differ: each keeps its own.
@@ -86,11 +93,19 @@ Deno.test("each breakdown task's hold is kept by its id, with its refs", () => {
         task("soup-2", 0, ["step:soup.1"]),
       ],
     },
-    { dish: "bake", tasks: [task("bake-1", null, ["line:l1"])] },
+    { dish: "bake", tasks: [task("bake-1", null, ["line:l1"], true)] },
   ]);
   assertEquals(holds, {
-    "soup-1": { holds_minutes: 10, sources: ["step:soup.1"] },
-    "soup-2": { holds_minutes: 0, sources: ["step:soup.1"] },
-    "bake-1": { holds_minutes: null, sources: ["line:l1"] },
+    "soup-1": { holds_minutes: 10, sources: ["step:soup.1"], prep: false },
+    "soup-2": { holds_minutes: 0, sources: ["step:soup.1"], prep: false },
+    "bake-1": { holds_minutes: null, sources: ["line:l1"], prep: true },
   });
+  // A breakdown saved before the prep mark reads as not prep.
+  const { prep: _, ...old } = task("old-1", 5, ["step:old.1"]);
+  assertEquals(
+    holdsFromBreakdowns([
+      { dish: "old", tasks: [old as unknown as BreakdownTask] },
+    ]),
+    { "old-1": { holds_minutes: 5, sources: ["step:old.1"], prep: false } },
+  );
 });

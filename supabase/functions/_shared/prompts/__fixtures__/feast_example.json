@@ -53,6 +53,7 @@
         "after": [],
         "sources": ["line:l-onion"],
         "holds_minutes": null,
+        "prep": true,
         "timer": null
       },
       {
@@ -66,6 +67,7 @@
         "after": ["gravy-1"],
         "sources": ["step:gravy.1", "timer:gravy.1.1"],
         "holds_minutes": 20,
+        "prep": false,
         "timer": { "low_seconds": 600, "high_seconds": 900 }
       }
     ]

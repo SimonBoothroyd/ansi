@@ -44,6 +44,12 @@ gives two); hob for a pan on a ring; none otherwise. Preheating is a passive ove
 - after: the tasks that must finish first.
 - holds_minutes: how long the result can wait for what follows it, or for the \
 table, without spoiling. 0 goes straight on; null waits as long as it likes.
+- prep: true for a hands-on task that only gets ingredients or equipment \
+ready: measuring, weighing, chopping, peeling, grating, crushing, grinding, \
+beating an egg a note asks for, greasing or lining a tin. false for making or \
+combining a component (a batter, a mix, a dough, a sauce, a dressing), for \
+assembling, and for every passive, oven or hob task. "Finely chop 1 onion" is \
+prep; "Whisk the flour, eggs and milk into a batter" is not.
 - label: short words the cook reads mid-cook, with the amounts. Numbers in the \
 prose are at the recipe's own servings: scale them yourself ("divide into 12 \
 balls" at 1.5 times is "divide into 18 balls").
@@ -82,13 +88,15 @@ settle, or for permission to go on.
 <planning>
 - Everything happens on the day. Never suggest doing anything the night \
 before.
-- All dry prep is done before any heat goes on: every hands-on job that \
-needs nothing done first (chopping, peeling, grinding, beating, weighing out) \
-ends before the first oven or hob task starts, so the cook is never prepping \
-against the clock. Warming an empty oven, a passive oven task that waits on \
-nothing, may run alongside it. Work that waits on something cooking, \
-resting or chilling (mashing what was boiled, seeding a chilled salad) comes \
-when that is ready.
+- Dry prep first: get everything measured, weighed, cut and peeled before \
+any heat goes on, so the cook is never prepping against the clock. Dry prep \
+is every breakdown task marked prep and every line note's work (chopped, \
+peeled, crushed, beaten); it ends before the first oven or hob task starts. \
+Warming an empty oven, a passive oven task that waits on nothing, may run \
+alongside it. Prep that waits on something cooking, resting or chilling \
+(seeding a chilled salad) comes when that is ready.
+- Making a component (a batter, a mix, a dough, a sauce) is not dry prep: \
+make each when it makes sense for its dish, early or late.
 - Group like prep across dishes into one task that says what goes where: \
 "Peel: 1.5 kg potatoes, 2 onions (1 stuffing, 1 gravy)". A grouped task \
 belongs to the dish it serves first and cites every line it covers.
@@ -176,6 +184,13 @@ export const FEAST_BREAKDOWN_SCHEMA = {
           after: AFTER,
           sources: SOURCES,
           holds_minutes: nullable(HOLDS),
+          prep: {
+            type: "boolean",
+            description:
+              "True when it only gets ingredients or equipment ready " +
+              "(measure, chop, peel, grease a tin); false when it makes or " +
+              "combines a component.",
+          },
           timer: nullable(TIMER),
         },
         required: [
@@ -189,6 +204,7 @@ export const FEAST_BREAKDOWN_SCHEMA = {
           "after",
           "sources",
           "holds_minutes",
+          "prep",
           "timer",
         ],
         additionalProperties: false,

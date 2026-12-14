@@ -77,3 +77,12 @@ List<String> readStringList(Map<String, Object?> map, String key, String path) {
         throw FormatException('$path.$key[$i]: expected a non-empty string'),
   ];
 }
+
+/// `false` when the key is missing or null: a field added after some JSON
+/// was saved reads as its default there.
+bool readOptionalBool(Map<String, Object?> map, String key, String path) {
+  final value = map[key];
+  if (value == null) return false;
+  if (value is bool) return value;
+  throw FormatException('$path.$key: expected true or false');
+}

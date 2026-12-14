@@ -320,74 +320,210 @@ void main() {
   });
 
   group('dry prep first', () {
-    test('dry prep done when the heat goes on passes', () {
-      // The batter ends at 11:55 and "Roast in" at 12:05, as the roast goes
-      // on: done by the heat is done in time.
-      expect(check((t) => t['y1']!['start'] = '11:55'), isEmpty);
+    // Dry prep gets ingredients ready (chopping, peeling, weighing); making
+    // a component (a batter, a mix) is not prep. The fixture has none, so
+    // each test adds its own.
+
+    /// Counts [refs] as recipe work, and gives the setup the breakdown
+    /// tasks' [marks] (id → prep), each citing what [cites] says.
+    void Function(Map<String, Object?>) work(
+      List<String> refs, [
+      Map<String, bool> marks = const {},
+      Map<String, List<String>> cites = const {},
+    ]) => (s) {
+      (s['required_sources']! as List).addAll(refs);
+      if (marks.isNotEmpty) {
+        s['holds'] = {
+          for (final MapEntry(:key, :value) in marks.entries)
+            key: {
+              'holds_minutes': null,
+              'sources': cites[key] ?? const <String>[],
+              'prep': value,
+            },
+        };
+      }
+    };
+
+    Map<String, Object?> task(
+      String id,
+      String label, {
+      required String start,
+      int minutes = 10,
+      String dish = 'gravy',
+      String cook = 'ana',
+      List<String> sources = const [],
+      List<String> after = const [],
+    }) => {
+      'id': id,
+      'dish': dish,
+      'label': label,
+      'kind': 'hands',
+      'start': start,
+      'minutes': minutes,
+      'cook': cook,
+      'sources': sources,
+      'after': after,
+    };
+
+    /// Chop the onion, a line note, from [start].
+    void Function(Map<String, Map<String, Object?>>) onion(String start) =>
+        (t) => t['o1'] = task(
+          'o1',
+          'Chop 1 onion',
+          start: start,
+          sources: ['line:o1'],
+        );
+
+    test('a line note done when the heat goes on passes', () {
+      // The onion ends at 12:05, as the roast goes on: done by the heat is
+      // done in time.
+      expect(check(onion('11:30'), work(['line:o1'])), isEmpty);
+      expect(check(onion('11:55'), work(['line:o1'])), isEmpty);
     });
 
-    test('dry prep still running once the heat is on fails', () {
-      final v = only(
+    test('a line note still going once the heat is on fails, whatever its '
+        'breakdown says', () {
+      for (final marks in [
+        const <String, bool>{},
+        const {'o1': false},
+      ]) {
+        final v = only(
+          FeastRule.dryPrepAfterHeat,
+          onion('12:10'),
+          work(
+            ['line:o1'],
+            marks,
+            {
+              'o1': ['line:o1'],
+            },
+          ),
+        );
+        expect(
+          v.message,
+          '"Chop 1 onion" (Gravy) runs 12:10–12:20, but "Roast cooks" '
+          '(Vegan roast) puts the heat on at 12:05, and all dry prep is done '
+          'before the heat goes on.',
+        );
+        expect(v.taskIds, ['r2', 'o1']);
+      }
+    });
+
+    test('a task its breakdown marks as prep is held, by its id or its '
+        'refs', () {
+      void lemons(Map<String, Map<String, Object?>> t, String id) =>
+          t[id] = task(
+            id,
+            'Slice 2 lemons',
+            dish: 'roast',
+            start: '12:10',
+            minutes: 5,
+            sources: ['step:r9'],
+          );
+      final marked = work(['step:r9'], {'r9': true}, {
+        'r9': ['step:r9'],
+      });
+      final kept = only(
         FeastRule.dryPrepAfterHeat,
-        (t) => t['y1']!['start'] = '12:30',
+        (t) => lemons(t, 'r9'),
+        marked,
       );
-      expect(
-        v.message,
-        '"Whisk the batter" (Yorkshires) runs 12:30–12:40, but "Roast cooks" '
-        '(Vegan roast) puts the heat on at 12:05, and all dry prep is done '
-        'before the heat goes on.',
-      );
-      expect(v.taskIds, ['r2', 'y1']);
+      expect(kept.taskIds, ['r2', 'r9']);
+      // Renamed, it still cites every ref of the prep it covers.
+      only(FeastRule.dryPrepAfterHeat, (t) => lemons(t, 'lemons'), marked);
+      // Unmarked, it is not prep: an old breakdown read before the mark.
+      expect(check((t) => lemons(t, 'r9'), work(['step:r9'])), isEmpty);
     });
 
-    test('the first heat may be the hob, and every dry task after it is '
+    test('a batter made once the heat is on passes', () {
+      void late(Map<String, Map<String, Object?>> t) =>
+          t['y1']!['start'] = '12:30';
+      expect(check(late), isEmpty);
+      expect(check(late, work([], {'y1': false})), isEmpty);
+    });
+
+    test('a merged task is prep only when all it covers is', () {
+      void merged(Map<String, Map<String, Object?>> t) => t['m1'] = task(
+        'm1',
+        'Weigh the flour, make the stuffing mix',
+        dish: 'roast',
+        start: '12:10',
+        sources: ['step:r8', 'step:r9'],
+      );
+      final cites = {
+        'a': ['step:r8'],
+        'b': ['step:r9'],
+      };
+      expect(
+        check(
+          merged,
+          work(['step:r8', 'step:r9'], {'a': true, 'b': false}, cites),
+        ),
+        isEmpty,
+      );
+      only(
+        FeastRule.dryPrepAfterHeat,
+        merged,
+        work(['step:r8', 'step:r9'], {'a': true, 'b': true}, cites),
+      );
+    });
+
+    test('the first heat may be the hob, and every prep task after it is '
         'named', () {
-      final found = check((t) => t['g1']!['start'] = '11:30');
+      final found = check((t) {
+        t['g1']!['start'] = '11:30';
+        onion('11:30')(t);
+        t['o2'] = task(
+          'o2',
+          'Peel 2 carrots',
+          cook: 'simon',
+          start: '11:40',
+          sources: ['line:o2'],
+        );
+      }, work(['line:o1', 'line:o2']));
       expect(found.map((v) => (v.rule, v.taskIds.join(','))), [
-        (FeastRule.dryPrepAfterHeat, 'r1,g1'),
-        (FeastRule.dryPrepAfterHeat, 'y1,g1'),
+        (FeastRule.dryPrepAfterHeat, 'g1,o1'),
+        (FeastRule.dryPrepAfterHeat, 'g1,o2'),
       ]);
       expect(
         found.last.message,
-        '"Whisk the batter" (Yorkshires) runs 11:45–11:55, but "Gravy '
-        'simmers" (Gravy) puts the heat on at 11:30, and all dry prep is '
-        'done before the heat goes on.',
+        '"Peel 2 carrots" (Gravy) runs 11:40–11:50, but "Gravy simmers" '
+        '(Gravy) puts the heat on at 11:30, and all dry prep is done before '
+        'the heat goes on.',
       );
     });
 
-    test('hands-on work that waits on something heated is not dry', () {
-      // Plating waits on the carving, which waits on the roast: it comes
-      // when the heat has done its work.
+    test('prep that waits on something heated comes when that is ready', () {
+      // Slicing waits on the carving, which waits on the roast.
       expect(
-        check((t) {
-          t['r4'] = {
-            'id': 'r4',
-            'dish': 'roast',
-            'label': 'Plate the roast',
-            'kind': 'hands',
-            'start': '13:45',
-            'minutes': 5,
-            'cook': 'simon',
-            'after': ['r3'],
-          };
-        }),
+        check(
+          (t) => t['r4'] = task(
+            'r4',
+            'Slice the roast',
+            dish: 'roast',
+            cook: 'simon',
+            start: '13:45',
+            minutes: 5,
+            after: ['r3'],
+          ),
+          work([], {'r4': true}),
+        ),
         isEmpty,
       );
     });
 
-    test('nor is work that waits on something resting', () {
+    test('nor does prep that waits on something chilling', () {
       // A chilled salad is seeded just before serving: it waits on the
       // chilling, not on the heat.
       void salad(Map<String, Map<String, Object?>> t) {
-        t['c1'] = {
-          'id': 'c1',
-          'dish': 'roast',
-          'label': 'Slice the cucumber',
-          'kind': 'hands',
-          'start': '11:40',
-          'minutes': 5,
-          'cook': 'simon',
-        };
+        t['c1'] = task(
+          'c1',
+          'Slice the cucumber',
+          dish: 'roast',
+          cook: 'simon',
+          start: '11:40',
+          minutes: 5,
+          sources: ['line:c1'],
+        );
         t['c2'] = {
           'id': 'c2',
           'dish': 'roast',
@@ -397,35 +533,56 @@ void main() {
           'minutes': 60,
           'after': ['c1'],
         };
-        t['c3'] = {
-          'id': 'c3',
-          'dish': 'roast',
-          'label': 'Seed the cucumber',
-          'kind': 'hands',
-          'start': '13:55',
-          'minutes': 1,
-          'cook': 'ana',
-          'after': ['c2'],
-        };
+        t['c3'] = task(
+          'c3',
+          'Seed the cucumber',
+          dish: 'roast',
+          start: '13:55',
+          minutes: 1,
+          sources: ['line:c3'],
+          after: ['c2'],
+        );
       }
 
-      expect(check(salad), isEmpty);
+      final lines = work(['line:c1', 'line:c3']);
+      expect(check(salad, lines), isEmpty);
       // The slicing is dry prep all the same.
       final v = only(FeastRule.dryPrepAfterHeat, (t) {
         salad(t);
         t['c1']!['start'] = '12:10';
         t['c2']!['start'] = '12:15';
-      });
+      }, lines);
       expect(
         v.message,
-        startsWith(
-          '"Slice the cucumber" (Vegan roast) runs '
-          '12:10–12:15',
-        ),
+        startsWith('"Slice the cucumber" (Vegan roast) runs 12:10–12:15'),
       );
     });
 
-    test('a preheat is not heat: dry prep may run while the oven warms', () {
+    test('nor does prep that waits on a component being made', () {
+      // Weighing the mix into tins waits on the mix, which comes when the
+      // roast wants it.
+      expect(
+        check((t) {
+          t['m1'] = task(
+            'm1',
+            'Make the nut roast mix',
+            dish: 'roast',
+            start: '12:10',
+          );
+          t['m2'] = task(
+            'm2',
+            'Weigh the mix into two tins',
+            dish: 'roast',
+            start: '12:20',
+            minutes: 5,
+            after: ['m1'],
+          );
+        }, work([], {'m1': false, 'm2': true})),
+        isEmpty,
+      );
+    });
+
+    test('a preheat is not heat: prep may run while the oven warms', () {
       // The oven warms from 11:30 with nothing in it and waits on nothing.
       void preheat(Map<String, Map<String, Object?>> t) {
         t['p1'] = {
@@ -438,22 +595,19 @@ void main() {
           'station': {'oven': 'main', 'shelf': 2, 'temp_c': 200},
         };
         t['r2']!['after'] = ['r1', 'p1'];
+        onion('11:30')(t);
       }
 
-      expect(check(preheat), isEmpty);
+      final line = work(['line:o1']);
+      expect(check(preheat, line), isEmpty);
       // An oven task that waits on something has food in it: it is heat.
       final v = only(FeastRule.dryPrepAfterHeat, (t) {
         preheat(t);
         t['p1']!['after'] = ['y1'];
-        t['y1']!['start'] = '11:15';
         t['p1']!['label'] = 'Heat the oil';
-        t['r1']!['start'] = '11:45';
-        t['r1']!['minutes'] = 20;
-      });
-      expect(
-        v.message,
-        startsWith('"Roast in" (Vegan roast) runs 11:45–12:05'),
-      );
+        t['y1']!['start'] = '11:15';
+      }, line);
+      expect(v.message, startsWith('"Chop 1 onion" (Gravy) runs 11:30–11:40'));
       expect(
         v.message,
         contains('"Heat the oil" (Vegan roast) puts the heat on at 11:30'),

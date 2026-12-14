@@ -27,17 +27,20 @@ Deno.test("the prompts name the rulings", () => {
     assert(prompt.includes("Never suggest"), "nothing the night before");
     assert(prompt.includes("night before"));
   }
-  // The breakdown splits steps, turns working notes into tasks and scales
-  // the prose's own numbers.
+  // The breakdown splits steps, turns working notes into tasks, scales the
+  // prose's own numbers and marks the dry prep.
   assert(FEAST_BREAKDOWN_PROMPT.includes("split them"));
+  assert(FEAST_BREAKDOWN_PROMPT.includes("- prep: true"));
+  assert(FEAST_BREAKDOWN_PROMPT.includes('into a batter" is not'));
   assert(FEAST_BREAKDOWN_PROMPT.includes("note names work"));
   assert(FEAST_BREAKDOWN_PROMPT.includes("scale them yourself"));
   assert(FEAST_BREAKDOWN_PROMPT.includes("required_sources"));
-  // The collation does the dry prep first and groups it, asks one question
-  // at a time with options, asks about the kitchen once, and checks before
-  // it submits.
+  // The collation does the dry prep first and groups it, makes components
+  // when their dishes want them, asks one question at a time with options,
+  // asks about the kitchen once, and checks before it submits.
   assert(FEAST_COLLATE_PROMPT.includes("Group like prep across dishes"));
-  assert(FEAST_COLLATE_PROMPT.includes("dry prep is done before any heat"));
+  assert(FEAST_COLLATE_PROMPT.includes("cut and peeled before any heat"));
+  assert(FEAST_COLLATE_PROMPT.includes("is not dry prep"));
   assert(FEAST_COLLATE_PROMPT.includes("one question at a time, 2 to 4"));
   assert(FEAST_COLLATE_PROMPT.includes("ask once"));
   assert(FEAST_COLLATE_PROMPT.includes("already fixed"));

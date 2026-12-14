@@ -119,12 +119,17 @@ class FeastTimer {
   int get hashCode => Object.hash(lowSeconds, highSeconds);
 }
 
-/// How long one breakdown task's result holds, as the breakdown gave it, and
-/// the recipe work it cites. The breakdown read the recipe alone, so its hold
-/// is the recipe's: a plan may shorten it, never lengthen it.
+/// What one breakdown task says of itself, as the breakdown gave it: how
+/// long its result holds, whether it is prep, and the recipe work it cites.
+/// The breakdown read the recipe alone, so these are the recipe's: a plan may
+/// shorten a hold, never lengthen it, and cannot unmark prep.
 @immutable
 class FeastHold {
-  const FeastHold({required this.minutes, this.sources = const {}});
+  const FeastHold({
+    required this.minutes,
+    this.sources = const {},
+    this.prep = false,
+  });
 
   factory FeastHold.fromJson(Object? json, String path) {
     final map = readMap(json, path);
@@ -135,6 +140,7 @@ class FeastHold {
       sources: map['sources'] == null
           ? const {}
           : readStringList(map, 'sources', path).toSet(),
+      prep: readOptionalBool(map, 'prep', path),
     );
   }
 
@@ -144,9 +150,15 @@ class FeastHold {
   /// `step:<key>`, `timer:<key>`, `line:<id>`.
   final Set<String> sources;
 
+  /// Dry prep: hands-on work that only gets ingredients or equipment ready
+  /// (measuring, chopping, peeling, greasing a tin), not making or combining
+  /// a component. A breakdown saved before the field reads as `false`.
+  final bool prep;
+
   Map<String, Object?> toJson() => {
     'holds_minutes': minutes,
     'sources': sources.toList()..sort(),
+    if (prep) 'prep': true,
   };
 }
 
@@ -235,11 +247,12 @@ class FeastSetup {
   /// setup without them has no lengths to hold a plan's timers to.
   final Map<String, FeastTimer> timers;
 
-  /// Each breakdown task's hold, by the task's id. A plan task that keeps a
-  /// breakdown task's id holds no longer than it; one with an id of its own
-  /// (a merge, a split, a rename) holds no longer than the loosest of the
-  /// breakdown tasks whose every ref it cites. A setup without them has
-  /// only the plan's own holds to go by.
+  /// Each breakdown task's hold and prep mark, by the task's id. A plan task
+  /// covers the breakdown task whose id it keeps or, with an id of its own
+  /// (a merge, a split, a rename), every breakdown task whose every ref it
+  /// cites. It holds no longer than the loosest of them, and is prep when
+  /// all of them are. A setup without them has only the plan's own holds to
+  /// go by, and only its line-note tasks as prep.
   final Map<String, FeastHold> holds;
 
   FeastCook? cookById(String id) {

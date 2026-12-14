@@ -45,6 +45,27 @@ void main() {
     expect(plan.taskById('g-1')!.station, const HobStation(ring: 1));
   });
 
+  test("the breakdown's holds and prep marks read as the setup's", () {
+    // As the runner builds them: each breakdown task by its id.
+    final breakdown = example['breakdown']! as Map<String, Object?>;
+    final tasks = (breakdown['tasks']! as List).cast<Map<String, Object?>>();
+    final setupJson = {
+      ...example['setup']! as Map<String, Object?>,
+      'holds': {
+        for (final t in tasks)
+          t['id']: {
+            'holds_minutes': t['holds_minutes'],
+            'sources': t['sources'],
+            'prep': t['prep'],
+          },
+      },
+    };
+    final setup = FeastSetup.fromJson(setupJson);
+    expect(setup.holds['gravy-1']!.prep, isTrue);
+    expect(setup.holds['gravy-2']!.prep, isFalse);
+    expect(checkFeast(setup, FeastPlan.fromJson(example['plan'])), isEmpty);
+  });
+
   test('the feast_check command passes it too', () {
     final report = feastCheckReport(
       jsonEncode({'setup': example['setup'], 'plan': example['plan']}),

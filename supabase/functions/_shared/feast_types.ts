@@ -49,11 +49,11 @@ export interface FeastSetupJson {
   /** Each recipe timer's range, keyed `<dish>.<n>.<m>` as `timer:` names it.
    *  The checker holds the tasks covering one to at least its low end. */
   timers?: Record<string, FeastTimerJson>;
-  /** Each breakdown task's hold, by the task's id, with the refs it cites:
-   *  the setup's, from the breakdowns, never the plan's. A plan task keeping
-   *  a breakdown task's id may hold no longer than it; one with an id of its
-   *  own, no longer than the loosest breakdown task whose every ref it
-   *  cites. */
+  /** Each breakdown task's hold and prep mark, by the task's id, with the
+   *  refs it cites: the setup's, from the breakdowns, never the plan's. A
+   *  plan task covers the breakdown task whose id it keeps or, with an id of
+   *  its own, every one whose every ref it cites. It holds no longer than the
+   *  loosest of them, and is dry prep when all of them are marked so. */
   holds?: Record<string, FeastHoldJson>;
 }
 
@@ -66,6 +66,8 @@ export interface FeastHoldJson {
   /** null waits as long as it likes. */
   holds_minutes: number | null;
   sources: string[];
+  /** The breakdown marked it dry prep. Missing reads as false. */
+  prep?: boolean;
 }
 
 /** The part of the setup an answer settles. */
@@ -93,6 +95,10 @@ export interface BreakdownTask {
   /** How long its result can wait; 0 goes straight on, null waits as long
    *  as it likes. */
   holds_minutes: number | null;
+  /** Dry prep: it only gets ingredients or equipment ready (measuring,
+   *  chopping, peeling, greasing a tin), not making or combining a
+   *  component. A breakdown saved before the field lacks it: read as false. */
+  prep: boolean;
   /** The recipe's timer behind it, if any. */
   timer: { low_seconds: number; high_seconds: number } | null;
 }

@@ -40,13 +40,17 @@ void main() {
           'r2': {
             'holds_minutes': 30,
             'sources': ['step:r1'],
+            'prep': true,
           },
           'r3': {'holds_minutes': null},
         },
       );
       expect(held.holds['r2']!.minutes, 30);
       expect(held.holds['r2']!.sources, {'step:r1'});
+      expect(held.holds['r2']!.prep, isTrue);
       expect(held.holds['r3']!.minutes, isNull);
+      // A breakdown saved before the prep mark reads as not prep.
+      expect(held.holds['r3']!.prep, isFalse);
       expect(FeastSetup.fromJson(held.toJson()).toJson(), held.toJson());
       expect(s.holds, isEmpty);
       expect(s.toJson(), isNot(contains('holds')));
@@ -100,6 +104,20 @@ void main() {
             (e) => e.message,
             'message',
             startsWith('setup.holds["r2"].holds_minutes'),
+          ),
+        ),
+      );
+      expect(
+        () => setup(
+          (s) => s['holds'] = {
+            'r2': {'holds_minutes': 5, 'prep': 'yes'},
+          },
+        ),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            startsWith('setup.holds["r2"].prep'),
           ),
         ),
       );

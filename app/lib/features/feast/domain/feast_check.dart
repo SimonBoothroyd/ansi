@@ -348,11 +348,13 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
     }
   }
 
-  // Dry prep first: the cook is never on the clock with prep still to do.
+  // Dry prep first: the cook is never on the clock with ingredients still to
+  // get ready. Making a component is not prep: it comes when its dish wants
+  // it.
   final heat = _firstHeat(tasks);
   if (heat != null) {
     for (final t in tasks) {
-      if (t.end <= heat.start || !_isDry(t, byId)) continue;
+      if (t.end <= heat.start || !_heldToPrepFirst(t, byId, setup)) continue;
       out.add(
         FeastViolation(
           FeastRule.dryPrepAfterHeat,
@@ -500,49 +502,86 @@ FeastTask? _firstHeat(List<FeastTask> tasks) {
   return first;
 }
 
-/// Dry prep: hands-on work at no station that waits only on other dry prep.
-/// Work that waits on something cooking, resting or marinating comes when
-/// that is ready: mashing what was boiled, or seeding a chilled salad just
-/// before serving.
-bool _isDry(FeastTask t, Map<String, FeastTask> byId) {
-  // Hands-on, at the board: not on the oven or hob, and not a wait.
-  bool atTheBoard(FeastTask t) =>
-      t.kind == FeastTaskKind.hands && t.station == null;
-  if (!atTheBoard(t)) return false;
+/// Dry prep the rule holds: a prep task (see [_isPrep]) that is hands-on at
+/// no station and waits only on other such tasks, directly or through what
+/// they wait on. Prep that waits on something cooking, resting or chilling
+/// comes when that is ready (seeding a chilled salad just before serving),
+/// and prep that waits on a component being made comes after it, when the
+/// component's dish wants it.
+bool _heldToPrepFirst(
+  FeastTask t,
+  Map<String, FeastTask> byId,
+  FeastSetup setup,
+) {
+  bool prepAtTheBoard(FeastTask t) =>
+      t.kind == FeastTaskKind.hands && t.station == null && _isPrep(t, setup);
+  if (!prepAtTheBoard(t)) return false;
   final seen = <String>{t.id};
   final queue = [...t.after];
   while (queue.isNotEmpty) {
     final dep = byId[queue.removeLast()];
     if (dep == null || !seen.add(dep.id)) continue;
-    if (!atTheBoard(dep)) return false;
+    if (!prepAtTheBoard(dep)) return false;
     queue.addAll(dep.after);
   }
   return true;
 }
 
-/// The longest [t]'s result may hold by its recipe's breakdown, or `null`
-/// when the breakdown sets no limit (or the setup has no breakdown holds).
+/// Dry prep: getting ingredients or equipment ready (measuring, chopping,
+/// peeling, grating, beating an egg, greasing a tin), not making or
+/// combining a component (a batter, a mix, a sauce).
 ///
-/// A task that keeps a breakdown task's id is held to that task. One with an
-/// id of its own (a merge, a split, a rename) is held to the loosest of the
-/// breakdown tasks whose every ref it cites: a merge's result holds no
-/// longer than the longest of what it merged. Keying the holds by ref alone
-/// would not do: a step often holds several jobs, split into tasks whose
-/// holds differ, so the shortest would bind them all.
-({int minutes, bool exact})? _holdLimit(FeastTask t, FeastSetup setup) {
-  final own = setup.holds[t.id];
-  if (own != null) {
-    final m = own.minutes;
-    return m == null ? null : (minutes: m, exact: true);
+/// A task citing only line notes the recipes count as work (*finely
+/// chopped*, *peeled*) is prep, whatever its breakdown says. Any other is
+/// prep when every breakdown task it covers is marked so: a merge of prep
+/// and a component is not. A setup without breakdown marks has only the
+/// line notes.
+bool _isPrep(FeastTask t, FeastSetup setup) {
+  if (t.sources.isNotEmpty &&
+      t.sources.every(
+        (s) => s.startsWith('line:') && setup.requiredSources.contains(s),
+      )) {
+    return true;
   }
+  final covered = _breakdownTasks(t, setup).tasks;
+  return covered.isNotEmpty && covered.every((h) => h.prep);
+}
+
+/// The breakdown tasks [t] covers, and whether it keeps one's id.
+///
+/// A task that keeps a breakdown task's id covers that task. One with an id
+/// of its own (a merge, a split, a rename) covers every breakdown task whose
+/// every ref it cites. Keying by ref alone would not do: a step often holds
+/// several jobs, split into tasks whose holds and marks differ, so one would
+/// speak for them all.
+({List<FeastHold> tasks, bool exact}) _breakdownTasks(
+  FeastTask t,
+  FeastSetup setup,
+) {
+  final own = setup.holds[t.id];
+  if (own != null) return (tasks: [own], exact: true);
+  return (
+    tasks: [
+      for (final h in setup.holds.values)
+        if (h.sources.isNotEmpty && t.sources.containsAll(h.sources)) h,
+    ],
+    exact: false,
+  );
+}
+
+/// The longest [t]'s result may hold by its recipe's breakdown, or `null`
+/// when the breakdown sets no limit (or the setup has no breakdown holds):
+/// the loosest of the breakdown tasks it covers, since a merge's result
+/// holds no longer than the longest of what it merged.
+({int minutes, bool exact})? _holdLimit(FeastTask t, FeastSetup setup) {
+  final (:tasks, :exact) = _breakdownTasks(t, setup);
   int? loosest;
-  for (final h in setup.holds.values) {
-    if (h.sources.isEmpty || !t.sources.containsAll(h.sources)) continue;
+  for (final h in tasks) {
     final m = h.minutes;
     if (m == null) return null;
     if (loosest == null || m > loosest) loosest = m;
   }
-  return loosest == null ? null : (minutes: loosest, exact: false);
+  return loosest == null ? null : (minutes: loosest, exact: exact);
 }
 
 /// The minutes in which at least one of [tasks] is running. A gap between
