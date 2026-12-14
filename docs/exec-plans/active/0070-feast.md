@@ -369,8 +369,20 @@ before then.
     script, so the Sunday roast and the weeknight want re-running on the new
     one before they count. Christmas's facts are unchanged: the owner's *All
     at 200°C* still exempts 200.
-  - Still to come in this slice: the Sunday roast and weeknight re-runs, the
-    paid check, and the decision on the model, the effort and the turn cap.
+  - *The re-runs on the fixed checker and scripts.* Opus 5.5 at high, three
+    runs each on the Sunday roast and the weeknight: all six pass, with
+    every fact kept that could be scored. The Sunday roast now takes four
+    questions (the scripted oven answer settles the clash) and groups the
+    parsnip peeling across dishes in every run; the weeknight takes the
+    three setup questions only. Across all fifteen Opus-high runs, one
+    (an earlier Sunday roast) failed, by loosening a hold; across nine
+    Sonnet-high runs, five did.
+  - *Open edge.* To keep the roasties in until serving, two Sunday plans add
+    a passive task citing no recipe source, which carries no hold of its
+    own. It follows the cook's answer here, but an unsourced task is a way
+    round the hold rule to watch.
+  - Still to come in this slice: the paid check, and the decision on the
+    model, the effort and the turn cap.
 
 ## Acceptance criteria
 
