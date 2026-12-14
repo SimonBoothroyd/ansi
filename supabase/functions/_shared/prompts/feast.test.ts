@@ -1,0 +1,124 @@
+// The feast prompts and tools: the rules the prompts name, the tools the app
+// executes, and the schemas held to the example the app's own Dart reads
+// (`__fixtures__/feast_example.json`, parsed by
+// `app/test/features/feast/feast_schema_example_test.dart`).
+
+import { assert, assertEquals } from "@std/assert";
+import { schemaProblems } from "../json_schema_lite.ts";
+import {
+  ASK_COOK_SCHEMA,
+  breakdownUserTurn,
+  collateUserTurn,
+  FEAST_BREAKDOWN_PROMPT,
+  FEAST_BREAKDOWN_SCHEMA,
+  FEAST_COLLATE_PROMPT,
+  FEAST_PLAN_SCHEMA,
+  FEAST_TOOLS,
+} from "./feast.ts";
+
+const example = JSON.parse(
+  await Deno.readTextFile(
+    new URL("./__fixtures__/feast_example.json", import.meta.url),
+  ),
+);
+
+Deno.test("the prompts name the rulings", () => {
+  for (const prompt of [FEAST_BREAKDOWN_PROMPT, FEAST_COLLATE_PROMPT]) {
+    assert(prompt.includes("Never suggest"), "nothing the night before");
+    assert(prompt.includes("night before"));
+  }
+  // The breakdown splits steps, turns working notes into tasks and scales
+  // the prose's own numbers.
+  assert(FEAST_BREAKDOWN_PROMPT.includes("split them"));
+  assert(FEAST_BREAKDOWN_PROMPT.includes("note names work"));
+  assert(FEAST_BREAKDOWN_PROMPT.includes("scale them yourself"));
+  assert(FEAST_BREAKDOWN_PROMPT.includes("required_sources"));
+  // The collation groups prep, asks one question at a time with options,
+  // asks about the kitchen once, and checks before it submits.
+  assert(FEAST_COLLATE_PROMPT.includes("Group like prep across dishes"));
+  assert(FEAST_COLLATE_PROMPT.includes("one question at a time, 2 to 4"));
+  assert(FEAST_COLLATE_PROMPT.includes("ask once"));
+  assert(FEAST_COLLATE_PROMPT.includes("already fixed"));
+  assert(FEAST_COLLATE_PROMPT.includes("check_plan"));
+  assert(FEAST_COLLATE_PROMPT.includes("submit_plan only a plan that passes"));
+  assert(FEAST_COLLATE_PROMPT.includes("fan"));
+});
+
+Deno.test("the prompts are plain text: no line-continuation slash left in", () => {
+  for (const prompt of [FEAST_BREAKDOWN_PROMPT, FEAST_COLLATE_PROMPT]) {
+    assert(!prompt.includes("\\"), "a stray backslash");
+    assert(!/ {2}/.test(prompt), "a double space from a broken continuation");
+  }
+});
+
+Deno.test("the tools — the names the app executes; ask_cook strict, the plan tools not", () => {
+  assertEquals(FEAST_TOOLS.map((t) => t.name), [
+    "ask_cook",
+    "check_plan",
+    "submit_plan",
+  ]);
+  assertEquals(
+    FEAST_TOOLS.filter((t) => t.strict).map((t) => t.name),
+    ["ask_cook"],
+  );
+  for (const tool of FEAST_TOOLS) {
+    assertEquals(tool.input_schema.additionalProperties, false, tool.name);
+  }
+});
+
+Deno.test("the strict tool sends every field: no optional ones", () => {
+  const walk = (s: Record<string, unknown>) => {
+    if (s.type === "object") {
+      const props = Object.keys(s.properties as object);
+      assertEquals([...(s.required as string[])].sort(), props.sort());
+      assertEquals(s.additionalProperties, false);
+      for (const p of Object.values(s.properties as object)) walk(p);
+    }
+    if (s.items) walk(s.items as Record<string, unknown>);
+  };
+  walk(ASK_COOK_SCHEMA);
+  walk(FEAST_BREAKDOWN_SCHEMA);
+});
+
+Deno.test("the example keeps every schema", () => {
+  assertEquals(schemaProblems(FEAST_PLAN_SCHEMA, example.plan), []);
+  assertEquals(schemaProblems(FEAST_BREAKDOWN_SCHEMA, example.breakdown), []);
+  assertEquals(schemaProblems(ASK_COOK_SCHEMA, example.ask_cook), []);
+  const check = FEAST_TOOLS.find((t) => t.name === "check_plan")!;
+  assertEquals(schemaProblems(check.input_schema, { plan: example.plan }), []);
+});
+
+Deno.test("the plan schema refuses what the app's reader refuses", () => {
+  const task = example.plan.tasks[0];
+  const broken = (edit: Record<string, unknown>) =>
+    schemaProblems(FEAST_PLAN_SCHEMA, { tasks: [{ ...task, ...edit }] });
+  assert(broken({ kind: "busy" }).length > 0);
+  assert(broken({ minutes: 1.5 }).length > 0);
+  assert(broken({ station: { oven: "oven", shelf: 1 } }).length > 0);
+  assert(broken({ station: { hob: "1" } }).length > 0);
+  assert(broken({ colour: "red" }).length > 0);
+  const { start: _, ...noStart } = task;
+  assert(schemaProblems(FEAST_PLAN_SCHEMA, { tasks: [noStart] }).length > 0);
+});
+
+Deno.test("the user turns carry the meal as JSON", () => {
+  const recipe = { dish: "gravy", title: "Gravy", steps: [] };
+  assertEquals(JSON.parse(breakdownUserTurn(recipe, ["step:gravy.1"])), {
+    ...recipe,
+    required_sources: ["step:gravy.1"],
+  });
+  const meal = {
+    title: "Sunday",
+    day: "2026-12-20",
+    servings: 6,
+    setup: {
+      serve_at: null,
+      kitchen: null,
+      cooks: null,
+      dishes: example.setup.dishes,
+      required_sources: example.setup.required_sources,
+    },
+    breakdowns: [example.breakdown],
+  };
+  assertEquals(JSON.parse(collateUserTurn(meal)), meal);
+});

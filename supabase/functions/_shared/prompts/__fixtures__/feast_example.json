@@ -1,0 +1,141 @@
+{
+  "_why": "A made-up two-dish meal in the shapes the feast tools carry. prompts/feast.test.ts holds each part to its schema; app/test/features/feast/feast_schema_example_test.dart parses the setup and the plan with the app's own readers and checks the plan passes.",
+  "setup": {
+    "serve_at": "13:00",
+    "kitchen": {
+      "ovens": [{ "id": "oven", "name": "the oven", "shelves": 2 }],
+      "hob_rings": 2
+    },
+    "cooks": [{ "id": "ana", "name": "Ana" }],
+    "dishes": [
+      { "id": "roast-veg", "title": "Roast Veg" },
+      { "id": "gravy", "title": "Gravy" }
+    ],
+    "required_sources": [
+      "line:l-carrot",
+      "line:l-onion",
+      "step:roast-veg.1",
+      "step:roast-veg.2",
+      "timer:roast-veg.2.1",
+      "step:gravy.1",
+      "timer:gravy.1.1"
+    ]
+  },
+  "ask_cook": {
+    "topic": "kitchen",
+    "question": "What is the kitchen like?",
+    "options": [
+      {
+        "label": "One oven, four rings",
+        "description": "One oven with two shelves and a four-ring hob."
+      },
+      {
+        "label": "Two ovens",
+        "description": "A main oven and a top oven, four rings."
+      }
+    ]
+  },
+  "breakdown": {
+    "dish": "gravy",
+    "tasks": [
+      {
+        "id": "gravy-1",
+        "label": "Chop 1 onion",
+        "kind": "hands",
+        "minutes_low": 3,
+        "minutes_high": 5,
+        "place": "none",
+        "temp_c": null,
+        "temp_fan": null,
+        "after": [],
+        "sources": ["line:l-onion"],
+        "holds_minutes": null,
+        "timer": null
+      },
+      {
+        "id": "gravy-2",
+        "label": "Fry the onion, add 500 ml stock, simmer",
+        "kind": "hands",
+        "minutes_low": 10,
+        "minutes_high": 15,
+        "place": "hob",
+        "temp_c": null,
+        "temp_fan": null,
+        "after": ["gravy-1"],
+        "sources": ["step:gravy.1", "timer:gravy.1.1"],
+        "holds_minutes": 20,
+        "timer": { "low_seconds": 600, "high_seconds": 900 }
+      }
+    ]
+  },
+  "plan": {
+    "tasks": [
+      {
+        "id": "prep-1",
+        "dish": "roast-veg",
+        "label": "Peel and chop: 4 carrots (roast veg), 1 onion (gravy)",
+        "kind": "hands",
+        "start": "11:50",
+        "minutes": 15,
+        "cook": "ana",
+        "station": null,
+        "after": [],
+        "holds_minutes": null,
+        "sources": ["line:l-carrot", "line:l-onion"],
+        "timer": null
+      },
+      {
+        "id": "rv-1",
+        "dish": "roast-veg",
+        "label": "Heat the oven to 200°C",
+        "kind": "passive",
+        "start": "11:50",
+        "minutes": 15,
+        "cook": null,
+        "station": { "oven": "oven", "shelf": 1, "temp_c": 200 },
+        "after": [],
+        "holds_minutes": null,
+        "sources": ["step:roast-veg.1"],
+        "timer": null
+      },
+      {
+        "id": "rv-2",
+        "dish": "roast-veg",
+        "label": "Toss the carrots in oil, into the oven",
+        "kind": "hands",
+        "start": "12:05",
+        "minutes": 5,
+        "cook": "ana",
+        "after": ["prep-1", "rv-1"],
+        "sources": ["step:roast-veg.2"]
+      },
+      {
+        "id": "rv-3",
+        "dish": "roast-veg",
+        "label": "Roast the carrots",
+        "kind": "passive",
+        "start": "12:10",
+        "minutes": 45,
+        "station": { "oven": "oven", "shelf": 1, "temp_c": 200 },
+        "after": ["rv-2"],
+        "holds_minutes": 10,
+        "sources": ["timer:roast-veg.2.1"],
+        "timer": { "low_seconds": 2400, "high_seconds": 2700 }
+      },
+      {
+        "id": "g-1",
+        "dish": "gravy",
+        "label": "Fry the onion, add 500 ml stock, simmer",
+        "kind": "hands",
+        "start": "12:40",
+        "minutes": 15,
+        "cook": "ana",
+        "station": { "hob": 1 },
+        "after": ["prep-1"],
+        "holds_minutes": 20,
+        "sources": ["step:gravy.1", "timer:gravy.1.1"],
+        "timer": { "low_seconds": 600, "high_seconds": 900 }
+      }
+    ]
+  }
+}

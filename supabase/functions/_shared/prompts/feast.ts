@@ -1,0 +1,397 @@
+// The feast door's prompts, tools and schemas.
+//
+// Two passes. The breakdown turns one recipe into tasks, under a structured
+// output (`FEAST_BREAKDOWN_SCHEMA`); it is cached per recipe, so it sees one
+// recipe and nothing of the meal. The collation places every dish's tasks in
+// one kitchen with three tools: `ask_cook` (the question sheet), `check_plan`
+// (the app's checker, `app/tool/feast_check.dart`) and `submit_plan`.
+//
+// The model plans; the app checks. The rules a plan keeps are the Dart
+// checker's, so the prompt names them only so the model aims at them; the
+// checker is what holds them. The system blocks and the tool list do not vary
+// between feasts, so they are the cache prefix; the meal rides in the user
+// turn (`breakdownUserTurn`, `collateUserTurn`).
+
+import type { FeastSetupJson } from "../feast_types.ts";
+import { FEAST_TOPICS } from "../feast_types.ts";
+
+export const FEAST_BREAKDOWN_PROMPT =
+  `You break one recipe into the tasks a cook does on the day. A later step \
+places every dish's tasks on one timeline in one kitchen; your part is this \
+recipe's list.
+
+<recipe>
+The user turn is the recipe as JSON. Its lines are already scaled to the \
+servings it is cooked at, each with its note. Its steps each have a key and \
+tokens: text, chips naming lines, timers (a key and a range in seconds) and \
+amounts (qty_scaled is the amount at these servings). required_sources lists \
+the work the tasks must cover.
+</recipe>
+
+<tasks>
+- A task is one job for one pair of hands, or one stretch of cooking or \
+waiting. A step often holds several jobs: split them.
+- A line whose note names work (chopped, peeled, cooked and mashed) is a task \
+before the step that uses it. Lines needing the same job may share one.
+- Every entry in required_sources is in some task's sources: step:<key>, \
+timer:<key>, line:<id>.
+- A timer is its own task lasting the timer's range, citing timer:<key>. It is \
+passive unless the step keeps the cook busy (stirring).
+- kind: hands takes a cook for its whole length; passive cooks or waits by \
+itself.
+- place: oven, with temp_c as the recipe gives it and temp_fan true when the \
+recipe gives it as fan, false when conventional, null when it does not say; \
+hob for a pan on a ring; none otherwise. Preheating is a passive oven task.
+- after: the tasks that must finish first.
+- holds_minutes: how long the result can wait for what follows it, or for the \
+table, without spoiling. 0 goes straight on; null waits as long as it likes.
+- label: short words the cook reads mid-cook, with the amounts. Numbers in the \
+prose are at the recipe's own servings: scale them yourself ("divide into 12 \
+balls" at 1.5 times is "divide into 18 balls").
+- ids are <dish>-1, <dish>-2, … in the order the work is done.
+- Everything happens on the day. Never suggest the night before.
+</tasks>`;
+
+export const FEAST_COLLATE_PROMPT =
+  `You plan a feast: several recipes cooked in one kitchen by one or more \
+cooks, all on the table at one time. You give every task a clock time, a cook \
+or a station, and the cook follows your plan on the day.
+
+<meal>
+The first user turn holds the meal as JSON: the day, the servings (already \
+fixed: every amount is at the servings it is cooked at), each dish's \
+breakdown (its tasks, read from the recipe) and the setup so far. In the \
+setup, null means not known yet: the serving time, the kitchen (ovens with \
+their shelves, hob rings) or the cooks. Every id in the plan comes from the \
+setup and the breakdowns.
+</meal>
+
+<asking>
+Ask the cook with ask_cook: one question at a time, 2 to 4 options, and the \
+cook may always answer in their own words instead. Ask only what is theirs to \
+say or decide:
+- what the setup leaves unknown: the kitchen (ask once: ovens, shelves, hob \
+rings, and whether the oven is fan), who is cooking, when to eat;
+- whether an oven figure is fan, when neither the recipe nor the cook has \
+said;
+- a real trade-off: one oven wanted at two temperatures at once, a dish that \
+would wait longer than it holds, more hands-on work at once than there are \
+cooks.
+Settle a clash yourself when one answer is plainly best; ask when the choice \
+changes the meal. Never ask what the recipes or an earlier answer already \
+settle, or for permission to go on.
+</asking>
+
+<planning>
+- Everything happens on the day. Never suggest doing anything the night \
+before.
+- Prep comes first. Group like prep across dishes into one task that says \
+what goes where: "Peel: 1.5 kg potatoes, 2 onions (1 stuffing, 1 gravy)". A \
+grouped task belongs to the dish it serves first and cites every line it \
+covers.
+- Keep each breakdown's order and its timers' lengths. You may split, merge \
+or reword tasks, but every source a breakdown cites is cited by some task.
+- A hands-on task names its cook, and a cook does one hands-on task at a \
+time. A passive task needs no cook.
+- An oven holds one temperature at a time and one dish per shelf. Give each \
+oven task its shelf and the temperature to set on this oven: when the oven is \
+fan and the recipe's figure is conventional, set it 20°C lower.
+- A hob ring holds one pan at a time.
+- Nothing waits longer than it holds, and every dish is ready by the serving \
+time.
+- start is 24-hour clock text ("13:05"); minutes are whole.
+</planning>
+
+<checking>
+check_plan returns every rule the plan breaks, one sentence each. Fix them \
+all and check again. submit_plan only a plan that passes: it checks once more \
+and refuses one that fails.
+</checking>`;
+
+// --- Schemas ----------------------------------------------------------------
+//
+// Inside what structured outputs accept (`schema_keywords.test.ts`): no
+// numeric bounds, no patterns, no item counts. The ranges those would say
+// are in the descriptions, and the checker holds them.
+
+function nullable(schema: Record<string, unknown>): Record<string, unknown> {
+  return { anyOf: [schema, { type: "null" }] };
+}
+
+const SOURCES = {
+  type: "array",
+  items: { type: "string" },
+  description:
+    "The recipe work it covers: step:<dish>.<n>, timer:<dish>.<n>.<m>, " +
+    "line:<line id>.",
+};
+
+const AFTER = {
+  type: "array",
+  items: { type: "string" },
+  description: "Ids of the tasks that must finish before it starts.",
+};
+
+const TIMER = {
+  type: "object",
+  properties: {
+    low_seconds: { type: "integer" },
+    high_seconds: { type: "integer" },
+  },
+  required: ["low_seconds", "high_seconds"],
+  additionalProperties: false,
+  description: "The recipe timer behind the task, as the recipe gives it.",
+};
+
+const HOLDS = {
+  type: "integer",
+  description:
+    "Minutes its result can wait for what follows it, or for the table. 0 " +
+    "goes straight on.",
+};
+
+/** One recipe's tasks: the breakdown's structured output. */
+export const FEAST_BREAKDOWN_SCHEMA = {
+  type: "object",
+  properties: {
+    dish: { type: "string", description: "The recipe's dish id." },
+    tasks: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "<dish>-<n>, in order." },
+          label: { type: "string", description: "What the cook reads." },
+          kind: { type: "string", enum: ["hands", "passive"] },
+          minutes_low: { type: "integer" },
+          minutes_high: { type: "integer" },
+          place: { type: "string", enum: ["oven", "hob", "none"] },
+          temp_c: nullable({
+            type: "integer",
+            description: "The oven figure as the recipe gives it.",
+          }),
+          temp_fan: nullable({
+            type: "boolean",
+            description:
+              "True when the recipe's figure is fan, false when conventional.",
+          }),
+          after: AFTER,
+          sources: SOURCES,
+          holds_minutes: nullable(HOLDS),
+          timer: nullable(TIMER),
+        },
+        required: [
+          "id",
+          "label",
+          "kind",
+          "minutes_low",
+          "minutes_high",
+          "place",
+          "temp_c",
+          "temp_fan",
+          "after",
+          "sources",
+          "holds_minutes",
+          "timer",
+        ],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["dish", "tasks"],
+  additionalProperties: false,
+};
+
+const STATION = {
+  anyOf: [
+    {
+      type: "object",
+      properties: {
+        oven: { type: "string", description: "An oven id from the setup." },
+        shelf: { type: "integer", description: "From 1, top down." },
+        temp_c: {
+          type: "integer",
+          description: "The temperature to set on this oven.",
+        },
+      },
+      required: ["oven", "shelf", "temp_c"],
+      additionalProperties: false,
+    },
+    {
+      type: "object",
+      properties: {
+        hob: { type: "integer", description: "A hob ring, from 1." },
+      },
+      required: ["hob"],
+      additionalProperties: false,
+    },
+    { type: "null" },
+  ],
+};
+
+/** The plan, as `FeastPlan.fromJson` reads it. */
+export const FEAST_PLAN_SCHEMA = {
+  type: "object",
+  properties: {
+    tasks: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "Unique in the plan." },
+          dish: { type: "string", description: "A dish id from the setup." },
+          label: { type: "string", description: "What the cook reads." },
+          kind: { type: "string", enum: ["hands", "passive"] },
+          start: {
+            type: "string",
+            description: '24-hour clock text on the day, "13:05".',
+          },
+          minutes: {
+            type: "integer",
+            description: "Whole minutes, 0 or more.",
+          },
+          cook: nullable({
+            type: "string",
+            description: "A cook id from the setup; set on every hands task.",
+          }),
+          station: STATION,
+          after: AFTER,
+          holds_minutes: nullable(HOLDS),
+          sources: SOURCES,
+          timer: nullable(TIMER),
+        },
+        required: ["id", "dish", "label", "kind", "start", "minutes"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["tasks"],
+  additionalProperties: false,
+};
+
+export const ASK_COOK_SCHEMA = {
+  type: "object",
+  properties: {
+    topic: {
+      type: "string",
+      enum: [...FEAST_TOPICS],
+      description:
+        "kitchen, cooks and serve_at fill the setup; oven is temperatures " +
+        "and shelves, timing is waiting and order, hands is more work than " +
+        "cooks.",
+    },
+    question: { type: "string", description: "One question, short." },
+    options: {
+      type: "array",
+      description: "Two to four.",
+      items: {
+        type: "object",
+        properties: {
+          label: { type: "string", description: "A few words." },
+          description: {
+            type: "string",
+            description: "What it means for the meal, in one line.",
+          },
+        },
+        required: ["label", "description"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["topic", "question", "options"],
+  additionalProperties: false,
+};
+
+/** One tool, in the Messages API's shape. */
+export interface FeastTool {
+  name: string;
+  description: string;
+  input_schema: Record<string, unknown>;
+  strict: boolean;
+}
+
+/**
+ * The collation's tools, executed by the app. `ask_cook` is strict: small
+ * and flat. The plan tools are not: a plan is a long nested list of mostly
+ * optional fields, the grammar compile that cost Ask its budget, and the
+ * checker parses every plan at the boundary anyway, naming the field it
+ * could not read.
+ */
+export const FEAST_TOOLS: FeastTool[] = [
+  {
+    name: "ask_cook",
+    description:
+      "Asks the cook one question and waits for the answer. Give 2 to 4 " +
+      "options, each a few words and a line on what it means; the cook may " +
+      "pick one or answer in their own words. Returns {answer}, the label " +
+      "picked or the cook's words. An answer to a kitchen, cooks or " +
+      "serve_at question also returns {setup}: that part of the setup, " +
+      "with the ids the plan uses.",
+    input_schema: ASK_COOK_SCHEMA,
+    strict: true,
+  },
+  {
+    name: "check_plan",
+    description:
+      "Checks a plan against the kitchen, the cooks, the serving time and " +
+      "the recipes' work, and changes nothing. Returns {ok, violations}: " +
+      "each violation a rule and a sentence naming the tasks and times. " +
+      "Returns {error} naming the field when the plan cannot be read, or " +
+      "when the setup still has an unknown to ask about.",
+    input_schema: {
+      type: "object",
+      properties: { plan: FEAST_PLAN_SCHEMA },
+      required: ["plan"],
+      additionalProperties: false,
+    },
+    strict: false,
+  },
+  {
+    name: "submit_plan",
+    description:
+      "Hands the final plan to the cook. It is checked first: a plan that " +
+      "passes is saved and returns {ok: true}; one that fails is refused " +
+      "with its violations, as check_plan returns them.",
+    input_schema: {
+      type: "object",
+      properties: { plan: FEAST_PLAN_SCHEMA },
+      required: ["plan"],
+      additionalProperties: false,
+    },
+    strict: false,
+  },
+];
+
+// --- The user turns ---------------------------------------------------------
+
+/**
+ * The breakdown's user turn: one recipe as the app sends it (a feast case's
+ * recipe, `evals/datasets/feast/_SCHEMA.md`), with the work it must cover.
+ */
+export function breakdownUserTurn(
+  recipe: Record<string, unknown>,
+  requiredSources: string[],
+): string {
+  return JSON.stringify({ ...recipe, required_sources: requiredSources });
+}
+
+/** The setup as the collation sees it: an unknown field is null. */
+export type FeastSetupSoFar = {
+  serve_at: FeastSetupJson["serve_at"] | null;
+  kitchen: FeastSetupJson["kitchen"] | null;
+  cooks: FeastSetupJson["cooks"] | null;
+  dishes: FeastSetupJson["dishes"];
+  required_sources: string[];
+};
+
+/** The collation's first user turn: the meal, its breakdowns, the setup so
+ *  far. */
+export function collateUserTurn(meal: {
+  title: string;
+  day: string;
+  servings: number;
+  setup: FeastSetupSoFar;
+  breakdowns: unknown[];
+}): string {
+  return JSON.stringify(meal);
+}

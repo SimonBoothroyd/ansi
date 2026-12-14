@@ -4,6 +4,7 @@ import { assertEquals } from "@std/assert";
 import * as receipt from "./receipt.ts";
 import * as label from "./label.ts";
 import * as extraction from "./extraction.ts";
+import * as feast from "./feast.ts";
 import * as recipe from "../adapters/schema.ts";
 
 const UNSUPPORTED = new Set([
@@ -40,7 +41,7 @@ function offenders(node: unknown, path: string, out: string[]): void {
 
 Deno.test("no prompt schema uses a keyword structured outputs refuse", () => {
   const found: string[] = [];
-  const modules = { receipt, label, extraction, recipe };
+  const modules = { receipt, label, extraction, feast, recipe };
   for (const [file, mod] of Object.entries(modules)) {
     for (const [name, value] of Object.entries(mod)) {
       if (name.endsWith("_SCHEMA")) offenders(value, `${file}.${name}`, found);

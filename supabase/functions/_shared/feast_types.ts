@@ -1,0 +1,141 @@
+// The feast door's contract. Zero imports, like the other
+// `_types` files, so a scorer or a test pulls in no adapter.
+//
+// Two passes. The breakdown reads one recipe and returns its tasks; the
+// collation places every dish's tasks in one kitchen, on the clock, asking
+// the cook (`ask_cook`) and checking itself (`check_plan`) until it can
+// `submit_plan`. The plan's JSON is exactly what the app's
+// `FeastPlan.fromJson` reads (`app/lib/features/feast/domain/feast_plan.dart`),
+// and the setup's is `FeastSetup.fromJson`'s: the model writes the one and
+// never the other.
+
+/** What a question to the cook is about. The setup topics' answers carry
+ *  that part of the setup, with its ids. */
+export const FEAST_TOPICS = [
+  "kitchen",
+  "cooks",
+  "serve_at",
+  "oven",
+  "timing",
+  "hands",
+  "other",
+] as const;
+export type FeastTopic = typeof FEAST_TOPICS[number];
+
+/** The topics whose answer fills a field of the setup. */
+export const SETUP_TOPICS = ["kitchen", "cooks", "serve_at"] as const;
+export type SetupTopic = typeof SETUP_TOPICS[number];
+
+// --- The setup (the app's and the cook's, never the model's) ----------------
+
+export interface FeastKitchenJson {
+  ovens: { id: string; name: string; shelves: number }[];
+  hob_rings: number;
+}
+
+export interface FeastCookJson {
+  id: string;
+  name: string;
+}
+
+export interface FeastSetupJson {
+  /** 24-hour clock text, `"13:30"`. */
+  serve_at: string;
+  kitchen: FeastKitchenJson;
+  cooks: FeastCookJson[];
+  dishes: { id: string; title: string }[];
+  /** `step:<dish>.<n>`, `timer:<dish>.<n>.<m>`, `line:<uuid>`. */
+  required_sources: string[];
+}
+
+/** The part of the setup an answer settles. */
+export type FeastSetupPart = Partial<
+  Pick<FeastSetupJson, "serve_at" | "kitchen" | "cooks">
+>;
+
+// --- Pass 1: the breakdown ---------------------------------------------------
+
+export type FeastPlace = "oven" | "hob" | "none";
+
+export interface BreakdownTask {
+  /** Unique within the meal: `<dish>-<n>`. */
+  id: string;
+  /** What the cook reads, amounts already at these servings. */
+  label: string;
+  kind: "hands" | "passive";
+  minutes_low: number;
+  minutes_high: number;
+  place: FeastPlace;
+  /** The oven figure as the recipe gives it; null off the oven. */
+  temp_c: number | null;
+  /** True when the recipe's figure is fan, false when conventional, null
+   *  when it does not say (or off the oven). */
+  temp_fan: boolean | null;
+  after: string[];
+  sources: string[];
+  /** How long its result can wait; 0 goes straight on, null waits as long
+   *  as it likes. */
+  holds_minutes: number | null;
+  /** The recipe's timer behind it, if any. */
+  timer: { low_seconds: number; high_seconds: number } | null;
+}
+
+export interface Breakdown {
+  dish: string;
+  tasks: BreakdownTask[];
+}
+
+// --- Pass 2: the plan --------------------------------------------------------
+
+export type FeastStationJson =
+  | { oven: string; shelf: number; temp_c: number }
+  | { hob: number };
+
+export interface FeastTaskJson {
+  id: string;
+  dish: string;
+  label: string;
+  kind: "hands" | "passive";
+  /** 24-hour clock text on the feast's day. */
+  start: string;
+  minutes: number;
+  cook?: string | null;
+  station?: FeastStationJson | null;
+  after?: string[];
+  holds_minutes?: number | null;
+  sources?: string[];
+  timer?: { low_seconds: number; high_seconds: number } | null;
+}
+
+export interface FeastPlanJson {
+  tasks: FeastTaskJson[];
+}
+
+// --- The tools ---------------------------------------------------------------
+
+export interface AskCookInput {
+  topic: FeastTopic;
+  question: string;
+  /** Two to four. The cook may always answer in their own words instead. */
+  options: { label: string; description: string }[];
+}
+
+export interface AskCookResult {
+  /** The option's label, or the cook's own words. */
+  answer: string;
+  /** Present when the answer settled part of the setup. */
+  setup?: FeastSetupPart;
+}
+
+/** One broken rule, as `feast_check --json` prints it. */
+export interface FeastViolationJson {
+  rule: string;
+  message: string;
+  tasks?: string[];
+}
+
+/** What `check_plan` and `submit_plan` return. */
+export type FeastCheckResult =
+  | { ok: true; violations: []; saved?: boolean }
+  | { ok: false; violations: FeastViolationJson[]; saved?: false }
+  | { ok: false; error: string };
