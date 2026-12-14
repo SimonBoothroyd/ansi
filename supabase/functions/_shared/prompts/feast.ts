@@ -74,8 +74,8 @@ rings), who is cooking, when to eat;
 - a real trade-off: one oven wanted at two temperatures at once, a dish that \
 would wait longer than it holds, more hands-on work at once than there are \
 cooks.
-Settle a clash yourself when one answer is plainly best; ask when the choice \
-changes the meal. Never ask what the recipes or an earlier answer already \
+Ask about every such clash, however small, and never settle one yourself: \
+give the ways out as the options. Never ask what the recipes or an earlier answer already \
 settle, or for permission to go on.
 </asking>
 

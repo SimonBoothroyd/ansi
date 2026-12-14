@@ -85,6 +85,12 @@ All 2026-12-13, from the planning conversation.
   dish sets the servings, and which. The servings are fixed before
   breakdown, so each recipe's breakdown (and its cache key) uses the scaled
   amounts.
+- **The cook decides every clash.** One oven at two temperatures, a dish
+  waiting longer than it holds, more hands-on work than hands: the agent
+  asks each time, with the ways out as options, and never settles one
+  itself.
+- **A timer is never cut short.** The checker rejects a plan whose task
+  covering a `timer` token is shorter than the timer's low end.
 - **The kitchen, the cooks and the serving time are a small form.** When the
   agent asks about them, the question sheet shows fields (ovens, shelves,
   rings, cooks, time) rather than free words, so the setup is exact and a
