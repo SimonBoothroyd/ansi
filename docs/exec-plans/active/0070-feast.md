@@ -430,6 +430,13 @@ before then.
     three Opus-high Christmas runs go from 5, 8 and 8 late prep tasks to 1,
     2 and 2: an egg beaten, onions and mushrooms chopped after the first
     pan goes on.
+  - *Christmas under the corrected dry prep.* Opus 5.5 at high, three runs
+    with breakdowns that mark prep: all pass the checker, group every shared
+    kind of prep, keep every fact that can be scored, and ask the same four
+    questions. Two passed on the first check; the third fixed one wait (the
+    nut roast standing 23 minutes against 20) on the second. Getting ready
+    ends at 11:26, 11:53 and 11:55; components are made when their dish needs
+    them (the Yorkshire batter whisked at 13:10 in one run).
   - Still to come in this slice: the paid check, and the decision on the
     model, the effort and the turn cap.
 
