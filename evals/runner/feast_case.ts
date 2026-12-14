@@ -238,7 +238,8 @@ export type CaseFact = {
  * One scripted answer to the agent's `ask_cook`, matched by topic (see
  * [scriptAnswer]). An answer to a setup topic carries that part of the setup,
  * as the app's own sheet would. `stand_in` marks an answer an agent wrote in
- * the owner's absence, for him to keep or veto.
+ * the owner's absence, for him to keep or veto. An answer is the cook's own
+ * choice: it never hands the decision back to the agent ([HANDS_IT_BACK]).
  */
 export type ScriptAnswer = {
   topic: string;
@@ -250,6 +251,14 @@ export type ScriptAnswer = {
   };
   stand_in?: boolean;
 };
+
+/**
+ * Words that hand a decision back to the agent ("go with the option you
+ * would recommend"). The cook decides every clash, so a scripted answer
+ * never says them: an agent told to choose settles the clash itself.
+ */
+export const HANDS_IT_BACK =
+  /\b(recommend\w*|your (call|choice|pick)|up to you|you (choose|decide|pick)|(whatever|whichever) you (think|like|prefer|want)|you think best)\b/i;
 
 /**
  * The scripted answer to the [asked]-th question (from 0) on [topic]: the
@@ -649,6 +658,11 @@ export function caseProblems(c: FeastCase): string[] {
   for (const [i, a] of c.cook_script.entries()) {
     if (!topics.includes(a.topic)) {
       out.push(`cook_script[${i}] has no known topic: ${a.topic}.`);
+    }
+    if (HANDS_IT_BACK.test(a.answer)) {
+      out.push(
+        `cook_script[${i}] hands the choice back to the agent: "${a.answer}".`,
+      );
     }
     for (const field of Object.keys(a.setup ?? {})) {
       if (!(SETUP_TOPICS as readonly string[]).includes(field)) {

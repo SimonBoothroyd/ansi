@@ -239,10 +239,27 @@ Deno.test("a fact's check and the cook script are held to the case", () => {
         setup: { cooks: [{ id: "me", name: "Me" }] },
       },
       { topic: "serve_at", answer: "One.", setup: { serve_at: "13:00" } },
-      { topic: "any", answer: "Your call." },
+      { topic: "any", answer: "The first option." },
     ];
   };
   assertEquals(broken(scripted), []);
+  // The cook decides: an answer never hands the choice back.
+  for (
+    const words of [
+      "Go with the option you would recommend.",
+      "Your call.",
+      "Whatever you think best.",
+      "Up to you.",
+    ]
+  ) {
+    assert(
+      broken((c) => {
+        scripted(c);
+        c.cook_script[3].answer = words;
+      }).some((p) => p.includes("hands the choice back")),
+      words,
+    );
+  }
   assert(
     broken((c) => {
       scripted(c);
