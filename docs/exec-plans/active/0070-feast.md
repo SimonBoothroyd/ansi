@@ -39,14 +39,19 @@ From the planning conversation and the first runs.
   suggests doing anything the night before. *"I'd assume the person is
   making this all in one day, so prep could be done night before, but agent
   shouldn't make suggestions to."*
-- **Dry prep first, always.** Every job that needs nothing cooked
-  (chopping, peeling, grinding, beating eggs) is done before any heat goes
-  on, and the feast never asks. *"I kind of like doing all dry prep first,
-  so then I'm not 'up against the clock' when things are boiling."* The
-  time it costs is accepted: on Christmas, with two cooks, about 25 minutes
-  earlier. Work that needs something cooked or rested (mashing the boiled
-  parsnips, rolling the cooled stuffing) comes when that is ready, and an
-  empty oven warming up is not heat.
+- **Dry prep first, always.** Dry prep is getting the ingredients ready:
+  measuring and weighing; cutting, chopping, slicing and dicing; peeling,
+  grating, crushing and grinding; beating an egg a note asks for; greasing
+  or lining a tin. All of it is done before any heat goes on, and the feast
+  never asks. *"I kind of like doing all dry prep first, so then I'm not
+  'up against the clock' when things are boiling."* Making a component is
+  not dry prep: a batter, a mix, a dough, a sauce or a dressing, and any
+  assembling or combining, is made when it makes sense for its dish, which
+  the agent times. *"dry prep is measuring, cutting, peeling, weighing etc
+  and getting things ready... not making all components as well unless it
+  makes sense to."* The time it costs is accepted. Prep that needs
+  something cooked or chilled first comes when that is ready, and an empty
+  oven warming up is not heat.
 - **The cook comes in through questions with options.** The agent asks one
   question at a time, with 2–4 options and an *Other* field for free text,
   the way Claude Code asks. *"I imagine this working quite like when you
@@ -139,15 +144,18 @@ Week meal ──recipes, scaled lines + notes, method tokens──▶ Feast shee
   - what it came from: step keys and line-item ids
   - how long its result can wait (roast: 30 min under foil; Yorkshires:
     none)
+  - whether it is dry prep (`prep`): true when it only gets ingredients or
+    equipment ready, false when it makes or combines a component
 
   Line notes become tasks here. The cache key is the recipe's content (its
   lines, notes and method), its servings, the breakdown's schema version and
   the model pin.
 - **Pass 2: collation.** The agent places the breakdowns against the kitchen
   (ovens, shelves, rings), the cooks and the serving time. It gives every
-  task a clock time and a lane, puts all the dry prep before any heat, and
+  task a clock time and a lane, puts all the dry prep before any heat,
   groups like prep across dishes (*Peel: 1.5 kg potatoes, 2 onions (1
-  stuffing, 1 gravy), 4 carrots*). It calls
+  stuffing, 1 gravy), 4 carrots*), and makes each component when it makes
+  sense for its dish. It calls
   `ask_cook` for each real trade-off: the oven's temperature, a dish that
   waits longer than it holds, more hands-on work than there are hands.
 - **The plan is saved for that meal** and synced, so both phones and the
@@ -176,12 +184,19 @@ Week meal ──recipes, scaled lines + notes, method tokens──▶ Feast shee
   every job split from one step. A setup without `holds` goes by the plan's.
 - Every dish is ready by the serving time.
 - Nothing is scheduled before the day starts (no night before).
-- Dry prep first: every dry task ends by the time the first heated task
-  starts (`dryPrepAfterHeat`). A dry task is hands-on work at no station
-  that waits only on other dry tasks, directly or through what they wait
-  on; one that waits on a heated, resting or chilling task comes when that
-  is ready. A heated task is any oven or hob task except a preheat, which is
-  a passive oven task that waits on nothing.
+- Dry prep first: every prep task ends by the time the first heated task
+  starts (`dryPrepAfterHeat`). A task citing only line notes the recipes
+  count as work (*finely chopped*, *peeled*, *beaten*) is prep, whatever its
+  breakdown says. Any other is prep when every breakdown task it covers is
+  marked `prep`, matched as the holds are (by kept id, or by every ref it
+  cites), so a merge of prep and a component is not. The setup's `holds`
+  carries the mark beside each hold; a breakdown without it, or a setup
+  without `holds`, reads as not prep, which leaves only the line notes. The
+  rule holds a prep task that is hands-on at no station and waits only on
+  other such tasks; one that waits on a heated, resting or chilling task,
+  or on a component being made, comes after it. A heated task is any oven
+  or hob task except a preheat, which is a passive oven task that waits on
+  nothing.
 
 `check_plan` returns every violation as a sentence, and the agent fixes it.
 The same rules run again after a nudge, which can break them: the timeline
@@ -396,20 +411,25 @@ before then.
     a passive task citing no recipe source, which carries no hold of its
     own. It follows the cook's answer here, but an unsourced task is a way
     round the hold rule to watch.
-  - *Dry prep first.* Every saved run predates the rule, so its checker
-    result (above) is from before it. Re-scored on it at their recorded
-    usage, 27 of the 28 fail it: each puts its first pot or pan on while
-    chopping, grinding or whisking is still to do, its first late prep task
-    ending 1 to 20 minutes after the heat goes on. The one that keeps it
-    (the weeknight, Sonnet 3) already failed on a hold.
-  - *Christmas under dry prep first.* Opus 5.5 at high, three runs: all pass
-    the checker, group all three shared kinds of prep, keep every fact that
-    can be scored, and ask the same four questions. Two passed on the first
-    check, with the dry prep done by 11:44 and 11:56. The third first broke
-    the rule: its breakdown gave the Yorkshire batter a 60-minute hold, so
-    the batter, as dry prep, had to end before the heat and still be
-    poured within the hour. It re-timed to prep from 11:58, which leaves the
-    nut roast and Yorkshires no slack.
+  - *Dry prep first.* The 28 runs above predate the rule, so their checker
+    results are from before it, and their breakdowns predate the `prep`
+    mark, so only their line-note tasks count as prep. Checked that way, 26
+    of the 28 fail it: each puts its first pot or pan on while chopping,
+    crushing, grinding, peeling or beating is still to do. The two that keep
+    it are the weeknight's Opus 5 and Sonnet 3, and Sonnet 3 already failed
+    on a hold.
+  - *Christmas under dry prep first.* Opus 5.5 at high, three more runs,
+    made under an earlier reading of the rule that counted making a
+    component as dry prep: all pass the checker, group all three shared
+    kinds of prep, keep every fact that can be scored, and ask the same
+    four questions. One was squeezed by that reading: its batter, held to
+    60 minutes, had to be made before the heat and still poured within the
+    hour, which pushed all its prep late. The batter is a component, so it
+    no longer is held. Re-scored at their recorded usage on the corrected
+    rule (line notes only, as above), all three still pass, and the earlier
+    three Opus-high Christmas runs go from 5, 8 and 8 late prep tasks to 1,
+    2 and 2: an egg beaten, onions and mushrooms chopped after the first
+    pan goes on.
   - Still to come in this slice: the paid check, and the decision on the
     model, the effort and the turn cap.
 
@@ -423,7 +443,8 @@ before then.
 - [ ] A recipe edited after its breakdown was cached gets a fresh
       breakdown. One that was not edited makes no model call.
 - [ ] Dry prep comes first, before any heat, grouped by task across
-      dishes, and is drawn from the line notes.
+      dishes, and is drawn from the line notes. Components are made when
+      their dishes want them.
 - [ ] Nothing in the plan comes before the day it is cooked.
 - [ ] Timeline A on wide screens and C on the phone: the timers' ends, the
       *start by* points and the free time all visible.
