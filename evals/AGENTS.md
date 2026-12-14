@@ -56,6 +56,12 @@ runner/run_ask_live.ts              the ask door through the real model (needs a
 runner/feast_case.ts                feast cases: the work-note rule, scaling, the validity check
 runner/feast_case.test.ts           its self-tests + every local case's validity (run in run.sh)
 runner/build_feast_case.ts          builds a feast case from a household's rows (read-only CLI)
+runner/score_feast.ts               feast scorers: checker, night before, grouping, notes, questions, facts
+runner/score_feast.test.ts          their self-tests, on a made-up meal (run in run.sh)
+runner/feast_run.ts                 the subscription runs' helper: brief, tools, answers, score (deno task feast)
+runner/feast_run.test.ts            its pure parts' tests (run in run.sh)
+runner/feast_fixture.ts             the made-up two-dish case those tests share
+runner/FEAST.md                     the runbook: a subagent plays the feast agent; runs in runs/feast/ (LOCAL ONLY)
 runner/EXTRACTION.md                the extraction rubric, stages, paths, ledger, cost
 ```
 

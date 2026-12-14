@@ -62,6 +62,34 @@ export const PRICING: Record<string, PriceRow> = {
       "the ask door's pin (plan 0053). The rates are the up-to-100K-token " +
       "card; an ask prompt is a few thousand tokens, far below it.",
   },
+  "claude-opus-5-5": {
+    model: "claude-opus-5-5",
+    label: "Claude Opus 5.5",
+    usd_per_mtok_input: 4.0,
+    usd_per_mtok_output: 20.0,
+    usd_per_mtok_cache_read: 0.2,
+    usd_per_mtok_cache_write: 5.0,
+    source: "https://platform.claude.com/docs/en/about-claude/pricing",
+    retrieved: "2026-12-13",
+    note: "a feast candidate. Read from the claude-api skill's model " +
+      "table (cached 2026-11-03), not the live page: re-read the page before " +
+      "the paid check. cache_write is the 5-minute rate (1.25x base input). " +
+      "Thinking bills as output tokens.",
+  },
+  "claude-sonnet-5-5": {
+    model: "claude-sonnet-5-5",
+    label: "Claude Sonnet 5.5",
+    usd_per_mtok_input: 2.0,
+    usd_per_mtok_output: 10.0,
+    usd_per_mtok_cache_read: 0.1,
+    usd_per_mtok_cache_write: 2.5,
+    source: "https://platform.claude.com/docs/en/about-claude/pricing",
+    retrieved: "2026-12-13",
+    note: "a feast candidate. Read from the claude-api skill's model " +
+      "table (cached 2026-11-03), not the live page: re-read the page before " +
+      "the paid check. cache_write is the 5-minute rate (1.25x base input). " +
+      "Thinking bills as output tokens.",
+  },
   "claude-haiku-4-5": {
     model: "claude-haiku-4-5",
     label: "Claude Haiku 4.5",

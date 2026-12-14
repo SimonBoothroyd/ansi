@@ -25,6 +25,9 @@
   },
   "tasks": {
     "eval": "./runner/run.sh",
+    // The feast subscription runs' helper (runner/FEAST.md). It shells out to
+    // `dart` for the app's checker and to `git` for the run's revision.
+    "feast": "deno run --allow-read --allow-write --allow-run=dart,git runner/feast_run.ts",
     "test": "deno test --allow-read --allow-env runner/"
   }
 }

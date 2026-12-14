@@ -1,0 +1,148 @@
+# Feast subscription runs — the runbook
+
+The feast agent's model, effort and turn cap are chosen from measurements
+(the Feast exec plan). The first measurements are **subscription runs**: a
+Claude Code subagent plays the feast agent, on the owner's subscription, with
+the real prompts and tool descriptions. A paid check through the real `feast`
+function (`runner/run_feast_live.ts`, once that function exists) comes after,
+to compare the billed tokens with these.
+
+## What makes a run honest
+
+- **The real prompts and tools.** The brief a subagent gets is rendered from
+  `supabase/functions/_shared/prompts/feast.ts`: the breakdown and collation
+  system prompts, the breakdown's output schema, and every tool's description
+  and input schema, verbatim. `run.json` records a hash of them
+  (`prompt_sha`). Compare only runs with the same hash.
+- **The app's own checker.** `check_plan` and `submit_plan` run
+  `app/tool/feast_check.dart`, the same Dart the app checks a plan with.
+- **The helper keeps the record.** Every tool call goes through
+  `runner/feast_run.ts`, which validates the input and logs the call and its
+  result to `transcript.json` itself. The agent never writes its own
+  transcript.
+- **The cook's answers come from outside the agent.** For a scripted case they
+  come from the case's `cook_script`, which the agent never sees. For
+  Christmas they come live from the owner.
+
+## Before the first run
+
+- The cases are local only (`datasets/feast/*.json`). Build or rebuild them
+  with `runner/build_feast_case.ts` (`datasets/feast/_SCHEMA.md`).
+- `cd app && flutter pub get` once in a fresh worktree, so `dart run
+  tool/feast_check.dart` resolves.
+- `bash runner/run.sh` is green: the cases keep the contract and the scorers
+  pass their own tests.
+
+## One run
+
+All commands run from `evals/`. `deno task feast` is the helper with its
+permissions (it shells out to `dart` and `git`).
+
+1. **Start.**
+
+   ```
+   deno task feast start <case> --model <pricing id> --effort <level>
+   ```
+
+   `<pricing id>` is a `runner/pricing.ts` key (`claude-opus-5-5`,
+   `claude-sonnet-5-5`). It prints the run directory and writes `brief.md`
+   there.
+
+2. **Spawn the subagent** with the Agent tool. Set its `model` to the family
+   of the pricing id (`opus`, `sonnet`) and its `effort` to the run's. Check
+   the family still maps to that id; if not, the run is mislabelled. The
+   prompt is only:
+
+   > Read `<run dir>brief.md` and follow it exactly.
+
+   Do not read `brief.md` into the orchestrating session: it holds the
+   recipes whole.
+
+3. **A question for a person.** For a scripted case `ask_cook` answers from
+   the script and the agent carries on. When no script entry fits (always,
+   for Christmas), the helper exits 3 and the subagent ends its turn with
+   `ASK_COOK <input JSON>`. Then:
+   - Put the question to the owner as asked: the agent's options as choices,
+     with *Other* for his own words. Change nothing in it.
+   - Record his answer:
+
+     ```
+     deno task feast answer <run dir> "<the option's label, or his words>" \
+       [--setup '<json>']
+     ```
+
+     An answer about the kitchen, the cooks or the serving time also carries
+     that part of the setup, written from what he said: `{"kitchen":
+     {"ovens": [{"id": "oven", "name": "the oven", "shelves": 3}],
+     "hob_rings": 4}}`, `{"cooks": [{"id": "simon", "name": "Simon"}]}`,
+     `{"serve_at": "14:00"}`. Read it back to him when it is not plainly what
+     he said.
+   - Resume the same subagent (SendMessage) with: `ask_cook result: <the JSON
+     the answer command printed>. Carry on.`
+
+4. **Score.** When the subagent ends (`SUBMITTED` or `GAVE UP: …`), take the
+   usage its result reports and run:
+
+   ```
+   deno task feast score <run dir> --total-tokens <n> \
+     [--input-tokens <n> --output-tokens <n>] [--tool-uses <n>] [--duration-ms <n>]
+   ```
+
+   When a run was resumed, add up the usage each leg reported. It runs the
+   checker on the submitted plan (or, when none was submitted, the last one
+   checked), scores it, prices the tokens and prints a summary.
+
+Christmas runs are serial: the owner answers one agent at a time. Scripted
+runs may run side by side, since each has its own directory.
+
+## Where a run is saved
+
+`runs/feast/<case>/<model>-<effort>-<n>/`, gitignored with the rest of
+`runs/` (it holds the case's recipes):
+
+```
+brief.md          what the subagent was given
+run.json          case, model, effort, n, git rev, prompt_sha, times,
+                  the reported usage and its price
+transcript.json   every tool call and its result, in order (breakdowns too)
+breakdowns/       each saved breakdown, by dish
+plan.json         the plan submit_plan accepted (absent if none was)
+check.json        feast_check's output on the scored plan
+scores.json       score_feast.ts's scores
+work/             the agent's scratch files: its tool inputs
+```
+
+The scores (`runner/score_feast.ts`, self-tested in `run.sh`): the checker
+passing and which rules broke; nothing the night before, in a task's words or
+a question's; prep grouped across dishes where two dishes' notes share a work
+word; every working line note covered, and covered as prep; the questions, by
+topic, the kitchen asked once, 2–4 options each; the case's facts that carry a
+check (the rest are reported as needing a judge); turns (collation tool
+calls) and breakdowns.
+
+## Reading the tokens
+
+A subagent's count includes Claude Code's own system prompt, tools and
+instructions, so it **overstates input**. Output, thinking included, is the
+closer guide, and output is most of the cost. Each count is priced through
+`runner/pricing.ts` at the run's model. When only a total is reported, the
+price is a range: the low end prices it all as input, the high end all as
+output. Say the overstatement beside every figure quoted from these runs. The
+paid check is what turns them into a bill.
+
+## How a run differs from the app
+
+- One subagent writes every breakdown in one context; the app makes one call
+  per recipe, cached, that sees nothing of the meal.
+- Claude Code's own instructions and tools sit beside the feast prompt.
+- A subagent's effort setting and the API's `output_config.effort` are not
+  known to be the same dial.
+- A turn here is one logged tool call. In the app each tool round is one
+  model call, so a run's turns are the collation's calls, near enough, for
+  setting the turn cap.
+
+## After the Christmas runs
+
+Write Christmas's `cook_script` from what the owner chose: one entry per topic
+he answered, in order, with the setup parts he gave, and no `stand_in`. Then
+Christmas can be re-run without him like the smaller cases.

@@ -1,6 +1,6 @@
 # Exec plan: Feast — several recipes, one kitchen, one timeline
 
-- **Status:** active — slice 1 (the domain and the checker) built, slice 2 begun (the case contract and the Christmas case), on `claude/dazzling-feynman-jqix0q`
+- **Status:** active — slice 1 (the domain and the checker) built, slice 2 built up to the subscription runs (prompts, tools, cases, scorer, runbook), on `claude/dazzling-feynman-jqix0q`
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask)
 - **Created:** 2026-12-13
@@ -261,19 +261,47 @@ before then.
   lines and steps count as work is decided when the setup is built (slice
   2), not by the checker. Tests in `test/features/feast/` cover each rule.
   `make analyze` is clean.
-- **Slice 2 — the first case.** `evals/datasets/feast/_SCHEMA.md` is the case
-  contract: the recipes as the app would send them (scaled lines with notes,
-  method tokens with keyed steps and timers), the setup the checker reads,
-  the facts the recipes state, and the cook script. The Christmas case
-  (`christmas.json`) is local only, like the extraction corpus, and is built by
-  `evals/runner/build_feast_case.ts` from the owner's household through the
-  read-only `supabase` CLI. The rule for which line notes are work lives in
-  `evals/runner/feast_case.ts`, and `feast_case.test.ts` checks every local
-  case against the contract (skipped on CI). The kitchen, the cooks and the
-  serving time are placeholders that no plan can pass against, until the
-  owner answers live; the cook script is empty until then. The case's setup
-  parses in `feast_check.dart`. Still to come in this slice: the prompts, the
-  tool schemas, `score_feast.ts`, the smaller cases and the runs.
+- **Slice 2 — built up to the runs.**
+  - *The prompts and tools.* `supabase/functions/_shared/prompts/feast.ts`
+    holds the breakdown prompt and its structured output (one recipe → tasks
+    with kind, minutes, place and oven figure as the recipe gives it, fan or
+    not, order, sources, hold, timer), the collation prompt, and the three
+    tools: `ask_cook` (a topic, a question, 2–4 options; *Other* is always
+    allowed; a kitchen, cooks or serve-time answer returns that part of the
+    setup with its ids), `check_plan` and `submit_plan`. The plan schema is
+    what `FeastPlan.fromJson` reads: `__fixtures__/feast_example.json` is held
+    to the schemas in TS and parsed and checked by the app's Dart
+    (`test/features/feast/feast_schema_example_test.dart`). `ask_cook` is
+    strict; the plan tools are not, since the checker parses every plan at
+    the boundary. The types are `_shared/feast_types.ts`; there is no
+    adapter or model pin yet (slice 3, from the decision).
+  - *The cases.* `evals/datasets/feast/_SCHEMA.md` is the contract: the
+    recipes as the app would send them, the setup the checker reads, the
+    facts the recipes state (with a `check` where a rule can score one), and
+    the cook script (answers by topic, the setup parts they settle, and
+    `stand_in` for answers the owner has not given). Three local cases, built
+    by `evals/runner/build_feast_case.ts` from the owner's household through
+    the read-only `supabase` CLI: Christmas (five dishes; kitchen, cooks and
+    serving time unknown, script empty, so the owner answers live), a Sunday
+    roast (Nut Roast, Roasties, Sesame-roasted Brussels, Easy Vegan Gravy)
+    and a weeknight (Almond Butter Tofu Bowls, Japanese Cucumbers). An agent
+    chose the two smaller menus and wrote their stand-in scripts (one fan
+    oven with two shelves, four rings, one cook), for the owner to keep or
+    veto.
+  - *The scorer.* `evals/runner/score_feast.ts`, self-tested in `run.sh`,
+    scores a run on the checker, the night before, prep grouped across
+    dishes, working notes as tasks, the questions, and the facts that carry
+    a check; a fact without one is reported as needing a judge.
+  - *The runbook.* `evals/runner/FEAST.md` and its helper
+    `evals/runner/feast_run.ts` (`deno task feast`): the brief rendered from
+    the real prompts, the tool calls logged by the helper, the cook's answers
+    from the script or relayed live from the owner, and the run saved in
+    `evals/runs/feast/` (local only) with its scores and its reported tokens,
+    priced through `runner/pricing.ts` (Opus 5.5 and Sonnet 5.5 rows) with
+    the overstatement said beside them.
+  - Still to come in this slice: the runs themselves (Christmas live with the
+    owner first), Christmas's cook script written from his answers, and the
+    decision on the model, the effort and the turn cap.
 
 ## Acceptance criteria
 

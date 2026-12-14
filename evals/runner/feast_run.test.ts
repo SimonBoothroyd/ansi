@@ -1,0 +1,63 @@
+// The feast run helper's pure parts: what the agent is shown, and how a
+// reported token count is priced. Its commands shell out to `dart` and
+// write run directories, so they are exercised by a run, not here.
+
+import { assert, assertEquals } from "@std/assert";
+import {
+  FEAST_BREAKDOWN_PROMPT,
+  FEAST_COLLATE_PROMPT,
+} from "../../supabase/functions/_shared/prompts/feast.ts";
+import { syntheticMeal } from "./feast_fixture.ts";
+import {
+  brief,
+  priceReported,
+  promptText,
+  recipeTurns,
+  setupSoFar,
+} from "./feast_run.ts";
+
+Deno.test("the agent sees an unknown as null, and what is known as it is", () => {
+  const c = syntheticMeal();
+  const s = setupSoFar(c);
+  assertEquals([s.serve_at, s.kitchen, s.cooks], [null, null, null]);
+  assertEquals(s.dishes, c.setup.dishes);
+  c.setup_unknowns = ["cooks"];
+  assertEquals(setupSoFar(c).serve_at, c.setup.serve_at);
+});
+
+Deno.test("each recipe's turn carries its own work and no recipe id", () => {
+  const turns = recipeTurns(syntheticMeal());
+  assertEquals(turns.map((t) => t.dish), ["bake", "soup"]);
+  const soup = JSON.parse(turns[1].turn);
+  assertEquals(soup.required_sources, [
+    "line:l2",
+    "line:l3",
+    "step:soup.1",
+    "timer:soup.1.1",
+  ]);
+  assert(!("recipe_id" in soup));
+});
+
+Deno.test("the brief holds the real prompts, every tool and every recipe", () => {
+  const b = brief(syntheticMeal(), "/runs/x/", "/evals/");
+  assert(b.includes(FEAST_BREAKDOWN_PROMPT));
+  assert(b.includes(FEAST_COLLATE_PROMPT));
+  for (const name of ["ask_cook", "check_plan", "submit_plan"]) {
+    assert(b.includes(`### ${name}`), name);
+  }
+  assert(b.includes("### bake") && b.includes("### soup"));
+  assert(b.includes("ASK_COOK"));
+  assertEquals(JSON.parse(promptText())[2], FEAST_COLLATE_PROMPT);
+});
+
+Deno.test("a reported total is priced as a range; a split exactly", () => {
+  const range = priceReported("claude-opus-5-5", { total: 1_000_000 });
+  assertEquals([range.usd_low, range.usd_high], [4, 20]);
+  assert(String(range.caveat).includes("overstates input"));
+  const split = priceReported("claude-sonnet-5-5", {
+    input: 1_000_000,
+    output: 100_000,
+  });
+  assertEquals(split.usd_total, 3);
+  assertEquals(priceReported("no-such-model", { total: 1 }).usd, null);
+});

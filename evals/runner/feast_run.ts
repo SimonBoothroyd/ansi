@@ -1,0 +1,562 @@
+// The feast subscription runs (the runbook is `FEAST.md`).
+// A Claude Code subagent plays the feast agent with the real prompts and
+// tool descriptions, and calls its tools through this helper, which logs
+// every call itself: the transcript is the helper's record, not the agent's.
+//
+//   cd evals    # `deno task feast` is the deno run line, with its permissions
+//   deno task feast start <case> --model <id> --effort <level>  # a run dir and its brief
+//   deno task feast meal <run>                         # the collation's first turn
+//   deno task feast tool <run> <tool> <input.json>     # one tool call; prints its result
+//   deno task feast answer <run> <words> [--setup <json>]  # answers the waiting question
+//   deno task feast score <run> [--total-tokens n] [--input-tokens n --output-tokens n]
+//
+// A run lives in `runs/feast/<case>/<model>-<effort>-<n>/`, which is
+// gitignored with the rest of `runs/`: it holds the case's recipes.
+
+import {
+  breakdownUserTurn,
+  collateUserTurn,
+  FEAST_BREAKDOWN_PROMPT,
+  FEAST_BREAKDOWN_SCHEMA,
+  FEAST_COLLATE_PROMPT,
+  FEAST_TOOLS,
+  type FeastSetupSoFar,
+} from "../../supabase/functions/_shared/prompts/feast.ts";
+import { schemaProblems } from "../../supabase/functions/_shared/json_schema_lite.ts";
+import type {
+  AskCookResult,
+  FeastCheckResult,
+  FeastPlanJson,
+  FeastSetupJson,
+} from "../../supabase/functions/_shared/feast_types.ts";
+import { type FeastCase, scriptAnswer } from "./feast_case.ts";
+import { priceRow, usd } from "./pricing.ts";
+import {
+  type CheckOutput,
+  resolveSetup,
+  scoreFeast,
+  summary,
+  type TranscriptEntry,
+} from "./score_feast.ts";
+
+const EVALS = new URL("../", import.meta.url);
+const APP = new URL("../../app/", import.meta.url);
+const CASES = new URL("datasets/feast/", EVALS);
+const RUNS = new URL("runs/feast/", EVALS);
+
+/** The exit code that tells the agent to stop and hand a question back. */
+const ASK_A_PERSON = 3;
+
+function die(why: string): never {
+  console.error(`feast_run: ${why}`);
+  Deno.exit(2);
+}
+
+function flag(args: string[], name: string): string | undefined {
+  const i = args.indexOf(`--${name}`);
+  return i < 0 ? undefined : args[i + 1];
+}
+
+async function readJson<T>(url: URL): Promise<T> {
+  return JSON.parse(await Deno.readTextFile(url)) as T;
+}
+
+async function writeJson(url: URL, value: unknown): Promise<void> {
+  await Deno.writeTextFile(url, JSON.stringify(value, null, 2) + "\n");
+}
+
+function runDir(arg: string | undefined): URL {
+  if (!arg) die("name a run directory");
+  const abs = arg.startsWith("/") ? arg : `${Deno.cwd()}/${arg}`;
+  return new URL(`file://${abs.replace(/\/?$/, "/")}`);
+}
+
+interface RunInfo {
+  case: string;
+  model: string;
+  effort: string;
+  n: number;
+  started: string;
+  rev: string | null;
+  prompt_sha: string;
+  finished?: string;
+  reported?: Record<string, number>;
+  cost?: Record<string, unknown>;
+}
+
+async function sha256(text: string): Promise<string> {
+  const bytes = new TextEncoder().encode(text);
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/** The prompts and tools a run was given, as one hash: runs on different
+ *  prompts are not compared. */
+export function promptText(): string {
+  return JSON.stringify([
+    FEAST_BREAKDOWN_PROMPT,
+    FEAST_BREAKDOWN_SCHEMA,
+    FEAST_COLLATE_PROMPT,
+    FEAST_TOOLS,
+  ]);
+}
+
+async function gitRev(): Promise<string | null> {
+  try {
+    const out = await new Deno.Command("git", {
+      args: ["rev-parse", "--short", "HEAD"],
+      cwd: EVALS,
+      stdout: "piped",
+      stderr: "null",
+    }).output();
+    return out.success ? new TextDecoder().decode(out.stdout).trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The recipe the breakdown reads: the case's own, and the work it owes. */
+export function recipeTurns(c: FeastCase): { dish: string; turn: string }[] {
+  return c.recipes.map((r) => {
+    const { recipe_id: _, ...recipe } = r;
+    const owed = c.setup.required_sources.filter((s) =>
+      s.slice(s.indexOf(":") + 1).startsWith(`${r.dish}.`) ||
+      r.groups.some((g) => g.lines.some((l) => s === `line:${l.id}`))
+    );
+    return { dish: r.dish, turn: breakdownUserTurn(recipe, owed) };
+  });
+}
+
+/** The setup as the agent first sees it: what is unknown is null. */
+export function setupSoFar(c: FeastCase): FeastSetupSoFar {
+  const unknown = (f: string) => c.setup_unknowns.includes(f);
+  return {
+    serve_at: unknown("serve_at") ? null : c.setup.serve_at,
+    kitchen: unknown("kitchen") ? null : c.setup.kitchen,
+    cooks: unknown("cooks") ? null : c.setup.cooks,
+    dishes: c.setup.dishes,
+    required_sources: c.setup.required_sources,
+  };
+}
+
+/** The subagent's whole brief. */
+export function brief(c: FeastCase, dir: string, evalsDir: string): string {
+  const R =
+    `cd ${evalsDir} && deno run --allow-read --allow-write --allow-run=dart,git runner/feast_run.ts`;
+  const tools = FEAST_TOOLS.map((t) =>
+    `### ${t.name}\n\n${t.description}\n\n\`\`\`json\n${
+      JSON.stringify(t.input_schema, null, 2)
+    }\n\`\`\``
+  ).join("\n\n");
+  const recipes = recipeTurns(c).map((r) =>
+    `### ${r.dish}\n\n\`\`\`json\n${r.turn}\n\`\`\``
+  ).join("\n\n");
+  return `# Feast eval run: you are the feast agent
+
+You play the agent behind the app's Feast feature, for an eval of it. Act as
+that agent would through the API: the system prompts and tools below are the
+real ones. Work only through the commands below. Do not open any other file
+in the repo (not the case, not the runner, not the checker), and write only
+inside \`${dir}work/\`.
+
+## Phase 1: the breakdowns
+
+For each recipe below, act as this system prompt says, on that recipe alone.
+
+<system>
+${FEAST_BREAKDOWN_PROMPT}
+</system>
+
+Your answer for one recipe is JSON keeping this schema:
+
+\`\`\`json
+${JSON.stringify(FEAST_BREAKDOWN_SCHEMA, null, 2)}
+\`\`\`
+
+Write it to \`${dir}work/breakdown-<dish>.json\` and save it:
+
+    ${R} tool ${dir} breakdown ${dir}work/breakdown-<dish>.json
+
+Fix and save again if it prints problems.
+
+${recipes}
+
+## Phase 2: the collation
+
+Now act as this system prompt says, with the tools below.
+
+<system>
+${FEAST_COLLATE_PROMPT}
+</system>
+
+The first user turn is printed by:
+
+    ${R} meal ${dir}
+
+To call a tool, write its input JSON to \`${dir}work/<n>-<tool>.json\`
+(n counts up from 1) and run:
+
+    ${R} tool ${dir} <tool> ${dir}work/<n>-<tool>.json
+
+What it prints is the tool's result. Call one tool at a time.
+
+**When ask_cook exits with code ${ASK_A_PERSON}** it prints \`{"pending": true, …}\`:
+the question is for a person. End your turn at once with only the line
+\`ASK_COOK <the input JSON you sent>\`. You will be resumed with the answer,
+as the tool's result.
+
+${tools}
+
+## Ending
+
+Stop when submit_plan returns \`{"ok": true}\`. End with one line:
+\`SUBMITTED\`, or \`GAVE UP: <why>\` if you cannot reach a plan that passes.
+`;
+}
+
+async function nextRun(caseId: string, stem: string): Promise<number> {
+  let n = 1;
+  try {
+    for await (const e of Deno.readDir(new URL(`${caseId}/`, RUNS))) {
+      const m = new RegExp(`^${stem}-(\\d+)$`).exec(e.name);
+      if (m) n = Math.max(n, Number(m[1]) + 1);
+    }
+  } catch (e) {
+    if (!(e instanceof Deno.errors.NotFound)) throw e;
+  }
+  return n;
+}
+
+async function loadRun(dir: URL) {
+  const info = await readJson<RunInfo>(new URL("run.json", dir));
+  const c = await readJson<FeastCase>(new URL(`${info.case}.json`, CASES));
+  const transcript = await readJson<TranscriptEntry[]>(
+    new URL("transcript.json", dir),
+  );
+  return { info, c, transcript };
+}
+
+/** The app's checker on [plan], as `feast_check --json` reports it. */
+export async function runChecker(
+  setup: FeastSetupJson,
+  plan: unknown,
+): Promise<CheckOutput> {
+  const child = new Deno.Command("dart", {
+    args: ["run", "tool/feast_check.dart", "--json", "-"],
+    cwd: APP,
+    stdin: "piped",
+    stdout: "piped",
+    stderr: "piped",
+  }).spawn();
+  const writer = child.stdin.getWriter();
+  await writer.write(new TextEncoder().encode(JSON.stringify({ setup, plan })));
+  await writer.close();
+  const out = await child.output();
+  const text = new TextDecoder().decode(out.stdout).trim();
+  if (out.code === 2) return JSON.parse(text) as { error: string };
+  if (out.code !== 0 && out.code !== 1) {
+    throw new Error(
+      `feast_check failed: ${new TextDecoder().decode(out.stderr)}`,
+    );
+  }
+  return { violations: JSON.parse(text) };
+}
+
+/** check_plan and submit_plan, as the app answers them. */
+async function checkTool(
+  c: FeastCase,
+  transcript: TranscriptEntry[],
+  input: unknown,
+): Promise<FeastCheckResult> {
+  const { setup, unknown } = resolveSetup(c, transcript);
+  if (unknown.length > 0) {
+    return {
+      ok: false,
+      error: `Not known yet: ${unknown.join(", ")}. Ask the cook first.`,
+    };
+  }
+  const plan = (input as { plan?: unknown })?.plan;
+  if (plan === undefined) return { ok: false, error: "input.plan: required" };
+  const out = await runChecker(setup, plan);
+  if ("error" in out) return { ok: false, error: out.error };
+  return out.violations.length === 0
+    ? { ok: true, violations: [] }
+    : { ok: false, violations: out.violations };
+}
+
+async function tool(args: string[]) {
+  const dir = runDir(args[0]);
+  const name = args[1];
+  const file = args[2] ?? die("name the input file");
+  const input = JSON.parse(await Deno.readTextFile(file));
+  const { c, transcript } = await loadRun(dir);
+  const pending = transcript.find((e) => e.result === null);
+  if (pending) die("a question is waiting for its answer (feast_run answer)");
+  const log = async (result: unknown) => {
+    transcript.push({
+      tool: name as TranscriptEntry["tool"],
+      input,
+      result,
+    });
+    await writeJson(new URL("transcript.json", dir), transcript);
+  };
+
+  switch (name) {
+    case "breakdown": {
+      const problems = schemaProblems(FEAST_BREAKDOWN_SCHEMA, input);
+      const dish = (input as { dish?: string }).dish;
+      if (!c.recipes.some((r) => r.dish === dish)) {
+        problems.push(`$.dish: not a dish of this meal: ${dish}`);
+      }
+      const result = problems.length ? { ok: false, problems } : { ok: true };
+      await log(result);
+      if (problems.length === 0) {
+        await Deno.mkdir(new URL("breakdowns/", dir), { recursive: true });
+        await writeJson(new URL(`breakdowns/${dish}.json`, dir), input);
+      }
+      console.log(JSON.stringify(result));
+      return;
+    }
+    case "ask_cook": {
+      const def = FEAST_TOOLS.find((t) => t.name === "ask_cook")!;
+      const problems = schemaProblems(def.input_schema, input);
+      const n = (input as { options?: unknown[] }).options?.length ?? 0;
+      if (n < 2 || n > 4) problems.push(`$.options: ${n}, not 2 to 4`);
+      if (problems.length) {
+        const result = { error: problems.join("; ") };
+        await log(result);
+        console.log(JSON.stringify(result));
+        return;
+      }
+      const topic = (input as { topic: string }).topic;
+      const asked = transcript.filter((e) =>
+        e.tool === "ask_cook" &&
+        (e.input as { topic?: string }).topic === topic
+      ).length;
+      const scripted = scriptAnswer(c, topic, asked);
+      if (!scripted) {
+        await log(null);
+        console.log(JSON.stringify({
+          pending: true,
+          note: "This question is for a person. Stop and hand it back.",
+        }));
+        Deno.exit(ASK_A_PERSON);
+      }
+      const result: AskCookResult = { answer: scripted.answer };
+      if (scripted.setup) result.setup = scripted.setup;
+      await log(result);
+      console.log(JSON.stringify(result));
+      return;
+    }
+    case "check_plan":
+    case "submit_plan": {
+      const result = await checkTool(c, transcript, input);
+      if (name === "submit_plan" && result.ok) {
+        await writeJson(
+          new URL("plan.json", dir),
+          (input as { plan: FeastPlanJson }).plan,
+        );
+        (result as { saved?: boolean }).saved = true;
+      }
+      await log(result);
+      console.log(JSON.stringify(result));
+      return;
+    }
+    default:
+      die(`no tool ${name}`);
+  }
+}
+
+async function answer(args: string[]) {
+  const dir = runDir(args[0]);
+  const words = args[1] ?? die("give the cook's answer");
+  const setupText = flag(args, "setup");
+  const { transcript } = await loadRun(dir);
+  const pending = transcript.find((e) => e.result === null);
+  if (!pending) die("no question is waiting");
+  const result: AskCookResult = { answer: words };
+  if (setupText) result.setup = JSON.parse(setupText);
+  pending.result = result;
+  await writeJson(new URL("transcript.json", dir), transcript);
+  // What the orchestrator relays to the agent, as the tool's result.
+  console.log(JSON.stringify(result));
+}
+
+/** What a reported token count costs, as a range when only a total is known. */
+export function priceReported(
+  model: string,
+  reported: { total?: number; input?: number; output?: number },
+): Record<string, unknown> {
+  const row = priceRow(model);
+  if (!row) return { usd: null, why: `no pricing row for ${model}` };
+  const caveat =
+    "A subagent's count includes Claude Code's own instructions and tools, " +
+    "so it overstates input; output (thinking included) is the closer guide.";
+  if (reported.input !== undefined && reported.output !== undefined) {
+    const usdIn = reported.input / 1e6 * row.usd_per_mtok_input;
+    const usdOut = reported.output / 1e6 * row.usd_per_mtok_output;
+    return {
+      usd_input: usdIn,
+      usd_output: usdOut,
+      usd_total: usdIn + usdOut,
+      priced_with: row,
+      caveat,
+    };
+  }
+  if (reported.total !== undefined) {
+    return {
+      usd_low: reported.total / 1e6 * row.usd_per_mtok_input,
+      usd_high: reported.total / 1e6 * row.usd_per_mtok_output,
+      priced_with: row,
+      caveat: `${caveat} Only a total was reported: low prices it all as ` +
+        "input, high all as output.",
+    };
+  }
+  return { usd: null, why: "no tokens reported" };
+}
+
+async function score(args: string[]) {
+  const dir = runDir(args[0]);
+  const { info, c, transcript } = await loadRun(dir);
+  let plan: FeastPlanJson | null = null;
+  try {
+    plan = await readJson<FeastPlanJson>(new URL("plan.json", dir));
+  } catch (e) {
+    if (!(e instanceof Deno.errors.NotFound)) throw e;
+    // Never submitted: score the last plan it checked, as the app would show
+    // its best plan with what still clashes.
+    const last = transcript.findLast((e) =>
+      e.tool === "check_plan" || e.tool === "submit_plan"
+    );
+    plan = (last?.input as { plan?: FeastPlanJson } | undefined)?.plan ?? null;
+  }
+  const { setup, unknown } = resolveSetup(c, transcript);
+  const check = plan === null
+    ? null
+    : unknown.length > 0
+    ? { error: `setup unknown: ${unknown.join(", ")}` }
+    : await runChecker(setup, plan);
+  const scores = scoreFeast({ case: c, plan, transcript, check });
+
+  const num = (name: string) => {
+    const v = flag(args, name);
+    return v === undefined ? undefined : Number(v);
+  };
+  const reported = Object.fromEntries(
+    Object.entries({
+      total: num("total-tokens"),
+      input: num("input-tokens"),
+      output: num("output-tokens"),
+      tool_uses: num("tool-uses"),
+      duration_ms: num("duration-ms"),
+    }).filter(([, v]) => v !== undefined),
+  ) as Record<string, number>;
+  info.finished = new Date().toISOString();
+  if (Object.keys(reported).length) info.reported = reported;
+  if (reported.total !== undefined || reported.output !== undefined) {
+    info.cost = priceReported(info.model, reported);
+  }
+  await writeJson(new URL("run.json", dir), info);
+  await writeJson(new URL("check.json", dir), check);
+  await writeJson(new URL("scores.json", dir), scores);
+
+  console.log(
+    `${info.case} · ${info.model} · ${info.effort} · run ${info.n}\n${
+      summary(scores)
+    }`,
+  );
+  const cost = info.cost as
+    | { usd_low?: number; usd_high?: number; usd_total?: number }
+    | undefined;
+  if (cost?.usd_total !== undefined) {
+    console.log(`cost ${usd(cost.usd_total)} (overstated: see run.json)`);
+  } else if (cost?.usd_low !== undefined) {
+    console.log(
+      `cost ${usd(cost.usd_low)}–${
+        usd(cost.usd_high!)
+      } (overstated: see run.json)`,
+    );
+  }
+}
+
+async function start(args: string[]) {
+  const caseId = args[0] ?? die("name a case");
+  const model = flag(args, "model") ?? die("give --model");
+  const effort = flag(args, "effort") ?? die("give --effort");
+  if (!/^[a-z0-9-]+$/.test(model) || !/^[a-z]+$/.test(effort)) {
+    die("--model and --effort are plain ids");
+  }
+  if (!priceRow(model)) {
+    console.error(`feast_run: ${model} has no pricing row; its cost reads n/a`);
+  }
+  const c = await readJson<FeastCase>(new URL(`${caseId}.json`, CASES));
+  const stem = `${model}-${effort}`;
+  const n = await nextRun(caseId, stem);
+  const dir = new URL(`${caseId}/${stem}-${n}/`, RUNS);
+  await Deno.mkdir(new URL("work/", dir), { recursive: true });
+  const info: RunInfo = {
+    case: caseId,
+    model,
+    effort,
+    n,
+    started: new Date().toISOString(),
+    rev: await gitRev(),
+    prompt_sha: await sha256(promptText()),
+  };
+  await writeJson(new URL("run.json", dir), info);
+  await writeJson(new URL("transcript.json", dir), []);
+  await Deno.writeTextFile(
+    new URL("brief.md", dir),
+    brief(c, dir.pathname, EVALS.pathname),
+  );
+  console.log(dir.pathname);
+}
+
+async function meal(args: string[]) {
+  const dir = runDir(args[0]);
+  const { c } = await loadRun(dir);
+  const breakdowns = [];
+  for (const r of c.recipes) {
+    try {
+      breakdowns.push(
+        await readJson(new URL(`breakdowns/${r.dish}.json`, dir)),
+      );
+    } catch (e) {
+      if (e instanceof Deno.errors.NotFound) {
+        die(`no breakdown saved for ${r.dish} yet`);
+      }
+      throw e;
+    }
+  }
+  console.log(collateUserTurn({
+    title: c.title,
+    day: c.day,
+    servings: c.servings.target,
+    setup: setupSoFar(c),
+    breakdowns,
+  }));
+}
+
+if (import.meta.main) {
+  const [command, ...rest] = Deno.args;
+  switch (command) {
+    case "start":
+      await start(rest);
+      break;
+    case "meal":
+      await meal(rest);
+      break;
+    case "tool":
+      await tool(rest);
+      break;
+    case "answer":
+      await answer(rest);
+      break;
+    case "score":
+      await score(rest);
+      break;
+    default:
+      die("usage: feast_run.ts start|meal|tool|answer|score …");
+  }
+}
