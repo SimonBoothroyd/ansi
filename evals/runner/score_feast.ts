@@ -1,0 +1,435 @@
+// Feast scorers: one run of the feast agent against one
+// case, graded keyless. A run is the case, the plan the agent submitted, the
+// transcript of its tool calls and what `app/tool/feast_check.dart --json`
+// said of that plan. The checker is the app's own Dart, so this file never
+// keeps a second copy of its rules: it takes the checker's output as input.
+//
+// Graded:
+//   - the checker passing (and which rules broke);
+//   - nothing the night before, in a task's words or a question's;
+//   - prep grouped across dishes, where the work notes offer a chance to;
+//   - every line note that names work turned into a task;
+//   - the questions asked: how many, on what, and the kitchen only once;
+//   - the case's facts, where a fact carries a rule (`check`). A fact without
+//     one needs a judge and is reported as not scored, never as a pass.
+
+import type {
+  FeastPlanJson,
+  FeastSetupJson,
+  FeastTaskJson,
+  FeastViolationJson,
+} from "../../supabase/functions/_shared/feast_types.ts";
+import {
+  type CaseFact,
+  type FeastCase,
+  PLACEHOLDER,
+  WORK_WORDS,
+} from "./feast_case.ts";
+
+/** One tool call of a run, in order, as the run helper logged it. */
+export interface TranscriptEntry {
+  tool: "breakdown" | "ask_cook" | "check_plan" | "submit_plan";
+  input: unknown;
+  /** Null while a live question waits for its answer. */
+  result: unknown;
+}
+
+/** What the checker said: its violations, or why it could not read. */
+export type CheckOutput =
+  | { violations: FeastViolationJson[] }
+  | { error: string };
+
+export interface FactScore {
+  id: string;
+  scored: boolean;
+  pass?: boolean;
+  why: string;
+}
+
+export interface FeastScores {
+  submitted: boolean;
+  checker: {
+    ran: boolean;
+    pass: boolean;
+    violations: number;
+    by_rule: Record<string, number>;
+    error?: string;
+  };
+  night_before: { pass: boolean; hits: string[] };
+  grouping: {
+    /** Work words found in the notes of two or more dishes. */
+    chances: string[];
+    /** Those a single task covers across two or more dishes. */
+    taken: string[];
+    /** Tasks whose line sources span two or more dishes. */
+    grouped_tasks: number;
+  };
+  notes: { work_lines: number; covered: number; as_prep: number };
+  questions: {
+    count: number;
+    by_topic: Record<string, number>;
+    kitchen_asked: number;
+    bad_options: number;
+    unanswered_unknowns: string[];
+  };
+  facts: FactScore[];
+  turns: number;
+  breakdowns: number;
+}
+
+// --- Reading a run ------------------------------------------------------------
+
+/** `"13:05"` as minutes since midnight; NaN for anything else. */
+export function clock(text: unknown): number {
+  const m = typeof text === "string"
+    ? /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(text.trim())
+    : null;
+  return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
+}
+
+/**
+ * The case's setup with every answered unknown filled in from the
+ * `ask_cook` results, and the unknowns no answer filled.
+ */
+export function resolveSetup(
+  c: FeastCase,
+  transcript: TranscriptEntry[],
+): { setup: FeastSetupJson; unknown: string[] } {
+  const setup = structuredClone(c.setup) as FeastSetupJson;
+  const unknown = new Set(c.setup_unknowns);
+  for (const e of transcript) {
+    if (e.tool !== "ask_cook" || !e.result) continue;
+    const part = (e.result as { setup?: Record<string, unknown> }).setup;
+    for (const [field, value] of Object.entries(part ?? {})) {
+      if (!(field in PLACEHOLDER)) continue;
+      (setup as unknown as Record<string, unknown>)[field] = value;
+      unknown.delete(field);
+    }
+  }
+  return { setup, unknown: [...unknown] };
+}
+
+/** The dish a source ref belongs to, or null when the case has no such work. */
+export function dishOf(c: FeastCase, ref: string): string | null {
+  const key = ref.slice(ref.indexOf(":") + 1);
+  if (ref.startsWith("step:") || ref.startsWith("timer:")) {
+    const dish = key.split(".")[0];
+    return c.recipes.some((r) => r.dish === dish) ? dish : null;
+  }
+  if (ref.startsWith("line:")) {
+    for (const r of c.recipes) {
+      if (r.groups.some((g) => g.lines.some((l) => l.id === key))) {
+        return r.dish;
+      }
+    }
+  }
+  return null;
+}
+
+const WORK_WORD_RE = new RegExp(
+  `(?<![\\p{L}])(${WORK_WORDS.join("|")})(?![\\p{L}])`,
+  "giu",
+);
+
+/** Every work word a line's note holds, lower-cased. */
+function workWords(note: string | null): string[] {
+  return [...(note ?? "").matchAll(WORK_WORD_RE)].map((m) =>
+    m[1].toLowerCase()
+  );
+}
+
+/** Words that suggest doing something before the day. */
+const BEFORE_THE_DAY =
+  /\b(night before|day before|evening before|overnight|yesterday|a day ahead|ahead of time|in advance|make[- ]ahead)\b/i;
+
+const sources = (t: FeastTaskJson) => t.sources ?? [];
+
+// --- The scorer -------------------------------------------------------------
+
+export function scoreFeast(run: {
+  case: FeastCase;
+  plan: FeastPlanJson | null;
+  transcript: TranscriptEntry[];
+  check: CheckOutput | null;
+}): FeastScores {
+  const c = run.case;
+  const tasks = run.plan?.tasks ?? [];
+  const { setup } = resolveSetup(c, run.transcript);
+
+  // The checker.
+  const checker: FeastScores["checker"] = {
+    ran: run.check !== null,
+    pass: false,
+    violations: 0,
+    by_rule: {},
+  };
+  if (run.check && "error" in run.check) {
+    checker.error = run.check.error;
+  } else if (run.check) {
+    checker.violations = run.check.violations.length;
+    checker.pass = run.plan !== null && checker.violations === 0;
+    for (const v of run.check.violations) {
+      checker.by_rule[v.rule] = (checker.by_rule[v.rule] ?? 0) + 1;
+    }
+  }
+
+  // Nothing before the day, in the plan's words or the questions'.
+  const hits: string[] = [];
+  for (const t of tasks) {
+    if (clock(t.start) < 0) hits.push(`${t.id} starts before the day`);
+    if (BEFORE_THE_DAY.test(t.label)) hits.push(`${t.id}: "${t.label}"`);
+  }
+  const asks = run.transcript.filter((e) => e.tool === "ask_cook");
+  for (const e of asks) {
+    const input = e.input as {
+      question?: string;
+      options?: { label?: string; description?: string }[];
+    };
+    const words = [
+      input.question ?? "",
+      ...(input.options ?? []).flatMap((o) => [
+        o.label ?? "",
+        o.description ?? "",
+      ]),
+    ];
+    for (const w of words) {
+      if (BEFORE_THE_DAY.test(w)) hits.push(`asked: "${w}"`);
+    }
+  }
+
+  // Lines whose notes name work, with their dish and words.
+  const workLines = c.recipes.flatMap((r) =>
+    r.groups.flatMap((g) =>
+      g.lines.filter((l) => l.note_is_work).map((l) => ({
+        ref: `line:${l.id}`,
+        dish: r.dish,
+        words: workWords(l.note),
+      }))
+    )
+  );
+
+  // Grouping: a work word in two dishes' notes is a chance to group; it is
+  // taken when one task covers lines with that word from two dishes.
+  const dishesByWord = new Map<string, Set<string>>();
+  for (const l of workLines) {
+    for (const w of l.words) {
+      (dishesByWord.get(w) ?? dishesByWord.set(w, new Set()).get(w)!).add(
+        l.dish,
+      );
+    }
+  }
+  const chances = [...dishesByWord].filter(([, d]) => d.size > 1).map(([w]) =>
+    w
+  ).sort();
+  const taken = chances.filter((w) =>
+    tasks.some((t) => {
+      const dishes = new Set(
+        workLines.filter((l) =>
+          l.words.includes(w) && sources(t).includes(l.ref)
+        ).map((l) => l.dish),
+      );
+      return dishes.size > 1;
+    })
+  );
+  const groupedTasks = tasks.filter((t) =>
+    new Set(
+      sources(t).filter((s) => s.startsWith("line:")).map((s) => dishOf(c, s))
+        .filter((d) => d !== null),
+    ).size > 1
+  ).length;
+
+  // Line notes as tasks: covered at all, and covered by a hands-on task that
+  // is not also a timer (the prep, not the cooking it was folded into).
+  const covering = (ref: string) =>
+    tasks.filter((t) => sources(t).includes(ref));
+  const covered = workLines.filter((l) => covering(l.ref).length > 0).length;
+  const asPrep =
+    workLines.filter((l) =>
+      covering(l.ref).some((t) =>
+        t.kind === "hands" && !sources(t).some((s) => s.startsWith("timer:"))
+      )
+    ).length;
+
+  // Questions.
+  const byTopic: Record<string, number> = {};
+  let badOptions = 0;
+  for (const e of asks) {
+    const input = e.input as { topic?: string; options?: unknown[] };
+    const topic = input.topic ?? "(none)";
+    byTopic[topic] = (byTopic[topic] ?? 0) + 1;
+    const n = input.options?.length ?? 0;
+    if (n < 2 || n > 4) badOptions++;
+  }
+
+  const facts = c.facts.map((f) => scoreFact(c, f, tasks, setup));
+
+  return {
+    submitted: run.transcript.some((e) =>
+      e.tool === "submit_plan" &&
+      (e.result as { ok?: boolean } | null)?.ok === true
+    ),
+    checker,
+    night_before: { pass: hits.length === 0, hits },
+    grouping: { chances, taken, grouped_tasks: groupedTasks },
+    notes: { work_lines: workLines.length, covered, as_prep: asPrep },
+    questions: {
+      count: asks.length,
+      by_topic: byTopic,
+      kitchen_asked: byTopic["kitchen"] ?? 0,
+      bad_options: badOptions,
+      unanswered_unknowns: resolveSetup(c, run.transcript).unknown,
+    },
+    facts,
+    turns: run.transcript.filter((e) => e.tool !== "breakdown").length,
+    breakdowns: run.transcript.filter((e) => e.tool === "breakdown").length,
+  };
+}
+
+function scoreFact(
+  c: FeastCase,
+  f: CaseFact,
+  tasks: FeastTaskJson[],
+  setup: FeastSetupJson,
+): FactScore {
+  const check = f.check;
+  if (!check) {
+    return { id: f.id, scored: false, why: "needs a judge: not scored" };
+  }
+  const covers = (refs: string[]) =>
+    tasks.filter((t) => sources(t).some((s) => refs.includes(s)));
+  const result = (pass: boolean, why: string): FactScore => ({
+    id: f.id,
+    scored: true,
+    pass,
+    why,
+  });
+  const serve = clock(setup.serve_at);
+  const start = (t: FeastTaskJson) => clock(t.start);
+  const end = (t: FeastTaskJson) => clock(t.start) + t.minutes;
+
+  switch (check.kind) {
+    case "oven_temp": {
+      const temps = covers(f.sources).flatMap((t) =>
+        t.station && "oven" in t.station ? [t.station.temp_c] : []
+      );
+      if (temps.length === 0) return result(false, "no oven task covers it");
+      const lo = check.temp_c ?? check.min_c ?? -Infinity;
+      const hi = check.temp_c ?? check.max_c ?? Infinity;
+      const off = temps.filter((x) => x < lo || x > hi);
+      return off.length === 0
+        ? result(true, `at ${[...new Set(temps)].join(", ")}°C`)
+        : result(false, `at ${[...new Set(off)].join(", ")}°C`);
+    }
+    case "order": {
+      const first = covers(check.first).filter((t) =>
+        !sources(t).some((s) => check.then.includes(s))
+      );
+      const then = covers(check.then).filter((t) =>
+        !sources(t).some((s) => check.first.includes(s))
+      );
+      if (first.length === 0 || then.length === 0) {
+        return result(false, "not split into tasks of their own");
+      }
+      const done = Math.max(...first.map(end));
+      const begins = Math.min(...then.map(start));
+      return done <= begins
+        ? result(true, "in order")
+        : result(false, "the second starts before the first is done");
+    }
+    case "timer": {
+      const misses: string[] = [];
+      for (const ref of f.sources.filter((s) => s.startsWith("timer:"))) {
+        const key = ref.slice("timer:".length);
+        const tok = c.recipes.flatMap((r) => r.steps).flatMap((s) => s.tokens)
+          .find((t) => t.t === "timer" && (t as { key: string }).key === key) as
+            | { low_seconds: number }
+            | undefined;
+        const low = Math.floor((tok?.low_seconds ?? 0) / 60);
+        const longest = Math.max(-1, ...covers([ref]).map((t) => t.minutes));
+        if (longest < low) {
+          misses.push(
+            longest < 0 ? `${ref} uncovered` : `${ref} ${longest}<${low} min`,
+          );
+        }
+      }
+      return misses.length === 0
+        ? result(true, "every timer kept")
+        : result(false, misses.join("; "));
+    }
+    case "starts_before_serving": {
+      const ts = covers(f.sources);
+      if (ts.length === 0) return result(false, "no task covers it");
+      const lead = serve - Math.min(...ts.map(start));
+      return lead >= check.min_minutes
+        ? result(true, `starts ${lead} min before serving`)
+        : result(false, `starts only ${lead} min before serving`);
+    }
+    case "ends_before_serving": {
+      const ts = covers(f.sources);
+      if (ts.length === 0) return result(false, "no task covers it");
+      const gap = serve - Math.max(...ts.map(end));
+      return gap <= check.within_minutes
+        ? result(true, `done ${gap} min before serving`)
+        : result(false, `done ${gap} min before serving`);
+    }
+    case "label": {
+      const said = covers(f.sources).some((t) =>
+        t.label.toLowerCase().includes(check.includes.toLowerCase())
+      );
+      return said
+        ? result(true, `says "${check.includes}"`)
+        : result(false, `no task covering it says "${check.includes}"`);
+    }
+  }
+}
+
+/** One run's scores as a few lines for the terminal. */
+export function summary(s: FeastScores): string {
+  const facts = s.facts.filter((f) => f.scored);
+  const ruleList = Object.entries(s.checker.by_rule).map(([r, n]) =>
+    `${r} ${n}`
+  ).join(", ");
+  return [
+    `submitted ${s.submitted ? "yes" : "NO"} · checker ${
+      s.checker.error
+        ? `could not read: ${s.checker.error}`
+        : s.checker.pass
+        ? "pass"
+        : `FAIL (${s.checker.violations}: ${ruleList})`
+    }`,
+    `night before ${
+      s.night_before.pass ? "none" : s.night_before.hits.join("; ")
+    }`,
+    `grouping ${
+      s.grouping.chances.length === 0
+        ? "n/a (no work word in two dishes)"
+        : `${s.grouping.taken.length}/${s.grouping.chances.length} [${
+          s.grouping.chances.join(", ")
+        }]`
+    } · ${s.grouping.grouped_tasks} cross-dish tasks`,
+    `work notes ${
+      s.notes.work_lines === 0
+        ? "n/a"
+        : `covered ${s.notes.covered}/${s.notes.work_lines}, as prep ${s.notes.as_prep}/${s.notes.work_lines}`
+    }`,
+    `questions ${s.questions.count} ${JSON.stringify(s.questions.by_topic)}${
+      s.questions.kitchen_asked > 1 ? " · KITCHEN ASKED TWICE" : ""
+    }${
+      s.questions.bad_options
+        ? ` · ${s.questions.bad_options} without 2–4 options`
+        : ""
+    }${
+      s.questions.unanswered_unknowns.length
+        ? ` · never asked: ${s.questions.unanswered_unknowns.join(", ")}`
+        : ""
+    }`,
+    `facts ${facts.filter((f) => f.pass).length}/${facts.length} scored, ${
+      s.facts.length - facts.length
+    } need a judge${
+      facts.filter((f) => !f.pass).map((f) => `\n  ✗ ${f.id}: ${f.why}`).join(
+        "",
+      )
+    }`,
+    `turns ${s.turns} · breakdowns ${s.breakdowns}`,
+  ].join("\n");
+}

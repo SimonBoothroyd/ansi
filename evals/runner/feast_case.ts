@@ -7,6 +7,11 @@
 // tokens, plus the setup `app/tool/feast_check.dart` checks a plan against.
 // Keyless and pure: the fetching lives in `build_feast_case.ts`.
 
+import {
+  FEAST_TOPICS,
+  SETUP_TOPICS,
+} from "../../supabase/functions/_shared/feast_types.ts";
+
 /** The units a scale leaves alone, as `core/units/units.dart` marks them. */
 export const IMPRECISE_UNITS = new Set([
   "pinch",
@@ -191,14 +196,79 @@ export type CaseRecipe = {
   steps: CaseStep[];
 };
 
+/**
+ * How a scorer checks a fact against a plan, where a rule can; a fact with
+ * none needs a judge and is reported as not scored. "The tasks covering"
+ * means the plan's tasks whose sources name one of the fact's sources.
+ */
+export type FactCheck =
+  /** Every oven task covering it is at this temperature, or in this range. */
+  | { kind: "oven_temp"; temp_c?: number; min_c?: number; max_c?: number }
+  /** The tasks covering `first` (and not `then`) end before the tasks
+   *  covering `then` (and not `first`) start. */
+  | { kind: "order"; first: string[]; then: string[] }
+  /** Each timer the fact cites is covered by a task at least as long as the
+   *  timer's low end. */
+  | { kind: "timer" }
+  /** The first task covering it starts at least this long before serving. */
+  | { kind: "starts_before_serving"; min_minutes: number }
+  /** The last task covering it ends no more than this long before serving. */
+  | { kind: "ends_before_serving"; within_minutes: number }
+  /** Some task covering it says these words (a scaled count, say). */
+  | { kind: "label"; includes: string };
+
+export const FACT_CHECK_KINDS = [
+  "oven_temp",
+  "order",
+  "timer",
+  "starts_before_serving",
+  "ends_before_serving",
+  "label",
+] as const;
+
 export type CaseFact = {
   id: string;
   dish: string;
   sources: string[];
   says: string;
+  check?: FactCheck;
 };
 
-export type ScriptAnswer = { topic: string; answer: string };
+/**
+ * One scripted answer to the agent's `ask_cook`, matched by topic (see
+ * [scriptAnswer]). An answer to a setup topic carries that part of the setup,
+ * as the app's own sheet would. `stand_in` marks an answer an agent wrote in
+ * the owner's absence, for him to keep or veto.
+ */
+export type ScriptAnswer = {
+  topic: string;
+  answer: string;
+  setup?: {
+    serve_at?: string;
+    kitchen?: FeastSetupJson["kitchen"];
+    cooks?: FeastSetupJson["cooks"];
+  };
+  stand_in?: boolean;
+};
+
+/**
+ * The scripted answer to the [asked]-th question (from 0) on [topic]: the
+ * topic's own entries in order, the last repeating, else the `any` entries
+ * the same way, else null, which a run treats as a question for a person.
+ */
+export function scriptAnswer(
+  c: FeastCase,
+  topic: string,
+  asked: number,
+): ScriptAnswer | null {
+  for (const t of [topic, "any"]) {
+    const entries = c.cook_script.filter((a) => a.topic === t);
+    if (entries.length > 0) {
+      return entries[Math.min(asked, entries.length - 1)];
+    }
+  }
+  return null;
+}
 
 export type FeastSetupJson = {
   serve_at: string;
@@ -513,6 +583,65 @@ export function caseProblems(c: FeastCase): string[] {
       if (!ok) out.push(`fact ${f.id} cites ${s}, which is not in the case.`);
     }
     if (f.sources.length === 0) out.push(`fact ${f.id} cites nothing.`);
+  }
+
+  const known = (ref: string) => {
+    const key = ref.slice(ref.indexOf(":") + 1);
+    return ref.startsWith("step:")
+      ? steps.has(key)
+      : ref.startsWith("timer:")
+      ? timers.has(key)
+      : ref.startsWith("line:")
+      ? lines.has(key)
+      : false;
+  };
+  for (const f of c.facts) {
+    const check = f.check;
+    if (!check) continue;
+    if (!(FACT_CHECK_KINDS as readonly string[]).includes(check.kind)) {
+      out.push(`fact ${f.id} has a check of no known kind: ${check.kind}.`);
+    } else if (check.kind === "order") {
+      for (const ref of [...check.first, ...check.then]) {
+        if (!known(ref)) out.push(`fact ${f.id}'s order names ${ref}.`);
+      }
+      if (check.first.length === 0 || check.then.length === 0) {
+        out.push(`fact ${f.id}'s order needs a first and a then.`);
+      }
+    } else if (
+      check.kind === "timer" && !f.sources.some((s) => s.startsWith("timer:"))
+    ) {
+      out.push(`fact ${f.id} is checked as a timer but cites none.`);
+    }
+  }
+
+  const topics = [...FEAST_TOPICS, "any"] as string[];
+  for (const [i, a] of c.cook_script.entries()) {
+    if (!topics.includes(a.topic)) {
+      out.push(`cook_script[${i}] has no known topic: ${a.topic}.`);
+    }
+    for (const field of Object.keys(a.setup ?? {})) {
+      if (!(SETUP_TOPICS as readonly string[]).includes(field)) {
+        out.push(`cook_script[${i}] sets ${field}, which is not asked.`);
+      } else if (!c.setup_unknowns.includes(field)) {
+        out.push(`cook_script[${i}] sets ${field}, which the setup knows.`);
+      }
+    }
+    if (
+      a.setup?.serve_at !== undefined &&
+      !/^([01]?\d|2[0-3]):[0-5]\d$/.test(a.setup.serve_at)
+    ) {
+      out.push(`cook_script[${i}] serves at "${a.setup.serve_at}".`);
+    }
+  }
+  if (c.cook_script.length > 0) {
+    for (const u of c.setup_unknowns) {
+      const answered = c.cook_script.some((a) =>
+        a.topic === u && a.setup !== undefined && u in a.setup
+      );
+      if (!answered) {
+        out.push(`the cook script never answers ${u}, which is unknown.`);
+      }
+    }
   }
 
   for (const u of c.setup_unknowns) {

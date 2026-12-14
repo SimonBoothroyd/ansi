@@ -1,0 +1,249 @@
+// The feast scorers' self-tests, on a made-up two-dish meal: each dimension
+// passing and failing, and a fact without a rule reported as not scored.
+
+import { assert, assertEquals } from "@std/assert";
+import type { FeastPlanJson } from "../../supabase/functions/_shared/feast_types.ts";
+import { syntheticMeal as meal } from "./feast_fixture.ts";
+import {
+  clock,
+  dishOf,
+  resolveSetup,
+  scoreFeast,
+  summary,
+  type TranscriptEntry,
+} from "./score_feast.ts";
+
+const KITCHEN = {
+  ovens: [{ id: "oven", name: "Fan oven", shelves: 2 }],
+  hob_rings: 4,
+};
+
+/** The three setup answers, as the run helper logs them. */
+function answers(): TranscriptEntry[] {
+  const ask = (topic: string, setup: Record<string, unknown>) => ({
+    tool: "ask_cook" as const,
+    input: {
+      topic,
+      question: `${topic}?`,
+      options: [{ label: "a", description: "" }, {
+        label: "b",
+        description: "",
+      }],
+    },
+    result: { answer: "a", setup },
+  });
+  return [
+    ask("kitchen", { kitchen: KITCHEN }),
+    ask("cooks", { cooks: [{ id: "me", name: "Me" }] }),
+    ask("serve_at", { serve_at: "13:00" }),
+  ];
+}
+
+/** A plan that does everything right. */
+function goodPlan(): FeastPlanJson {
+  return {
+    tasks: [
+      {
+        id: "p1",
+        dish: "bake",
+        label: "Chop: 2 onions (1 bake, 1 soup)",
+        kind: "hands",
+        start: "11:30",
+        minutes: 10,
+        cook: "me",
+        sources: ["line:l1", "line:l2"],
+      },
+      {
+        id: "p2",
+        dish: "soup",
+        label: "Peel the carrot",
+        kind: "hands",
+        start: "11:40",
+        minutes: 5,
+        cook: "me",
+        sources: ["line:l3"],
+      },
+      {
+        id: "b1",
+        dish: "bake",
+        label: "Heat the oven to 180°C",
+        kind: "passive",
+        start: "11:30",
+        minutes: 15,
+        station: { oven: "oven", shelf: 1, temp_c: 180 },
+        sources: ["step:bake.1"],
+      },
+      {
+        id: "b2",
+        dish: "bake",
+        label: "Bake 40 min, then divide into 8",
+        kind: "passive",
+        start: "11:50",
+        minutes: 40,
+        station: { oven: "oven", shelf: 1, temp_c: 180 },
+        after: ["p1", "b1"],
+        sources: ["step:bake.2", "timer:bake.2.1"],
+      },
+      {
+        id: "s1",
+        dish: "soup",
+        label: "Simmer the soup",
+        kind: "passive",
+        start: "12:40",
+        minutes: 15,
+        station: { hob: 1 },
+        after: ["p1", "p2"],
+        sources: ["step:soup.1", "timer:soup.1.1"],
+      },
+    ],
+  };
+}
+
+const passing = (
+  plan: FeastPlanJson,
+): Parameters<typeof scoreFeast>[0] => ({
+  case: meal(),
+  plan,
+  transcript: [
+    ...answers(),
+    { tool: "check_plan" as const, input: { plan }, result: { ok: true } },
+    { tool: "submit_plan" as const, input: { plan }, result: { ok: true } },
+  ],
+  check: { violations: [] },
+});
+
+Deno.test("clock reads 24-hour text and nothing else", () => {
+  assertEquals(clock("13:05"), 785);
+  assertEquals(clock("9:00"), 540);
+  assert(Number.isNaN(clock("24:00")));
+  assert(Number.isNaN(clock("1pm")));
+});
+
+Deno.test("the setup fills in from the answers; what was never asked stays unknown", () => {
+  const c = meal();
+  const { setup, unknown } = resolveSetup(c, answers().slice(0, 2));
+  assertEquals(setup.kitchen, KITCHEN);
+  assertEquals(setup.cooks, [{ id: "me", name: "Me" }]);
+  assertEquals(setup.serve_at, "00:00");
+  assertEquals(unknown, ["serve_at"]);
+  assertEquals(dishOf(c, "line:l3"), "soup");
+  assertEquals(dishOf(c, "timer:bake.2.1"), "bake");
+  assertEquals(dishOf(c, "step:pie.1"), null);
+});
+
+Deno.test("a good run scores clean", () => {
+  const s = scoreFeast(passing(goodPlan()));
+  assert(s.submitted);
+  assert(s.checker.pass);
+  assertEquals(s.night_before, { pass: true, hits: [] });
+  assertEquals(s.grouping, {
+    chances: ["chopped"],
+    taken: ["chopped"],
+    grouped_tasks: 1,
+  });
+  assertEquals(s.notes, { work_lines: 3, covered: 3, as_prep: 3 });
+  assertEquals(s.questions.count, 3);
+  assertEquals(s.questions.kitchen_asked, 1);
+  assertEquals(s.questions.unanswered_unknowns, []);
+  assertEquals(s.turns, 5);
+  const facts = Object.fromEntries(s.facts.map((f) => [f.id, f]));
+  for (const id of Object.keys(facts).filter((id) => id !== "tasty")) {
+    assert(facts[id].pass, `${id}: ${facts[id].why}`);
+  }
+  assertEquals(facts["tasty"], {
+    id: "tasty",
+    scored: false,
+    why: "needs a judge: not scored",
+  });
+  assert(summary(s).includes("facts 6/6 scored, 1 need a judge"));
+});
+
+Deno.test("each dimension catches its failure", () => {
+  const plan = goodPlan();
+  // Ungrouped: each onion chopped on its own, the bake's inside its bake.
+  plan.tasks[0] = { ...plan.tasks[0], sources: ["line:l2"], dish: "soup" };
+  plan.tasks[3] = {
+    ...plan.tasks[3],
+    label: "Make it the night before, bake 30 min",
+    minutes: 30,
+    sources: ["step:bake.2", "timer:bake.2.1", "line:l1"],
+    station: { oven: "oven", shelf: 1, temp_c: 200 },
+  };
+  plan.tasks[2] = {
+    ...plan.tasks[2],
+    start: "12:30",
+    station: { oven: "oven", shelf: 1, temp_c: 200 },
+  };
+  plan.tasks[4] = { ...plan.tasks[4], start: "12:10" };
+  const run = passing(plan);
+  run.transcript.push({
+    tool: "ask_cook",
+    input: { topic: "kitchen", question: "Again?", options: [] },
+    result: { answer: "Same." },
+  });
+  run.check = {
+    violations: [
+      { rule: "ovenTwoTemperatures", message: "…" },
+      { rule: "startsTooEarly", message: "…" },
+      { rule: "startsTooEarly", message: "…" },
+    ],
+  };
+  const s = scoreFeast(run);
+  assert(!s.checker.pass);
+  assertEquals(s.checker.by_rule, {
+    ovenTwoTemperatures: 1,
+    startsTooEarly: 2,
+  });
+  assert(!s.night_before.pass);
+  assertEquals(s.grouping.taken, []);
+  assertEquals(s.grouping.grouped_tasks, 0);
+  assertEquals(s.notes, { work_lines: 3, covered: 3, as_prep: 2 });
+  assertEquals(s.questions.kitchen_asked, 2);
+  assertEquals(s.questions.bad_options, 1);
+  const facts = Object.fromEntries(s.facts.map((f) => [f.id, f]));
+  assertEquals(facts["bake-oven"].pass, false);
+  assertEquals(facts["bake-time"].pass, false);
+  assertEquals(facts["onion-first"].pass, false);
+  assertEquals(facts["soup-last"].pass, false);
+  assertEquals(facts["bake-early"].pass, false);
+  assertEquals(facts["bake-count"].pass, false);
+});
+
+Deno.test("an unreadable plan, or none, never scores as a pass", () => {
+  const run = passing(goodPlan());
+  const unread = scoreFeast({
+    ...run,
+    check: { error: "plan.tasks[0].start" },
+  });
+  assert(!unread.checker.pass);
+  assertEquals(unread.checker.error, "plan.tasks[0].start");
+  const none = scoreFeast({ ...run, plan: null, transcript: [], check: null });
+  assert(!none.submitted);
+  assert(!none.checker.ran);
+  assert(!none.checker.pass);
+  assertEquals(none.notes.covered, 0);
+  assertEquals(none.questions.unanswered_unknowns, [
+    "serve_at",
+    "kitchen",
+    "cooks",
+  ]);
+  assert(none.facts.filter((f) => f.scored).every((f) => !f.pass));
+});
+
+Deno.test("a question that suggests the night before is caught", () => {
+  const run = passing(goodPlan());
+  run.transcript.push({
+    tool: "ask_cook",
+    input: {
+      topic: "timing",
+      question: "When should the soup be made?",
+      options: [
+        { label: "On the day", description: "" },
+        { label: "The night before", description: "It keeps." },
+      ],
+    },
+    result: { answer: "On the day" },
+  });
+  const s = scoreFeast(run);
+  assertEquals(s.night_before.hits, ['asked: "The night before"']);
+});

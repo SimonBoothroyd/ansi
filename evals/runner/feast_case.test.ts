@@ -12,6 +12,7 @@ import {
   type RecipeRows,
   recipesFromRows,
   scaledQuantity,
+  scriptAnswer,
   slug,
 } from "./feast_case.ts";
 
@@ -180,6 +181,85 @@ Deno.test("each way a case can be wrong is caught", () => {
   assert(broken((c) => (c.facts[0].sources = ["step:gravy.7"])).length);
   assert(broken((c) => (c.setup.serve_at = "13:00")).length);
   assert(broken((c) => (c.servings.set_by = "gravy")).length);
+});
+
+Deno.test("a fact's check and the cook script are held to the case", () => {
+  const broken = (edit: (c: FeastCase) => void) => {
+    const c = tiny();
+    edit(c);
+    return caseProblems(c);
+  };
+  assertEquals(
+    broken((c) => (c.facts[0].check = { kind: "timer" })),
+    [],
+  );
+  assert(
+    broken((c) =>
+      c.facts[0].check = {
+        kind: "order",
+        first: ["step:roast.1"],
+        then: ["step:roast.7"],
+      }
+    ).length,
+  );
+  assert(
+    broken((c) => {
+      c.facts[0].sources = ["step:roast.1"];
+      c.facts[0].check = { kind: "timer" };
+    }).length,
+  );
+  // A script answers every unknown, on a topic the tool knows.
+  const kitchen = {
+    ovens: [{ id: "o", name: "Oven", shelves: 2 }],
+    hob_rings: 4,
+  };
+  const scripted = (c: FeastCase) => {
+    c.cook_script = [
+      { topic: "kitchen", answer: "One oven.", setup: { kitchen } },
+      {
+        topic: "cooks",
+        answer: "Me.",
+        setup: { cooks: [{ id: "me", name: "Me" }] },
+      },
+      { topic: "serve_at", answer: "One.", setup: { serve_at: "13:00" } },
+      { topic: "any", answer: "Your call." },
+    ];
+  };
+  assertEquals(broken(scripted), []);
+  assert(
+    broken((c) => {
+      scripted(c);
+      c.cook_script.pop();
+      c.cook_script.splice(2, 1);
+    }).length,
+  );
+  assert(
+    broken((c) => {
+      scripted(c);
+      c.cook_script[3].topic = "weather";
+    }).length,
+  );
+  assert(
+    broken((c) => {
+      scripted(c);
+      c.cook_script[2].setup = { serve_at: "1pm" };
+    }).length,
+  );
+});
+
+Deno.test("a scripted answer is found by topic, then by any, in order", () => {
+  const c = tiny();
+  c.cook_script = [
+    { topic: "oven", answer: "first" },
+    { topic: "oven", answer: "second" },
+    { topic: "any", answer: "fallback" },
+  ];
+  assertEquals(scriptAnswer(c, "oven", 0)?.answer, "first");
+  assertEquals(scriptAnswer(c, "oven", 1)?.answer, "second");
+  assertEquals(scriptAnswer(c, "oven", 5)?.answer, "second");
+  assertEquals(scriptAnswer(c, "hands", 0)?.answer, "fallback");
+  c.cook_script = [];
+  assertEquals(scriptAnswer(c, "oven", 0), null);
 });
 
 // --- The local cases --------------------------------------------------------

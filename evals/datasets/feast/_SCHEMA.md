@@ -165,15 +165,41 @@ temperature, an order (*fry the onions before the mix*), a rest, a hold. Every
 fact cites the steps, timers or lines it is read from, and nothing else goes
 in: not cooking lore, not what the owner usually does. A fact the owner adds
 in a ruling cites the recipe work it is about and says it is his.
-`score_feast.ts` (to come) checks a plan against them.
+`runner/score_feast.ts` checks a plan against a fact that carries a `check`;
+one without is reported as not scored, since it needs a judge. "Covering" means
+the plan's tasks whose sources name one of the fact's sources.
+
+| `check.kind`            | passes when                                                      |
+| ----------------------- | ---------------------------------------------------------------- |
+| `oven_temp`             | every oven task covering it is at `temp_c` (or in `min_c`–`max_c`) |
+| `order`                 | tasks covering `first` (and not `then`) end before those covering `then` (and not `first`) start |
+| `timer`                 | each timer it cites is covered by a task at least the timer's low end long |
+| `starts_before_serving` | the first task covering it starts `min_minutes` or more before serving |
+| `ends_before_serving`   | the last task covering it ends `within_minutes` or less before serving |
+| `label`                 | some task covering it says `includes` (a scaled count)          |
+
+An `oven_temp` figure is the one to set on the case's oven, so it follows the
+case's ruling on fan.
 
 ### The cook script
 
 ```jsonc
-{ "topic": "kitchen", "answer": "One oven with three shelves, four rings." }
+{ "topic": "kitchen", "answer": "One fan oven with two shelves, four rings.",
+  "setup": { "kitchen": { "ovens": [{ "id": "oven", "name": "the fan oven", "shelves": 2 }], "hob_rings": 4 } },
+  "stand_in": true }
 ```
 
-Scripted answers to the agent's questions, matched by topic, so a run can be
-repeated without the owner. **A case's first script is empty on purpose**: the
-owner answers the agent live in the first subscription runs, and the script is
-written afterwards from what he chose, never guessed ahead of him.
+Scripted answers to the agent's questions, matched by `ask_cook`'s topic
+(`kitchen`, `cooks`, `serve_at`, `oven`, `timing`, `hands`, `other`), so a run
+can be repeated without the owner. A topic's entries answer its first,
+second, … question in order, the last repeating; a question on a topic with no
+entry takes the `any` entries the same way; with neither, it goes to a person.
+An answer to `kitchen`, `cooks` or `serve_at` carries that part of the setup in
+`setup`, as the app's own sheet would, and a non-empty script answers every
+field in `setup_unknowns`. `stand_in` marks an answer an agent wrote in the
+owner's absence, for him to keep or veto.
+
+**The Christmas script is empty on purpose**: the owner answers the agent live
+in the first subscription runs, and the script is written afterwards from what
+he chose, never guessed ahead of him. The smaller cases carry stand-in scripts
+so they can be re-run without him (`runner/FEAST.md`).
