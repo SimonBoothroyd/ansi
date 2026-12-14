@@ -85,6 +85,10 @@ All 2026-12-13, from the planning conversation.
   dish sets the servings, and which. The servings are fixed before
   breakdown, so each recipe's breakdown (and its cache key) uses the scaled
   amounts.
+- **The kitchen, the cooks and the serving time are a small form.** When the
+  agent asks about them, the question sheet shows fields (ovens, shelves,
+  rings, cooks, time) rather than free words, so the setup is exact and a
+  later feast in the same home only confirms it.
 - **The oven is set to the recipe's figure.** The agent never converts
   between fan and conventional and never asks which an oven is; a recipe
   that gives both is read at its fan figure. *"If the recipe says something
