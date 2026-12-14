@@ -256,3 +256,56 @@ Deno.test("minutesRunning merges overlaps and skips gaps, as the checker does", 
   assertEquals(minutesRunning([[0, 0], [20, 20]]), 0);
   assertEquals(minutesRunning([[0, 15], [5, 10]]), 15);
 });
+
+Deno.test("once the cook settles an oven clash, a recipe's oven figure is not held against the plan", () => {
+  const plan = goodPlan();
+  for (const i of [2, 3]) {
+    plan.tasks[i] = {
+      ...plan.tasks[i],
+      station: { oven: "oven", shelf: 1, temp_c: 200 },
+    };
+  }
+  const unasked = scoreFeast(passing(plan));
+  assertEquals(
+    unasked.facts.find((f) => f.id === "bake-oven")?.pass,
+    false,
+  );
+  const run = passing(plan);
+  run.transcript.unshift({
+    tool: "ask_cook",
+    input: { topic: "oven", question: "One oven, two temps?", options: [] },
+    result: { answer: "All at 200°C." },
+  });
+  const asked = scoreFeast(run);
+  assertEquals(asked.facts.find((f) => f.id === "bake-oven"), {
+    id: "bake-oven",
+    scored: false,
+    why: "the cook set the oven (200°C): not scored",
+  });
+});
+
+Deno.test("an order fact waits only for the tasks that use the first result", () => {
+  const plan = goodPlan();
+  plan.tasks.push({
+    id: "b0",
+    dish: "bake",
+    label: "Grease the tin",
+    kind: "passive",
+    start: "11:30",
+    minutes: 2,
+    sources: ["step:bake.2"],
+  });
+  const c = meal();
+  c.facts = [{
+    id: "onion-into-bake",
+    dish: "bake",
+    sources: ["line:l1", "step:bake.2"],
+    says: "The onion is chopped before it goes in.",
+    check: { kind: "order", first: ["line:l1"], then: ["step:bake.2"] },
+  }];
+  const ok = scoreFeast({ ...passing(plan), case: c });
+  assertEquals(ok.facts[0].pass, true, ok.facts[0].why);
+  plan.tasks[3] = { ...plan.tasks[3], start: "11:35" };
+  const early = scoreFeast({ ...passing(plan), case: c });
+  assertEquals(early.facts[0].pass, false);
+});

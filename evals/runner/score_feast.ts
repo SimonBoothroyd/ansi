@@ -261,7 +261,10 @@ export function scoreFeast(run: {
     if (n < 2 || n > 4) badOptions++;
   }
 
-  const facts = c.facts.map((f) => scoreFact(c, f, tasks, setup));
+  const cookSetOven = run.transcript.some((e) =>
+    e.tool === "ask_cook" && (e.input as { topic?: string }).topic === "oven"
+  );
+  const facts = c.facts.map((f) => scoreFact(c, f, tasks, setup, cookSetOven));
 
   return {
     submitted: run.transcript.some((e) =>
@@ -290,6 +293,7 @@ function scoreFact(
   f: CaseFact,
   tasks: FeastTaskJson[],
   setup: FeastSetupJson,
+  cookSetOven = false,
 ): FactScore {
   const check = f.check;
   if (!check) {
@@ -316,6 +320,17 @@ function scoreFact(
       const lo = check.temp_c ?? check.min_c ?? -Infinity;
       const hi = check.temp_c ?? check.max_c ?? Infinity;
       const off = temps.filter((x) => x < lo || x > hi);
+      // A recipe's figure stands until the cook settles an oven clash; then
+      // the oven is at what the cook chose, and the fact cannot be held to it.
+      if (off.length > 0 && cookSetOven) {
+        return {
+          id: f.id,
+          scored: false,
+          why: `the cook set the oven (${
+            [...new Set(off)].join(", ")
+          }°C): not scored`,
+        };
+      }
       return off.length === 0
         ? result(true, `at ${[...new Set(temps)].join(", ")}°C`)
         : result(false, `at ${[...new Set(off)].join(", ")}°C`);
@@ -330,9 +345,29 @@ function scoreFact(
       if (first.length === 0 || then.length === 0) {
         return result(false, "not split into tasks of their own");
       }
+      // A step often holds several jobs, and only the ones that use the
+      // first result must wait for it: those that depend on it, through
+      // `after`. With no such link, some of the step must still come after.
       const done = Math.max(...first.map(end));
-      const begins = Math.min(...then.map(start));
-      return done <= begins
+      const firstIds = new Set(first.map((t) => t.id));
+      const byId = new Map(tasks.map((t) => [t.id, t]));
+      const dependsOnFirst = (t: FeastTaskJson, seen = new Set<string>()) => {
+        for (const a of t.after ?? []) {
+          if (firstIds.has(a)) return true;
+          if (seen.has(a)) continue;
+          seen.add(a);
+          const u = byId.get(a);
+          if (u && dependsOnFirst(u, seen)) return true;
+        }
+        return false;
+      };
+      const users = then.filter((t) => dependsOnFirst(t));
+      if (users.length > 0) {
+        return users.every((t) => start(t) >= done)
+          ? result(true, "in order")
+          : result(false, "a task using it starts before it is done");
+      }
+      return Math.max(...then.map(start)) >= done
         ? result(true, "in order")
         : result(false, "the second starts before the first is done");
     }
