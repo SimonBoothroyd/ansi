@@ -329,8 +329,25 @@ before then.
     stuffing's scaled ball count. One run per pairing, so variance is
     unmeasured, and the subagents' token counts are not comparable (four
     runs lost their first leg's count to a spend limit).
-  - Still to come in this slice: repeat runs and the smaller cases, the paid
-    check, and the decision on the model, the effort and the turn cap.
+  - *The repeat runs.* Opus 5.5 and Sonnet 5.5 at high effort, three runs
+    each on all three cases: every plan passes the checker, with nothing the
+    night before. On Christmas, Opus grouped prep across dishes in all three
+    runs (2, 2 and 3 of 3) and Sonnet in two (2, 0, 2); Sonnet once missed
+    the stuffing's scaled ball count. On the weeknight Opus asked only the
+    three setup questions every time; Sonnet twice also asked about a
+    one-minute overlap.
+  - *What the runs exposed.*
+    - The checker trusts a task's `holds_minutes` from the plan. Four runs
+      raised or cleared a hold to pass (three Sonnet, one Opus), so a hold
+      must come from the breakdown, not the plan.
+    - The Sunday roast's stand-in script answers the oven with a line about
+      the sprouts that settles nothing, so the agents asked six or seven
+      questions and then took the fallback ("go with the option you would
+      recommend") and settled clashes themselves.
+    - An oven fact goes unscored once any oven question was asked, even
+      when the agent, not the cook, chose the temperature.
+  - Still to come in this slice: those three fixes, the paid check, and the
+    decision on the model, the effort and the turn cap.
 
 ## Acceptance criteria
 
