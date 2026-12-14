@@ -172,8 +172,9 @@ export interface TokenUsage {
 export interface ProviderCall {
   provider: string; // adapter name, e.g. "gpt-5-mini"
   model: string; // the PINNED model id actually sent
-  /** `ask` is the ask door's one call per turn (`adapters/claude_ask.ts`). */
-  op: "transcribe" | "sanitize" | "ask";
+  /** `ask` is the ask door's one call per turn (`adapters/claude_ask.ts`);
+   *  `breakdown` and `collate` are the feast door's (`adapters/claude_feast.ts`). */
+  op: "transcribe" | "sanitize" | "ask" | "breakdown" | "collate";
   usage: TokenUsage | null;
   latency_ms: number;
   /** The provider's response body exactly as parsed from the wire. */
