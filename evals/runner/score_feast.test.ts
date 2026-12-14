@@ -7,6 +7,7 @@ import { syntheticMeal as meal } from "./feast_fixture.ts";
 import {
   clock,
   dishOf,
+  minutesRunning,
   resolveSetup,
   scoreFeast,
   summary,
@@ -246,4 +247,12 @@ Deno.test("a question that suggests the night before is caught", () => {
   });
   const s = scoreFeast(run);
   assertEquals(s.night_before.hits, ['asked: "The night before"']);
+});
+
+Deno.test("minutesRunning merges overlaps and skips gaps, as the checker does", () => {
+  assertEquals(minutesRunning([]), 0);
+  assertEquals(minutesRunning([[0, 10], [10, 20]]), 20);
+  assertEquals(minutesRunning([[0, 5], [15, 20]]), 10);
+  assertEquals(minutesRunning([[0, 0], [20, 20]]), 0);
+  assertEquals(minutesRunning([[0, 15], [5, 10]]), 15);
 });

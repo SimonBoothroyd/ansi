@@ -344,11 +344,16 @@ function scoreFact(
           .find((t) => t.t === "timer" && (t as { key: string }).key === key) as
             | { low_seconds: number }
             | undefined;
-        const low = Math.floor((tok?.low_seconds ?? 0) / 60);
-        const longest = Math.max(-1, ...covers([ref]).map((t) => t.minutes));
-        if (longest < low) {
+        const low = tok?.low_seconds ?? 0;
+        const ts = covers([ref]);
+        // As the app's checker counts it: the minutes in which at least one
+        // covering task runs, so a gap or a zero-minute task adds nothing.
+        const given = minutesRunning(ts.map((t) => [start(t), end(t)]));
+        if (ts.length === 0 || given * 60 < low) {
           misses.push(
-            longest < 0 ? `${ref} uncovered` : `${ref} ${longest}<${low} min`,
+            ts.length === 0
+              ? `${ref} uncovered`
+              : `${ref} ${given}<${Math.ceil(low / 60)} min`,
           );
         }
       }
@@ -432,4 +437,22 @@ export function summary(s: FeastScores): string {
     }`,
     `turns ${s.turns} · breakdowns ${s.breakdowns}`,
   ].join("\n");
+}
+
+/** The minutes in which at least one span runs (overlaps merged). */
+export function minutesRunning(spans: [number, number][]): number {
+  const sorted = [...spans].sort((a, b) => a[0] - b[0]);
+  let total = 0;
+  let from: number | null = null;
+  let to = 0;
+  for (const [s, e] of sorted) {
+    if (from === null || s > to) {
+      if (from !== null) total += to - from;
+      from = s;
+      to = e;
+    } else if (e > to) {
+      to = e;
+    }
+  }
+  return from === null ? total : total + to - from;
 }
