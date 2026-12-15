@@ -1,6 +1,6 @@
 # Exec plan: Feast — several recipes, one kitchen, one timeline
 
-- **Status:** active — slices 1 (the domain and the checker) and 2 (prompts, tools, cases, scorer, subscription runs) built; slice 3 (the `feast` function and the paid-check runner) built and its pin chosen (Opus 5.5 at high, 15 turns), its deploy held for the owner; slice 4 (the breakdown and its synced cache) built, its migration and streams deploy held for the owner; slices 5 and 6, and the phones' timers of slices 7 and 8, drawn on the board (`feast.html`, proposed) and redrawn after the owner's first review, awaiting his sign-off; on `claude/dazzling-feynman-jqix0q`
+- **Status:** active — slices 1 (the domain and the checker) and 2 (prompts, tools, cases, scorer, subscription runs) built; slice 3 (the `feast` function and the paid-check runner) built and its pin chosen (Opus 5.5 at high, 15 turns), its deploy held for the owner; slice 4 (the breakdown and its synced cache) built, its migration and streams deploy held for the owner; slices 5 and 6, and the pushed timers of slice 8, drawn on the board (`feast.html`, with the feast's Week frames on `week.html` and the home's kitchen on `account.html`, proposed) and redrawn after the owner's second review, awaiting his sign-off; on `claude/dazzling-feynman-jqix0q`
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask)
 - **Created:** 2026-12-13
@@ -54,16 +54,25 @@ From the planning conversation and the first runs.
   oven warming up is not heat.
 - **The cook comes in through questions with options.** The agent asks one
   question at a time, with 2–4 options and an *Other* field for free text,
-  the way Claude Code asks. *"I imagine this working quite like when you
+  the way Claude Code asks. Tapping an option answers it; *Other* is typed
+  and sent. *"I imagine this working quite like when you
   interactively ask me questions — give options with any free form 'other'
   field."*
 - **The target is the whole feature, for Christmas Day 2026**, including how
   many people are cooking.
-- **It starts from a Week meal slot.** A meal holding several recipes offers
-  *Plan the feast*. Servings and shopping already come from the Week.
-- **A lane per cook.** The agent asks who is cooking. Household members
-  follow their own lane on their own phone through sync. A guest is just a
-  name (*Mum*) who works from the shared tablet.
+- **A feast is something you make.** *new feast* at the end of a Week day's
+  *add a meal* line opens *New feast*: a name (*Christmas dinner*), the
+  slot, when to eat, who's eating (and how many guests), who's cooking, and
+  the dishes, added through the meal picker. An ordinary dinner of several
+  recipes stays an ordinary meal. The feast has its own page, opened from
+  its name, with the same fields saved as you tap, *Make one dish whole*,
+  *Plan the feast* and *Delete the feast* (the Week's undo toast). Servings
+  and shopping still come from the Week: each dish is a meal.
+- **A lane per cook, and every cook is named.** The cooks are set on the
+  feast. Household members follow their own lane on their own phone
+  through sync. A guest is a name (*Mum*) who works from the shared tablet.
+  There is no unnamed *Helper*. A phone shows its cook's lane, with a
+  switch to follow another cook's.
 - **Tablet: lanes by station. Phone: now and next.** On the canvas these
   are frames A and C (see *The look*); frame B, a line per dish, lost. The
   owner's caveat on A: *"it does look a bit calendar app like... Maybe some
@@ -76,12 +85,12 @@ From the planning conversation and the first runs.
   started. What is already in the oven or on the hob is a fact, and a clash
   the shift causes shows in amber.
 - **The kitchen belongs to the home** (ADR-0020), not to a feast. It is
-  set in Account → *this home* → Kitchen: ovens, shelves, how many baking
-  sheets fit on a shelf, hob rings and how many of them are small. Planning
+  set in Account → *this home* → Kitchen, in that page's chips: ovens,
+  shelves, how many baking sheets fit on a shelf, and the hob rings counted
+  by size (small, medium, large). Planning
   asks for it only while the home has none, with the app's own form, before
   any recipe is read. The agent never asks about the kitchen; it always
-  arrives in the setup. The cooks and the serving time are still asked per
-  feast.
+  arrives in the setup. The feast holds the cooks and the time to eat.
 - **Frame A is built as drawn.** No softening pass before Christmas.
 - **The agent runs on the API; measurements choose the model.** Feast runs
   in the app on the household's key, as Ask does. The cost worried the owner
@@ -99,8 +108,8 @@ From the planning conversation and the first runs.
   Christmas the nut roast is made at its own full recipe, and every other
   dish scales to the nut roast's servings, so the leftovers come in whole
   portions. *"I'd normally want to make a nut roast full, then scale up the
-  rest to match so I have complete leftovers."* The feast asks whether a
-  dish sets the servings, and which. The servings are fixed before
+  rest to match so I have complete leftovers."* The feast's page sets
+  which dish, if any, is made whole. The servings are fixed before
   breakdown, so each recipe's breakdown (and its cache key) uses the scaled
   amounts.
 - **The cook decides every clash.** One oven at two temperatures, a dish
@@ -109,10 +118,9 @@ From the planning conversation and the first runs.
   itself.
 - **A timer is never cut short.** The checker rejects a plan whose task
   covering a `timer` token is shorter than the timer's low end.
-- **The cooks and the serving time are exact.** They are the agent's
-  questions, and the sheet puts fields under their options: the
-  household's people as chips plus a name for anyone else, and a time
-  picker. The kitchen is the app's form (above).
+- **The agent asks only about real clashes.** The feast gives it when to
+  eat, who's cooking and which dish is made whole; the home gives the
+  kitchen. What's left is the clashes (*The cook decides every clash*).
 - **The oven is set to the recipe's figure.** The agent never converts
   between fan and conventional and never asks which an oven is; a recipe
   that gives both is read at its fan figure. *"If the recipe says something
@@ -125,7 +133,7 @@ From the planning conversation and the first runs.
   embeds the recipe's own rows (lines with notes, method tokens, timers).
   The case is built from them, never from stand-ins.
 - **The plan has its own table, `feast_plan`, synced to the household.** It
-  is linked to the meal: one plan per meal, replaced when the cook plans
+  is linked to the feast: one plan per feast, replaced when the cook plans
   again. Ticks and nudges (slice 7) get a small table of their own later, so
   two phones never overwrite each other's.
 - **The feast plans the meal as the week has it.** A line the week has
@@ -136,13 +144,19 @@ From the planning conversation and the first runs.
   turn is paid for twice.
 - **Board first.** The slice 5 and 6 screens are signed off on the board
   (`docs/product-specs/board/feast.html`, proposed) before they are built.
-- **A feast is an occasion, so the Week gives it a card.** A meal of two or
-  more recipes on one day is drawn as a feast card in place of its rows,
-  with one button that follows the plan: *Plan the feast*, the planning
-  spinner, *Carry on*, *Open the feast*, and *Plan it again* once the meal
-  has changed since. New Week UI is justified here, by the owner's say-so
-  (*"it's an occasion, so building out new UI and new week widgets for this
-  is justified!"*). It is still the one door.
+- **A feast is an occasion, so the Week gives it a card.** New Week UI is
+  justified here, by the owner's say-so (*"it's an occasion, so building
+  out new UI and new week widgets for this is justified!"*). The card takes
+  the place of the feast's meal rows: its name heads it, and its dishes are
+  always listed, whatever the plan is doing. One button under them follows
+  the plan: *Plan the feast*, the planning spinner, *Carry on*, *Open the
+  feast*. The card never shows the current step.
+- **A changed feast keeps its old plan.** Adding or taking off a dish,
+  changing servings, a dish's week edit, or the time or cooks marks the
+  plan out of date. The card offers *Plan it again* in amber, and the old
+  plan still opens.
+- **A past feast only opens.** A feast on a day gone by offers no planning;
+  it opens its plan, if it has one.
 - **The words are a person's in a kitchen.** Every line is short and
   concrete, as someone would say it standing at the oven: *How many baking
   sheets fit on a shelf*, not *baking sheets it takes at once*. The owner:
@@ -151,25 +165,35 @@ From the planning conversation and the first runs.
 - **No turns.** The cook never sees the word. When the agent stops at its
   limit, the screen says *Not quite there*, lists what still clashes, says
   *Spent so far* on the household's key, and offers **Keep planning** (the
-  same conversation carries on, with more room) and **Start over** (from
-  the beginning; the recipes are not read again and the kitchen stays).
-  *Use it as it is* saves the plan with its clashes in amber, and is
-  offered only because the clashes are listed. What a plan cost shows on
-  *Ready* and *Not quite there*, nowhere else.
+  same conversation carries on with the same room again, any number of
+  times, this screen and the total coming back each time) and **Start
+  over** (from the beginning; the recipes are not read again). *Use it as
+  it is* saves the plan with its clashes in amber, and is offered only
+  because the clashes are listed. What a plan cost shows on *Ready* and
+  *Not quite there*, nowhere else.
 - **Tap a task to tick it off**, as a step is ticked on the recipe page: it
   is ruled through and greyed, and a second tap undoes it. Unlike the
   recipe page's, a feast's ticks are kept and sync (slice 7). A tick moves
   the cook's Now card on to the next job and says how far ahead they are;
   only a nudge moves the plan.
 - **The timers panel is called Timers.**
-- **A feast timer can ring on the phones (proposed, slices 7 and 8).**
-  Timers are device-only today (`features/timers`). For a feast, starting a
-  timer writes a tick, and ticks sync; each phone that has turned on *Ring
-  on this phone* works out the end and schedules its own local
-  notification, so no push server is needed. It needs the ticks table, and
-  each phone to open the feast once to ask for notifications and arm the
-  plan's timers. A phone that has not synced since a late start rings at
-  the plan's time.
+- **A feast's timers ring on the phones, by push** (slice 8). *Ring on
+  this phone* is on for the feast's cooks and off for everyone else, who
+  can turn it on. The phones ring whether Ansi is open or not (see
+  *Push*).
+- **The timeline uses only what the plan uses.** No lane for an oven
+  space or hob ring the plan leaves empty.
+- **A timer with no station** (cooling, resting, standing) gets no lane. It
+  sits in the Timers list with an hourglass (Lucide `hourglass`) in place
+  of the dish's dot, and still rings.
+- **On the tablet the feast fills the screen**: the app's rail goes, and
+  *‹ Week* is the way back.
+- **Dish colours: eight, then the same eight striped**, in the feast's
+  dish order.
+- **The Week's and Account's frames live in their own files.** The feast
+  card, *New feast* and the feast's page are drawn on `week.html`, the
+  home's kitchen on `account.html`; `feast.html` holds the feast's own
+  screens.
 
 ## The shape
 
@@ -264,9 +288,9 @@ then flags the clash in amber rather than replanning.
 The canvas *Feast timeline — vertical Gantt explorations* (a private
 claude.ai artifact, https://claude.ai/artifact/N8tyyG4tDSBpeUxG2cHUQn) holds
 frames A, B and C. Frames A and C are drawn on the board's `feast.html`,
-proposed, with the Christmas plan, beside the Week's feast card, the
-kitchen form, the wait, the questions, the outcomes and the phones'
-timers.
+proposed, with the Christmas plan, beside the kitchen form, the wait,
+the clash sheet, the outcomes and the pushed timers. The feast's frames on
+the Week are on `week.html`; the home's kitchen is on `account.html`.
 
 - **Time runs down the page.**
   - Tablet (A): one lane per oven shelf, per hob ring and per cook. The
@@ -345,11 +369,13 @@ The cost and quality questions are answered before the in-app UI is built.
    - The paid check runs here, and the model, the effort and the turn cap
      are chosen from it.
 4. **Breakdown and its cache.** The cache keyed on content.
-5. **The question sheet and the collation loop.** The feast card on the
-   Week; the home's kitchen (the app's form, only while unset, and its
-   section in Account); the agent's questions; the saved plan; and *Not
-   quite there* with *Keep planning*, which needs the relay to take a
-   carried-on conversation past the 31-message cap.
+5. **The feast, the question sheet and the collation loop.** The `feast`
+   table (name, day, slot, time to eat, cooks, guests, the dish made
+   whole), each dish a meal pointing at it; *New feast*, the feast's page
+   and the card on the Week; the home's kitchen (the app's form, only
+   while unset, and its section in Account); the clash sheet; the saved
+   plan; and *Not quite there* with *Keep planning*, which needs the relay
+   to give a carried-on conversation another 31 messages each time.
 6. **The timeline, read-only.** A on wide screens, C on the phone.
 7. **Live.**
    - Tick a task as done: a tap, synced in the ticks table.
@@ -357,8 +383,7 @@ The cost and quality questions are answered before the in-app UI is built.
    - The Now cards.
    - Nudge ± minutes.
 8. **Lanes on several devices.** The plan, ticks and nudges sync, each
-   member follows their own lane, and guests are names. *Ring on this
-   phone* (see *Rulings so far*).
+   member follows their own lane, and guests are names. Push (below).
 9. **The tour and a release note** (golden rule), and the simulator
    gate.
 
@@ -597,8 +622,10 @@ before then.
 Not applied; `prompts/feast.ts` is unchanged until the owner agrees. Two
 edits to the collation prompt's `<asking>` block:
 
-1. The kitchen leaves the list of unknowns, since the app always sends it.
-   The `kitchen` topic leaves `ask_cook`.
+1. The setup arrives whole: the kitchen from the home, the time to eat and
+   the cooks from the feast. The list of unknowns goes, and with it the
+   `kitchen`, `cooks` and `serve_at` topics of `ask_cook`; the asking
+   block keeps only the clashes.
 2. A wording rule, added at the block's end:
 
    > Word each question and option the way a friend helping in the kitchen
@@ -615,11 +642,11 @@ questions still cover every clash.
 
 ## Acceptance criteria
 
-- [ ] *Plan the feast* on a Week meal with two or more recipes.
+- [ ] *New feast* on a Week day, its page, and *Plan the feast* from its
+      card; ordinary meals of several recipes stay ordinary.
 - [ ] The home's kitchen is asked once, by the app's form, and edited in
-      Account. The agent asks about the cooks, the serving time and every
-      trade-off, each as one question with options and *Other*, in a
-      person's kitchen words.
+      Account. The agent asks only about real clashes, each as one question
+      with options and *Other*, in a person's kitchen words.
 - [ ] Every saved plan passes the checker.
 - [x] The checker has tests for each rule.
 - [ ] A recipe edited after its breakdown was cached gets a fresh
@@ -639,18 +666,34 @@ questions still cover every clash.
 - [ ] Board `feast.html`. This plan, the roadmap, `ARCHITECTURE.md` and the
       feature README are updated. A tour and a release note.
 
+## Push (slice 8)
+
+Timers today are device-only (`features/timers`). A feast's timers reach
+the phones by push, so they ring with Ansi closed:
+
+- **The function.** A Supabase edge function sends the push whenever a
+  timer starts, or a tick or nudge moves when one ends. It sends through
+  Firebase Cloud Messaging to the Android phones, and through standard Web
+  Push (VAPID keys, no account) to the iPad's installed web app.
+- **Device tokens per member.** Each phone or browser registers its push
+  token against its member, in a small table of its own; *Ring on this
+  phone* is a flag on that row.
+- **The FCM key.** The owner makes one free Firebase project and sets its
+  service-account key, and the VAPID key pair, as function secrets. There
+  is no third service.
+- A notification carries *+1 min* and *Stop*; either is a tick, so it
+  changes the timer everywhere.
+
 ## Open questions
 
 - **Where the plan lives — answered.** In a table of its own, `feast_plan`,
-  household-synced and linked to the meal, one plan per meal (see *Rulings
+  household-synced and linked to the feast, one plan per feast (see *Rulings
   so far*). It follows the breakdown cache's pattern: a migration, a line in
   each sync config, and pgTAP. Ticks and nudges from two phones never merge
   into it: they get their own small table in slice 7.
-- **The board's open choices.** `feast.html` ends with a short *Open on the
-  board* list for the owner to answer before slice 5 is built. His first
-  review settled the door (a feast card on the Week), the cap screen's
-  naming (*Keep planning*, *Start over*, the spend), where the kitchen is
-  set, ticking and the timers' name.
+- **The board's open choices — answered.** The owner answered the whole
+  *Open on the board* list in his second review; each answer is a ruling
+  above.
 
 ## Decision log
 
