@@ -63,11 +63,14 @@ From the planning conversation and the first runs.
 - **A feast is something you make.** *new feast* at the end of a Week day's
   *add a meal* line opens *New feast*: a name (*Christmas dinner*), the
   slot, when to eat, who's eating (and how many guests), who's cooking, and
-  the dishes, added through the meal picker. An ordinary dinner of several
-  recipes stays an ordinary meal. The feast has its own page, opened from
-  its name, with the same fields saved as you tap, *Make one dish whole*,
-  *Plan the feast* and *Delete the feast* (the Week's undo toast). Servings
-  and shopping still come from the Week: each dish is a meal.
+  the dishes, added through the meal picker, and which dish (if any) is
+  made whole. Its button, *Plan the feast*, saves the feast and goes
+  straight into planning, with no stop on the Week between. An ordinary
+  dinner of several recipes stays an ordinary meal. Servings and shopping
+  still come from the Week: each dish is a meal.
+- **Edit is the same form, filled in.** The card's *Edit* opens it; *Save*
+  goes back to the Week. It holds *Delete the feast* (the Week's undo
+  toast).
 - **A lane per cook, and every cook is named.** The cooks are set on the
   feast. Household members follow their own lane on their own phone
   through sync. A guest is a name (*Mum*) who works from the shared tablet.
@@ -108,7 +111,7 @@ From the planning conversation and the first runs.
   Christmas the nut roast is made at its own full recipe, and every other
   dish scales to the nut roast's servings, so the leftovers come in whole
   portions. *"I'd normally want to make a nut roast full, then scale up the
-  rest to match so I have complete leftovers."* The feast's page sets
+  rest to match so I have complete leftovers."* The feast's form sets
   which dish, if any, is made whole. The servings are fixed before
   breakdown, so each recipe's breakdown (and its cache key) uses the scaled
   amounts.
@@ -147,16 +150,19 @@ From the planning conversation and the first runs.
 - **A feast is an occasion, so the Week gives it a card.** New Week UI is
   justified here, by the owner's say-so (*"it's an occasion, so building
   out new UI and new week widgets for this is justified!"*). The card takes
-  the place of the feast's meal rows: its name heads it, and its dishes are
-  always listed, whatever the plan is doing. One button under them follows
-  the plan: *Plan the feast*, the planning spinner, *Carry on*, *Open the
-  feast*. The card never shows the current step.
-- **A changed feast keeps its old plan.** Adding or taking off a dish,
-  changing servings, a dish's week edit, or the time or cooks marks the
-  plan out of date. The card offers *Plan it again* in amber, and the old
-  plan still opens.
-- **A past feast only opens.** A feast on a day gone by offers no planning;
-  it opens its plan, if it has one.
+  the place of the feast's meal rows and holds the feast's title, set as an
+  occasion, and its actions, and nothing else: no dishes (*"no dishes on
+  the feast card!"*; they are on the form and in the plan), no time, no
+  status. Two actions: *Edit* and *The plan*. *The plan* opens the
+  timeline; with planning left part-way on this phone it carries on where
+  it stopped, and with no plan yet it starts planning.
+- **Plan again shows only after a change.** Adding or taking off a dish,
+  changing servings, a dish's week edit, or the time or cooks on the form
+  marks the plan out of date, and the card gains *Plan again* in amber,
+  its one call to action. A new name doesn't. Until then *The plan* opens
+  the old plan.
+- **A past feast only opens.** A feast on a day gone by has no *Edit* and
+  no planning; *The plan* opens its plan, if it has one.
 - **The words are a person's in a kitchen.** Every line is short and
   concrete, as someone would say it standing at the oven: *How many baking
   sheets fit on a shelf*, not *baking sheets it takes at once*. The owner:
@@ -191,7 +197,7 @@ From the planning conversation and the first runs.
 - **Dish colours: eight, then the same eight striped**, in the feast's
   dish order.
 - **The Week's and Account's frames live in their own files.** The feast
-  card, *New feast* and the feast's page are drawn on `week.html`, the
+  card and its form (*New feast*, *Edit*) are drawn on `week.html`, the
   home's kitchen on `account.html`; `feast.html` holds the feast's own
   screens.
 
@@ -371,8 +377,8 @@ The cost and quality questions are answered before the in-app UI is built.
 4. **Breakdown and its cache.** The cache keyed on content.
 5. **The feast, the question sheet and the collation loop.** The `feast`
    table (name, day, slot, time to eat, cooks, guests, the dish made
-   whole), each dish a meal pointing at it; *New feast*, the feast's page
-   and the card on the Week; the home's kitchen (the app's form, only
+   whole), each dish a meal pointing at it; the feast's form (*New feast* and
+   *Edit*) and the card on the Week; the home's kitchen (the app's form, only
    while unset, and its section in Account); the clash sheet; the saved
    plan; and *Not quite there* with *Keep planning*, which needs the relay
    to give a carried-on conversation another 31 messages each time.
@@ -642,8 +648,9 @@ questions still cover every clash.
 
 ## Acceptance criteria
 
-- [ ] *New feast* on a Week day, its page, and *Plan the feast* from its
-      card; ordinary meals of several recipes stay ordinary.
+- [ ] *New feast* on a Week day goes straight into planning; the card shows
+      the title, *Edit* and *The plan*, and *Plan again* only after a
+      change; ordinary meals of several recipes stay ordinary.
 - [ ] The home's kitchen is asked once, by the app's form, and edited in
       Account. The agent asks only about real clashes, each as one question
       with options and *Other*, in a person's kitchen words.
