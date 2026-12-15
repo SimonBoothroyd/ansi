@@ -1,6 +1,7 @@
 // The feast door's boundary: what a request must look like, the caps, the
-// turn cap (no model call), and the streamed answer — heartbeats while the
-// model works, then one `result` or `error`. The adapter is a fake.
+// rounds and their turn cap (no model call), and the streamed answer —
+// heartbeats while the model works, then one `result` or `error`. The adapter
+// is a fake.
 
 import { assert, assertEquals } from "@std/assert";
 import type {
@@ -15,12 +16,16 @@ import { collectSse } from "../import-recipe/sse_test_helper.ts";
 import {
   assistantTurns,
   failureFor,
+  FEAST_MAX_ROUNDS,
   FEAST_TURN_CAP,
   makeHandler,
   MAX_BREAKDOWN_BYTES,
   MAX_COLLATE_BYTES,
   MAX_MESSAGES,
+  maxCollateBytesFor,
+  maxMessagesFor,
   parseRequestBody,
+  turnCapFor,
 } from "./index.ts";
 
 const USAGE = {
@@ -37,7 +42,7 @@ const TURN: FeastReply = {
       type: "tool_use",
       id: "toolu_1",
       name: "ask_cook",
-      input: { topic: "kitchen", question: "Which oven?", options: [] },
+      input: { topic: "oven", question: "Roasties first?", options: [] },
     },
   ],
   stop_reason: "tool_use",
@@ -158,6 +163,50 @@ Deno.test("parse — a collation alternates from the app and ends on it", () => 
   }
 });
 
+Deno.test("parse — round defaults to 1 and is a whole number from 1 to the bound", () => {
+  const parsed = parseRequestBody({
+    mode: "collate",
+    messages: conversation(1),
+  });
+  assert("request" in parsed && parsed.request.mode === "collate");
+  assertEquals(parsed.request.round, 1);
+  for (const round of [1, 2, FEAST_MAX_ROUNDS]) {
+    const ok = parseRequestBody({
+      mode: "collate",
+      messages: conversation(1),
+      round,
+    });
+    assert("request" in ok && ok.request.mode === "collate", String(round));
+    assertEquals(ok.request.round, round);
+  }
+  for (
+    const round of [0, -1, 1.5, "2", FEAST_MAX_ROUNDS + 1, true, [2]]
+  ) {
+    const bad = parseRequestBody({
+      mode: "collate",
+      messages: conversation(1),
+      round,
+    });
+    assert("error" in bad, JSON.stringify(round));
+    assert(bad.error.includes("round"), bad.error);
+  }
+  assertEquals(FEAST_MAX_ROUNDS, 10);
+});
+
+Deno.test("handler — a round past the bound is a 400, before any call", async () => {
+  const adapter = fake();
+  const res = await makeHandler({ adapter })(
+    post({
+      mode: "collate",
+      messages: conversation(1),
+      round: FEAST_MAX_ROUNDS + 1,
+    }),
+  );
+  assertEquals(res.status, 400);
+  assert((await res.json()).error.includes("round"));
+  assertEquals(adapter.calls, []);
+});
+
 Deno.test("parse — blocks pass through verbatim, signatures and all", () => {
   const messages = conversation(1);
   const parsed = parseRequestBody({ mode: "collate", messages });
@@ -178,6 +227,36 @@ Deno.test("caps — the message cap holds exactly the turn cap's worth", () => {
       mode: "collate",
       messages: conversation(FEAST_TURN_CAP + 1),
     }),
+  );
+});
+
+Deno.test("caps — each round scales the turns, the messages and the bytes", () => {
+  for (let round = 1; round <= FEAST_MAX_ROUNDS; round++) {
+    assertEquals(turnCapFor(round), round * FEAST_TURN_CAP);
+    assertEquals(maxMessagesFor(round), round * 31);
+    assertEquals(maxCollateBytesFor(round), round * MAX_COLLATE_BYTES);
+    // A round's whole turns still parse, so the cap answers turn_cap.
+    const used = conversation(turnCapFor(round));
+    assert(used.length <= maxMessagesFor(round));
+    assert(
+      "request" in parseRequestBody({ mode: "collate", messages: used, round }),
+      `round ${round}`,
+    );
+  }
+  // Past round 1's messages is malformed at round 1, fine at round 2.
+  const long = conversation(FEAST_TURN_CAP + 1);
+  assert("error" in parseRequestBody({ mode: "collate", messages: long }));
+  assert(
+    "request" in
+      parseRequestBody({ mode: "collate", messages: long, round: 2 }),
+  );
+  // The last round's bytes stay inside the Messages API's 32 MB request.
+  assert(maxCollateBytesFor(FEAST_MAX_ROUNDS) < 32 * 1024 * 1024);
+  const heavy = "x".repeat(MAX_COLLATE_BYTES);
+  const messages = [{ role: "user", content: heavy }];
+  assert("error" in parseRequestBody({ mode: "collate", messages }));
+  assert(
+    "request" in parseRequestBody({ mode: "collate", messages, round: 2 }),
   );
 });
 
@@ -204,7 +283,7 @@ Deno.test("turn cap — the agent's turns are its assistant messages", () => {
 
 // --- The handler -------------------------------------------------------------
 
-Deno.test("turn cap — at the cap: no model call, a distinct code", async () => {
+Deno.test("turn cap — at the cap: no model call, a distinct code, the round", async () => {
   const adapter = fake();
   const res = await makeHandler({ adapter })(
     post({ mode: "collate", messages: conversation(FEAST_TURN_CAP) }),
@@ -212,7 +291,52 @@ Deno.test("turn cap — at the cap: no model call, a distinct code", async () =>
   assertEquals(res.status, 422);
   const body = await res.json();
   assertEquals(body.code, "turn_cap");
+  assertEquals(body.round, 1);
   assert(typeof body.error === "string" && body.error.length > 0);
+  // The cook never sees the word.
+  assert(!/turns?\b/i.test(body.error), body.error);
+  assertEquals(adapter.calls, []);
+});
+
+Deno.test("keep planning — the same conversation, the next round, calls again", async () => {
+  const adapter = fake();
+  const handler = makeHandler({ adapter });
+  const used = conversation(FEAST_TURN_CAP);
+  const res = await handler(
+    post({ mode: "collate", messages: used, round: 2 }),
+  );
+  assertEquals(res.status, 200);
+  const events = await collectSse(res);
+  assertEquals(events[events.length - 1].event, "result");
+  assertEquals(adapter.calls, [["collate", used]]);
+  // Round 2 runs out at twice the cap, and says so.
+  const twice = await handler(
+    post({
+      mode: "collate",
+      messages: conversation(turnCapFor(2)),
+      round: 2,
+    }),
+  );
+  assertEquals(twice.status, 422);
+  const body = await twice.json();
+  assertEquals([body.code, body.round], ["turn_cap", 2]);
+  assertEquals(adapter.calls.length, 1);
+});
+
+Deno.test("keep planning — the last round's cap is the end: the next round is a 400", async () => {
+  const adapter = fake();
+  const handler = makeHandler({ adapter });
+  const last = conversation(turnCapFor(FEAST_MAX_ROUNDS));
+  const capped = await handler(
+    post({ mode: "collate", messages: last, round: FEAST_MAX_ROUNDS }),
+  );
+  assertEquals(capped.status, 422);
+  assertEquals((await capped.json()).round, FEAST_MAX_ROUNDS);
+  const past = await handler(
+    post({ mode: "collate", messages: last, round: FEAST_MAX_ROUNDS + 1 }),
+  );
+  assertEquals(past.status, 400);
+  await past.body?.cancel();
   assertEquals(adapter.calls, []);
 });
 
