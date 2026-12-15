@@ -63,6 +63,9 @@ enum FeastRule {
   /// A cook has two hands-on tasks at once.
   cookDoubleBooked,
 
+  /// A task cites no recipe work: no step, timer or line.
+  taskUnsourced,
+
   /// Recipe work no task covers.
   notCovered,
 
@@ -432,7 +435,20 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
     }
   }
 
-  // The recipes' work.
+  // The recipes' work. Every task cites what it came from: an uncited one
+  // loses its link to its recipe.
+  for (final t in tasks) {
+    if (t.sources.isEmpty) {
+      out.add(
+        FeastViolation(
+          FeastRule.taskUnsourced,
+          '${name(t)} cites no recipe work: give it the step, timer or line '
+          'it comes from.',
+          taskIds: [t.id],
+        ),
+      );
+    }
+  }
   final covered = {for (final t in tasks) ...t.sources};
   final missing = setup.requiredSources.difference(covered).toList()..sort();
   for (final ref in missing) {

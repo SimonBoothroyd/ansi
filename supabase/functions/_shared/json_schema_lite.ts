@@ -1,6 +1,6 @@
 // A JSON Schema check for the subset the prompt schemas use: `type` (one
 // name), `enum`, `properties`, `required`, `additionalProperties: false`,
-// `items` and `anyOf`. Nothing else is read, so a schema that leans on any
+// `items`, `minItems` and `anyOf`. Nothing else is read, so a schema that leans on any
 // other keyword is not checked by it; `prompts/schema_keywords.test.ts`
 // keeps the schemas inside what structured outputs accept, which is a
 // narrower set still.
@@ -46,6 +46,13 @@ export function schemaProblems(
         out.push(`${path}.${key}: not allowed`);
       }
     }
+  }
+  const minItems = schema.minItems as number | undefined;
+  if (
+    type === "array" && minItems !== undefined &&
+    (value as unknown[]).length < minItems
+  ) {
+    out.push(`${path}: expected ${minItems} or more items`);
   }
   if (type === "array" && schema.items) {
     (value as unknown[]).forEach((v, i) =>

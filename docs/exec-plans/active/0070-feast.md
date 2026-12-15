@@ -168,6 +168,11 @@ Week meal ──recipes, scaled lines + notes, method tokens──▶ Feast shee
 - A hob ring holds one thing at a time.
 - A cook does one hands-on task at a time.
 - Every task starts after the tasks it depends on have finished.
+- Every task cites the recipe work it comes from (`taskUnsourced`): a task
+  with no step, timer or line in its sources loses its link to its recipe,
+  carries no hold, and is invisible to the eval's facts. The breakdown's
+  schema asks for at least one source per task too, so the plan's tasks
+  have one to keep.
 - Every line note that names work, and every `timer` token, is covered by
   some task.
 - A timer is never cut short: the tasks covering it run for at least its low

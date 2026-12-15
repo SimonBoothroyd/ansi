@@ -43,7 +43,7 @@ void main() {
           'id': 'g2',
           'dish': 'gravy',
           'station': {'hob': 2},
-          'sources': <String>[],
+          'sources': ['step:g2'],
         };
       });
       expect(v.message, contains('"trifle"'));
@@ -351,7 +351,7 @@ void main() {
       int minutes = 10,
       String dish = 'gravy',
       String cook = 'ana',
-      List<String> sources = const [],
+      List<String>? sources,
       List<String> after = const [],
     }) => {
       'id': id,
@@ -361,7 +361,7 @@ void main() {
       'start': start,
       'minutes': minutes,
       'cook': cook,
-      'sources': sources,
+      'sources': sources ?? ['step:$id'],
       'after': after,
     };
 
@@ -532,6 +532,7 @@ void main() {
           'start': '11:45',
           'minutes': 60,
           'after': ['c1'],
+          'sources': ['step:c2'],
         };
         t['c3'] = task(
           'c3',
@@ -593,6 +594,7 @@ void main() {
           'start': '11:30',
           'minutes': 15,
           'station': {'oven': 'main', 'shelf': 2, 'temp_c': 200},
+          'sources': ['step:p1'],
         };
         t['r2']!['after'] = ['r1', 'p1'];
         onion('11:30')(t);
@@ -658,7 +660,7 @@ void main() {
           'label': 'Sprouts boil',
           'start': '13:30',
           'minutes': 8,
-          'sources': <String>[],
+          'sources': ['step:g2'],
         };
       });
       expect(v.message, contains('both need hob ring 1 at 13:30'));
@@ -692,8 +694,26 @@ void main() {
   });
 
   group("the recipes' work", () {
+    test('every task cites the recipe work it comes from', () {
+      for (final edit in <void Function(Map<String, Object?>)>[
+        (t) => t.remove('sources'),
+        (t) => t['sources'] = <String>[],
+      ]) {
+        final v = only(FeastRule.taskUnsourced, (t) => edit(t['y1']!));
+        expect(
+          v.message,
+          '"Whisk the batter" (Yorkshires) cites no recipe work: give it the '
+          'step, timer or line it comes from.',
+        );
+        expect(v.taskIds, ['y1']);
+      }
+    });
+
     test('every required source is covered by some task', () {
-      final v = only(FeastRule.notCovered, (t) => t['g1']!.remove('sources'));
+      final v = only(
+        FeastRule.notCovered,
+        (t) => t['g1']!['sources'] = ['step:g2'],
+      );
       expect(v.message, startsWith('No task covers line:g1'));
     });
 

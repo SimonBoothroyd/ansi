@@ -6,6 +6,7 @@ import 'package:ansi/features/feast/domain/feast_setup.dart';
 /// A small Sunday dinner that passes every rule: one oven with three
 /// shelves, four rings, two cooks, serving at 14:00. None of its tasks is
 /// dry prep: the batter is a component, made when the Yorkshires want it.
+/// Every task cites the recipe work it comes from.
 Map<String, Object?> setupJson() => {
   'serve_at': '14:00',
   'kitchen': {
@@ -52,6 +53,7 @@ Map<String, Map<String, Object?>> taskJson() => {
     'station': {'oven': 'main', 'shelf': 1, 'temp_c': 200},
     'after': ['r1'],
     'holds_minutes': 30,
+    'sources': ['step:r1'],
   },
   'r3': {
     'id': 'r3',
@@ -63,6 +65,7 @@ Map<String, Map<String, Object?>> taskJson() => {
     'cook': 'simon',
     'after': ['r2'],
     'holds_minutes': 20,
+    'sources': ['step:r1'],
   },
   'y1': {
     'id': 'y1',
@@ -72,6 +75,7 @@ Map<String, Map<String, Object?>> taskJson() => {
     'start': '11:45',
     'minutes': 10,
     'cook': 'ana',
+    'sources': ['step:y1'],
   },
   'y2': {
     'id': 'y2',

@@ -302,6 +302,11 @@ Deno.test("breakdown decode — the structured output, checked against the schem
     const bad of [
       "not json",
       JSON.stringify({ ...BREAKDOWN, tasks: [{ id: "gravy-1" }] }),
+      // A task that cites nothing has lost its link to its recipe.
+      JSON.stringify({
+        ...BREAKDOWN,
+        tasks: [{ ...BREAKDOWN.tasks[0], sources: [] }],
+      }),
     ]
   ) {
     let caught: unknown;

@@ -35,6 +35,8 @@ Deno.test("the prompts name the rulings", () => {
   assert(FEAST_BREAKDOWN_PROMPT.includes("note names work"));
   assert(FEAST_BREAKDOWN_PROMPT.includes("scale them yourself"));
   assert(FEAST_BREAKDOWN_PROMPT.includes("required_sources"));
+  assert(FEAST_BREAKDOWN_PROMPT.includes("Every task cites the step"));
+  assert(FEAST_BREAKDOWN_PROMPT.includes("lining a sheet, cites that step"));
   // The collation does the dry prep first and groups it, makes components
   // when their dishes want them, asks one question at a time with options,
   // asks about the kitchen once, and checks before it submits.
@@ -47,6 +49,7 @@ Deno.test("the prompts name the rulings", () => {
   assert(FEAST_COLLATE_PROMPT.includes("check_plan"));
   assert(FEAST_COLLATE_PROMPT.includes("submit_plan only a plan that passes"));
   assert(FEAST_COLLATE_PROMPT.includes("fan"));
+  assert(FEAST_COLLATE_PROMPT.includes("every task cites the recipe work"));
 });
 
 Deno.test("the prompts are plain text: no line-continuation slash left in", () => {
@@ -91,6 +94,17 @@ Deno.test("the example keeps every schema", () => {
   assertEquals(schemaProblems(ASK_COOK_SCHEMA, example.ask_cook), []);
   const check = FEAST_TOOLS.find((t) => t.name === "check_plan")!;
   assertEquals(schemaProblems(check.input_schema, { plan: example.plan }), []);
+});
+
+Deno.test("a breakdown task cites at least one source", () => {
+  const task = example.breakdown.tasks[0];
+  assertEquals(
+    schemaProblems(FEAST_BREAKDOWN_SCHEMA, {
+      ...example.breakdown,
+      tasks: [{ ...task, sources: [] }],
+    }),
+    ["$.tasks[0].sources: expected 1 or more items"],
+  );
 });
 
 Deno.test("the plan schema refuses what the app's reader refuses", () => {

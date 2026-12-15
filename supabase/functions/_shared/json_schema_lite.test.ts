@@ -11,6 +11,7 @@ const SCHEMA = {
     kind: { type: "string", enum: ["a", "b"] },
     n: { type: "integer" },
     tags: { type: "array", items: { type: "string" } },
+    refs: { type: "array", items: { type: "string" }, minItems: 1 },
     maybe: { anyOf: [{ type: "boolean" }, { type: "null" }] },
   },
   required: ["name", "kind"],
@@ -24,6 +25,7 @@ Deno.test("a value that keeps the schema has no problems", () => {
       kind: "a",
       n: 3,
       tags: ["t"],
+      refs: ["r"],
       maybe: null,
     }),
     [],
@@ -48,6 +50,9 @@ Deno.test("each keyword names the path it fails at", () => {
   ]);
   assertEquals(schemaProblems(SCHEMA, { name: "x", kind: "a", maybe: 0 }), [
     "$.maybe: expected boolean",
+  ]);
+  assertEquals(schemaProblems(SCHEMA, { name: "x", kind: "a", refs: [] }), [
+    "$.refs: expected 1 or more items",
   ]);
   assertEquals(schemaProblems(SCHEMA, { name: "x", kind: "a", extra: 1 }), [
     "$.extra: not allowed",

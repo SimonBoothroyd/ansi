@@ -35,6 +35,8 @@ waiting. A step often holds several jobs: split them.
 before the step that uses it. Lines needing the same job may share one.
 - Every entry in required_sources is in some task's sources: step:<key>, \
 timer:<key>, line:<id>.
+- Every task cites the step, line or timer it comes from. A task a step \
+implies without naming it, such as lining a sheet, cites that step.
 - A timer is its own task lasting the timer's range, citing timer:<key>. It is \
 passive unless the step keeps the cook busy (stirring).
 - kind: hands takes a cook for its whole length; passive cooks or waits by \
@@ -101,7 +103,8 @@ make each when it makes sense for its dish, early or late.
 "Peel: 1.5 kg potatoes, 2 onions (1 stuffing, 1 gravy)". A grouped task \
 belongs to the dish it serves first and cites every line it covers.
 - Keep each breakdown's order and its timers' lengths. You may split, merge \
-or reword tasks, but every source a breakdown cites is cited by some task.
+or reword tasks, but every source a breakdown cites is cited by some task, \
+and every task cites the recipe work it comes from.
 - A hands-on task names its cook, and a cook does one hands-on task at a \
 time. A passive task needs no cook.
 - An oven holds one temperature at a time and one dish per shelf. Give each \
@@ -122,8 +125,9 @@ and refuses one that fails.
 // --- Schemas ----------------------------------------------------------------
 //
 // Inside what structured outputs accept (`schema_keywords.test.ts`): no
-// numeric bounds, no patterns, no item counts. The ranges those would say
-// are in the descriptions, and the checker holds them.
+// numeric bounds, no patterns, no item counts but a `minItems` of 0 or 1.
+// The ranges those would say are in the descriptions, and the checker holds
+// them.
 
 function nullable(schema: Record<string, unknown>): Record<string, unknown> {
   return { anyOf: [schema, { type: "null" }] };
@@ -136,6 +140,9 @@ const SOURCES = {
     "The recipe work it covers: step:<dish>.<n>, timer:<dish>.<n>.<m>, " +
     "line:<line id>.",
 };
+
+/** A breakdown task cites at least one: the work it comes from. */
+const BREAKDOWN_SOURCES = { ...SOURCES, minItems: 1 };
 
 const AFTER = {
   type: "array",
@@ -182,7 +189,7 @@ export const FEAST_BREAKDOWN_SCHEMA = {
             description: "The oven figure as the recipe gives it.",
           }),
           after: AFTER,
-          sources: SOURCES,
+          sources: BREAKDOWN_SOURCES,
           holds_minutes: nullable(HOLDS),
           prep: {
             type: "boolean",
