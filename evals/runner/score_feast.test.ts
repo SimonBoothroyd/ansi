@@ -355,3 +355,54 @@ Deno.test("an order fact waits only for the tasks that use the first result", ()
   const early = scoreFeast({ ...passing(plan), case: c });
   assertEquals(early.facts[0].pass, false);
 });
+
+Deno.test("an order fact waits on the last of the first result, not the prep before it", () => {
+  // As in a paid run: the parsnips are peeled, then boiled and mashed. The
+  // frying, a job of the same step, waits on the peeling through another
+  // dish's chopping, never on the mash; only the mixing uses the mash.
+  const plan = goodPlan();
+  plan.tasks[1] = { ...plan.tasks[1], after: ["p1"] };
+  plan.tasks.push(
+    {
+      id: "o1",
+      dish: "bake",
+      label: "Sweat the onion",
+      kind: "passive",
+      start: "11:40",
+      minutes: 15,
+      station: { hob: 2 },
+      after: ["p1"],
+      sources: ["line:l1"],
+    },
+    {
+      id: "t1",
+      dish: "bake",
+      label: "Line the tin",
+      kind: "hands",
+      start: "11:45",
+      minutes: 3,
+      cook: "me",
+      after: ["p2"],
+      sources: ["step:bake.2"],
+    },
+  );
+  plan.tasks[3] = { ...plan.tasks[3], start: "11:55", after: ["o1", "b1"] };
+  const c = meal();
+  c.facts = [{
+    id: "onion-into-bake",
+    dish: "bake",
+    sources: ["line:l1", "step:bake.2"],
+    says: "The onion is softened before it goes in.",
+    check: { kind: "order", first: ["line:l1"], then: ["step:bake.2"] },
+  }];
+  const ok = scoreFeast({ ...passing(plan), case: c });
+  assertEquals(ok.facts[0], {
+    id: "onion-into-bake",
+    scored: true,
+    pass: true,
+    why: "in order",
+  });
+  plan.tasks[3] = { ...plan.tasks[3], start: "11:50" };
+  const early = scoreFeast({ ...passing(plan), case: c });
+  assertEquals(early.facts[0].why, "a task using it starts before it is done");
+});

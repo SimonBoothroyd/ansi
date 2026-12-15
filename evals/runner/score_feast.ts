@@ -365,22 +365,33 @@ function scoreFact(
         return result(false, "not split into tasks of their own");
       }
       // A step often holds several jobs, and only the ones that use the
-      // first result must wait for it: those that depend on it, through
-      // `after`. With no such link, some of the step must still come after.
+      // first result must wait for it: those that depend, through `after`,
+      // on the last of it. That is a first task no other first task depends
+      // on (the mash, not the peeling before it); a job that waits only on
+      // the peeling is not using the mash. With no such link, some of the
+      // step must still come after.
       const done = Math.max(...first.map(end));
-      const firstIds = new Set(first.map((t) => t.id));
       const byId = new Map(tasks.map((t) => [t.id, t]));
-      const dependsOnFirst = (t: FeastTaskJson, seen = new Set<string>()) => {
+      const dependsOn = (
+        t: FeastTaskJson,
+        ids: Set<string>,
+        seen = new Set<string>(),
+      ): boolean => {
         for (const a of t.after ?? []) {
-          if (firstIds.has(a)) return true;
+          if (ids.has(a)) return true;
           if (seen.has(a)) continue;
           seen.add(a);
           const u = byId.get(a);
-          if (u && dependsOnFirst(u, seen)) return true;
+          if (u && dependsOn(u, ids, seen)) return true;
         }
         return false;
       };
-      const users = then.filter((t) => dependsOnFirst(t));
+      const last = new Set(
+        first.filter((f) =>
+          !first.some((g) => g !== f && dependsOn(g, new Set([f.id])))
+        ).map((t) => t.id),
+      );
+      const users = then.filter((t) => dependsOn(t, last));
       if (users.length > 0) {
         return users.every((t) => start(t) >= done)
           ? result(true, "in order")
