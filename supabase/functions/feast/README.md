@@ -73,12 +73,12 @@ of silence (`FEAST_APP_SILENCE_MS`, several missed heartbeats) or 360 s in all
 (`FEAST_APP_TOTAL_MS`, past the door's own budget, so the door gives up first,
 with a sentence). `_shared/timeouts.test.ts` asserts the order.
 
-**Caps.** `FEAST_TURN_CAP = 15` agent turns (the paid runs took six or
-seven). The message cap is exactly the turn cap's worth (31), so a
-conversation at the cap is told `turn_cap` rather than that it is malformed. A
-collation may weigh 2 MB: the breakdowns are about 18 KB, a plan about 12 KB
-sent twice a turn (`check_plan`, `submit_plan`), and each turn's thinking
-signature carries its reasoning sealed. One recipe may weigh 256 KB.
+**Caps.** `FEAST_TURN_CAP = 15` agent turns (the paid runs took six or seven).
+The message cap is exactly the turn cap's worth (31), so a conversation at the
+cap is told `turn_cap` rather than that it is malformed. A collation may weigh 2
+MB: the breakdowns are about 18 KB, a plan about 12 KB sent twice a turn
+(`check_plan`, `submit_plan`), and each turn's thinking signature carries its
+reasoning sealed. One recipe may weigh 256 KB.
 
 The prompts, the tools and the breakdown's schema are in
 `_shared/prompts/feast.ts`; the types are `_shared/feast_types.ts`. `ask_cook`
