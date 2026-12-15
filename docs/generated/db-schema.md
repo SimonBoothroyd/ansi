@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — do not edit. Regenerate with `make docs` (scripts/gen_docs.sh). -->
 # Database schema (generated)
 
-Parsed from `supabase/migrations/*.sql` (64 migrations, 34 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
+Parsed from `supabase/migrations/*.sql` (65 migrations, 35 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
 
 **Limitations (honest 90% parse):** indexes, RLS policy bodies, grants,
 functions, triggers, and seed data are not listed — read the migration for
@@ -626,3 +626,21 @@ introduced in `0063_households_and_homes.sql` · RLS enabled · in the `powersyn
 | `deleted_at` | `timestamptz` | yes |  |
 
 Table constraints: `constraint family_ai_key_whole check ( (ai_key_secret_id is null) = (ai_key_kek_id is null) and (ai_key_secret_id is null) = (ai_key_last4 is null) and (ai_key_state <> 'none' or ai_key_secret_id is null) and (ai_key_state not in ('set', 'refused', 'no_credit') or ai_key_secret_id is not null))`
+
+## `feast_breakdown`
+
+introduced in `0064_feast_breakdowns.sql` · RLS enabled · in the `powersync` publication
+
+| Column | Type | Nullable | Details |
+|---|---|---|---|
+| `id` | `uuid` | no | primary key default gen_random_uuid() |
+| `household_id` | `uuid` | no | not null references family(id) |
+| `key` | `text` | no | not null constraint feast_breakdown_key_shape check (key ~ '^[0-9a-f]{64}$') |
+| `recipe_id` | `uuid` | yes | references recipe(id) on delete set null |
+| `servings` | `numeric` | no | not null constraint feast_breakdown_servings_positive check (servings > 0) |
+| `schema_version` | `integer` | no | not null constraint feast_breakdown_schema_version_positive check (schema_version > 0) |
+| `model` | `text` | no | not null constraint feast_breakdown_model_nonblank check (btrim(model) <> '') |
+| `breakdown` | `jsonb` | no | not null constraint feast_breakdown_is_object check (jsonb_typeof(breakdown) = 'object') |
+| `created_at` | `timestamptz` | no | not null default now() |
+| `updated_at` | `timestamptz` | no | not null default now() |
+| `deleted_at` | `timestamptz` | yes |  |

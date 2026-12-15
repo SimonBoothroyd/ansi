@@ -81,7 +81,7 @@ sync_rules:
           - select * from receipt_line               where household_id = bucket.household_id
           - select * from ingredient_price           where household_id = bucket.household_id
       # The household (`family`, 0063) the claim's home belongs to: its shared
-      # food, and its Claude key's status. `family` ships an explicit column
+      # food, its feast breakdowns (0064), and its Claude key's status. `family` ships an explicit column
       # list: never the Vault secret's id or the KEK's.
       cookbook:
         parameters: select cookbook_id from household where id = request.jwt() ->> 'household_id'
@@ -96,3 +96,4 @@ sync_rules:
           - select * from ingredient_group   where household_id = bucket.cookbook_id
           - select * from recipe_line_item   where household_id = bucket.cookbook_id
           - select * from recipe_measure     where household_id = bucket.cookbook_id
+          - select * from feast_breakdown    where household_id = bucket.cookbook_id
