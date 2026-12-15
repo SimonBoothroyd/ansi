@@ -2439,3 +2439,42 @@
     .fx-notif .bd b{display:block;font-size:13.5px;margin-top:1px;}
     .fx-notif .acts{display:flex;gap:6px;margin-top:8px;}
     .fx-notif .acts span{flex:1;text-align:center;background:rgba(24,33,28,.08);border-radius:9px;padding:6px;font-size:12px;font-weight:600;}
+    /* dish colours past five, then the same eight again with a stripe */
+    .d-6{--c:#1F6B70;--t:#DCEEEF;}
+    .d-7{--c:#2F5597;--t:#DFE7F4;}
+    .d-8{--c:#7A7A1E;--t:#EEEED3;}
+    .fx-b.rep,.fx-dish .dt.rep,.fx-sw8.rep{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.45) 0 3px,transparent 3px 7px);}
+    .fx-pal{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;}
+    .fx-pal .s{display:flex;flex-direction:column;align-items:center;gap:4px;font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--muted);}
+    .fx-sw8{width:40px;height:26px;border-radius:7px;background:var(--c);border:3px solid var(--t);}
+    /* a station-less timer (cooling, standing): an hourglass, no bar */
+    .fx-run .hg{width:12px;height:12px;flex:none;stroke:var(--c);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;}
+    .fx-run.idle{opacity:.6;}
+    /* whose lane the phone shows */
+    .fx-who{display:flex;gap:6px;margin:0 16px 8px;}
+    .fx-who span{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 10px 4px 5px;font-size:12px;}
+    .fx-who span.on{border-color:var(--herb);background:var(--herb-soft);color:var(--herb-deep);font-weight:600;}
+    /* the tablet's feast fills the screen: no rail, a way back */
+    .fx-tab.full .fx-side .bk{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:var(--herb-deep);margin-bottom:10px;}
+    .fx-tab.full .fx-side .bk svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+    /* the answer field with its send, for "Something else" */
+    .fx-send{display:flex;gap:8px;align-items:center;margin-top:8px;}
+    .fx-send .fx-field{flex:1;margin:0;}
+    .fx-send .sd{width:34px;height:34px;border-radius:10px;background:var(--herb);display:grid;place-items:center;flex:none;}
+    .fx-send .sd svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+    .fx-opt .go{margin-left:auto;color:var(--muted);}
+    /* the feast's sheet and page: chips in rows, as Account draws them */
+    .fx-chiprow{display:flex;gap:6px;flex-wrap:wrap;margin:0 20px;font-family:'IBM Plex Mono',monospace;}
+    .fx-kv{display:flex;align-items:center;gap:10px;margin:6px 20px 0;}
+    .fx-kv .k{font-size:13px;width:70px;flex:none;}
+    .fx-kv .fx-chiprow{margin:0;}
+    .fx-name{margin:0 20px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-family:'Spectral',serif;font-size:17px;background:var(--frame);}
+    .fx-name.ph{color:var(--muted);}
+    .fx-dishes{margin:0 20px;border:1px solid var(--line);border-radius:12px;background:var(--frame);padding:4px 12px;}
+    .fx-dishes .fx-dish{border-bottom:1px solid var(--line);padding:9px 0;}
+    .fx-dishes .fx-dish:last-child{border-bottom:none;}
+    .fx-dishes .add{display:flex;align-items:center;gap:8px;padding:9px 0;color:var(--herb-deep);font-size:13px;}
+    .fx-ep{display:inline-flex;align-items:center;gap:5px;font-family:'Inter',sans-serif;}
+    .fx-card .nm2{font-family:'Spectral',serif;font-size:18px;font-weight:500;display:block;margin-top:1px;}
+    .emptyline .fx-new{margin-left:auto;color:#9A6A12;font-family:'IBM Plex Mono',monospace;font-size:11px;display:inline-flex;align-items:center;gap:4px;}
+    .emptyline .fx-new svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
