@@ -2390,3 +2390,52 @@
     .fx-open{font-size:13.5px;line-height:1.5;max-width:86ch;padding-left:22px;margin:0;}
     .fx-open li{margin:0 0 10px;}
     .fx-open li b{font-weight:600;}
+    /* a ticked job: ruled through and muted, as a struck recipe step is */
+    .fx-b.done{opacity:.45;}
+    .fx-b.done .lb,.fx-b.done .sub{text-decoration:line-through;}
+    /* the feast on the Week: a meal of two or more recipes is drawn as an
+       occasion, a card of its own in the day, warm where a meal is plain */
+    .fx-card{margin:8px 0 6px;border-radius:14px;background:#FBF5E6;border:1px solid #EBCF8F;padding:10px 12px 12px;}
+    .fx-card .hd{display:flex;align-items:baseline;gap:8px;}
+    .fx-card .kk{display:inline-flex;align-items:center;gap:4px;font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:#9A6A12;}
+    .fx-card .kk svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+    .fx-card .nm{font-family:'Spectral',serif;font-size:18px;font-weight:500;}
+    .fx-card .mt{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:10px;color:#7A5A16;}
+    .fx-dish{display:flex;align-items:center;gap:8px;padding:4px 0;}
+    .fx-dish .dt{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none;}
+    .fx-dish .dn{flex:1;min-width:0;font-size:13px;font-weight:600;color:var(--herb-deep);}
+    .fx-dish .rmv{color:var(--muted);}
+    .fx-card .go{display:block;margin-top:10px;background:var(--herb);color:#fff;border-radius:11px;padding:10px;text-align:center;font-size:13.5px;font-weight:600;}
+    .fx-card .go.amber{background:#9A6A12;}
+    .fx-card .fx-st{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;color:var(--ink);}
+    .fx-card .fx-st .ir-spin{flex:none;}
+    .fx-card .fx-st b{font-weight:600;}
+    .fx-card .fx-st .r{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);}
+    .fx-card .fx-st.amber{color:#7A5A16;}
+    .fx-card .fx-st svg{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+    .fx-card .quiet{display:block;text-align:center;font-size:12px;color:var(--muted);margin-top:8px;}
+    .fx-card .nowstrip{margin-top:10px;background:var(--herb-deep);color:#fff;border-radius:11px;padding:9px 11px;font-size:12.5px;line-height:1.35;}
+    .fx-card .nowstrip i{font-family:'Spectral',serif;font-size:16px;}
+    .fx-card .nowstrip span{display:block;color:#CFE3D2;font-size:11.5px;margin-top:2px;}
+    .fx-statecap{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:16px 20px 0;}
+    /* a switch, as Forui draws one */
+    .fx-sw{display:inline-block;width:36px;height:22px;border-radius:11px;background:var(--line);position:relative;flex:none;}
+    .fx-sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);}
+    .fx-sw.on{background:var(--herb);}
+    .fx-sw.on::after{left:17px;}
+    .fx-swrow{display:flex;align-items:center;gap:10px;}
+    .fx-swrow .w{flex:1;min-width:0;font-size:13px;}
+    .fx-swrow .w small{display:block;font-size:11px;color:var(--muted);margin-top:2px;line-height:1.35;}
+    .fx-also{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--muted);padding-top:8px;border-top:1px solid var(--line);}
+    .fx-also svg{width:13px;height:13px;stroke:var(--herb);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;}
+    /* a phone's lock screen, for the notification a feast timer sends */
+    .fx-lock{background:linear-gradient(170deg,#2E3B33,#18211C);color:#fff;min-height:560px;padding:30px 12px 20px;}
+    .fx-lock .clk{text-align:center;font-size:64px;font-weight:300;letter-spacing:-.02em;line-height:1;}
+    .fx-lock .day{text-align:center;font-size:13px;opacity:.8;margin-bottom:34px;}
+    .fx-notif{background:rgba(255,255,255,.88);color:var(--ink);border-radius:18px;padding:11px 13px;display:flex;gap:10px;margin-bottom:8px;}
+    .fx-notif .ap{width:30px;height:30px;border-radius:8px;background:var(--herb);color:#fff;display:grid;place-items:center;font-family:'Spectral',serif;font-size:15px;flex:none;}
+    .fx-notif .bd{flex:1;min-width:0;font-size:12.5px;line-height:1.35;}
+    .fx-notif .bd .tp{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);}
+    .fx-notif .bd b{display:block;font-size:13.5px;margin-top:1px;}
+    .fx-notif .acts{display:flex;gap:6px;margin-top:8px;}
+    .fx-notif .acts span{flex:1;text-align:center;background:rgba(24,33,28,.08);border-radius:9px;padding:6px;font-size:12px;font-weight:600;}

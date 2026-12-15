@@ -15,250 +15,268 @@
 <header class="view-head">
     <p class="kicker"><a href="./index.html">Ansi &middot; the board</a></p>
     <h1 class="view-title">Feast</h1>
-    <p class="view-status"><span class="prop">proposed</span> &middot; not built &middot; <code>features/feast</code> &middot; <a href="../../exec-plans/active/0070-feast.md">plan 0070</a>, slices 5 and 6 &middot; <a href="../../decisions/0020-one-household-many-homes.md">ADR-0020</a> &middot; wide: the door, the wait and the questions are the phone&rsquo;s, the sheets as a dialog from 640; the timeline is frame A, <span class="prop">proposed</span></p>
-    <p class="view-blurb">A Week meal with several recipes becomes one cooking plan for the day. Claude asks the cook only what is theirs to say, the app checks every plan before it is saved, and the timeline is what you cook from: a tablet on the counter, or your phone. <b>Nothing here is built.</b> The Christmas frames use the real dishes and times of a saved plan; its two cooks are drawn as Ada and a guest, Mum.</p>
+    <p class="view-status"><span class="prop">proposed</span> &middot; not built &middot; <code>features/feast</code> &middot; <a href="../../exec-plans/active/0070-feast.md">plan 0070</a>, slices 5 to 8 &middot; <a href="../../decisions/0020-one-household-many-homes.md">ADR-0020</a> &middot; draws the feast&rsquo;s card on <a href="./week.html">the Week</a> and the kitchen in <a href="./account.html">Account &rarr; this home</a>, both proposed here, so the feast reads as one page &middot; wide: the Week card sits in the day pane as drawn; planning and the questions are the phone&rsquo;s, the sheets as a dialog from 640; the timeline is frame A, <span class="prop">proposed</span></p>
+    <p class="view-blurb">A meal with two or more recipes is an occasion, so the Week gives it a card of its own. From the card, Claude works out the timings for the whole meal, asking you what only you can say. The app checks the plan, and you cook from it on a tablet or your phone, ticking things off as you go. <b>Nothing here is built.</b> The Christmas frames use the dishes and times of a real saved plan; its two cooks are drawn as Ada and a guest, Mum, at Oak Road.</p>
 </header>
 
-<h2 class="wide-rule">The door</h2>
+<h2 class="wide-rule">The Week</h2>
 <div class="board">
 
-    <div class="frame">
-        <p class="frame-name"><b>The Week &middot; Christmas Day</b> &middot; unchanged: a dinner of five dishes draws no new target on its rows</p>
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The Week &middot; Christmas Day</b> &middot; a dinner of five recipes gets a feast card, with one button</p>
         <div class="phone"><div class="notch"></div><div class="screen">
             <div class="wkhdr"><span class="chev">&lsaquo;</span><span class="wt"><span class="now"></span>This week<span class="dt">21 Dec</span><span class="caret">&#9662;</span></span><span class="chev">&rsaquo;</span></div>
-            <div class="day2 today"><div class="day2-head"><div class="day2-name">Friday</div><span class="day2-date">25 Dec</span><span class="todaytag">TODAY</span></div>
-                <div class="srow"><span class="slab">Dinner</span><div class="split2">
-                    <div class="sub"><span class="sn">Nut Roast</span><span class="avs"><span class="av a">A</span><span class="av j">J</span></span><span class="rmv">&minus;</span></div>
-                    <div class="sub"><span class="sn">Yorkshire Puddings</span><span class="avs"><span class="av a">A</span><span class="av j">J</span></span><span class="rmv">&minus;</span></div>
-                    <div class="sub"><span class="sn">Sage &amp; Onion Stuffing</span><span class="avs"><span class="av a">A</span><span class="av j">J</span></span><span class="rmv">&minus;</span></div>
-                    <div class="sub"><span class="sn">Roasties</span><span class="avs"><span class="av a">A</span><span class="av j">J</span></span><span class="rmv">&minus;</span></div>
-                    <div class="sub"><span class="sn">Easy Vegan Gravy</span><span class="avs"><span class="av a">A</span><span class="av j">J</span></span><span class="rmv">&minus;</span></div>
-                </div></div>
+            <div class="day2"><div class="day2-head"><div class="day2-name">Thursday</div><span class="day2-date">24 Dec</span></div>
+                <div class="srow"><span class="slab">Dinner</span><span class="sname">Mushroom Stroganoff</span><span class="avs"><span class="av a">A</span><span class="av j">J</span></span><span class="rmv">&minus;</span></div>
                 <div class="emptyline"><span class="plus">＋</span>add a meal</div>
             </div>
+            <div class="day2"><div class="day2-head"><div class="day2-name">Friday</div><span class="day2-date">25 Dec</span></div>
+                <div class="srow"><span class="slab">Bkfst</span><span class="sname">Cinnamon Buns</span><span class="avs"><span class="av a">A</span><span class="av j">J</span></span><span class="rmv">&minus;</span></div>
+                <div class="fx-card">
+                    <div class="hd"><span class="kk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 3 2h3Zm0 0v7"/></svg>Feast</span><span class="nm">Dinner</span><span class="mt">5 dishes</span></div>
+                    <div class="fx-dish d-nut"><span class="dt"></span><span class="dn">Nut Roast</span><span class="avs"><span class="av a">A</span><span class="av j">J</span></span><span class="rmv">&minus;</span></div>
+                    <div class="fx-dish d-york"><span class="dt"></span><span class="dn">Yorkshire Puddings</span><span class="avs"><span class="av a">A</span><span class="av j">J</span></span><span class="rmv">&minus;</span></div>
+                    <div class="fx-dish d-stuff"><span class="dt"></span><span class="dn">Sage &amp; Onion Stuffing</span><span class="avs"><span class="av a">A</span><span class="av j">J</span></span><span class="rmv">&minus;</span></div>
+                    <div class="fx-dish d-roast"><span class="dt"></span><span class="dn">Roasties</span><span class="avs"><span class="av a">A</span><span class="av j">J</span></span><span class="rmv">&minus;</span></div>
+                    <div class="fx-dish d-gravy"><span class="dt"></span><span class="dn">Easy Vegan Gravy</span><span class="avs"><span class="av a">A</span><span class="av j">J</span></span><span class="rmv">&minus;</span></div>
+                    <span class="go">Plan the feast</span>
+                </div>
+                <div class="emptyline"><span class="plus">＋</span>add a meal</div>
+            </div>
+            <div class="nav"><div class="ni"><span class="ic">▤</span>Library</div><div class="ni on"><span class="ic">▦</span>Week</div><div class="ni"><span class="ic">◍</span>Cook</div><div class="ni"><span class="ic">▤</span>Shop</div></div>
         </div></div>
-        <p class="conv-note" style="margin:10px 4px 0"><b>The row&rsquo;s controls are the facts it prints</b>, and &ldquo;this could be a feast&rdquo; is not one of them. Each dish keeps its three targets: the title opens the recipe, the avatars open the meal editor, &minus; removes it. The editor is where the door goes.</p>
+        <p class="conv-note" style="margin:10px 4px 0"><b>Two or more recipes in one meal on one day make a feast.</b> The card takes the place of that meal&rsquo;s rows. The slot&rsquo;s name is its title, each dish keeps its colour from the timeline, and every dish keeps what it does today: the name opens the recipe, the avatars open the meal&rsquo;s sheet, &minus; takes it off. A snack, a meal out and a meal from leftovers aren&rsquo;t cooked that day, so they don&rsquo;t count. Drop to one recipe and it goes back to an ordinary meal.</p>
+        <p class="conv-note" style="margin:6px 4px 0"><b>One door.</b> The button is the only way in, and it changes with the plan (next frame). It is a Claude door: with no key it opens <a href="./account.html">the how-to sheet</a>.</p>
     </div>
 
     <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The door &middot; Plan the feast</b> &middot; the last row of the meal editor, on any dish of a slot with two or more recipes</p>
-        <div class="phone"><div class="notch"></div><div class="screen sheet">
-            <div class="grab"></div>
-            <div style="display:flex;align-items:baseline;gap:10px;margin:0 20px 4px"><div class="c-h" style="margin:0;flex:1">Nut Roast</div><span style="color:var(--herb-deep);font-size:13px">Close</span></div>
-            <p class="conv-note" style="margin-top:2px">Friday &middot; dinner</p>
-            <p class="conv-note" style="margin:10px 20px 0">&mdash; the batch strip, Slot, Who&rsquo;s eating and Portions, as today &mdash;</p>
-            <p class="clabel">Ingredients</p>
-            <div class="crow fx-door"><span class="cl">As the recipe has them</span><span class="ci">edit for this week<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></div>
-            <p class="clabel">This dinner</p>
-            <div class="crow fx-door"><span class="cl">5 recipes<small>Nut Roast, Yorkshires, Stuffing, Roasties, Gravy</small></span><span class="ci">plan the feast<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></div>
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The card, as the plan moves on</b> &middot; the same card in each state, the dishes left out</p>
+        <div class="phone"><div class="notch"></div><div class="screen">
+            <p class="fx-statecap" style="margin-top:4px">planning, on this phone</p>
+            <div style="margin:0 20px"><div class="fx-card">
+                <div class="hd"><span class="kk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 3 2h3Zm0 0v7"/></svg>Feast</span><span class="nm">Dinner</span><span class="mt">5 dishes</span></div>
+                <div class="fx-st"><span class="ir-spin"></span><b>Working out the timings</b><span class="r">2:14</span></div>
+            </div></div>
+
+            <p class="fx-statecap">left part-way</p>
+            <div style="margin:0 20px"><div class="fx-card">
+                <div class="hd"><span class="kk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 3 2h3Zm0 0v7"/></svg>Feast</span><span class="nm">Dinner</span><span class="mt">5 dishes</span></div>
+                <div class="fx-st">Not finished. Your answers are saved.</div>
+                <span class="go">Carry on</span>
+            </div></div>
+
+            <p class="fx-statecap">planned</p>
+            <div style="margin:0 20px"><div class="fx-card">
+                <div class="hd"><span class="kk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 3 2h3Zm0 0v7"/></svg>Feast</span><span class="nm">Dinner</span><span class="mt">5 dishes</span></div>
+                <div class="fx-st"><span>Start at <b>11:20</b>, eat at <b>14:00</b></span></div>
+                <span class="go">Open the feast</span>
+                <span class="quiet">Plan it again</span>
+            </div></div>
+
+            <p class="fx-statecap">on the day</p>
+            <div style="margin:0 20px"><div class="fx-card">
+                <div class="hd"><span class="kk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 3 2h3Zm0 0v7"/></svg>Feast</span><span class="nm">Dinner</span><span class="mt">eat at 14:00</span></div>
+                <div class="nowstrip"><i>4 minutes free</i><span>Then pour the batter, at 13:27</span></div>
+                <span class="go">Open the feast</span>
+            </div></div>
+
+            <p class="fx-statecap">changed since</p>
+            <div style="margin:0 20px"><div class="fx-card">
+                <div class="hd"><span class="kk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 3 2h3Zm0 0v7"/></svg>Feast</span><span class="nm">Dinner</span><span class="mt">5 dishes</span></div>
+                <div class="fx-st amber"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>The roasties changed after you planned.</div>
+                <span class="go amber">Plan it again</span>
+                <span class="quiet">Open the old plan</span>
+            </div></div>
         </div></div>
-        <p class="conv-note" style="margin:10px 4px 0"><b>It shows when the slot holds two or more recipe meals</b> on that day. A bare ingredient, a meal eaten out and a meal eaten from leftovers are not cooked there, so they do not count. Every dish of the slot opens the same row, because the feast is the slot&rsquo;s, not the dish&rsquo;s. It is a Claude door: with no key it opens <a href="./account.html">the how-to sheet</a> instead.</p>
-        <p class="conv-note" style="margin:6px 4px 0"><b>Why here.</b> The meal editor already names the slot (<i>Friday &middot; dinner</i>) and already ends in a door to another screen, week mode, drawn the same way: a fact on the left, the act on the right. Cook is batches across the week, not one day; a slot menu or a new target on every row would be a new door.</p>
-    </div>
-
-    <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The same row, once there is a plan</b> &middot; open it, plan again, or carry on where planning stopped</p>
-        <div class="phone"><div class="notch"></div><div class="screen sheet">
-            <div class="grab"></div>
-            <p class="clabel" style="margin-top:6px">This dinner &middot; planned</p>
-            <div class="crow fx-door"><span class="cl">The feast<small>start 11:20 &middot; on the table at 14:00</small></span><span class="ci">open<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></div>
-            <span class="quiet fx-door" style="display:block;margin:0 20px 8px;text-align:right;font-size:12px;color:var(--muted)">Plan again</span>
-
-            <p class="clabel" style="margin-top:18px">after the meal changed</p>
-            <div class="crow fx-door"><span class="cl">Planned before the dinner changed<small>Roasties: 2 changes this week</small></span><span class="ci">plan again<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></div>
-            <span style="display:block;margin:0 20px 8px;text-align:right;font-size:12px;color:var(--muted)">Open the old plan</span>
-
-            <p class="clabel" style="margin-top:18px">left part-way through</p>
-            <div class="crow fx-door"><span class="cl">Planning stopped part-way<small>5 recipes read &middot; 3 answers kept</small></span><span class="ci">carry on<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></div>
-        </div></div>
-        <p class="conv-note" style="margin:10px 4px 0"><b>One plan per meal</b>, synced, so every phone and the tablet open the same one. <b>Plan again</b> replaces it: the kitchen this home remembers is offered first, and recipes already read are not read again. A dish added or removed, a change of servings, or a change to a dish this week (<a href="./week.html">week mode</a>) makes the plan out of date; the old plan still opens. <b>Carry on</b> is on this phone only, because the conversation is kept on the device that started it.</p>
+        <p class="conv-note" style="margin:10px 4px 0"><b>The plan is the meal&rsquo;s and syncs</b>, so every phone and the tablet show the same card. <b>Plan it again</b> replaces it; recipes already gone through aren&rsquo;t gone through again. Adding or taking off a dish, changing the servings, or changing a dish this week (<a href="./week.html">week mode</a>) makes the plan out of date; the old one still opens. <b>Planning</b> and <b>Carry on</b> show only on the phone doing the planning, because the conversation is kept on that phone. <b>On the day</b> the card shows your own Now card in small.</p>
     </div>
 
 </div>
 
-<h2 class="wide-rule">The wait</h2>
+<h2 class="wide-rule">Planning</h2>
 <div class="board">
 
     <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Reading the recipes</b> &middot; a row per dish; one read before is ticked at once</p>
-        <div class="phone"><div class="notch"></div><div class="screen">
-            <div class="fx-phead"><span class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">The feast</span><span style="width:16px"></span></div>
-            <p class="fx-kick" style="margin:6px 20px 4px">Christmas Day &middot; dinner</p>
-            <div class="fx-stages">
-                <div class="ir-stage"><span class="mk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="lb">Nut Roast<small>read before</small></span></div>
-                <div class="ir-stage"><span class="mk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="lb">Roasties<small>read before</small></span></div>
-                <div class="ir-stage"><span class="mk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="lb">Easy Vegan Gravy read</span><span class="el">0:21</span></div>
-                <div class="ir-stage now"><span class="mk"><span class="ir-spin"></span></span><span class="lb">Reading Yorkshire Puddings&hellip;</span><span class="el">0:24</span></div>
-                <div class="ir-stage now"><span class="mk"><span class="ir-spin"></span></span><span class="lb">Reading Sage &amp; Onion Stuffing&hellip;</span><span class="el">0:24</span></div>
-                <div class="ir-stage wait" style="margin-top:8px"><span class="mk"><span class="ir-dot"></span></span><span class="lb">Planning</span></div>
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The kitchen, the first time</b> &middot; the app asks, once per home, only while it isn&rsquo;t set</p>
+        <div class="phone"><div class="notch"></div><div class="screen sheet">
+            <div class="grab"></div>
+            <p class="fx-kick" style="margin:4px 20px 0">Oak Road</p>
+            <p class="fx-ask">What&rsquo;s your kitchen like?</p>
+            <p style="margin:-4px 20px 12px;font-size:12.5px;color:var(--muted);line-height:1.4">You only do this once. It&rsquo;s saved for Oak Road, and you can change it in Account.</p>
+            <div class="fx-form" style="margin:0 20px">
+                <div class="portion"><div class="pl">Ovens</div><div class="pstepper"><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/></svg></span><span class="qv">1</span><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span></div></div>
+                <div class="portion"><div class="pl">Shelves</div><div class="pstepper"><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/></svg></span><span class="qv">2</span><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span></div></div>
+                <div class="portion"><div class="pl">Baking sheets that fit on a shelf</div><div class="pstepper"><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/></svg></span><span class="qv">2</span><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span></div></div>
+                <div class="portion"><div class="pl">Hob rings</div><div class="pstepper"><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/></svg></span><span class="qv">5</span><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span></div></div>
+                <div class="portion"><div class="pl">How many are small</div><div class="pstepper"><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/></svg></span><span class="qv">1</span><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span></div></div>
             </div>
-            <div class="fx-safe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span>You can leave this screen. Coming back carries on from here, and a recipe already read is not read again.</span></div>
+            <div class="fx-sheetfoot"><span class="later">Later</span><span class="go">Save</span></div>
         </div></div>
-        <p class="conv-note" style="margin:10px 4px 0"><b>The import&rsquo;s own checklist</b> (<a href="./import-review.html">import review</a>): a tick for done, a spinner for running, a dot for not started, and a clock only where there is an honest one. A recipe read before (the household&rsquo;s cache) is ticked the moment the screen opens and has no clock. The rest are read three at a time, a few seconds to half a minute each.</p>
+        <p class="conv-note" style="margin:10px 4px 0"><b>The kitchen is the home&rsquo;s</b> (<a href="../../decisions/0020-one-household-many-homes.md">ADR-0020</a>), so the next feast at Oak Road skips this. It comes first, before any recipe is gone through, so nothing is paid for until it&rsquo;s set. Two ovens give each its own shelves row. Claude never asks about the kitchen.</p>
     </div>
 
     <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Planning</b> &middot; the quiet part: two to five minutes of thinking, said plainly, with the answers so far under it</p>
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Going through the recipes</b> &middot; a row per dish; one done before is ticked straight away</p>
         <div class="phone"><div class="notch"></div><div class="screen">
             <div class="fx-phead"><span class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">The feast</span><span style="width:16px"></span></div>
             <p class="fx-kick" style="margin:6px 20px 4px">Christmas Day &middot; dinner</p>
             <div class="fx-stages">
-                <div class="ir-stage"><span class="mk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="lb">5 recipes read</span><span class="el">0:31</span></div>
+                <div class="ir-stage"><span class="mk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="lb">Nut Roast<small>done last time</small></span></div>
+                <div class="ir-stage"><span class="mk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="lb">Roasties<small>done last time</small></span></div>
+                <div class="ir-stage"><span class="mk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="lb">Easy Vegan Gravy</span><span class="el">0:21</span></div>
+                <div class="ir-stage now"><span class="mk"><span class="ir-spin"></span></span><span class="lb">Yorkshire Puddings&hellip;</span><span class="el">0:24</span></div>
+                <div class="ir-stage now"><span class="mk"><span class="ir-spin"></span></span><span class="lb">Sage &amp; Onion Stuffing&hellip;</span><span class="el">0:24</span></div>
+                <div class="ir-stage wait" style="margin-top:8px"><span class="mk"><span class="ir-dot"></span></span><span class="lb">The timings</span></div>
+            </div>
+            <div class="fx-safe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span>Fine to leave this screen. Come back and it carries on.</span></div>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0"><b>The import&rsquo;s own checklist</b> (<a href="./import-review.html">import review</a>): a tick when done, a spinner while going, a dot for not yet, and a clock only where there&rsquo;s a real one. A recipe gone through before (the household&rsquo;s cache) is ticked as the screen opens. The rest go three at a time, a few seconds to half a minute each.</p>
+    </div>
+
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Working out the timings</b> &middot; the quiet part, two to five minutes, said plainly, with your answers under it</p>
+        <div class="phone"><div class="notch"></div><div class="screen">
+            <div class="fx-phead"><span class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">The feast</span><span style="width:16px"></span></div>
+            <p class="fx-kick" style="margin:6px 20px 4px">Christmas Day &middot; dinner</p>
+            <div class="fx-stages">
+                <div class="ir-stage"><span class="mk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="lb">5 recipes</span><span class="el">0:31</span></div>
             </div>
             <div class="fx-calm">
                 <div class="ring"></div>
-                <div class="h">Planning</div>
-                <div class="s">Claude is fitting five dishes round one oven and two cooks. It usually takes 2 to 5 minutes, and it says nothing while it thinks.</div>
+                <div class="h">Working out the timings</div>
+                <div class="s">Five dishes, one oven, two of you. This takes 2 to 5 minutes.</div>
                 <div class="el">2:14</div>
             </div>
             <div class="fx-said">
-                <div class="r"><span>Kitchen</span>1 oven, 4 shelves, 5 rings</div>
-                <div class="r"><span>Cooks</span>Ada and Mum</div>
-                <div class="r"><span>Serving</span>14:00</div>
-                <div class="r"><span>The oven</span>All at 200°C together</div>
+                <div class="r"><span>Kitchen</span>1 oven, 2 shelves, 5 rings</div>
+                <div class="r"><span>Cooking</span>Ada and Mum</div>
+                <div class="r"><span>Eating</span>14:00</div>
+                <div class="r"><span>Oven</span>All at 200°</div>
             </div>
-            <div class="fx-safe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span>You can leave. Your answers are kept on this phone, and coming back carries on from the last finished step.</span></div>
+            <div class="fx-safe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span>Fine to leave. Your answers are saved on this phone.</span></div>
         </div></div>
-        <p class="conv-note" style="margin:10px 4px 0"><b>No percentage, because there is none to give.</b> The ring turns slowly and the clock counts up from when this step began. A question, when Claude has one, rises over this screen as a sheet; the answer joins the list and the ring carries on. A step that was running when you left is asked again on return, so at most that one step is paid twice.</p>
+        <p class="conv-note" style="margin:10px 4px 0"><b>No percentage, because there isn&rsquo;t one.</b> The ring turns slowly and the clock counts up. When Claude has a question it comes up over this screen; the answer joins the list and the ring carries on. If you leave while Claude is thinking, that one bit is redone when you&rsquo;re back, so at most that bit is paid for twice.</p>
     </div>
 
 </div>
 
-<h2 class="wide-rule">The questions</h2>
+<h2 class="wide-rule">Claude&rsquo;s questions</h2>
 <div class="board">
 
     <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The kitchen</b> &middot; Claude&rsquo;s question and options as it asked them; <i>Other</i> is a small form, here with the answer given</p>
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Who&rsquo;s cooking</b> &middot; a lane each; people in the household by their avatar, anyone else by a name</p>
         <div class="phone"><div class="notch"></div><div class="screen sheet">
             <div class="grab"></div>
-            <p class="fx-kick" style="margin:4px 20px 0">Your kitchen</p>
-            <p class="fx-ask">What&rsquo;s your kitchen like: how many ovens, how many shelves in each, and how many hob rings?</p>
-            <div class="fx-opt"><span class="rd"></span><span class="ow"><b>1 oven, 3 shelves, 4 rings</b><small>A standard single oven with a four-ring hob.</small></span></div>
-            <div class="fx-opt"><span class="rd"></span><span class="ow"><b>2 ovens, 4 rings</b><small>A main oven plus a second (top) oven, and a four-ring hob.</small></span></div>
-            <div class="fx-opt"><span class="rd"></span><span class="ow"><b>1 oven, 2 shelves, 4 rings</b><small>A smaller single oven with a four-ring hob.</small></span></div>
-            <div class="fx-opt on"><span class="rd"></span><span class="ow"><b>Other</b>
-                <div class="fx-form">
-                    <div class="portion"><div class="pl">Ovens</div><div class="pstepper"><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/></svg></span><span class="qv">1</span><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span></div></div>
-                    <div class="portion"><div class="pl">Shelves<small>baking sheets it takes at once</small></div><div class="pstepper"><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/></svg></span><span class="qv">4</span><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span></div></div>
-                    <div class="portion"><div class="pl">Hob rings</div><div class="pstepper"><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/></svg></span><span class="qv">5</span><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span></div></div>
-                </div>
-            </span></div>
-            <div class="fx-sheetfoot"><span class="later">Not now</span><span class="go">Answer</span></div>
-        </div></div>
-        <p class="conv-note" style="margin:10px 4px 0"><b>One question at a time, the way Claude Code asks</b>: tap a choice, then <b>Answer</b>. For the kitchen, the cooks and the time, a choice fills the form under it, so the setup is exact and you can adjust it before answering. Two ovens draw a shelves row per oven. <b>Not now</b> closes the sheet and keeps everything; the door then reads <i>carry on</i>.</p>
-        <p class="conv-note" style="margin:6px 4px 0"><b>Remembered per home</b> (<a href="../../decisions/0020-one-household-many-homes.md">ADR-0020</a>): the next feast in this home opens on <i>As last time: 1 oven, 4 shelves, 5 rings</i> as its first choice.</p>
-    </div>
-
-    <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The cooks</b> &middot; a lane each; members by their avatar, a guest by a name</p>
-        <div class="phone"><div class="notch"></div><div class="screen sheet">
-            <div class="grab"></div>
-            <p class="fx-kick" style="margin:4px 20px 0">The cooks</p>
-            <p class="fx-ask">Who&rsquo;s cooking on the day?</p>
-            <div class="fx-opt"><span class="rd"></span><span class="ow"><b>Just me</b><small>One cook does all the hands-on work.</small></span></div>
-            <div class="fx-opt on"><span class="rd"></span><span class="ow"><b>Me and one helper</b><small>Two cooks can work at the same time.</small>
+            <p class="fx-kick" style="margin:4px 20px 0">Cooks</p>
+            <p class="fx-ask">Who&rsquo;s cooking?</p>
+            <div class="fx-opt"><span class="rd"></span><span class="ow"><b>Just me</b><small>You do all the hands-on bits.</small></span></div>
+            <div class="fx-opt on"><span class="rd"></span><span class="ow"><b>Two of us</b><small>Two of you can work at once.</small>
                 <div class="fx-form"><div class="fx-chips">
                     <span class="fx-chip on"><span class="av a">A</span>Ada</span>
                     <span class="fx-chip"><span class="av j">J</span>Jun</span>
                     <span class="fx-chip on"><span class="fx-cookav guest" style="width:17px;height:17px;font-size:8px">M</span>Mum</span>
-                    <span class="fx-chip add">a guest&hellip;</span>
+                    <span class="fx-chip add">Someone else&hellip;</span>
                 </div></div>
             </span></div>
-            <div class="fx-opt"><span class="rd"></span><span class="ow"><b>Three of us</b><small>Three cooks share the work.</small></span></div>
-            <div class="fx-opt"><span class="rd"></span><span class="ow"><b>Other</b></span></div>
-            <div class="fx-sheetfoot"><span class="later">Not now</span><span class="go">Answer</span></div>
+            <div class="fx-opt"><span class="rd"></span><span class="ow"><b>Three of us</b><small>Three of you share it out.</small></span></div>
+            <div class="fx-opt"><span class="rd"></span><span class="ow"><b>Something else</b></span></div>
+            <div class="fx-sheetfoot"><span class="later">Later</span><span class="go">OK</span></div>
         </div></div>
-        <p class="conv-note" style="margin:10px 4px 0">A member follows their own lane on their own phone. A guest is just a name, worked from the shared tablet, with a dashed avatar.</p>
+        <p class="conv-note" style="margin:10px 4px 0"><b>One question at a time</b>, the way Claude Code asks: tap a choice, then <b>OK</b>. Picking a number of cooks opens the names under it. Someone in the household follows their own lane on their own phone; anyone else is just a name, cooking from the tablet, with a dashed avatar. <b>Later</b> shuts the sheet and keeps everything; the card then reads <i>Carry on</i>.</p>
     </div>
 
     <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The serving time</b> &middot; <i>Other</i> is a time field</p>
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>When you&rsquo;re eating</b> &middot; <i>Something else</i> is a time</p>
         <div class="phone"><div class="notch"></div><div class="screen sheet">
             <div class="grab"></div>
-            <p class="fx-kick" style="margin:4px 20px 0">The time</p>
-            <p class="fx-ask">What time do you want to sit down and eat?</p>
-            <div class="fx-opt"><span class="rd"></span><span class="ow"><b>13:00</b><small>Classic Christmas lunch time.</small></span></div>
-            <div class="fx-opt on"><span class="rd"></span><span class="ow"><b>14:00</b><small>A slightly later lunch.</small></span></div>
-            <div class="fx-opt"><span class="rd"></span><span class="ow"><b>18:00</b><small>An evening dinner.</small></span></div>
-            <div class="fx-opt"><span class="rd"></span><span class="ow"><b>Other</b><div class="fx-field">Another time</div></span></div>
-            <div class="fx-sheetfoot"><span class="later">Not now</span><span class="go">Answer</span></div>
+            <p class="fx-kick" style="margin:4px 20px 0">Time</p>
+            <p class="fx-ask">What time do you want to eat?</p>
+            <div class="fx-opt"><span class="rd"></span><span class="ow"><b>13:00</b><small>Lunchtime.</small></span></div>
+            <div class="fx-opt on"><span class="rd"></span><span class="ow"><b>14:00</b><small>A late lunch.</small></span></div>
+            <div class="fx-opt"><span class="rd"></span><span class="ow"><b>18:00</b><small>Evening.</small></span></div>
+            <div class="fx-opt"><span class="rd"></span><span class="ow"><b>Something else</b><div class="fx-field">Pick a time</div></span></div>
+            <div class="fx-sheetfoot"><span class="later">Later</span><span class="go">OK</span></div>
         </div></div>
+        <p class="conv-note" style="margin:10px 4px 0"><b>Claude writes these questions.</b> They&rsquo;re drawn in the voice of the wording rule proposed in <a href="../../exec-plans/active/0070-feast.md">plan 0070</a>; the runs asked the same things in stiffer words (<i>What time do you want to sit down and eat?</i>).</p>
     </div>
 
     <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The oven clash</b> &middot; four temperatures wanted at once; the ways out are the options, and the cook decides</p>
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The oven clash</b> &middot; four temperatures at once; Claude gives the ways out and you choose</p>
         <div class="phone"><div class="notch"></div><div class="screen sheet">
             <div class="grab"></div>
             <p class="fx-kick" style="margin:4px 20px 0;color:#7A5A16">The oven</p>
-            <p class="fx-ask" style="font-size:15.5px">Your one oven is wanted at four temperatures: nut roast 180°C (1 h), stuffing 160°C (25&ndash;30 min), roasties 200°C (1 h) and Yorkshires 220°C (the last 35 min). Each only holds 15 min or less once it&rsquo;s done, so they won&rsquo;t fit one after another by 14:00. How do you want to handle it?</p>
-            <div class="fx-opt on"><span class="rd"></span><span class="ow"><b>Everything at 200°C together</b><small>All four share the oven at 200°C for the last hour, each on its own shelf. Nut roast, stuffing and Yorkshires cook hotter or cooler than their recipes say.</small></span></div>
-            <div class="fx-opt"><span class="rd"></span><span class="ow"><b>Nut roast early, served cold</b><small>Bake the nut roast first at 180°C (the recipe says hot or cold), then the others. Roasties, stuffing and Yorkshires still clash, so I&rsquo;ll ask about them next.</small></span></div>
-            <div class="fx-opt"><span class="rd"></span><span class="ow"><b>Cook in turn, let things wait</b><small>Each dish at its own temperature, one after another. Earlier ones sit covered for longer than they hold, so they&rsquo;ll be less crisp and less hot.</small></span></div>
-            <div class="fx-opt"><span class="rd"></span><span class="ow"><b>Other</b><div class="fx-field">Say it your own way</div></span></div>
-            <div class="fx-sheetfoot"><span class="later">Not now</span><span class="go">Answer</span></div>
+            <p class="fx-ask">You&rsquo;ve one oven, but the recipes want four temperatures: nut roast 180°, stuffing 160°, roasties 200° and Yorkshires 220°. They can&rsquo;t go in one after another and still be hot at 14:00. What do you want to do?</p>
+            <div class="fx-opt on"><span class="rd"></span><span class="ow"><b>All at 200°</b><small>Everything goes in together. Some dishes cook a bit hotter or cooler than the recipe says.</small></span></div>
+            <div class="fx-opt"><span class="rd"></span><span class="ow"><b>Nut roast first, eaten cold</b><small>It bakes at 180° early. The other three still clash, so I&rsquo;ll ask about them next.</small></span></div>
+            <div class="fx-opt"><span class="rd"></span><span class="ow"><b>One after another</b><small>Each at its own temperature. The early ones wait and go less hot and less crisp.</small></span></div>
+            <div class="fx-opt"><span class="rd"></span><span class="ow"><b>Something else</b><div class="fx-field">Say what you&rsquo;d do</div></span></div>
+            <div class="fx-sheetfoot"><span class="later">Later</span><span class="go">OK</span></div>
         </div></div>
-        <p class="conv-note" style="margin:10px 4px 0"><b>Claude&rsquo;s words, unedited.</b> A trade-off&rsquo;s <i>Other</i> is free text, sent as typed. The kicker turns amber for a clash (the oven, a dish waiting longer than it holds, more work than hands), so a trade-off never reads like a setup question.</p>
+        <p class="conv-note" style="margin:10px 4px 0"><b>You decide every clash.</b> A clash (the oven, a dish that would sit too long, more to do than hands) has an amber label, so it never reads like a setup question. <i>Something else</i> goes to Claude as you typed it.</p>
     </div>
 
 </div>
 
-<h2 class="wide-rule">The outcomes</h2>
+<h2 class="wide-rule">How it ends</h2>
 <div class="board">
 
     <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Saved</b> &middot; checked, saved to the meal, and one button into the timeline</p>
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Ready</b> &middot; checked, saved to the meal, and one button to the plan</p>
         <div class="phone"><div class="notch"></div><div class="screen">
             <div class="fx-phead"><span class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">The feast</span><span style="width:16px"></span></div>
             <p class="fx-kick" style="margin:6px 20px 4px">Christmas Day &middot; dinner</p>
             <div class="fx-stages">
-                <div class="ir-stage"><span class="mk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="lb">5 recipes read</span><span class="el">0:31</span></div>
-                <div class="ir-stage"><span class="mk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="lb">4 questions answered</span></div>
-                <div class="ir-stage"><span class="mk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="lb">Planned and checked</span><span class="el">3:52</span></div>
+                <div class="ir-stage"><span class="mk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="lb">5 recipes</span><span class="el">0:31</span></div>
+                <div class="ir-stage"><span class="mk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="lb">3 questions</span></div>
+                <div class="ir-stage"><span class="mk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="lb">The timings, checked</span><span class="el">3:52</span></div>
             </div>
-            <p class="clabel">The day</p>
+            <p class="clabel">Your day</p>
             <div class="fx-ready">
-                <div class="r">Start getting ready<span class="v">11:20</span></div>
-                <div class="r">First heat<span class="v">11:55</span></div>
-                <div class="r">The oven<span class="v">200°C from 12:25</span></div>
+                <div class="r">Start prepping<span class="v">11:20</span></div>
+                <div class="r">First pan on<span class="v">11:55</span></div>
+                <div class="r">Oven on, 200°<span class="v">12:25</span></div>
                 <div class="r"><span class="av a">A</span>Ada<span class="v">14 jobs</span></div>
                 <div class="r"><span class="fx-cookav guest" style="width:17px;height:17px;font-size:8px">M</span>Mum<span class="v">14 jobs</span></div>
-                <div class="r"><b>On the table</b><span class="v" style="color:var(--ink)">14:00</span></div>
+                <div class="r"><b>Eat</b><span class="v" style="color:var(--ink)">14:00</span></div>
             </div>
-            <div class="addbtn">Open the timeline</div>
+            <div class="addbtn">See the plan</div>
+            <p style="text-align:center;margin:0;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--muted)">$0.94 on your Claude key</p>
         </div></div>
-        <p class="conv-note" style="margin:10px 4px 0">Claude&rsquo;s plan is saved once it passes every rule of the checker; the turn cap, next, is the one way a plan with clashes is kept, and only on the cook&rsquo;s say. It is saved to the meal and syncs, so the other phones and the tablet see it at once.</p>
+        <p class="conv-note" style="margin:10px 4px 0">A plan is saved only once it passes every check. <i>Not quite there</i>, next, is the one way a plan that still clashes is kept, and only if you say so. It&rsquo;s saved to the meal and syncs, so the other phones and the tablet have it straight away. <b>What it cost</b> shows here and on <i>Not quite there</i>, and nowhere else.</p>
     </div>
 
     <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The turn cap</b> &middot; Claude stopped at its limit: the best plan it made, and what still clashes, in the checker&rsquo;s words</p>
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Not quite there</b> &middot; Claude stopped at its limit: its best go, what still clashes, what it&rsquo;s cost, and two ways on</p>
         <div class="phone"><div class="notch"></div><div class="screen">
             <div class="fx-phead"><span class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">The feast</span><span style="width:16px"></span></div>
-            <p class="fx-kick" style="margin:6px 20px 4px;color:#7A5A16">The best plan so far</p>
-            <p style="margin:6px 20px 12px;font-size:13.5px;line-height:1.45">Claude stopped after 15 turns without a plan that fits. This one is close. Two things still clash:</p>
-            <div class="fx-clash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span>The oven is at 180°C for &ldquo;Bake the nut roast covered for 1 h&rdquo; (Nut Roast) and 220°C for &ldquo;Bake the puddings 20 min&rdquo; (Yorkshire Puddings) at 13:29. An oven has one temperature.</span></div>
-            <div class="fx-clash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span>&ldquo;Bake the stuffing balls until golden brown&rdquo; (Sage &amp; Onion Stuffing) is done at 13:25 and waits 35 min for the table at 14:00. It holds 15.</span></div>
-            <div class="addbtn">Use this plan</div>
-            <div class="btn ghost" style="margin:0 20px">Plan again</div>
+            <p class="fx-kick" style="margin:6px 20px 4px;color:#7A5A16">Not quite there</p>
+            <p style="margin:6px 20px 12px;font-size:13.5px;line-height:1.45">Claude stopped before everything fit. Here&rsquo;s its best go. Two things still clash:</p>
+            <div class="fx-clash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span>At 13:29 the nut roast wants 180° and the Yorkshires 220°. The oven can&rsquo;t do both.</span></div>
+            <div class="fx-clash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span>The stuffing&rsquo;s done at 13:25 and would sit 35 minutes before you eat. It&rsquo;s only good for 15.</span></div>
+            <p style="margin:12px 20px 0;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted)">Spent so far: $0.94 on your Claude key</p>
+            <div class="fx-opt" style="margin-top:10px"><span class="ow"><b>Keep planning</b><small>Claude carries on from here, with more room to try.</small></span><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--herb-deep);margin-top:8px"><path d="m9 18 6-6-6-6"/></svg></div>
+            <div class="fx-opt"><span class="ow"><b>Start over</b><small>Throws this away and starts from the beginning. Your recipes don&rsquo;t need going through again.</small></span><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--herb-deep);margin-top:8px"><path d="m9 18 6-6-6-6"/></svg></div>
+            <span style="display:block;text-align:center;margin:8px 20px 0;font-size:12.5px;color:var(--muted)">Use it as it is</span>
         </div></div>
-        <p class="conv-note" style="margin:10px 4px 0"><b>Use this plan</b> saves it with its clashes, and the timeline draws each in amber, as it does a clash a nudge causes. <b>Plan again</b> starts over from the recipes already read, keeps the kitchen, the cooks and the time, and asks the trade-offs again. If Claude made no plan at all before the cap, this is a failure instead (below).</p>
+        <p class="conv-note" style="margin:10px 4px 0"><b>No &ldquo;turns&rdquo;.</b> The clashes are the checker&rsquo;s, put in kitchen words for you (Claude still gets the checker&rsquo;s own sentences). <b>Keep planning</b> picks up the same conversation with a higher limit. <b>Start over</b> keeps the recipes already gone through and the kitchen, and asks you the rest again. <b>Use it as it is</b> saves this plan with the two clashes in amber on the timeline. If Claude made no plan at all, this is <i>That took too long</i> instead.</p>
     </div>
 
     <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Out of time</b> &middot; the shared error state: what happened, that it is safe, and a retry</p>
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>That took too long</b> &middot; the shared error screen: what happened, that nothing is lost, try again</p>
         <div class="phone"><div class="notch"></div><div class="screen">
             <div class="fx-phead"><span class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">The feast</span><span style="width:16px"></span></div>
             <div class="er-state">
-                <div class="eh">Couldn&rsquo;t finish the plan.</div>
-                <div class="er">The feast planner was still working after 6 minutes. Your answers are kept, so trying again carries on from the last finished step.</div>
+                <div class="eh">That took too long.</div>
+                <div class="er">Claude was still going after 6 minutes. Your answers are saved, so trying again won&rsquo;t ask them twice.</div>
                 <div class="eb">Try again</div>
                 <div class="ed">Copy details</div>
             </div>
         </div></div>
-        <p class="conv-note" style="margin:10px 4px 0"><a href="./errors-sync.html">A screen couldn&rsquo;t load</a>: one heading, the reason in the app&rsquo;s own sentence, <b>Try again</b> and <b>Copy details</b>. Six minutes is the app&rsquo;s wait for one step; no step is lost but that one.</p>
+        <p class="conv-note" style="margin:10px 4px 0">The board&rsquo;s <a href="./errors-sync.html">screen couldn&rsquo;t load</a>: one heading, the reason, <b>Try again</b> and <b>Copy details</b>. Six minutes is how long the app waits for one bit of Claude&rsquo;s work; only that bit is lost.</p>
     </div>
 
     <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The key, and a refusal</b> &middot; the same state, with the sentence every Claude door already shows</p>
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The key, and a no</b> &middot; the same screen, with the words every Claude door already uses</p>
         <div class="phone"><div class="notch"></div><div class="screen">
             <div class="fx-phead"><span class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">The feast</span><span style="width:16px"></span></div>
             <div class="er-state" style="margin-top:30px">
@@ -267,23 +285,23 @@
                 <div class="eb">Try again</div>
                 <div class="ed">Copy details</div>
             </div>
-            <p class="clabel" style="margin-top:26px">the same heading, the other reasons</p>
+            <p class="clabel" style="margin-top:26px">same heading, other reasons</p>
             <div class="fx-said">
                 <div class="r"><span>Busy</span>Claude is busy, or your Ansi workspace has reached its monthly limit. Try again in a minute, or check the limit in the Anthropic console.</div>
                 <div class="r"><span>Key</span>Your household&rsquo;s Claude key was refused. Set a new one in Account.</div>
-                <div class="r"><span>Refused</span>Claude declined to plan this meal.</div>
+                <div class="r"><span>No</span>Claude wouldn&rsquo;t plan this one.</div>
             </div>
         </div></div>
-        <p class="conv-note" style="margin:10px 4px 0"><b>No key</b> never gets this far: the door opens <a href="./account.html">Claude needs a key</a>, as every Claude door does. The key sentences are the app&rsquo;s own (<code>ClaudeProblem</code>), word for word. Every failure keeps the answers given, so <b>Try again</b> asks nothing twice.</p>
+        <p class="conv-note" style="margin:10px 4px 0"><b>No key</b> never gets this far: the card&rsquo;s button opens <a href="./account.html">Claude needs a key</a>, as every Claude door does. The key sentences are shared by every Claude door, word for word. Every failure keeps your answers, so <b>Try again</b> asks nothing twice.</p>
     </div>
 
 </div>
 
-<h2 class="wide-rule">The timeline &middot; phone</h2>
+<h2 class="wide-rule">Cooking from it &middot; phone</h2>
 <div class="board">
 
     <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Your lane, 13:23</b> &middot; frame C: what you are doing now, what is next, and the timers beside you</p>
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Your lane, 13:23</b> &middot; frame C: now, next, and the kitchen&rsquo;s timers beside you</p>
         <div class="phone"><div class="notch"></div><div class="screen">
             <div class="fx-phead"><span class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">The feast</span><span class="fx-serving"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 3 2h3Zm0 0v7"/></svg>14:00</span></div>
             <div class="fx-now" style="margin:2px 16px 0">
@@ -306,7 +324,7 @@
 <div class="fx-grid" style="left:38px;top:315.0px;width:262px"></div>
 <div class="fx-tick" style="top:405.0px;width:32px">14:00</div>
 <div class="fx-grid" style="left:38px;top:405.0px;width:262px"></div>
-<div class="fx-b hands d-york fx-past" style="left:38px;top:1.0px;width:172px;height:43px"><div class="lb">Finish the batter<span class="t">13:15</span></div></div>
+<div class="fx-b hands d-york done" style="left:38px;top:1.0px;width:172px;height:43px"><div class="lb">Finish the batter<span class="t">13:15</span></div></div>
 <div class="fx-free sm" style="left:38px;top:46.0px;width:172px;height:61px">7 min</div>
 <div class="fx-b hands d-york" style="left:38px;top:109.0px;width:172px;height:16px"><div class="lb">Pour the batter<span class="t">13:27</span></div></div>
 <div class="fx-free" style="left:38px;top:127.0px;width:172px;height:178px">20 min free</div>
@@ -334,21 +352,22 @@
 <div class="fx-serve" style="left:0;top:404.0px;width:300px"><i></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 3 2h3Zm0 0v7"/></svg><b>On the table · 14:00</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 3 2h3Zm0 0v7"/></svg><i></i></div>
 </div>
             </div>
-            <div class="fx-runfoot d-york"><span class="dot"></span><span class="w"><b>Tins heat</b> <span>&middot; ends 13:27</span></span><span class="left">4:00</span><span class="more">+2</span></div>
+            <div class="fx-runfoot d-york"><span class="dot"></span><span class="w"><b>Tins heating</b> <span>&middot; till 13:27</span></span><span class="left">4:00</span><span class="more">+2</span></div>
         </div></div>
-        <p class="conv-note" style="margin:10px 4px 0"><b>The phone shows your own lane</b>, the member signed in. Your work is a solid block in its dish&rsquo;s colour; free time is hatched and says how long. The thin bars on the right are the kitchen&rsquo;s timers, a bar per dish (<b>N</b>ut roast, <b>R</b>oasties, <b>S</b>tuffing, <b>Y</b>orkshires, <b>G</b>ravy), filling as they run, with a bell where each ends. The foot is the timer that ends soonest, and how many more are running.</p>
+        <p class="conv-note" style="margin:10px 4px 0"><b>Your own lane</b>, as whoever is signed in. Your jobs are solid blocks in the dish&rsquo;s colour; free time is hatched and says how long. The thin bars are the kitchen&rsquo;s timers, one per dish (<b>N</b>ut roast, <b>R</b>oasties, <b>S</b>tuffing, <b>Y</b>orkshires, <b>G</b>ravy), filling as they go, with a bell where each ends. The foot is the next timer to go off; tapping it opens <i>Timers</i>.</p>
+        <p class="conv-note" style="margin:6px 4px 0"><b>Tap a job to tick it off</b>, as you tick a step on <a href="./recipe-page.html">the recipe page</a>: it&rsquo;s ruled through and greyed. Tap again to undo. Unlike the recipe page, ticks are kept and sync, so the tablet and the other phones see them (slice 7).</p>
     </div>
 
     <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Your lane, 11:25</b> &middot; the same page in the morning: getting ready, grouped across dishes, before any heat</p>
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Ticked off early, 11:29</b> &middot; the peeling done three minutes ahead: the Now card moves on to what&rsquo;s next</p>
         <div class="phone"><div class="notch"></div><div class="screen">
             <div class="fx-phead"><span class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">The feast</span><span class="fx-serving"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 3 2h3Zm0 0v7"/></svg>14:00</span></div>
             <div class="fx-now" style="margin:2px 16px 0">
-                <div class="k"><span>You &middot; now</span><span>till 11:32</span></div>
-                <div class="big task">Peel 7 parsnips: 3 for the nut roast, 4 for the roasties. Chop the nut roast&rsquo;s 3.</div>
-                <div class="bar"><i style="width:42%"></i></div>
-                <div class="then">THEN, AT 11:32</div>
+                <div class="k"><span>You &middot; now</span><span>11:29</span></div>
+                <div class="big">3 minutes ahead</div>
+                <div class="then">NEXT, DUE AT 11:32</div>
                 <div class="nx">Grind 8 oz cashews</div>
+                <div style="font-size:12px;color:#CFE3D2;margin-top:3px">Start it now if you like.</div>
             </div>
             <div class="fx-coming"><span class="k">COMING UP</span></div>
             <div style="margin:4px 20px 0">
@@ -363,32 +382,90 @@
 <div class="fx-grid" style="left:38px;top:280.0px;width:262px"></div>
 <div class="fx-tick" style="top:360.0px;width:32px">12:00</div>
 <div class="fx-grid" style="left:38px;top:360.0px;width:262px"></div>
-<div class="fx-b hands d-nut" style="left:38px;top:41.0px;width:172px;height:94px"><div class="lb">Peel 7 parsnips<span class="t">11:20</span></div><div class="sub">3 nut roast, 4 roasties · chop the 3</div></div>
+<div class="fx-b hands d-nut done" style="left:38px;top:41.0px;width:172px;height:94px"><div class="lb">Peel 7 parsnips<span class="t">11:20</span></div><div class="sub">3 for the nut roast, 4 for the roasties</div></div>
 <div class="fx-b hands d-nut" style="left:38px;top:137.0px;width:172px;height:30px"><div class="lb">Grind 8 oz cashews<span class="t">11:32</span></div></div>
 <div class="fx-b hands d-nut" style="left:38px;top:169.0px;width:172px;height:46px"><div class="lb">Chop 8 oz mushrooms<span class="t">11:36</span></div></div>
 <div class="fx-b hands d-nut" style="left:38px;top:217.0px;width:172px;height:14px"><div class="lb">Grease the loaf tin</div></div>
-<div class="fx-b hands d-roast" style="left:38px;top:233.0px;width:172px;height:78px"><div class="lb">Cut 4 parsnips, 2 potatoes<span class="t">11:44</span></div><div class="sub">into roasting chunks</div></div>
+<div class="fx-b hands d-roast" style="left:38px;top:233.0px;width:172px;height:78px"><div class="lb">Cut 4 parsnips, 2 potatoes<span class="t">11:44</span></div><div class="sub">into chunks for roasting</div></div>
 <div class="fx-free" style="left:38px;top:313.0px;width:172px;height:86px">21 min free</div>
-<div class="fx-prep" style="left:220px;top:40.0px;height:280px"><span>getting ready · no heat yet</span></div>
+<div class="fx-prep" style="left:220px;top:40.0px;height:280px"><span>prep · nothing on the heat</span></div>
 <div class="fx-rail d-nut" style="left:284px;top:320.0px;width:11px;height:80px"></div>
 <div class="fx-heat" style="left:38px;top:320.0px;width:262px"></div>
-<div class="fx-heatpill" style="left:114px;top:312.0px">11:55 · first heat</div>
-<div class="fx-nowline" style="left:34px;top:80.0px;width:266px"></div>
-<div class="fx-nowpill" style="left:-4px;top:71.0px">11:25</div>
+<div class="fx-heatpill" style="left:114px;top:312.0px">11:55 · first pan on</div>
+<div class="fx-nowline" style="left:34px;top:112.0px;width:266px"></div>
+<div class="fx-nowpill" style="left:-4px;top:103.0px">11:29</div>
 </div>
             </div>
-            <div class="fx-runfoot" style="color:var(--muted)"><span class="w">Nothing on yet. The first heat is at 11:55.</span></div>
+            <div class="fx-runfoot" style="color:var(--muted)"><span class="w">Nothing cooking yet. First pan on at 11:55.</span></div>
         </div></div>
-        <p class="conv-note" style="margin:10px 4px 0"><b>Dry prep first, always</b>: every peel, chop, grind and grease ends before the first pan goes on, and like work across dishes is one job that says what goes where. Mum&rsquo;s lane, on the tablet, starts the same minute with the onions, garlic and sage for both dishes.</p>
+        <p class="conv-note" style="margin:10px 4px 0"><b>What a tick does to the Now card.</b> Tick the job you&rsquo;re on and the card says how far ahead you are and what&rsquo;s next. Not ticked by its end, the card stays on it in amber: <i>Still peeling? 2 minutes over</i>. Being ahead or behind moves nothing else; only <i>Nudge</i> (slice 7) shifts the plan.</p>
+        <p class="conv-note" style="margin:6px 4px 0"><b>Prep first, always</b>: every peel, chop, grind and grease is done before the first pan goes on, and the same job for several dishes is one job that says what goes where. Mum&rsquo;s lane, on the tablet, starts at 11:20 with the onions, garlic and sage for both dishes.</p>
+    </div>
+
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Timers, and ringing on this phone</b> &middot; from the foot of your lane; each phone chooses for itself (slices 7 and 8)</p>
+        <div class="phone"><div class="notch"></div><div class="screen sheet">
+            <div class="grab"></div>
+            <div style="display:flex;align-items:baseline;gap:10px;margin:0 20px 8px"><div class="c-h" style="margin:0;flex:1">Timers</div><span style="color:var(--herb-deep);font-size:13px">Close</span></div>
+            <div style="margin:0 20px">
+                <div class="fx-run d-york"><span class="dot"></span><span class="nm">Tins heating<div class="tb"><i style="width:20%"></i></div></span><span class="left">4:00<small>till 13:27</small></span></div>
+                <div class="fx-run d-nut"><span class="dot"></span><span class="nm">Nut roast in the oven<div class="tb"><i style="width:60%"></i></div></span><span class="left">24:00<small>till 13:47</small></span></div>
+                <div class="fx-run d-roast"><span class="dot"></span><span class="nm">Roasties in the oven<div class="tb"><i style="width:47%"></i></div></span><span class="left">32:00<small>till 13:55</small></span></div>
+                <div class="fx-run d-stuff" style="opacity:.55"><span class="dot"></span><span class="nm">Stuffing goes in</span><span class="left" style="font-size:12px">13:25</span></div>
+            </div>
+            <div style="margin:16px 20px 0;border-top:1px solid var(--line);padding-top:14px" class="fx-swrow"><span class="w">Ring on this phone<small>Every feast timer rings here too, even if the feast is open on the tablet and you&rsquo;re in the other room.</small></span><span class="fx-sw on"></span></div>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0"><b>How it works, with no push server.</b> Starting a feast timer, by the plan or by hand, writes a tick on the plan, and ticks sync. Every phone that has turned this on works out when it ends and schedules its own reminder, the way a timer on the recipe page already does. Two things it needs: the plan&rsquo;s ticks table (slice 7), and each phone to open the feast once, so it can ask to send notifications and set up the plan&rsquo;s reminders.</p>
+        <p class="conv-note" style="margin:6px 4px 0"><b>The catch.</b> A phone asleep in a pocket doesn&rsquo;t sync. It rings at the plan&rsquo;s time; if a timer was started late on the tablet, the phone only hears of it the next time it wakes up the app.</p>
+    </div>
+
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>A timer goes off</b> &middot; on Ada&rsquo;s phone, in the living room, while the feast is open on the tablet</p>
+        <div class="phone"><div class="notch"></div><div class="screen" style="padding:0">
+            <div class="fx-lock">
+                <div class="day">Friday 25 December</div>
+                <div class="clk">13:47</div>
+                <div style="height:40px"></div>
+                <div class="fx-notif"><span class="ap">A.</span><span class="bd"><span class="tp"><span>Ansi &middot; Christmas dinner</span><span>now</span></span><b>Nut roast is done</b>Take it out and let it stand for 10 minutes.<span class="acts"><span>+1 min</span><span>Stop</span></span></span></div>
+                <div class="fx-notif" style="opacity:.75"><span class="ap">A.</span><span class="bd"><span class="tp"><span>Ansi &middot; Christmas dinner</span><span>2 min ago</span></span><b>Yorkshires: push the centres down</b>Out for a moment, then back in for 10 minutes.</span></div>
+            </div>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0">The recipe page&rsquo;s own timer notification, with <b>+1 min</b> and <b>Stop</b>: the title is what&rsquo;s done, the line is what to do. <b>Stop</b> on one phone stops it everywhere, because stopping is a tick too. Ringing is loud for a minute on Android and once on iOS, as for any timer.</p>
     </div>
 
 </div>
 
-<h2 class="wide-rule">Wide &middot; &ge; 1024 &middot; the timeline</h2>
+<h2 class="wide-rule">Account &middot; this home &middot; the kitchen</h2>
+<div class="board">
+
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>This home&rsquo;s kitchen</b> &middot; a new part of <i>this home</i> in Account, under Money in</p>
+        <div class="phone"><div class="notch"></div><div class="screen">
+            <div class="abar"><span class="back">‹</span><span class="ttl">Account</span><span style="width:14px"></span></div>
+            <p class="lib-mcap" style="margin-top:2px">this home</p>
+            <p class="conv-note" style="margin:6px 20px 0">&mdash; Usual portion, Week and Money in, as today &mdash;</p>
+            <p class="clabel" style="margin-top:16px">Kitchen</p>
+            <div class="fx-form" style="margin:0 20px">
+                <div class="portion"><div class="pl">Ovens</div><div class="pstepper"><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/></svg></span><span class="qv">1</span><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span></div></div>
+                <div class="portion"><div class="pl">Shelves</div><div class="pstepper"><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/></svg></span><span class="qv">2</span><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span></div></div>
+                <div class="portion"><div class="pl">Baking sheets that fit on a shelf</div><div class="pstepper"><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/></svg></span><span class="qv">2</span><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span></div></div>
+                <div class="portion"><div class="pl">Hob rings</div><div class="pstepper"><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/></svg></span><span class="qv">5</span><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span></div></div>
+                <div class="portion"><div class="pl">How many are small</div><div class="pstepper"><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/></svg></span><span class="qv">1</span><span class="s"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span></div></div>
+            </div>
+            <p class="conv-note" style="margin-top:10px">used to plan a feast here</p>
+            <p class="lib-mcap" style="margin-top:20px">this device</p>
+            <p class="conv-note" style="margin:6px 20px 0">&mdash; as today &mdash;</p>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0"><b>The same five rows as the first-time sheet</b>, saved as you tap, like the rest of <i>this home</i>. Before it&rsquo;s set, the section reads <i>Not set yet. You&rsquo;ll be asked the first time you plan a feast.</i> with a <b>Set it now</b> button. Each home has its own kitchen: Lisbon&rsquo;s is set in Lisbon. Two ovens give each its own shelves and sheets rows.</p>
+    </div>
+
+</div>
+
+<h2 class="wide-rule">Wide &middot; &ge; 1024 &middot; cooking from it</h2>
 <div class="board-wide">
 
     <div class="frame wide prop fx-tab">
-        <p class="frame-name"><span class="tag-prop">proposed</span><b>wide &middot; 1180 &middot; the kitchen at 13:23</b> &middot; frame A, on a tablet in landscape: a lane per oven shelf, hob ring and cook, the Now cards and the running timers beside them. Drawn at full size</p>
+        <p class="frame-name"><span class="tag-prop">proposed</span><b>wide &middot; 1180 &middot; the kitchen at 13:23</b> &middot; frame A, on a tablet in landscape: a lane per oven shelf space, hob ring and cook, the Now cards and the timers beside them. Drawn at full size</p>
         <div class="desk">
             <div class="lip"><i></i><i></i><i></i></div>
             <div class="dscreen">
@@ -405,7 +482,7 @@
                     <div>
                         <div class="kick">Christmas Day &middot; dinner</div>
                         <h3>The feast</h3>
-                        <div class="meta">5 dishes &middot; 2 cooks &middot; on the table at <b>14:00</b></div>
+                        <div class="meta">5 dishes &middot; 2 cooks &middot; eat at <b>14:00</b></div>
                     </div>
                     <div class="fx-now">
                         <div class="k"><span><span class="fx-cookav" style="display:inline-grid;width:16px;height:16px;font-size:8px;vertical-align:-3px;margin-right:6px;background:#9FD3A8;color:var(--herb-deep)">A</span>Ada &middot; now</span><span>13:23</span></div>
@@ -418,20 +495,21 @@
                         <div class="k"><span><span class="fx-cookav guest" style="display:inline-grid;width:16px;height:16px;font-size:8px;vertical-align:-3px;margin-right:6px">M</span>Mum &middot; now</span><span>till 13:40</span></div>
                         <div class="big" style="font-size:24px">17 minutes free</div>
                         <div class="then">THEN, AT 13:40</div>
-                        <div class="nx">Whisk the gravy in a medium pot</div>
+                        <div class="nx">Whisk the gravy in a pan</div>
                     </div>
                     <div>
-                        <div class="runh">RUNNING &middot; 3</div>
-                        <div class="fx-run d-nut"><span class="dot"></span><span class="nm">Nut roast bakes<div class="tb"><i style="width:60%"></i></div></span><span class="left">24:00<small>ends 13:47</small></span></div>
-                        <div class="fx-run d-roast"><span class="dot"></span><span class="nm">Roasties roast<div class="tb"><i style="width:47%"></i></div></span><span class="left">32:00<small>ends 13:55</small></span></div>
-                        <div class="fx-run d-york"><span class="dot"></span><span class="nm">Tins heat<div class="tb"><i style="width:20%"></i></div></span><span class="left">4:00<small>ends 13:27</small></span></div>
-                        <div class="fx-run d-stuff" style="opacity:.55"><span class="dot"></span><span class="nm">Stuffing balls go in</span><span class="left" style="font-size:12px">13:25</span></div>
+                        <div class="runh">TIMERS &middot; 3</div>
+                        <div class="fx-run d-york"><span class="dot"></span><span class="nm">Tins heating<div class="tb"><i style="width:20%"></i></div></span><span class="left">4:00<small>till 13:27</small></span></div>
+                        <div class="fx-run d-nut"><span class="dot"></span><span class="nm">Nut roast in the oven<div class="tb"><i style="width:60%"></i></div></span><span class="left">24:00<small>till 13:47</small></span></div>
+                        <div class="fx-run d-roast"><span class="dot"></span><span class="nm">Roasties in the oven<div class="tb"><i style="width:47%"></i></div></span><span class="left">32:00<small>till 13:55</small></span></div>
+                        <div class="fx-run d-stuff" style="opacity:.55"><span class="dot"></span><span class="nm">Stuffing goes in</span><span class="left" style="font-size:12px">13:25</span></div>
+                        <div class="fx-also"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>Also ringing on Ada&rsquo;s phone</div>
                     </div>
                 </div>
                 <div class="fx-pane">
                     <div class="fx-heads">
-                        <div class="h" style="left:46px;width:280px"><b>OVEN</b><small>shelf 1 &middot; 2 &middot; 3 &middot; 4</small></div>
-                        <div class="h" style="left:340px;width:158px"><b>HOB</b><small>ring 1 &middot; 2 &middot; 3</small></div>
+                        <div class="h" style="left:46px;width:280px"><b>OVEN</b><small>2 shelves, 2 sheets each</small></div>
+                        <div class="h" style="left:340px;width:158px"><b>HOB</b><small>rings 1 &middot; 2 &middot; 3</small></div>
                         <div class="h ck" style="left:510px;width:126px"><span class="fx-cookav">A</span><b>ADA</b></div>
                         <div class="h ck" style="left:640px;width:126px"><span class="fx-cookav guest">M</span><b>MUM</b></div>
                     </div>
@@ -471,35 +549,35 @@
 <div class="fx-tchg" style="left:42px;top:32.0px;width:284px"></div>
 <div class="fx-tpill" style="left:64px;top:11.0px">12:25 · oven on, 200°C</div>
 <div class="fx-b timer d-nut" style="left:69px;top:173.8px;width:56px;height:382px"><div class="fill" style="height:230px"></div><div class="lb">Nut roast<div class="sub">covered</div></div><div class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>13:47</div></div>
-<div class="fx-b passive d-roast" style="left:135px;top:129.0px;width:56px;height:81px"><div class="lb">Oil heats</div></div>
+<div class="fx-b passive d-roast fx-past" style="left:135px;top:129.0px;width:56px;height:81px"><div class="lb">Oil heats</div></div>
 <div class="fx-b timer d-roast" style="left:135px;top:212.2px;width:56px;height:395px"><div class="fill" style="height:192px"></div><div class="lb">Roasties<div class="sub">turn often</div></div><div class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>13:55</div></div>
-<div class="fx-b passive d-nut" style="left:201px;top:33.0px;width:56px;height:94px"><div class="lb">Oven heats</div></div>
+<div class="fx-b passive d-nut fx-past" style="left:201px;top:33.0px;width:56px;height:94px"><div class="lb">Oven heats</div></div>
 <div class="fx-b timer d-stuff" style="left:201px;top:417.0px;width:56px;height:190px"><div class="lb">Stuffing<div class="sub">check at 13:50</div></div><div class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>13:55</div></div>
 <div class="fx-b timer d-york" style="left:267px;top:397.8px;width:56px;height:30px"><div class="fill" style="height:6px"></div><div class="lb">Tins</div><div class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>13:27</div></div>
 <div class="fx-b timer d-york" style="left:267px;top:442.6px;width:56px;height:126px"><div class="lb">York&shy;shires</div><div class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>13:49</div></div>
 <div class="fx-b timer d-york" style="left:267px;top:577.0px;width:56px;height:62px"><div class="lb">Back in</div><div class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>14:00</div></div>
 <div class="fx-b passive d-gravy" style="left:343px;top:513.0px;width:44px;height:62px"><div class="lb">Gravy<div class="sub">boil, thicken</div></div></div>
-<div class="fx-b passive d-stuff cut" style="left:397px;top:1.0px;width:44px;height:17px"><div class="lb">Onion</div></div>
-<div class="fx-b passive d-nut" style="left:451px;top:20.2px;width:44px;height:62px"><div class="lb">Mush&shy;rooms</div></div>
+<div class="fx-b passive d-stuff fx-past cut" style="left:397px;top:1.0px;width:44px;height:17px"><div class="lb">Onion</div></div>
+<div class="fx-b passive d-nut fx-past" style="left:451px;top:20.2px;width:44px;height:62px"><div class="lb">Mush&shy;rooms</div></div>
 <div class="fx-free fx-past" style="left:513px;top:1.0px;width:120px;height:81px">13 min free</div>
-<div class="fx-b hands d-nut fx-past" style="left:513px;top:84.2px;width:120px;height:43px"><div class="lb">Mix the nut roast<span class="t">12:33</span></div></div>
-<div class="fx-b hands d-nut fx-past" style="left:513px;top:129.0px;width:120px;height:36px"><div class="lb">Fill the tin, foil on<span class="t">12:40</span></div></div>
+<div class="fx-b hands d-nut done" style="left:513px;top:84.2px;width:120px;height:43px"><div class="lb">Mix the nut roast<span class="t">12:33</span></div></div>
+<div class="fx-b hands d-nut done" style="left:513px;top:129.0px;width:120px;height:36px"><div class="lb">Fill the tin, foil on<span class="t">12:40</span></div></div>
 <div class="fx-free sm fx-past" style="left:513px;top:167.4px;width:120px;height:43px">7 min</div>
-<div class="fx-b hands d-roast fx-past" style="left:513px;top:212.2px;width:120px;height:12px"><div class="lb">Into the hot oil</div></div>
+<div class="fx-b hands d-roast done" style="left:513px;top:212.2px;width:120px;height:12px"><div class="lb">Into the hot oil</div></div>
 <div class="fx-free fx-past" style="left:513px;top:225.0px;width:120px;height:107px">17 min free</div>
-<div class="fx-b hands d-york fx-past" style="left:513px;top:333.8px;width:120px;height:17px"><div class="lb">Whisk the liquids</div></div>
-<div class="fx-b hands d-york fx-past" style="left:513px;top:353.0px;width:120px;height:30px"><div class="lb">Finish the batter<span class="t">13:15</span></div></div>
+<div class="fx-b hands d-york done" style="left:513px;top:333.8px;width:120px;height:17px"><div class="lb">Whisk the liquids</div></div>
+<div class="fx-b hands d-york done" style="left:513px;top:353.0px;width:120px;height:30px"><div class="lb">Finish the batter<span class="t">13:15</span></div></div>
 <div class="fx-free sm" style="left:513px;top:385.0px;width:120px;height:43px">7 min</div>
 <div class="fx-b hands d-york" style="left:513px;top:429.8px;width:120px;height:13px"><div class="lb">Pour the batter</div></div>
 <div class="fx-free" style="left:513px;top:442.6px;width:120px;height:126px">20 min free</div>
 <div class="fx-b hands d-york" style="left:513px;top:570.6px;width:120px;height:12px"><div class="lb">Push centres down</div></div>
 <div class="fx-free sm" style="left:513px;top:583.4px;width:120px;height:36px">6 min</div>
 <div class="fx-b hands d-nut" style="left:513px;top:621.8px;width:120px;height:17px"><div class="lb">Turn out the roast</div></div>
-<div class="fx-b hands d-stuff fx-past" style="left:643px;top:13.8px;width:120px;height:11px"><div class="lb">Garlic, sage in</div></div>
-<div class="fx-b hands d-nut fx-past" style="left:643px;top:26.6px;width:120px;height:56px"><div class="lb">Fry the mushrooms<span class="t">12:23</span></div></div>
+<div class="fx-b hands d-stuff done" style="left:643px;top:13.8px;width:120px;height:11px"><div class="lb">Garlic, sage in</div></div>
+<div class="fx-b hands d-nut done" style="left:643px;top:26.6px;width:120px;height:56px"><div class="lb">Fry the mushrooms<span class="t">12:23</span></div></div>
 <div class="fx-free fx-past" style="left:643px;top:84.2px;width:120px;height:75px">12 min free</div>
-<div class="fx-b hands d-stuff fx-past" style="left:643px;top:161.0px;width:120px;height:17px"><div class="lb">Stir in crumbs, egg</div></div>
-<div class="fx-b hands d-stuff fx-past" style="left:643px;top:180.2px;width:120px;height:75px"><div class="lb">Roll 18 stuffing balls<span class="t">12:48</span></div></div>
+<div class="fx-b hands d-stuff done" style="left:643px;top:161.0px;width:120px;height:17px"><div class="lb">Stir in crumbs, egg</div></div>
+<div class="fx-b hands d-stuff done" style="left:643px;top:180.2px;width:120px;height:75px"><div class="lb">Roll 18 stuffing balls<span class="t">12:48</span></div></div>
 <div class="fx-free" style="left:643px;top:257.0px;width:120px;height:254px">40 min free</div>
 <div class="fx-b hands d-gravy" style="left:643px;top:513.0px;width:120px;height:13px"><div class="lb">Whisk the gravy</div></div>
 <div class="fx-free sm" style="left:643px;top:525.8px;width:120px;height:36px">6 min</div>
@@ -512,26 +590,26 @@
                 </div>
             </div>
         </div>
-        <p class="conv-note" style="margin:10px 4px 0"><b>Frame A as the canvas drew it, on the Christmas plan.</b> One oven of four shelves at 200°C all day, so its strip is one amber from the preheat, and the one dashed rule is the oven coming on. Rings 4 and 5 hold nothing all day and draw no lane. A timer is a tinted bar that fills to now and ends in a bell and its time; a passive wait with no timer (oil, the preheat) is dashed; a block cut by the top of the window is dotted there. What is past is faded. The page scrolls: up to 11:20, the first prep, and it opens on now.</p>
-        <p class="conv-note" style="margin:6px 4px 0"><b>Read-only, as slice 6 builds it.</b> The Now cards read the clock against the plan. Ticking a job, the timers starting themselves and <i>Nudge</i> are slice 7 and are not drawn. A timer with no station (the stuffing mix cooling, the nut roast standing) has no lane and shows under <i>Running</i>.</p>
+        <p class="conv-note" style="margin:10px 4px 0"><b>Frame A as the canvas drew it, with the Christmas plan.</b> One oven at 200° all day, so its strip is one amber from when it&rsquo;s switched on, and the one dashed line is it coming on. Four lanes for its four sheet spaces. Rings 4 and 5 aren&rsquo;t used, so they get no lane. A timer is a tinted bar that fills up to now and ends in a bell and its time; something warming with no timer (the oil, the oven) is dashed; a block cut off at the top is dotted there. Ticked jobs are ruled through; anything earlier is faded. It scrolls back to 11:20 and opens on now.</p>
+        <p class="conv-note" style="margin:6px 4px 0"><b>Slice 6 is read-only</b>: the lanes, the Now cards from the clock, and the timers. Ticking (drawn here), timers that start themselves and <i>Nudge</i> come in slice 7; ringing on phones in slices 7 and 8. A timer with no place on the stove (the stuffing mix cooling, the nut roast standing) has no lane and shows under <i>Timers</i>. <b>Also ringing on</b> lists the phones that turned on <i>Ring on this phone</i>; it isn&rsquo;t a switch.</p>
     </div>
 
 </div>
 
 <h2 class="wide-rule">Open on the board</h2>
 <ol class="fx-open">
-    <li><b>The door.</b> Drawn: the meal editor&rsquo;s last row only. Once a plan exists, should the slot on the Week also print one line (<i>the feast &middot; 14:00</i>) that opens it, so Christmas morning is one tap from the Week?</li>
-    <li><b>When it shows.</b> Drawn: two or more recipe meals in the slot, not counting meals from leftovers, bare ingredients or meals out. Should a past day still offer <i>Plan the feast</i>, or only <i>open</i>?</li>
-    <li><b>Choosing an option.</b> Drawn: tap a choice, then <i>Answer</i>. Or does a tap answer at once, one tap fewer but no second look?</li>
-    <li><b>The cooks.</b> Drawn: members as avatars and guests by name. Is <i>Me and one helper</i> enough on its own, the lane reading <i>Helper</i> until someone names it?</li>
-    <li><b>An out-of-date plan.</b> Drawn: a change to the meal marks the plan out of date and the old plan still opens. Or should a change clear it?</li>
-    <li><b>The turn cap.</b> Drawn: <i>Use this plan</i> saves it with its clashes in amber. Or is a plan with clashes never saved, and kept on that phone only?</li>
-    <li><b>The price.</b> Drawn: no figure on <i>Plan the feast</i> or <i>Plan again</i>, as Ask shows none. Should <i>Plan again</i> say about what it costs (about $0.60&ndash;0.80 from recipes already read)?</li>
-    <li><b>Lanes with nothing in them.</b> Drawn: rings 4 and 5 hidden because the plan never uses them. Or every shelf and ring always, so the kitchen reads whole?</li>
-    <li><b>Timers with no station</b> (cooling, standing) show only under <i>Running</i> on the tablet. Is that enough, or do they want a counter lane?</li>
-    <li><b>The phone&rsquo;s lane.</b> Drawn: your own only. Can a phone look at another cook&rsquo;s lane, say Mum&rsquo;s, while she works from the tablet?</li>
-    <li><b>The tablet&rsquo;s rail.</b> Drawn: the shell&rsquo;s 64 px rail stays. Or does the feast fill the screen while it is open on a counter?</li>
-    <li><b>Dish colours.</b> Five are drawn, a colour per dish in the meal&rsquo;s order. A sixth dish needs a sixth colour or a rule for reuse.</li>
+    <li><b>A feast&rsquo;s name.</b> Drawn: the card is titled by its slot, <i>Dinner</i>, and the notifications say <i>Christmas dinner</i>. Can you name a feast (<i>Christmas dinner</i>), and does the name go on the card?</li>
+    <li><b>Past days.</b> Should a feast card on a day that&rsquo;s gone still offer <i>Plan the feast</i>, or only <i>Open the feast</i>?</li>
+    <li><b>Choosing an answer.</b> Drawn: tap a choice, then <i>OK</i>. Or does a tap answer straight away, one tap fewer but no second look?</li>
+    <li><b>Cooks without names.</b> Drawn: picking <i>Two of us</i> opens the names. Can you skip naming, the lane reading <i>Helper</i>?</li>
+    <li><b>An out-of-date plan.</b> Drawn: it&rsquo;s marked and the old one still opens. Or should a change to the meal clear it?</li>
+    <li><b>Keep planning&rsquo;s extra room.</b> How much more does Claude get, and is a second <i>Keep planning</i> allowed? Each go costs more, and the spend shows on the screen.</li>
+    <li><b>Ringing on phones.</b> Drawn: off until each phone turns it on. Should it start on for a household member who&rsquo;s cooking in this feast?</li>
+    <li><b>Empty lanes.</b> Drawn: rings 4 and 5 hidden because nothing uses them. Or show every shelf space and ring, so the kitchen reads whole?</li>
+    <li><b>Timers with no place</b> (cooling, standing) are only under <i>Timers</i> on the tablet. Enough, or a worktop lane?</li>
+    <li><b>Another cook&rsquo;s lane.</b> Drawn: your phone shows yours only. Can you look at Mum&rsquo;s while she cooks from the tablet?</li>
+    <li><b>The tablet&rsquo;s rail.</b> Drawn: the app&rsquo;s 64 px rail stays. Or does the feast fill the screen while it&rsquo;s open?</li>
+    <li><b>Dish colours.</b> Five are drawn, one per dish in the meal&rsquo;s order. A sixth dish needs a sixth colour, or a rule for reusing them.</li>
 </ol>
 
 <p class="view-foot"><a href="./index.html">&larr; every view</a> &middot; <a href="./README.md">how this board is kept</a></p>
