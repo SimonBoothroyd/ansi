@@ -64,9 +64,9 @@ export type FeastRequest = BreakdownRequest | CollateRequest;
 // --- Caps --------------------------------------------------------------------
 
 /**
- * The most turns the agent may take in one feast. Provisional: the runs so
- * far took six (four questions, a check, a submit) and the slowest sixteen
- * tool calls; the paid check sets it. At the cap the door makes no model call
+ * The most turns the agent may take in one feast, chosen with the pin: the
+ * paid runs took six or seven (four questions, a check, a submit), so 15
+ * leaves room for more questions and a few failed checks. At the cap the door makes no model call
  * and answers `turn_cap`, so the app shows its best plan with what still
  * clashes.
  */

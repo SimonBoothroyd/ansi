@@ -19,9 +19,9 @@ What is its own:
   statement verb, the driver or the connection string's name in any file this
   door owns. The breakdown cache and the saved plan are the app's.
 - **Its own model pin and effort**, `CLAUDE_FEAST_MODEL = "claude-opus-5-5"` at
-  `CLAUDE_FEAST_EFFORT = "high"` (`_shared/adapters/claude_feast.ts`). Both are
-  provisional: the subscription runs favour them, and the paid check
-  (`evals/runner/run_feast_live.ts`) confirms or replaces them. Claude Opus 5.5
+  `CLAUDE_FEAST_EFFORT = "high"` (`_shared/adapters/claude_feast.ts`). The owner
+  chose them from the subscription runs and the paid check
+  (`evals/runner/run_feast_live.ts`): about $1 a Christmas plan. Claude Opus 5.5
   cannot turn thinking off, takes no sampling parameters and no prefill, and
   refuses forced tool use, so the request sends adaptive thinking, the effort,
   `tool_choice: auto`, and the conversation as the app sent it.
@@ -73,8 +73,8 @@ of silence (`FEAST_APP_SILENCE_MS`, several missed heartbeats) or 360 s in all
 (`FEAST_APP_TOTAL_MS`, past the door's own budget, so the door gives up first,
 with a sentence). `_shared/timeouts.test.ts` asserts the order.
 
-**Caps.** `FEAST_TURN_CAP = 15` agent turns (provisional; the runs so far took
-about six). The message cap is exactly the turn cap's worth (31), so a
+**Caps.** `FEAST_TURN_CAP = 15` agent turns (the paid runs took six or
+seven). The message cap is exactly the turn cap's worth (31), so a
 conversation at the cap is told `turn_cap` rather than that it is malformed. A
 collation may weigh 2 MB: the breakdowns are about 18 KB, a plan about 12 KB
 sent twice a turn (`check_plan`, `submit_plan`), and each turn's thinking

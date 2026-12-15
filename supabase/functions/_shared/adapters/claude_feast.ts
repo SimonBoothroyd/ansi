@@ -42,8 +42,8 @@ import { anthropicUsage, emitCall } from "./usage.ts";
 
 /**
  * The feast door's pin. The complete id: no alias, no date suffix.
- * Provisional: the subscription runs favour it, and the paid check
- * (`evals/runner/run_feast_live.ts`) is what confirms or replaces it.
+ * Chosen by the owner from the subscription runs and the paid check
+ * (`evals/runner/run_feast_live.ts`): about $1 a Christmas plan.
  */
 export const CLAUDE_FEAST_MODEL = "claude-opus-5-5";
 
@@ -58,7 +58,7 @@ export const FEAST_EFFORTS: readonly FeastEffort[] = [
 ];
 
 /**
- * The feast's effort. Provisional, like the pin. Set on every request:
+ * The feast's effort, chosen with the pin. Set on every request:
  * Opus 5.5's default is `medium`, and the runs were judged at `high`.
  */
 export const CLAUDE_FEAST_EFFORT: FeastEffort = "high";

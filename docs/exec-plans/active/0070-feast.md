@@ -1,6 +1,6 @@
 # Exec plan: Feast — several recipes, one kitchen, one timeline
 
-- **Status:** active — slices 1 (the domain and the checker) and 2 (prompts, tools, cases, scorer, subscription runs) built; slice 3 (the `feast` function and the paid-check runner) built, its paid run, pin decision and deploy held for the owner; on `claude/dazzling-feynman-jqix0q`
+- **Status:** active — slices 1 (the domain and the checker) and 2 (prompts, tools, cases, scorer, subscription runs) built; slice 3 (the `feast` function and the paid-check runner) built and its pin chosen (Opus 5.5 at high, 15 turns), its deploy held for the owner; on `claude/dazzling-feynman-jqix0q`
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask)
 - **Created:** 2026-12-13
@@ -414,10 +414,9 @@ before then.
     three setup questions only. Across all fifteen Opus-high runs, one
     (an earlier Sunday roast) failed, by loosening a hold; across nine
     Sonnet-high runs, five did.
-  - *Open edge.* To keep the roasties in until serving, two Sunday plans add
-    a passive task citing no recipe source, which carries no hold of its
-    own. It follows the cook's answer here, but an unsourced task is a way
-    round the hold rule to watch.
+  - *Unsourced tasks.* Two Sunday plans kept the roasties in until serving
+    with a passive task citing no recipe source, which carried no hold of
+    its own. `taskUnsourced` now refuses a task that cites nothing.
   - *Dry prep first.* The 28 runs above predate the rule, so their checker
     results are from before it, and their breakdowns predate the `prep`
     mark, so only their line-note tasks count as prep. Checked that way, 26
@@ -447,11 +446,10 @@ before then.
   - The paid check, and with it the choice of model, effort and turn cap,
     move to slice 3 (the owner's call): the `feast` function runs it on
     measured usage. The runs so far favour Opus 5.5 at high.
-- **Slice 3 — built; the paid run, the pin decision and the deploy are held
-  for the owner.**
+- **Slice 3 — built; the pin chosen; the deploy held for the owner.**
   - *The adapter.* `_shared/adapters/claude_feast.ts` pins
     `CLAUDE_FEAST_MODEL = "claude-opus-5-5"` at `CLAUDE_FEAST_EFFORT = "high"`,
-    both provisional, and takes a model and an effort as options. Adaptive
+    the owner's choice from the paid check, and takes a model and an effort as options. Adaptive
     thinking, no sampling parameters, no prefill, `tool_choice: auto`. It
     streams from Anthropic and folds every block back verbatim (`thinking`
     with its signature, `tool_use` with its input rebuilt from the deltas,
@@ -538,6 +536,14 @@ before then.
   $0.25; the rest is thinking, which the subscription runs cannot see and
   which sets the range. A second check adds about $0.30. The paid check
   replaces this with measured usage.
+- 2026-12-14 — The paid check: three Christmas plans on Opus 5.5 at high
+  through the real adapter cost $0.84, $1.00 and $1.02, billed. The five
+  breakdowns are $0.25 of that, and they are cached; a plan from cached
+  breakdowns is about $0.60–0.77. Each asked four questions and took six or
+  seven turns; the largest single output was 13k tokens. All passed the
+  checker; run 1's two missed facts were a scorer fault (fixed) and three
+  uncited breakdown tasks (now refused). The owner chose **Opus 5.5 at high
+  effort, 15 turns**.
 
 ## Step-done checklist
 
