@@ -292,7 +292,42 @@ void main() {
         [('cooking', 'upsert', 'c1'), ('cooking_change', 'upsert', 'x1')],
       );
       expect(backend.calls.every((c) => c.ignoreDuplicates), isTrue);
-      expect(insertOnceTables, {'cooking', 'cooking_change'});
+      expect(insertOnceTables, {
+        'cooking',
+        'cooking_change',
+        'feast_breakdown',
+      });
+    });
+
+    test('a feast breakdown PUT is an insert that leaves a row already there '
+        'alone, its breakdown decoded', () async {
+      // Two phones break one recipe down at once under one derived id; the
+      // first answer up stays.
+      await db.execute(
+        'INSERT INTO feast_breakdown (id, household_id, key, recipe_id, '
+        'servings, schema_version, model, breakdown, created_at, updated_at) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          'f1',
+          'h',
+          'a' * 64,
+          'r1',
+          6,
+          1,
+          'claude-opus-5-5',
+          '{"dish":"gravy","tasks":[]}',
+          now,
+          now,
+        ],
+      );
+      await connector.uploadData(db);
+      final call = backend.calls.single;
+      expect((call.table, call.method), ('feast_breakdown', 'upsert'));
+      expect(call.ignoreDuplicates, isTrue);
+      expect(call.payload['breakdown'], {
+        'dish': 'gravy',
+        'tasks': <Object?>[],
+      });
     });
 
     test('a PATCH of a cooking still updates it: gone_at, made', () async {

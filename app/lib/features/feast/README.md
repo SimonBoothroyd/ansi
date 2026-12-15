@@ -5,8 +5,9 @@
 Several recipes on one Week meal, cooked from one plan for the day: the prep
 first, then every step in a human order on clock times, sharing one oven and
 one hob between however many cooks there are, all landing on the table at the
-serving time. An agent writes the plan and the app checks it. **Only the
-domain exists so far**: no agent, no screen, nothing stored.
+serving time. An agent writes the plan and the app checks it. So far: the
+domain and the checker, and each recipe's breakdown with its synced cache.
+No screen and no collation yet.
 
 ## Layout
 
@@ -24,6 +25,21 @@ feast/
                        · nudged()
     feast_check.dart   checkFeast() — every rule, one message each ·
                        feastCheckReport() — the command's whole job
+    feast_recipe_payload.dart  feastRecipePayload() — one recipe at its
+                       servings as the `feast` function is sent it, with
+                       its required_sources (the eval's builder, byte for
+                       byte)
+    feast_breakdown_key.dart   feastBreakdownKey() · the model pin and
+                       schema version, mirrored from the function
+    feast_breakdown.dart       FeastBreakdown · feastBreakdownProblems()
+    feast_breakdowns.dart      FeastBreakdowns.forMeal() — cache, fetch the
+                       misses, check, store
+    feast_breakdown_repository.dart · feast_relay.dart   the two seams
+  data/
+    remote_feast_relay.dart    EdgeFeastRelay — the `feast` function's event
+                       stream, its two waits, its failures
+    feast_breakdown_repository_impl.dart   the cache on PowerSync
+    feast_providers.dart       the wiring
 app/tool/feast_check.dart   the checker as a command, for the eval
 ```
 
@@ -60,6 +76,33 @@ whole minutes, stations as `{"oven": "main", "shelf": 1, "temp_c": 200}` or
 by the nudge, later or earlier. A started task stays where it is. Nothing is
 replanned: a clash the shift causes is what `checkFeast` reports.
 
+## Breakdowns and their cache
+
+The plan's first pass breaks each recipe into tasks, one model call a
+recipe. `feastRecipePayload` builds what the function is sent: the recipe
+at the meal's servings (the scale and every amount kept to four places, a
+pinch left as it is), its lines with their notes, its method as tokens, and
+`required_sources`, the work its tasks must cover between them (every line
+whose note is work, then each step and its timers). It is the eval's
+builder, and `evals/runner/__fixtures__/feast_recipe_turn.json` holds the
+two to one answer.
+
+The answer is cached for the household in `feast_breakdown`, synced to
+every home, under `feastBreakdownKey`: a sha-256 of the canonical JSON of
+the recipe as sent, `feastBreakdownSchemaVersion` and `feastModelPin`. An
+edited recipe, other servings, a new prompt or schema (its version moves
+with it, held by `feast.test.ts`) or a new model is a new key, so the cache
+simply misses; nothing is ever invalidated. The pin, the version and the
+client's two waits mirror the TypeScript, and the tests read the TypeScript
+to keep them in step.
+
+`FeastBreakdowns.forMeal` reads each recipe from the cache, asks for the
+misses three at a time, reads and checks each answer, and caches only one
+that passes. A refusal, an unreadable answer or a failed call comes back as
+`FeastBreakdownMissing` and is never cached. A row's id is a UUIDv5 of the
+household and the key, and the connector uploads the table insert-once, so
+two phones that break one recipe down at once write one row.
+
 ## The command
 
 ```
@@ -76,4 +119,8 @@ keeps a second copy of the rules.
 
 `test/features/feast/`: the clock, reading and writing a plan, the nudge, and
 each rule against one small passing dinner (`feast_fixture.dart`) changed
-one field at a time.
+one field at a time. The payload against the shared fixture; the key, each
+input missing it; reading and checking a breakdown; the event stream, the
+waits and the failures over a fake function; the service over fakes; and
+the cache on the real PowerSync schema, two phones included. pgTAP:
+`supabase/tests/feast_breakdown.sql`.

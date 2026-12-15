@@ -99,6 +99,18 @@ const schema = Schema([
   ]),
 
   // The active week and its planned meals.
+  // One recipe broken into a feast's tasks, cached for the household on what
+  // it was read from. Written once; the key, not the recipe, is the lookup.
+  Table('feast_breakdown', [
+    Column.text('household_id'), // the household's (family) id, as a recipe's
+    Column.text('key'), // sha-256 hex of {recipe as sent, schema, model}
+    Column.text('recipe_id'), // → recipe.id, for a reader
+    Column.real('servings'),
+    Column.integer('schema_version'),
+    Column.text('model'),
+    Column.text('breakdown'), // JSON: {dish, tasks}
+    ..._audit,
+  ]),
   Table('week_plan', [
     Column.text('household_id'),
     // ISO date of the week's first day (`household.week_starts_on`), not

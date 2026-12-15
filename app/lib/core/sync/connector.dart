@@ -35,6 +35,7 @@ const Map<String, Set<String>> jsonbColumnsByTable = {
   'recipe': {'steps'},
   'plan_entry': {'eaters', 'macros'},
   'ingredient': {'macros', 'allowed_units'},
+  'feast_breakdown': {'breakdown'},
 };
 
 /// Returns [data] with any [jsonbColumnsByTable] columns of [table] decoded
@@ -56,10 +57,15 @@ Map<String, dynamic> _decodeJsonbColumns(
 
 /// Tables whose rows a phone only ever inserts whole and then patches: a PUT
 /// is a birth, and two phones can birth one row under one id (a cooking
-/// named by its group's first meal, a carried-over change). The second
+/// named by its group's first meal, a carried-over change, a recipe's feast
+/// breakdown named by its key). The second
 /// upload must not overwrite what the first said, so it is an insert that
 /// leaves an existing row alone.
-const Set<String> insertOnceTables = {'cooking', 'cooking_change'};
+const Set<String> insertOnceTables = {
+  'cooking',
+  'cooking_change',
+  'feast_breakdown',
+};
 
 /// The PostgREST upsert payload for a PUT op: the row image with jsonb columns
 /// decoded, the row id, and `deleted_at` defaulted to null.
