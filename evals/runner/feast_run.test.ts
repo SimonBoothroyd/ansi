@@ -5,6 +5,7 @@
 import { assert, assertEquals } from "@std/assert";
 import {
   breakdownUserTurn,
+  collateUserTurn,
   FEAST_BREAKDOWN_PROMPT,
   FEAST_COLLATE_PROMPT,
 } from "../../supabase/functions/_shared/prompts/feast.ts";
@@ -13,20 +14,44 @@ import { type RecipeRows, recipesFromRows } from "./feast_case.ts";
 import { syntheticMeal } from "./feast_fixture.ts";
 import {
   brief,
+  collateSetup,
   holdsFromBreakdowns,
   priceReported,
   promptText,
   recipeTurns,
-  setupSoFar,
 } from "./feast_run.ts";
 
-Deno.test("the agent sees an unknown as null, and what is known as it is", () => {
+Deno.test("the agent sees the setup whole, in the app's first turn", async () => {
   const c = syntheticMeal();
-  const s = setupSoFar(c);
-  assertEquals([s.serve_at, s.kitchen, s.cooks], [null, null, null]);
+  const s = collateSetup(c);
+  assertEquals(s.serve_at, "13:00");
+  assertEquals(s.kitchen, c.setup.kitchen);
+  assertEquals(s.cooks, [{ id: "me", name: "Me" }]);
   assertEquals(s.dishes, c.setup.dishes);
-  c.setup_unknowns = ["cooks"];
-  assertEquals(setupSoFar(c).serve_at, c.setup.serve_at);
+  // The checker's own extras stay with the checker.
+  assert(!("timers" in s) && !("holds" in s));
+  // The first turn the eval sends has the app's shape, key for key: the
+  // example the app's own builder is held to.
+  const example = JSON.parse(
+    await Deno.readTextFile(
+      new URL(
+        "../../supabase/functions/_shared/prompts/__fixtures__/feast_example.json",
+        import.meta.url,
+      ),
+    ),
+  );
+  const turn = JSON.parse(collateUserTurn({
+    title: c.title,
+    day: c.day,
+    servings: c.servings.target,
+    setup: s,
+    breakdowns: [],
+  }));
+  assertEquals(Object.keys(turn), Object.keys(example.collate_turn));
+  assertEquals(
+    Object.keys(turn.setup),
+    Object.keys(example.collate_turn.setup),
+  );
 });
 
 Deno.test("each recipe's turn carries its own work and no recipe id", () => {

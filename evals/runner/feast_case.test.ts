@@ -8,7 +8,6 @@ import {
   caseProblems,
   type FeastCase,
   noteWork,
-  PLACEHOLDER,
   type RecipeRows,
   recipesFromRows,
   scaledQuantity,
@@ -140,12 +139,16 @@ function tiny(): FeastCase {
     servings: { set_by: "roast", target: 6 },
     recipes,
     setup: {
-      ...structuredClone(PLACEHOLDER) as unknown as FeastCase["setup"],
+      serve_at: "14:00",
+      kitchen: {
+        ovens: [{ id: "oven", name: "the oven", shelves: 2 }],
+        hob_rings: 4,
+      },
+      cooks: [{ id: "simon", name: "Simon" }, { id: "mum", name: "Mum" }],
       dishes: recipes.map((r) => ({ id: r.dish, title: r.title })),
       required_sources: required,
       timers,
     },
-    setup_unknowns: ["serve_at", "kitchen", "cooks"],
     facts: [{
       id: "rests",
       dish: "roast",
@@ -187,7 +190,6 @@ Deno.test("each way a case can be wrong is caught", () => {
   assert(broken((c) => (c.recipes[1].scale = 1)).length);
   assert(broken((c) => (c.recipes[1].groups[0].lines[0].quantity = 20)).length);
   assert(broken((c) => (c.facts[0].sources = ["step:gravy.7"])).length);
-  assert(broken((c) => (c.setup.serve_at = "13:00")).length);
   assert(broken((c) => (c.servings.set_by = "gravy")).length);
   assert(broken((c) => delete c.setup.timers).length);
   assert(
@@ -225,20 +227,12 @@ Deno.test("a fact's check and the cook script are held to the case", () => {
       c.facts[0].check = { kind: "timer" };
     }).length,
   );
-  // A script answers every unknown, on a topic the tool knows.
-  const kitchen = {
-    ovens: [{ id: "o", name: "Oven", shelves: 2 }],
-    hob_rings: 4,
-  };
+  // A script answers clashes, on a topic the tool knows.
   const scripted = (c: FeastCase) => {
     c.cook_script = [
-      { topic: "kitchen", answer: "One oven.", setup: { kitchen } },
-      {
-        topic: "cooks",
-        answer: "Me.",
-        setup: { cooks: [{ id: "me", name: "Me" }] },
-      },
-      { topic: "serve_at", answer: "One.", setup: { serve_at: "13:00" } },
+      { topic: "oven", answer: "All at 200°C." },
+      { topic: "timing", answer: "Keep the roast warm under foil." },
+      { topic: "hands", answer: "Mum does the gravy." },
       { topic: "any", answer: "The first option." },
     ];
   };
@@ -263,21 +257,56 @@ Deno.test("a fact's check and the cook script are held to the case", () => {
   assert(
     broken((c) => {
       scripted(c);
-      c.cook_script.pop();
-      c.cook_script.splice(2, 1);
-    }).length,
-  );
-  assert(
-    broken((c) => {
-      scripted(c);
       c.cook_script[3].topic = "weather";
     }).length,
   );
+  // The setup arrives whole: the script asks none of it.
+  for (const topic of ["kitchen", "cooks", "serve_at"]) {
+    assert(
+      broken((c) => {
+        scripted(c);
+        c.cook_script[0].topic = topic;
+      }).some((p) => p.includes("no clash topic")),
+      topic,
+    );
+  }
   assert(
     broken((c) => {
       scripted(c);
-      c.cook_script[2].setup = { serve_at: "1pm" };
-    }).length,
+      (c.cook_script[0] as Record<string, unknown>).setup = {
+        serve_at: "13:00",
+      };
+    }).some((p) => p.includes("carries setup")),
+  );
+});
+
+Deno.test("the setup is whole: a clock time, a kitchen, named cooks", () => {
+  const broken = (edit: (c: FeastCase) => void) => {
+    const c = tiny();
+    edit(c);
+    return caseProblems(c);
+  };
+  for (const serve of ["00:60", "1pm", ""]) {
+    assert(broken((c) => (c.setup.serve_at = serve)).length, serve);
+  }
+  assert(broken((c) => (c.setup.kitchen.ovens = [])).length);
+  assert(broken((c) => (c.setup.kitchen.ovens[0].shelves = 0)).length);
+  assert(broken((c) => (c.setup.kitchen.hob_rings = -1)).length);
+  assert(
+    broken((c) => c.setup.kitchen.ovens.push({ ...c.setup.kitchen.ovens[0] }))
+      .length,
+  );
+  assert(broken((c) => (c.setup.cooks = [])).length);
+  assert(
+    broken((c) => (c.setup.cooks[1].name = " ")).some((p) =>
+      p.includes("every cook is named")
+    ),
+  );
+  assert(broken((c) => (c.setup.cooks[1].id = "simon")).length);
+  // A case written before the setup came whole is named for what it lacks.
+  assert(
+    broken((c) => (c as Record<string, unknown>).setup_unknowns = ["kitchen"])
+      .some((p) => p.includes("setup_unknowns is gone")),
   );
 });
 

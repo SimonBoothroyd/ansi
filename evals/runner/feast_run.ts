@@ -7,7 +7,7 @@
 //   deno task feast start <case> --model <id> --effort <level>  # a run dir and its brief
 //   deno task feast meal <run>                         # the collation's first turn
 //   deno task feast tool <run> <tool> <input.json>     # one tool call; prints its result
-//   deno task feast answer <run> <words> [--setup <json>]  # answers the waiting question
+//   deno task feast answer <run> <words>               # answers the waiting question
 //   deno task feast score <run> [--total-tokens n] [--input-tokens n --output-tokens n]
 //
 // A run lives in `runs/feast/<case>/<model>-<effort>-<n>/`, which is
@@ -22,7 +22,7 @@ import {
   FEAST_BREAKDOWN_SCHEMA,
   FEAST_COLLATE_PROMPT,
   FEAST_TOOLS,
-  type FeastSetupSoFar,
+  type FeastCollateSetup,
 } from "../../supabase/functions/_shared/prompts/feast.ts";
 import { schemaProblems } from "../../supabase/functions/_shared/json_schema_lite.ts";
 import type {
@@ -37,7 +37,6 @@ import { type FeastCase, scriptAnswer } from "./feast_case.ts";
 import { priceRow, usd } from "./pricing.ts";
 import {
   type CheckOutput,
-  resolveSetup,
   scoreFeast,
   summary,
   type TranscriptEntry,
@@ -147,13 +146,13 @@ export function recipeTurns(c: FeastCase): {
   });
 }
 
-/** The setup as the agent first sees it: what is unknown is null. */
-export function setupSoFar(c: FeastCase): FeastSetupSoFar {
-  const unknown = (f: string) => c.setup_unknowns.includes(f);
+/** The setup as the collation's first turn carries it: whole, as the app
+ *  sends it, without the checker's own extras. */
+export function collateSetup(c: FeastCase): FeastCollateSetup {
   return {
-    serve_at: unknown("serve_at") ? null : c.setup.serve_at,
-    kitchen: unknown("kitchen") ? null : c.setup.kitchen,
-    cooks: unknown("cooks") ? null : c.setup.cooks,
+    serve_at: c.setup.serve_at,
+    kitchen: c.setup.kitchen,
+    cooks: c.setup.cooks,
     dishes: c.setup.dishes,
     required_sources: c.setup.required_sources,
   };
@@ -294,16 +293,12 @@ async function savedBreakdowns(c: FeastCase, dir: URL): Promise<Breakdown[]> {
   return out;
 }
 
-/** The setup a plan is checked against: the case's, the cook's answers, and
- *  the holds from the run's own breakdowns. */
-async function checkSetup(
-  c: FeastCase,
-  transcript: TranscriptEntry[],
-  dir: URL,
-): Promise<{ setup: FeastSetupJson; unknown: string[] }> {
-  const { setup, unknown } = resolveSetup(c, transcript);
+/** The setup a plan is checked against: the case's, and the holds from the
+ *  run's own breakdowns. */
+async function checkSetup(c: FeastCase, dir: URL): Promise<FeastSetupJson> {
+  const setup = structuredClone(c.setup) as FeastSetupJson;
   setup.holds = holdsFromBreakdowns(await savedBreakdowns(c, dir));
-  return { setup, unknown };
+  return setup;
 }
 
 /** The app's checker on [plan], as `feast_check --json` reports it. */
@@ -335,17 +330,10 @@ export async function runChecker(
 /** check_plan and submit_plan, as the app answers them. */
 async function checkTool(
   c: FeastCase,
-  transcript: TranscriptEntry[],
   dir: URL,
   input: unknown,
 ): Promise<FeastCheckResult> {
-  const { setup, unknown } = await checkSetup(c, transcript, dir);
-  if (unknown.length > 0) {
-    return {
-      ok: false,
-      error: `Not known yet: ${unknown.join(", ")}. Ask the cook first.`,
-    };
-  }
+  const setup = await checkSetup(c, dir);
   const plan = (input as { plan?: unknown })?.plan;
   if (plan === undefined) return { ok: false, error: "input.plan: required" };
   const out = await runChecker(setup, plan);
@@ -420,13 +408,12 @@ export async function callTool(
         return { pending: true };
       }
       const result: AskCookResult = { answer: scripted.answer };
-      if (scripted.setup) result.setup = scripted.setup;
       await log(result);
       return { result };
     }
     case "check_plan":
     case "submit_plan": {
-      const result = await checkTool(c, transcript, dir, input);
+      const result = await checkTool(c, dir, input);
       if (name === "submit_plan" && result.ok) {
         await writeJson(
           new URL("plan.json", dir),
@@ -466,12 +453,10 @@ async function tool(args: string[]) {
 async function answer(args: string[]) {
   const dir = runDir(args[0]);
   const words = args[1] ?? die("give the cook's answer");
-  const setupText = flag(args, "setup");
   const { transcript } = await loadRun(dir);
   const pending = transcript.find((e) => e.result === null);
   if (!pending) die("no question is waiting");
   const result: AskCookResult = { answer: words };
-  if (setupText) result.setup = JSON.parse(setupText);
   pending.result = result;
   await writeJson(new URL("transcript.json", dir), transcript);
   // What the orchestrator relays to the agent, as the tool's result.
@@ -535,12 +520,9 @@ export async function scoreRun(
     );
     plan = (last?.input as { plan?: FeastPlanJson } | undefined)?.plan ?? null;
   }
-  const { setup, unknown } = await checkSetup(c, transcript, dir);
   const check = plan === null
     ? null
-    : unknown.length > 0
-    ? { error: `setup unknown: ${unknown.join(", ")}` }
-    : await runChecker(setup, plan);
+    : await runChecker(await checkSetup(c, dir), plan);
   const scores = scoreFeast({ case: c, plan, transcript, check });
   const info: RunInfo = {
     ...saved,
@@ -668,7 +650,7 @@ export async function mealTurn(dir: URL): Promise<string> {
     title: c.title,
     day: c.day,
     servings: c.servings.target,
-    setup: setupSoFar(c),
+    setup: collateSetup(c),
     breakdowns,
   });
 }

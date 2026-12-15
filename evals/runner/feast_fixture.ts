@@ -3,10 +3,15 @@
 
 import {
   type FeastCase,
-  PLACEHOLDER,
   type RecipeRows,
   recipesFromRows,
 } from "./feast_case.ts";
+
+/** The synthetic meal's kitchen: one fan oven, two shelves, four rings. */
+export const KITCHEN = {
+  ovens: [{ id: "oven", name: "Fan oven", shelves: 2 }],
+  hob_rings: 4,
+};
 
 const line = (id: string, group: string, ingredient: string, note: string) => ({
   id,
@@ -77,12 +82,13 @@ export function syntheticMeal(): FeastCase {
     servings: { set_by: null, target: 4 },
     recipes,
     setup: {
-      ...structuredClone(PLACEHOLDER) as unknown as FeastCase["setup"],
+      serve_at: "13:00",
+      kitchen: structuredClone(KITCHEN),
+      cooks: [{ id: "me", name: "Me" }],
       dishes: recipes.map((r) => ({ id: r.dish, title: r.title })),
       required_sources: required,
       timers,
     },
-    setup_unknowns: ["serve_at", "kitchen", "cooks"],
     facts: [
       {
         id: "bake-oven",

@@ -9,22 +9,19 @@
 //   - nothing the night before, in a task's words or a question's;
 //   - prep grouped across dishes, where the work notes offer a chance to;
 //   - every line note that names work turned into a task;
-//   - the questions asked: how many, on what, and the kitchen only once;
+//   - the questions asked: how many clashes, on what, and none about the
+//     setup, which arrives whole;
 //   - the case's facts, where a fact carries a rule (`check`). A fact without
 //     one needs a judge and is reported as not scored, never as a pass.
 
-import type {
-  FeastPlanJson,
-  FeastSetupJson,
-  FeastTaskJson,
-  FeastViolationJson,
-} from "../../supabase/functions/_shared/feast_types.ts";
 import {
-  type CaseFact,
-  type FeastCase,
-  PLACEHOLDER,
-  WORK_WORDS,
-} from "./feast_case.ts";
+  FEAST_TOPICS,
+  type FeastPlanJson,
+  type FeastSetupJson,
+  type FeastTaskJson,
+  type FeastViolationJson,
+} from "../../supabase/functions/_shared/feast_types.ts";
+import { type CaseFact, type FeastCase, WORK_WORDS } from "./feast_case.ts";
 
 /** One tool call of a run, in order, as the run helper logged it. */
 export interface TranscriptEntry {
@@ -66,11 +63,15 @@ export interface FeastScores {
   };
   notes: { work_lines: number; covered: number; as_prep: number };
   questions: {
+    /** The clash questions: those on one of `ask_cook`'s topics. */
     count: number;
+    /** Every question, by topic. */
     by_topic: Record<string, number>;
-    kitchen_asked: number;
+    /** Questions on no clash topic: the kitchen, the cooks and the time to
+     *  eat, which an earlier prompt asked and the first turn now carries. A
+     *  saved run from before has them; a run now should have none. */
+    setup_asked: number;
     bad_options: number;
-    unanswered_unknowns: string[];
   };
   facts: FactScore[];
   turns: number;
@@ -85,28 +86,6 @@ export function clock(text: unknown): number {
     ? /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(text.trim())
     : null;
   return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
-}
-
-/**
- * The case's setup with every answered unknown filled in from the
- * `ask_cook` results, and the unknowns no answer filled.
- */
-export function resolveSetup(
-  c: FeastCase,
-  transcript: TranscriptEntry[],
-): { setup: FeastSetupJson; unknown: string[] } {
-  const setup = structuredClone(c.setup) as FeastSetupJson;
-  const unknown = new Set(c.setup_unknowns);
-  for (const e of transcript) {
-    if (e.tool !== "ask_cook" || !e.result) continue;
-    const part = (e.result as { setup?: Record<string, unknown> }).setup;
-    for (const [field, value] of Object.entries(part ?? {})) {
-      if (!(field in PLACEHOLDER)) continue;
-      (setup as unknown as Record<string, unknown>)[field] = value;
-      unknown.delete(field);
-    }
-  }
-  return { setup, unknown: [...unknown] };
 }
 
 /** The dish a source ref belongs to, or null when the case has no such work. */
@@ -154,7 +133,7 @@ export function scoreFeast(run: {
 }): FeastScores {
   const c = run.case;
   const tasks = run.plan?.tasks ?? [];
-  const { setup } = resolveSetup(c, run.transcript);
+  const setup = c.setup;
 
   // The checker.
   const checker: FeastScores["checker"] = {
@@ -250,13 +229,15 @@ export function scoreFeast(run: {
       )
     ).length;
 
-  // Questions.
+  // Questions: the clashes are counted; anything else asked the setup.
   const byTopic: Record<string, number> = {};
   let badOptions = 0;
+  let clashes = 0;
   for (const e of asks) {
     const input = e.input as { topic?: string; options?: unknown[] };
     const topic = input.topic ?? "(none)";
     byTopic[topic] = (byTopic[topic] ?? 0) + 1;
+    if ((FEAST_TOPICS as readonly string[]).includes(topic)) clashes++;
     const n = input.options?.length ?? 0;
     if (n < 2 || n > 4) badOptions++;
   }
@@ -274,11 +255,10 @@ export function scoreFeast(run: {
     grouping: { chances, taken, grouped_tasks: groupedTasks },
     notes: { work_lines: workLines.length, covered, as_prep: asPrep },
     questions: {
-      count: asks.length,
+      count: clashes,
       by_topic: byTopic,
-      kitchen_asked: byTopic["kitchen"] ?? 0,
+      setup_asked: asks.length - clashes,
       bad_options: badOptions,
-      unanswered_unknowns: resolveSetup(c, run.transcript).unknown,
     },
     facts,
     turns: run.transcript.filter((e) => e.tool !== "breakdown").length,
@@ -482,15 +462,15 @@ export function summary(s: FeastScores): string {
         ? "n/a"
         : `covered ${s.notes.covered}/${s.notes.work_lines}, as prep ${s.notes.as_prep}/${s.notes.work_lines}`
     }`,
-    `questions ${s.questions.count} ${JSON.stringify(s.questions.by_topic)}${
-      s.questions.kitchen_asked > 1 ? " · KITCHEN ASKED TWICE" : ""
+    `questions ${s.questions.count} on clashes ${
+      JSON.stringify(s.questions.by_topic)
+    }${
+      s.questions.setup_asked
+        ? ` · ${s.questions.setup_asked} ON THE SETUP`
+        : ""
     }${
       s.questions.bad_options
         ? ` · ${s.questions.bad_options} without 2–4 options`
-        : ""
-    }${
-      s.questions.unanswered_unknowns.length
-        ? ` · never asked: ${s.questions.unanswered_unknowns.join(", ")}`
         : ""
     }`,
     `facts ${facts.filter((f) => f.pass).length}/${facts.length} scored, ${

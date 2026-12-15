@@ -4,7 +4,7 @@ A feast case is one meal as the app would send it to the Feast agent (exec plan
 0070): every recipe on it, scaled to the servings it is cooked at, with its
 lines, their notes and its method tokens, plus the **setup** the checker
 (`app/tool/feast_check.dart`) holds a plan to, the **facts** a scorer may check
-and the **cook script** that answers the agent's questions.
+and the **cook script** that answers the agent's questions about clashes.
 
 **The cases are local only.** A case copies the owner's recipes whole, and some
 of them come from books and sites, so `datasets/feast/*.json` is gitignored.
@@ -20,16 +20,21 @@ cd evals
 deno run --allow-run=supabase --allow-read --allow-write \
   runner/build_feast_case.ts --household <uuid> --id <case> \
   --title "<meal>" --day <yyyy-mm-dd> \
-  [--set-by <recipe uuid> | --servings <n>] <recipe uuid>...
+  [--set-by <recipe uuid> | --servings <n>] \
+  [--serve-at <hh:mm>] [--kitchen '<json>'] [--cooks '<json>'] \
+  <recipe uuid>...
 ```
 
 It reads the linked cloud project **read-only** (`supabase db query --remote
 --read-only`), scoped to the household and to live rows, with the share page's
 query (`supabase/functions/share-recipe/payload.ts`) trimmed to what a cook
-plans from. It writes `datasets/feast/<case>.json`. Rebuilding after a recipe
-edit keeps what was written by hand (`rulings`, `facts`, `cook_script`, and any
-setup field no longer in `setup_unknowns`); the validity test then names any
-fact whose step has gone.
+plans from. It writes `datasets/feast/<case>.json`. A new case needs the setup's
+own part: `--serve-at` (the feast's time to eat), `--kitchen` (the home's,
+`{"ovens": [{"id": "oven", "name": "the oven", "shelves": 2}], "hob_rings": 4}`)
+and `--cooks` (the feast's, `[{"id": "simon", "name": "Simon"}]`). Rebuilding
+after a recipe edit keeps what was written by hand (`rulings`, `facts`,
+`cook_script` and the setup, unless a flag gives it anew); the validity test
+then names any fact whose step has gone.
 
 ## The file
 
@@ -41,8 +46,7 @@ fact whose step has gone.
   "rulings": ["…"],                    // the owner's rulings this case encodes
   "servings": { "set_by": "nut-roast", "target": 6 },
   "recipes": [ /* below */ ],
-  "setup": { /* FeastSetup JSON, below */ },
-  "setup_unknowns": ["serve_at", "kitchen", "cooks"],
+  "setup": { /* FeastSetup JSON, whole, below */ },
   "facts": [ /* below */ ],
   "cook_script": []
 }
@@ -113,21 +117,16 @@ range by its key, `{"nut-roast.3.1": {"low_seconds": 3600, "high_seconds":
 `{"setup": <this>, "plan": …}`. A case carries no `holds`: a run's helper adds
 them from that run's own breakdowns (`runner/FEAST.md`).
 
-**What the cook has not said yet is a placeholder.** The agent asks about the
-kitchen, the cooks and the serving time, and the case must not invent them.
-Each field named in `setup_unknowns` holds this placeholder, so the setup still
-parses, and the live run replaces it with the cook's answers before any plan is
-checked:
-
-| field      | placeholder                                                      |
-| ---------- | ---------------------------------------------------------------- |
-| `serve_at` | `"00:00"`                                                        |
-| `kitchen`  | one oven `{"id": "oven", "name": "ASK: the cook's ovens", "shelves": 1}`, `hob_rings: 0` |
-| `cooks`    | `[{"id": "cook", "name": "ASK: who is cooking"}]`                |
-
-Serving at midnight on the day means no plan of real work can pass against a
-placeholder that was never replaced. Once the owner's answers become the cook
-script, the field leaves `setup_unknowns` and holds his answer.
+**The setup is whole**, as the app sends it in the collation's first turn: the
+time to eat and the cooks from the feast, the kitchen from the home. The agent
+never asks about them (its `ask_cook` has no topic for them), so the case must
+hold them: `serve_at` a 24-hour clock time, at least one oven with an id of its
+own and one shelf or more, `hob_rings` 0 or more, and at least one cook, each
+with an id of their own and a name (every cook is named). The first turn
+carries `serve_at`, `kitchen`, `cooks`, `dishes` and `required_sources`
+(`runner/feast_run.ts`'s `collateSetup`); `timers` and `holds` stay with the
+checker. The validity test refuses a setup that is not whole, and a case that
+still carries `setup_unknowns` from before the setup came whole.
 
 `required_sources` is every step, every timer, and every line whose note is
 work. The exporter writes it and `timers`; the validity test rebuilds both from
@@ -190,20 +189,19 @@ and fails the fact.
 ### The cook script
 
 ```jsonc
-{ "topic": "kitchen", "answer": "One fan oven with two shelves, four rings.",
-  "setup": { "kitchen": { "ovens": [{ "id": "oven", "name": "the fan oven", "shelves": 2 }], "hob_rings": 4 } },
+{ "topic": "oven",
+  "answer": "Nut roast and roasties in together at 200°C, then up to 240°C for the sprouts.",
   "stand_in": true }
 ```
 
-Scripted answers to the agent's questions, matched by `ask_cook`'s topic
-(`kitchen`, `cooks`, `serve_at`, `oven`, `timing`, `hands`, `other`), so a run
-can be repeated without the owner. A topic's entries answer its first,
-second, … question in order, the last repeating; a question on a topic with no
-entry takes the `any` entries the same way; with neither, it goes to a person.
-An answer to `kitchen`, `cooks` or `serve_at` carries that part of the setup in
-`setup`, as the app's own sheet would, and a non-empty script answers every
-field in `setup_unknowns`. `stand_in` marks an answer an agent wrote in the
-owner's absence, for him to keep or veto.
+Scripted answers to the agent's questions, matched by `ask_cook`'s topic, a
+clash: `oven` (temperatures and shelves), `timing` (a dish waiting longer than
+it holds), `hands` (more hands-on work than cooks) or `other`. A topic's entries
+answer its first, second, … question in order, the last repeating; a question
+on a topic with no entry takes the `any` entries the same way; with neither, it
+goes to a person. An answer is words only: it carries no `setup`, which the case
+already holds whole. `stand_in` marks an answer an agent wrote in the owner's
+absence, for him to keep or veto.
 
 **A scripted answer is the cook's own choice, and never hands the decision
 back to the agent.** The cook decides every clash, so an answer about the oven
@@ -214,7 +212,9 @@ rather than delegating (*go with the option you would recommend*). The case
 check refuses an answer that delegates (`HANDS_IT_BACK` in
 `runner/feast_case.ts`).
 
-**The Christmas script is the owner's own answers**, from the first live run:
-it was empty until he had answered the agent himself, never guessed ahead of
-him. A question it does not cover still goes to him. The smaller cases carry stand-in scripts
-so they can be re-run without him (`runner/FEAST.md`).
+**The Christmas script is the owner's own answer to the oven clash**, from the
+first live run, and its setup is his answers there to the kitchen, the cooks
+and the time to eat (the second cook's name is a stand-in until the feast names
+them). Nothing was guessed ahead of him: a question the script does not cover
+still goes to him. The smaller cases carry stand-in setups and scripts so they
+can be re-run without him (`runner/FEAST.md`).

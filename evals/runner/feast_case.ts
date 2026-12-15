@@ -5,12 +5,12 @@
 // A case is a meal as the app would send it: each recipe's lines (scaled to
 // the servings it is cooked at, with their notes and groups) and its method
 // tokens, plus the setup `app/tool/feast_check.dart` checks a plan against.
-// Keyless and pure: the fetching lives in `build_feast_case.ts`.
+// The setup is whole, as the app sends it: the kitchen from the home, the
+// cooks and the time to eat from the feast. The agent asks the cook only
+// about clashes. Keyless and pure: the fetching lives in
+// `build_feast_case.ts`.
 
-import {
-  FEAST_TOPICS,
-  SETUP_TOPICS,
-} from "../../supabase/functions/_shared/feast_types.ts";
+import { FEAST_TOPICS } from "../../supabase/functions/_shared/feast_types.ts";
 
 /** The units a scale leaves alone, as `core/units/units.dart` marks them. */
 export const IMPRECISE_UNITS = new Set([
@@ -236,19 +236,14 @@ export type CaseFact = {
 
 /**
  * One scripted answer to the agent's `ask_cook`, matched by topic (see
- * [scriptAnswer]). An answer to a setup topic carries that part of the setup,
- * as the app's own sheet would. `stand_in` marks an answer an agent wrote in
- * the owner's absence, for him to keep or veto. An answer is the cook's own
- * choice: it never hands the decision back to the agent ([HANDS_IT_BACK]).
+ * [scriptAnswer]): a clash, since the setup arrives whole. `stand_in` marks an
+ * answer an agent wrote in the owner's absence, for him to keep or veto. An
+ * answer is the cook's own choice: it never hands the decision back to the
+ * agent ([HANDS_IT_BACK]).
  */
 export type ScriptAnswer = {
   topic: string;
   answer: string;
-  setup?: {
-    serve_at?: string;
-    kitchen?: FeastSetupJson["kitchen"];
-    cooks?: FeastSetupJson["cooks"];
-  };
   stand_in?: boolean;
 };
 
@@ -299,21 +294,55 @@ export type FeastCase = {
   rulings: string[];
   servings: { set_by: string | null; target: number };
   recipes: CaseRecipe[];
+  /** Whole: the kitchen, the cooks and the time to eat are known. */
   setup: FeastSetupJson;
-  setup_unknowns: string[];
   facts: CaseFact[];
   cook_script: ScriptAnswer[];
 };
 
-/** The placeholders a setup holds for what the cook has not said yet. */
-export const PLACEHOLDER = {
-  serve_at: "00:00",
-  kitchen: {
-    ovens: [{ id: "oven", name: "ASK: the cook's ovens", shelves: 1 }],
-    hob_rings: 0,
-  },
-  cooks: [{ id: "cook", name: "ASK: who is cooking" }],
-} as const;
+/** `"13:05"`: a 24-hour clock time. */
+export const CLOCK = /^([01]?\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * Why the setup's own part (the time to eat, the kitchen, the cooks) is not
+ * whole, one sentence each: what the app sends in the collation's first turn.
+ */
+export function setupProblems(setup: FeastSetupJson): string[] {
+  const out: string[] = [];
+  if (typeof setup.serve_at !== "string" || !CLOCK.test(setup.serve_at)) {
+    out.push(`setup.serve_at is not a clock time: ${setup.serve_at}.`);
+  }
+  const whole = (n: unknown, from: number) =>
+    typeof n === "number" && Number.isInteger(n) && n >= from;
+  const ovens = setup.kitchen?.ovens ?? [];
+  if (ovens.length === 0) out.push("setup.kitchen has no oven.");
+  const ovenIds = new Set<string>();
+  for (const o of ovens) {
+    if (!o.id || ovenIds.has(o.id)) {
+      out.push(`setup.kitchen has an oven without an id of its own.`);
+    }
+    ovenIds.add(o.id);
+    if (!whole(o.shelves, 1)) {
+      out.push(`setup.kitchen's ${o.id} has ${o.shelves} shelves.`);
+    }
+  }
+  if (!whole(setup.kitchen?.hob_rings, 0)) {
+    out.push(`setup.kitchen has ${setup.kitchen?.hob_rings} hob rings.`);
+  }
+  const cooks = setup.cooks ?? [];
+  if (cooks.length === 0) out.push("setup.cooks names no cook.");
+  const cookIds = new Set<string>();
+  for (const k of cooks) {
+    if (!k.id || cookIds.has(k.id)) {
+      out.push("setup.cooks has a cook without an id of their own.");
+    }
+    cookIds.add(k.id);
+    if (typeof k.name !== "string" || k.name.trim() === "") {
+      out.push(`setup.cooks' ${k.id} has no name: every cook is named.`);
+    }
+  }
+  return out;
+}
 
 /** `Sage & Onion Stuffing` → `sage-onion-stuffing`. */
 export function slug(title: string): string {
@@ -654,49 +683,29 @@ export function caseProblems(c: FeastCase): string[] {
     }
   }
 
+  out.push(...setupProblems(c.setup));
+  if ("setup_unknowns" in c) {
+    out.push(
+      "setup_unknowns is gone: the setup arrives whole, so fill in the " +
+        "kitchen, the cooks and serve_at.",
+    );
+  }
+
+  // The script answers clashes only: the tool's topics, or any.
   const topics = [...FEAST_TOPICS, "any"] as string[];
   for (const [i, a] of c.cook_script.entries()) {
     if (!topics.includes(a.topic)) {
-      out.push(`cook_script[${i}] has no known topic: ${a.topic}.`);
+      out.push(`cook_script[${i}] has no clash topic: ${a.topic}.`);
     }
     if (HANDS_IT_BACK.test(a.answer)) {
       out.push(
         `cook_script[${i}] hands the choice back to the agent: "${a.answer}".`,
       );
     }
-    for (const field of Object.keys(a.setup ?? {})) {
-      if (!(SETUP_TOPICS as readonly string[]).includes(field)) {
-        out.push(`cook_script[${i}] sets ${field}, which is not asked.`);
-      } else if (!c.setup_unknowns.includes(field)) {
-        out.push(`cook_script[${i}] sets ${field}, which the setup knows.`);
-      }
-    }
-    if (
-      a.setup?.serve_at !== undefined &&
-      !/^([01]?\d|2[0-3]):[0-5]\d$/.test(a.setup.serve_at)
-    ) {
-      out.push(`cook_script[${i}] serves at "${a.setup.serve_at}".`);
-    }
-  }
-  if (c.cook_script.length > 0) {
-    for (const u of c.setup_unknowns) {
-      const answered = c.cook_script.some((a) =>
-        a.topic === u && a.setup !== undefined && u in a.setup
+    if ("setup" in a) {
+      out.push(
+        `cook_script[${i}] carries setup: the setup arrives whole in the case.`,
       );
-      if (!answered) {
-        out.push(`the cook script never answers ${u}, which is unknown.`);
-      }
-    }
-  }
-
-  for (const u of c.setup_unknowns) {
-    const field = u as keyof typeof PLACEHOLDER;
-    if (!(field in PLACEHOLDER)) {
-      out.push(`setup_unknowns names ${u}, which has no placeholder.`);
-    } else if (
-      JSON.stringify(c.setup[field]) !== JSON.stringify(PLACEHOLDER[field])
-    ) {
-      out.push(`setup.${u} is unknown but does not hold the placeholder.`);
     }
   }
   return out;

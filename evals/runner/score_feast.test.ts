@@ -9,20 +9,14 @@ import {
   cookTemperatures,
   dishOf,
   minutesRunning,
-  resolveSetup,
   scoreFeast,
   summary,
   type TranscriptEntry,
 } from "./score_feast.ts";
 
-const KITCHEN = {
-  ovens: [{ id: "oven", name: "Fan oven", shelves: 2 }],
-  hob_rings: 4,
-};
-
-/** The three setup answers, as the run helper logs them. */
-function answers(): TranscriptEntry[] {
-  const ask = (topic: string, setup: Record<string, unknown>) => ({
+/** One question on [topic], with two options, as the run helper logs it. */
+function ask(topic: string, answer = "a"): TranscriptEntry {
+  return {
     tool: "ask_cook" as const,
     input: {
       topic,
@@ -32,13 +26,13 @@ function answers(): TranscriptEntry[] {
         description: "",
       }],
     },
-    result: { answer: "a", setup },
-  });
-  return [
-    ask("kitchen", { kitchen: KITCHEN }),
-    ask("cooks", { cooks: [{ id: "me", name: "Me" }] }),
-    ask("serve_at", { serve_at: "13:00" }),
-  ];
+    result: { answer },
+  };
+}
+
+/** The two clash answers a good run asks for. */
+function answers(): TranscriptEntry[] {
+  return [ask("timing"), ask("hands")];
 }
 
 /** A plan that does everything right. */
@@ -121,13 +115,8 @@ Deno.test("clock reads 24-hour text and nothing else", () => {
   assert(Number.isNaN(clock("1pm")));
 });
 
-Deno.test("the setup fills in from the answers; what was never asked stays unknown", () => {
+Deno.test("a source belongs to its dish", () => {
   const c = meal();
-  const { setup, unknown } = resolveSetup(c, answers().slice(0, 2));
-  assertEquals(setup.kitchen, KITCHEN);
-  assertEquals(setup.cooks, [{ id: "me", name: "Me" }]);
-  assertEquals(setup.serve_at, "00:00");
-  assertEquals(unknown, ["serve_at"]);
   assertEquals(dishOf(c, "line:l3"), "soup");
   assertEquals(dishOf(c, "timer:bake.2.1"), "bake");
   assertEquals(dishOf(c, "step:pie.1"), null);
@@ -144,10 +133,9 @@ Deno.test("a good run scores clean", () => {
     grouped_tasks: 1,
   });
   assertEquals(s.notes, { work_lines: 3, covered: 3, as_prep: 3 });
-  assertEquals(s.questions.count, 3);
-  assertEquals(s.questions.kitchen_asked, 1);
-  assertEquals(s.questions.unanswered_unknowns, []);
-  assertEquals(s.turns, 5);
+  assertEquals(s.questions.count, 2);
+  assertEquals(s.questions.setup_asked, 0);
+  assertEquals(s.turns, 4);
   const facts = Object.fromEntries(s.facts.map((f) => [f.id, f]));
   for (const id of Object.keys(facts).filter((id) => id !== "tasty")) {
     assert(facts[id].pass, `${id}: ${facts[id].why}`);
@@ -200,7 +188,9 @@ Deno.test("each dimension catches its failure", () => {
   assertEquals(s.grouping.taken, []);
   assertEquals(s.grouping.grouped_tasks, 0);
   assertEquals(s.notes, { work_lines: 3, covered: 3, as_prep: 2 });
-  assertEquals(s.questions.kitchen_asked, 2);
+  assertEquals(s.questions.setup_asked, 1);
+  assertEquals(s.questions.count, 2);
+  assert(summary(s).includes("1 ON THE SETUP"));
   assertEquals(s.questions.bad_options, 1);
   const facts = Object.fromEntries(s.facts.map((f) => [f.id, f]));
   assertEquals(facts["bake-oven"].pass, false);
@@ -224,12 +214,31 @@ Deno.test("an unreadable plan, or none, never scores as a pass", () => {
   assert(!none.checker.ran);
   assert(!none.checker.pass);
   assertEquals(none.notes.covered, 0);
-  assertEquals(none.questions.unanswered_unknowns, [
-    "serve_at",
-    "kitchen",
-    "cooks",
-  ]);
+  assertEquals(none.questions.count, 0);
   assert(none.facts.filter((f) => f.scored).every((f) => !f.pass));
+});
+
+Deno.test("only clash questions count: a saved run's setup questions are counted apart", () => {
+  // A run from before the setup came whole asked the kitchen, the cooks and
+  // the time, then the oven: one clash.
+  const run = passing(goodPlan());
+  run.transcript = [
+    ask("kitchen"),
+    ask("cooks"),
+    ask("serve_at"),
+    ask("oven", "All at 180°C."),
+    ...run.transcript.slice(answers().length),
+  ];
+  const s = scoreFeast(run);
+  assertEquals(s.questions.count, 1);
+  assertEquals(s.questions.setup_asked, 3);
+  assertEquals(s.questions.by_topic, {
+    kitchen: 1,
+    cooks: 1,
+    serve_at: 1,
+    oven: 1,
+  });
+  assert(summary(s).includes("questions 1 on clashes"));
 });
 
 Deno.test("a question that suggests the night before is caught", () => {
