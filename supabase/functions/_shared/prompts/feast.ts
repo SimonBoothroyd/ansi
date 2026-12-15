@@ -168,6 +168,16 @@ const HOLDS = {
     "goes straight on.",
 };
 
+/**
+ * The breakdown's version, carried in the app's cache key with the model pin:
+ * a cached breakdown is read again only under the prompt and schema that
+ * wrote it. Bump it with any change to `FEAST_BREAKDOWN_PROMPT` or
+ * `FEAST_BREAKDOWN_SCHEMA`, and the app's mirror (`feastBreakdownSchemaVersion`,
+ * `app/lib/features/feast/domain/feast_breakdown_key.dart`) with it.
+ * `feast.test.ts` holds this number to a fingerprint of the two.
+ */
+export const FEAST_BREAKDOWN_SCHEMA_VERSION = 1;
+
 /** One recipe's tasks: the breakdown's structured output. */
 export const FEAST_BREAKDOWN_SCHEMA = {
   type: "object",

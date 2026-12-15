@@ -1,0 +1,484 @@
+{
+  "_why": "One made-up recipe as the household's rows (the share page's shape) and the breakdown's recipe as the feast function is sent it, cooked at `servings`. evals/runner/feast_run.test.ts holds `turn` to what the eval's builder makes of `rows`; app/test/features/feast/feast_recipe_payload_test.dart reads `rows` into the app's Recipe and holds its payload to `turn`, byte for byte. The line rows carry the app's measure columns too (measure_id, measure_amount), which the eval ignores.",
+  "servings": 4,
+  "rows": {
+    "recipes": [
+      {
+        "id": "r-roast",
+        "title": "Crispy Roast Potatoes & Crème Fraîche",
+        "servings_base": 3,
+        "steps": [
+          {
+            "tokens": [
+              {
+                "t": "text",
+                "s": "Heat the oven to 200°C. Toss the "
+              },
+              {
+                "t": "ref",
+                "refs": [
+                  "l-potato"
+                ],
+                "label": "potatoes",
+                "mention": "new"
+              },
+              {
+                "t": "text",
+                "s": " with the "
+              },
+              {
+                "t": "ref",
+                "refs": [
+                  "l-oil"
+                ],
+                "label": "oil",
+                "mention": "new"
+              },
+              {
+                "t": "text",
+                "s": "."
+              }
+            ]
+          },
+          {
+            "tokens": [
+              {
+                "t": "text",
+                "s": "Roast for "
+              },
+              {
+                "t": "timer",
+                "low_seconds": 2700,
+                "high_seconds": 3000
+              },
+              {
+                "t": "text",
+                "s": ", turning once, then add the "
+              },
+              {
+                "t": "ref",
+                "refs": [
+                  "l-garlic"
+                ],
+                "label": "garlic",
+                "mention": "new"
+              },
+              {
+                "t": "text",
+                "s": " and roast "
+              },
+              {
+                "t": "timer",
+                "low_seconds": 600,
+                "high_seconds": 600
+              },
+              {
+                "t": "text",
+                "s": " more."
+              }
+            ]
+          },
+          {
+            "tokens": [
+              {
+                "t": "text",
+                "s": "Stir "
+              },
+              {
+                "t": "amount",
+                "text": "2 tbsp",
+                "qty": 2,
+                "unit": "tbsp"
+              },
+              {
+                "t": "text",
+                "s": " of the hot oil into the "
+              },
+              {
+                "t": "ref",
+                "refs": [
+                  "l-creme",
+                  "l-chives"
+                ],
+                "label": "dip",
+                "mention": "rementioned"
+              },
+              {
+                "t": "text",
+                "s": "."
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "id": "g-main",
+        "recipe_id": "r-roast",
+        "name": null,
+        "sort_order": 0
+      },
+      {
+        "id": "g-dip",
+        "recipe_id": "r-roast",
+        "name": "For the dip",
+        "sort_order": 1
+      }
+    ],
+    "lines": [
+      {
+        "id": "l-potato",
+        "group_id": "g-main",
+        "ingredient": "Potatoes",
+        "quantity": 1.5,
+        "unit": "kg",
+        "note": "peeled and quartered",
+        "optional": false,
+        "measure_id": null,
+        "measure_label": null,
+        "measure_amount": null,
+        "sub_recipe_id": null,
+        "sub_title": null,
+        "recipe_measure_id": null
+      },
+      {
+        "id": "l-oil",
+        "group_id": "g-main",
+        "ingredient": "Olive Oil",
+        "quantity": 3,
+        "unit": "tbsp",
+        "note": null,
+        "optional": false,
+        "measure_id": null,
+        "measure_label": null,
+        "measure_amount": null,
+        "sub_recipe_id": null,
+        "sub_title": null,
+        "recipe_measure_id": null
+      },
+      {
+        "id": "l-salt",
+        "group_id": "g-main",
+        "ingredient": "Salt",
+        "quantity": 1,
+        "unit": "to_taste",
+        "note": "freshly ground",
+        "optional": false,
+        "measure_id": null,
+        "measure_label": null,
+        "measure_amount": null,
+        "sub_recipe_id": null,
+        "sub_title": null,
+        "recipe_measure_id": null
+      },
+      {
+        "id": "l-garlic",
+        "group_id": "g-main",
+        "ingredient": "Garlic",
+        "quantity": 4,
+        "unit": "piece",
+        "note": "crushed",
+        "optional": false,
+        "measure_id": "m-clove",
+        "measure_label": "clove",
+        "measure_amount": 5,
+        "sub_recipe_id": null,
+        "sub_title": null,
+        "recipe_measure_id": null
+      },
+      {
+        "id": "l-rosemary",
+        "group_id": "g-main",
+        "ingredient": "Rosemary",
+        "quantity": 2,
+        "unit": "piece",
+        "note": "or thyme",
+        "optional": false,
+        "measure_id": null,
+        "measure_label": null,
+        "measure_amount": null,
+        "sub_recipe_id": null,
+        "sub_title": null,
+        "recipe_measure_id": null
+      },
+      {
+        "id": "l-creme",
+        "group_id": "g-dip",
+        "ingredient": "Crème Fraîche",
+        "quantity": 200,
+        "unit": "g",
+        "note": null,
+        "optional": false,
+        "measure_id": null,
+        "measure_label": null,
+        "measure_amount": null,
+        "sub_recipe_id": null,
+        "sub_title": null,
+        "recipe_measure_id": null
+      },
+      {
+        "id": "l-chives",
+        "group_id": "g-dip",
+        "ingredient": "Chives",
+        "quantity": 1,
+        "unit": "tbsp",
+        "note": "finely chopped",
+        "optional": true,
+        "measure_id": null,
+        "measure_label": null,
+        "measure_amount": null,
+        "sub_recipe_id": null,
+        "sub_title": null,
+        "recipe_measure_id": null
+      },
+      {
+        "id": "l-stock",
+        "group_id": "g-dip",
+        "ingredient": null,
+        "quantity": 100,
+        "unit": "ml",
+        "note": null,
+        "optional": false,
+        "measure_id": null,
+        "measure_label": null,
+        "measure_amount": null,
+        "sub_recipe_id": "r-stock",
+        "sub_title": "Veg Stock",
+        "recipe_measure_id": null
+      }
+    ],
+    "recipe_measures": []
+  },
+  "turn": {
+    "dish": "crispy-roast-potatoes-creme-fraiche",
+    "title": "Crispy Roast Potatoes & Crème Fraîche",
+    "servings_base": 3,
+    "servings": 4,
+    "scale": 1.3333,
+    "groups": [
+      {
+        "name": null,
+        "lines": [
+          {
+            "id": "l-potato",
+            "ingredient": "Potatoes",
+            "quantity_base": 1.5,
+            "quantity": 2,
+            "unit": "kg",
+            "measure": null,
+            "note": "peeled and quartered",
+            "optional": false,
+            "note_is_work": true
+          },
+          {
+            "id": "l-oil",
+            "ingredient": "Olive Oil",
+            "quantity_base": 3,
+            "quantity": 3.9999,
+            "unit": "tbsp",
+            "measure": null,
+            "note": null,
+            "optional": false,
+            "note_is_work": false
+          },
+          {
+            "id": "l-salt",
+            "ingredient": "Salt",
+            "quantity_base": 1,
+            "quantity": 1,
+            "unit": "to_taste",
+            "measure": null,
+            "note": "freshly ground",
+            "optional": false,
+            "note_is_work": false
+          },
+          {
+            "id": "l-garlic",
+            "ingredient": "Garlic",
+            "quantity_base": 4,
+            "quantity": 5.3332,
+            "unit": "piece",
+            "measure": "clove",
+            "note": "crushed",
+            "optional": false,
+            "note_is_work": true
+          },
+          {
+            "id": "l-rosemary",
+            "ingredient": "Rosemary",
+            "quantity_base": 2,
+            "quantity": 2.6666,
+            "unit": "piece",
+            "measure": null,
+            "note": "or thyme",
+            "optional": false,
+            "note_is_work": false
+          }
+        ]
+      },
+      {
+        "name": "For the dip",
+        "lines": [
+          {
+            "id": "l-creme",
+            "ingredient": "Crème Fraîche",
+            "quantity_base": 200,
+            "quantity": 266.66,
+            "unit": "g",
+            "measure": null,
+            "note": null,
+            "optional": false,
+            "note_is_work": false
+          },
+          {
+            "id": "l-chives",
+            "ingredient": "Chives",
+            "quantity_base": 1,
+            "quantity": 1.3333,
+            "unit": "tbsp",
+            "measure": null,
+            "note": "finely chopped",
+            "optional": true,
+            "note_is_work": true
+          },
+          {
+            "id": "l-stock",
+            "ingredient": "Veg Stock",
+            "quantity_base": 100,
+            "quantity": 133.33,
+            "unit": "ml",
+            "measure": null,
+            "note": null,
+            "optional": false,
+            "note_is_work": false
+          }
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "key": "crispy-roast-potatoes-creme-fraiche.1",
+        "text": "Heat the oven to 200°C. Toss the potatoes with the oil.",
+        "tokens": [
+          {
+            "t": "text",
+            "s": "Heat the oven to 200°C. Toss the "
+          },
+          {
+            "t": "ref",
+            "refs": [
+              "l-potato"
+            ],
+            "label": "potatoes",
+            "mention": "new"
+          },
+          {
+            "t": "text",
+            "s": " with the "
+          },
+          {
+            "t": "ref",
+            "refs": [
+              "l-oil"
+            ],
+            "label": "oil",
+            "mention": "new"
+          },
+          {
+            "t": "text",
+            "s": "."
+          }
+        ]
+      },
+      {
+        "key": "crispy-roast-potatoes-creme-fraiche.2",
+        "text": "Roast for 45 min–50 min, turning once, then add the garlic and roast 10 min more.",
+        "tokens": [
+          {
+            "t": "text",
+            "s": "Roast for "
+          },
+          {
+            "t": "timer",
+            "key": "crispy-roast-potatoes-creme-fraiche.2.1",
+            "low_seconds": 2700,
+            "high_seconds": 3000
+          },
+          {
+            "t": "text",
+            "s": ", turning once, then add the "
+          },
+          {
+            "t": "ref",
+            "refs": [
+              "l-garlic"
+            ],
+            "label": "garlic",
+            "mention": "new"
+          },
+          {
+            "t": "text",
+            "s": " and roast "
+          },
+          {
+            "t": "timer",
+            "key": "crispy-roast-potatoes-creme-fraiche.2.2",
+            "low_seconds": 600,
+            "high_seconds": 600
+          },
+          {
+            "t": "text",
+            "s": " more."
+          }
+        ]
+      },
+      {
+        "key": "crispy-roast-potatoes-creme-fraiche.3",
+        "text": "Stir 2 tbsp of the hot oil into the dip.",
+        "tokens": [
+          {
+            "t": "text",
+            "s": "Stir "
+          },
+          {
+            "t": "amount",
+            "text": "2 tbsp",
+            "qty": 2,
+            "qty_high": null,
+            "unit": "tbsp",
+            "qty_scaled": 2.6666,
+            "qty_high_scaled": null
+          },
+          {
+            "t": "text",
+            "s": " of the hot oil into the "
+          },
+          {
+            "t": "ref",
+            "refs": [
+              "l-creme",
+              "l-chives"
+            ],
+            "label": "dip",
+            "mention": "rementioned"
+          },
+          {
+            "t": "text",
+            "s": "."
+          }
+        ]
+      }
+    ],
+    "required_sources": [
+      "line:l-potato",
+      "line:l-garlic",
+      "line:l-chives",
+      "step:crispy-roast-potatoes-creme-fraiche.1",
+      "step:crispy-roast-potatoes-creme-fraiche.2",
+      "timer:crispy-roast-potatoes-creme-fraiche.2.1",
+      "timer:crispy-roast-potatoes-creme-fraiche.2.2",
+      "step:crispy-roast-potatoes-creme-fraiche.3"
+    ]
+  }
+}

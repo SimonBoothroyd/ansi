@@ -86,6 +86,12 @@ is strict; the plan tools are not, since the checker parses every plan at the
 boundary. No tool sets `eager_input_streaming`: the door hands back whole turns,
 and the flag would stop the API holding `ask_cook` to its schema.
 
+`FEAST_BREAKDOWN_SCHEMA_VERSION` names the breakdown's prompt and schema
+together. The app files a cached breakdown under it (and under
+`CLAUDE_FEAST_MODEL`), so it moves with any change to either: `feast.test.ts`
+holds it to a fingerprint of both and fails until it does, and the app's
+mirror (`feast_breakdown_key.dart`) is read back by a Dart test.
+
 Two cache breakpoints on a collation: one on the system block (the prompt and
 tools, which never vary) and the API's automatic one on the growing thread, so
 each turn reads the breakdowns and the last plan back at a tenth of the input

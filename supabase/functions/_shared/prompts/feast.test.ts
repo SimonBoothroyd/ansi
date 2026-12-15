@@ -11,6 +11,7 @@ import {
   collateUserTurn,
   FEAST_BREAKDOWN_PROMPT,
   FEAST_BREAKDOWN_SCHEMA,
+  FEAST_BREAKDOWN_SCHEMA_VERSION,
   FEAST_COLLATE_PROMPT,
   FEAST_PLAN_SCHEMA,
   FEAST_TOOLS,
@@ -140,4 +141,30 @@ Deno.test("the user turns carry the meal as JSON", () => {
     breakdowns: [example.breakdown],
   };
   assertEquals(JSON.parse(collateUserTurn(meal)), meal);
+});
+
+/**
+ * The breakdown prompt and schema each version was written under, as the
+ * sha-256 of the prompt, a newline and the schema's JSON. A change to either
+ * changes what a breakdown says, and the app would read a cached one written
+ * under the old words: so the version moves with them.
+ */
+const BREAKDOWN_FINGERPRINTS: Record<number, string> = {
+  1: "6dac0047c5d3f127bdfe131ce384175399dab724e961ebef54217db0555200ee",
+};
+
+Deno.test("the breakdown's version moves with its prompt and schema", async () => {
+  const bytes = new TextEncoder().encode(
+    `${FEAST_BREAKDOWN_PROMPT}\n${JSON.stringify(FEAST_BREAKDOWN_SCHEMA)}`,
+  );
+  const hex = [
+    ...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+  ].map((b) => b.toString(16).padStart(2, "0")).join("");
+  assertEquals(
+    hex,
+    BREAKDOWN_FINGERPRINTS[FEAST_BREAKDOWN_SCHEMA_VERSION],
+    "the breakdown prompt or schema changed: bump " +
+      "FEAST_BREAKDOWN_SCHEMA_VERSION and the app's feastBreakdownSchemaVersion, " +
+      `and record ${hex} under the new version`,
+  );
 });

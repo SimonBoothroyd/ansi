@@ -9,6 +9,7 @@ import {
   FEAST_COLLATE_PROMPT,
 } from "../../supabase/functions/_shared/prompts/feast.ts";
 import type { BreakdownTask } from "../../supabase/functions/_shared/feast_types.ts";
+import { type RecipeRows, recipesFromRows } from "./feast_case.ts";
 import { syntheticMeal } from "./feast_fixture.ts";
 import {
   brief,
@@ -49,6 +50,22 @@ Deno.test("the paid check hands the adapter what the subagents were shown", () =
     assertEquals(t.recipe.dish, t.dish);
     assert(!("required_sources" in t.recipe));
   }
+});
+
+Deno.test("the app sends the turn the eval builds: the shared recipe fixture", async () => {
+  // The app builds this payload in Dart from its own rows
+  // (`features/feast/domain/feast_recipe_payload.dart`), and its test holds
+  // that to `turn` byte for byte. This holds `turn` to the eval's builder, so
+  // the two builders cannot drift apart.
+  const f = JSON.parse(
+    await Deno.readTextFile(
+      new URL("./__fixtures__/feast_recipe_turn.json", import.meta.url),
+    ),
+  ) as { servings: number; rows: RecipeRows; turn: unknown };
+  const id = f.rows.recipes[0].id;
+  const { recipes, required } = recipesFromRows(f.rows, [id], f.servings);
+  const { recipe_id: _, ...recipe } = recipes[0];
+  assertEquals(breakdownUserTurn(recipe, required), JSON.stringify(f.turn));
 });
 
 Deno.test("the brief holds the real prompts, every tool and every recipe", () => {
