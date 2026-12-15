@@ -15,8 +15,8 @@
 <header class="view-head">
     <p class="kicker"><a href="./index.html">Ansi &middot; the board</a></p>
     <h1 class="view-title">Feast</h1>
-    <p class="view-status"><span class="prop">proposed</span> &middot; not built &middot; <code>features/feast</code> &middot; <a href="../../exec-plans/active/0070-feast.md">plan 0070</a>, slices 5 to 8 &middot; <a href="../../decisions/0020-one-household-many-homes.md">ADR-0020</a> &middot; the feast&rsquo;s card, <i>New feast</i> and the feast&rsquo;s page are drawn on <a href="./week.html">the Week</a>; the home&rsquo;s kitchen on <a href="./account.html">Account</a> &middot; wide: planning and the questions are the phone&rsquo;s, the sheets as a dialog from 640; the timeline is frame A, full screen, <span class="prop">proposed</span></p>
-    <p class="view-blurb">A feast is made on the Week: a name, the dishes, when you eat and who&rsquo;s cooking. From it Claude works out the timings for the whole meal, asking you only about real clashes. The app checks the plan, and you cook from it on a tablet or your phone, ticking things off as you go, while the timers ring on your phone. <b>Nothing here is built.</b> The Christmas frames use the dishes and times of a real saved plan; its two cooks are drawn as Ada and a guest, Mum, at Oak Road.</p>
+    <p class="view-status"><span class="prop">proposed</span> &middot; not built &middot; <code>features/feast</code> &middot; <a href="../../exec-plans/active/0070-feast.md">plan 0070</a>, slices 5 to 8 &middot; <a href="../../decisions/0020-one-household-many-homes.md">ADR-0020</a> &middot; the feast&rsquo;s card and its form (<i>New feast</i>, <i>Edit</i>) are drawn on <a href="./week.html">the Week</a>; the home&rsquo;s kitchen on <a href="./account.html">Account</a> &middot; wide: planning and the questions are the phone&rsquo;s, the sheets as a dialog from 640; the timeline is frame A, full screen, <span class="prop">proposed</span></p>
+    <p class="view-blurb">A feast is made on the Week with one form: a name, the dishes, when you eat and who&rsquo;s cooking. Its button goes straight into planning: Claude works out the timings for the whole meal, asking you only about real clashes. The app checks the plan, and you cook from it on a tablet or your phone, ticking things off as you go, while the timers ring on your phone. <b>Nothing here is built.</b> The Christmas frames use the dishes and times of a real saved plan; its two cooks are drawn as Ada and a guest, Mum, at Oak Road.</p>
 </header>
 
 <h2 class="wide-rule">Planning</h2>
@@ -105,7 +105,7 @@
             <div class="fx-opt"><span class="ow"><b>Something else</b><div class="fx-send"><div class="fx-field">Say what you&rsquo;d do</div><span class="sd"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg></span></div></span></div>
             <div class="fx-sheetfoot"><span class="later" style="margin:0 auto">Later</span></div>
         </div></div>
-        <p class="conv-note" style="margin:10px 4px 0"><b>Tap an answer and it goes</b>; there&rsquo;s no OK. <i>Something else</i> takes typing, so it has its own send. <b>Later</b> shuts the sheet and keeps everything; the card then reads <i>Carry on</i>.</p>
+        <p class="conv-note" style="margin:10px 4px 0"><b>Tap an answer and it goes</b>; there&rsquo;s no OK. <i>Something else</i> takes typing, so it has its own send. <b>Later</b> shuts the sheet and keeps everything; <b>The plan</b> on the card carries on from here.</p>
         <p class="conv-note" style="margin:6px 4px 0"><b>Only real clashes are asked</b>, because the feast already says when you eat, who&rsquo;s cooking and which dish is made whole, and the home says what&rsquo;s in the kitchen. A clash is one oven wanted at two temperatures, a dish that would sit too long before you eat, or more hands-on work at once than there are cooks. You decide every one; Claude never settles one for you. Claude writes the words, under the rule in <a href="../../exec-plans/active/0070-feast.md">plan 0070</a>.</p>
     </div>
 
@@ -186,7 +186,7 @@
                 <div class="r"><span>No</span>Claude wouldn&rsquo;t plan this one.</div>
             </div>
         </div></div>
-        <p class="conv-note" style="margin:10px 4px 0"><b>No key</b> never gets this far: the card&rsquo;s button opens <a href="./account.html">Claude needs a key</a>, as every Claude door does. The key sentences are shared by every Claude door, word for word. Every failure keeps your answers, so <b>Try again</b> asks nothing twice.</p>
+        <p class="conv-note" style="margin:10px 4px 0"><b>No key</b> never gets this far: <i>Plan the feast</i> opens <a href="./account.html">Claude needs a key</a>, as every Claude door does. The key sentences are shared by every Claude door, word for word. Every failure keeps your answers, so <b>Try again</b> asks nothing twice.</p>
     </div>
 
 </div>

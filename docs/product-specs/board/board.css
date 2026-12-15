@@ -2393,30 +2393,10 @@
     /* a ticked job: ruled through and muted, as a struck recipe step is */
     .fx-b.done{opacity:.45;}
     .fx-b.done .lb,.fx-b.done .sub{text-decoration:line-through;}
-    /* the feast on the Week: a meal of two or more recipes is drawn as an
-       occasion, a card of its own in the day, warm where a meal is plain */
-    .fx-card{margin:8px 0 6px;border-radius:14px;background:#FBF5E6;border:1px solid #EBCF8F;padding:10px 12px 12px;}
-    .fx-card .hd{display:flex;align-items:baseline;gap:8px;}
-    .fx-card .kk{display:inline-flex;align-items:center;gap:4px;font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:#9A6A12;}
-    .fx-card .kk svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
-    .fx-card .nm{font-family:'Spectral',serif;font-size:18px;font-weight:500;}
-    .fx-card .mt{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:10px;color:#7A5A16;}
     .fx-dish{display:flex;align-items:center;gap:8px;padding:4px 0;}
     .fx-dish .dt{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none;}
     .fx-dish .dn{flex:1;min-width:0;font-size:13px;font-weight:600;color:var(--herb-deep);}
     .fx-dish .rmv{color:var(--muted);}
-    .fx-card .go{display:block;margin-top:10px;background:var(--herb);color:#fff;border-radius:11px;padding:10px;text-align:center;font-size:13.5px;font-weight:600;}
-    .fx-card .go.amber{background:#9A6A12;}
-    .fx-card .fx-st{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;color:var(--ink);}
-    .fx-card .fx-st .ir-spin{flex:none;}
-    .fx-card .fx-st b{font-weight:600;}
-    .fx-card .fx-st .r{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);}
-    .fx-card .fx-st.amber{color:#7A5A16;}
-    .fx-card .fx-st svg{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
-    .fx-card .quiet{display:block;text-align:center;font-size:12px;color:var(--muted);margin-top:8px;}
-    .fx-card .nowstrip{margin-top:10px;background:var(--herb-deep);color:#fff;border-radius:11px;padding:9px 11px;font-size:12.5px;line-height:1.35;}
-    .fx-card .nowstrip i{font-family:'Spectral',serif;font-size:16px;}
-    .fx-card .nowstrip span{display:block;color:#CFE3D2;font-size:11.5px;margin-top:2px;}
     .fx-statecap{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:16px 20px 0;}
     /* a switch, as Forui draws one */
     .fx-sw{display:inline-block;width:36px;height:22px;border-radius:11px;background:var(--line);position:relative;flex:none;}
@@ -2465,9 +2445,6 @@
     .fx-opt .go{margin-left:auto;color:var(--muted);}
     /* the feast's sheet and page: chips in rows, as Account draws them */
     .fx-chiprow{display:flex;gap:6px;flex-wrap:wrap;margin:0 20px;font-family:'IBM Plex Mono',monospace;}
-    .fx-kv{display:flex;align-items:center;gap:10px;margin:6px 20px 0;}
-    .fx-kv .k{font-size:13px;width:70px;flex:none;}
-    .fx-kv .fx-chiprow{margin:0;}
     .fx-name{margin:0 20px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-family:'Spectral',serif;font-size:17px;background:var(--frame);}
     .fx-name.ph{color:var(--muted);}
     .fx-dishes{margin:0 20px;border:1px solid var(--line);border-radius:12px;background:var(--frame);padding:4px 12px;}
@@ -2475,6 +2452,21 @@
     .fx-dishes .fx-dish:last-child{border-bottom:none;}
     .fx-dishes .add{display:flex;align-items:center;gap:8px;padding:9px 0;color:var(--herb-deep);font-size:13px;}
     .fx-ep{display:inline-flex;align-items:center;gap:5px;font-family:'Inter',sans-serif;}
-    .fx-card .nm2{font-family:'Spectral',serif;font-size:18px;font-weight:500;display:block;margin-top:1px;}
     .emptyline .fx-new{margin-left:auto;color:#9A6A12;font-family:'IBM Plex Mono',monospace;font-size:11px;display:inline-flex;align-items:center;gap:4px;}
     .emptyline .fx-new svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+    /* the feast card on the Week: the title, set as an occasion, and two quiet actions */
+    .fx-fcard{margin:8px 0 6px;border-radius:16px;background:linear-gradient(180deg,#FCF6E8 0%,#F7EDD5 100%);border:1px solid #E9D3A0;overflow:hidden;box-shadow:0 1px 0 rgba(154,106,18,.08);}
+    .fx-fcard .bd{padding:12px 15px 2px;}
+    .fx-fcard .ttl{font-family:'Spectral',serif;font-size:23px;font-weight:500;line-height:1.15;margin:3px 0 9px;color:var(--ink);}
+    .fx-fcard .again{display:block;margin:12px 15px 0;background:#9A6A12;color:#fff;border-radius:11px;padding:9px;text-align:center;font-size:13px;font-weight:600;}
+    .fx-fcard .acts{display:flex;border-top:1px solid #E9D3A0;margin-top:12px;}
+    .fx-fcard .acts span{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;padding:10px;font-size:13px;color:var(--herb-deep);}
+    .fx-fcard .acts span.main{font-weight:600;}
+    .fx-fcard .acts span+span{border-left:1px solid #E9D3A0;}
+    .fx-fcard .acts svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+    .fx-fcard.past{background:#F6F1E6;border-color:#E4DACA;}
+    /* the card is the title alone, set as an occasion: no dishes, no status */
+    .fx-fcard .bd.solo{padding:20px 16px 4px;text-align:center;}
+    .fx-fcard .rule{display:block;width:34px;height:0;margin:0 auto 10px;border-top:1px solid #C99A3E;border-bottom:1px solid #C99A3E;padding-top:2px;}
+    .fx-fcard .bd.solo .ttl{font-size:27px;font-style:italic;font-weight:400;margin:0 0 6px;letter-spacing:-.005em;}
+    .fx-fcard.past .rule{border-color:#CDBFA6;}
