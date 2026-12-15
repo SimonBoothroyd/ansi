@@ -9,22 +9,18 @@
 // and the setup's is `FeastSetup.fromJson`'s: the model writes the one and
 // never the other.
 
-/** What a question to the cook is about. The setup topics' answers carry
- *  that part of the setup, with its ids. */
+/** What a question to the cook is about: a clash that is theirs to settle.
+ *  The setup (the kitchen, the cooks, the time to eat) arrives whole in the
+ *  first turn, so it is never a topic. `oven` is temperatures and shelves,
+ *  `timing` a wait longer than a dish holds, `hands` more hands-on work at
+ *  once than there are cooks. */
 export const FEAST_TOPICS = [
-  "kitchen",
-  "cooks",
-  "serve_at",
   "oven",
   "timing",
   "hands",
   "other",
 ] as const;
 export type FeastTopic = typeof FEAST_TOPICS[number];
-
-/** The topics whose answer fills a field of the setup. */
-export const SETUP_TOPICS = ["kitchen", "cooks", "serve_at"] as const;
-export type SetupTopic = typeof SETUP_TOPICS[number];
 
 // --- The setup (the app's and the cook's, never the model's) ----------------
 
@@ -69,11 +65,6 @@ export interface FeastHoldJson {
   /** The breakdown marked it dry prep. Missing reads as false. */
   prep?: boolean;
 }
-
-/** The part of the setup an answer settles. */
-export type FeastSetupPart = Partial<
-  Pick<FeastSetupJson, "serve_at" | "kitchen" | "cooks">
->;
 
 // --- Pass 1: the breakdown ---------------------------------------------------
 
@@ -146,8 +137,6 @@ export interface AskCookInput {
 export interface AskCookResult {
   /** The option's label, or the cook's own words. */
   answer: string;
-  /** Present when the answer settled part of the setup. */
-  setup?: FeastSetupPart;
 }
 
 /** One broken rule, as `feast_check --json` prints it. */
@@ -181,7 +170,10 @@ export interface FeastMessage {
 }
 
 /** What one model call was billed, as the API reported it. A count the API
- *  left out is null. */
+ *  left out is null. `cache_read_tokens` is the API's
+ *  `cache_read_input_tokens` and `cache_write_tokens` its
+ *  `cache_creation_input_tokens`; `input_tokens` excludes both, so the four
+ *  price a call exactly. */
 export interface FeastUsage {
   input_tokens: number | null;
   output_tokens: number | null;
