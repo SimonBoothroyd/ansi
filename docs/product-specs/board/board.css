@@ -2222,3 +2222,171 @@
     .tour-sheet .ts-ok{text-align:center;font-size:13px;color:var(--muted);padding:12px 0 0;}
     /* a Lucide glyph drawn inline in a line of copy (the note's users icon) */
     .tour-sheet svg.inl,.tour-card svg.inl{width:13px;height:13px;vertical-align:-2px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+
+    /* ---- Feast — plan 0070, proposed ------------------------------------
+       One meal's cooking plan for the day. The timeline is time running down
+       the page: a white lane per oven shelf, hob ring and cook; the oven's
+       temperature a strip beside its shelves; a timer a tinted bar that fills
+       as it runs, with a bell and its end time; hands-on work a solid block
+       in its dish's colour; free time hatched and said; a gold rule at the
+       serving time. A dish's colour is --c, its tint --t. */
+    .d-nut{--c:#2C6A3A;--t:#E3EFE4;}
+    .d-york{--c:#A8432A;--t:#F7DED5;}
+    .d-stuff{--c:#6B3F7D;--t:#EEE2F2;}
+    .d-roast{--c:#8A5A00;--t:#F6E7C4;}
+    .d-gravy{--c:#6B4226;--t:#EFE3D8;}
+    .fx-tl{position:relative;font-family:'Inter',system-ui,sans-serif;}
+    .fx-tl .fx-lane{position:absolute;top:0;box-sizing:border-box;background:var(--frame);border:1px solid var(--line);border-radius:10px;}
+    .fx-tl .fx-tick{position:absolute;left:0;text-align:right;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);transform:translateY(-50%);}
+    .fx-tl .fx-grid{position:absolute;height:0;border-top:1px dashed rgba(24,33,28,.09);}
+    .fx-b{position:absolute;box-sizing:border-box;overflow:hidden;border-radius:8px;font-size:10px;line-height:1.15;font-weight:600;}
+    .fx-b .lb{position:relative;hyphens:auto;-webkit-hyphens:auto;}
+    .fx-b .sub{display:block;font-weight:400;margin-top:2px;}
+    .fx-b.hands{background:var(--c);color:#fff;padding:2px 6px;display:flex;flex-direction:column;justify-content:center;}
+    .fx-b.hands .lb{display:flex;justify-content:space-between;gap:4px;}
+    .fx-b.hands .t{font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:400;opacity:.85;flex:none;}
+    .fx-b.hands .sub{opacity:.9;}
+    .fx-b.timer,.fx-b.passive{background:var(--t);border:1.5px solid var(--c);color:var(--c);padding:4px 5px;}
+    .fx-b.passive{border-width:1px;border-style:dashed;}
+    .fx-b.cut{border-top-left-radius:0;border-top-right-radius:0;border-top-style:dotted;}
+    .fx-b .fill{position:absolute;left:0;top:0;width:100%;background:var(--c);opacity:.26;}
+    .fx-b .bell{position:absolute;left:5px;right:4px;bottom:3px;display:flex;align-items:center;gap:3px;font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:500;white-space:nowrap;}
+    .fx-b .bell svg,.fx-railbell svg{width:10px;height:10px;flex:none;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;}
+    .fx-free{position:absolute;box-sizing:border-box;border-radius:8px;background:repeating-linear-gradient(135deg,#E6EFE6 0 6px,#F5F9F4 6px 12px);
+      display:flex;align-items:center;justify-content:center;text-align:center;font-family:'Spectral',serif;font-style:italic;font-size:14px;color:var(--herb-deep);line-height:1.1;}
+    .fx-free.sm{font-size:11.5px;}
+    .fx-past{opacity:.42;}
+    .fx-nowline{position:absolute;height:0;border-top:2.5px solid var(--herb);z-index:2;}
+    .fx-nowpill{position:absolute;z-index:3;background:var(--herb);color:#fff;border-radius:999px;padding:2px 7px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;font-weight:500;}
+    .fx-serve{position:absolute;z-index:2;display:flex;align-items:center;gap:7px;color:#B8860B;}
+    .fx-serve i{flex:1;height:0;border-top:2px solid var(--aging);}
+    .fx-serve svg{width:15px;height:15px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+    .fx-serve b{font-family:'Spectral',serif;font-size:16px;font-weight:600;color:var(--ink);white-space:nowrap;}
+    /* the oven: a strip beside its shelves, amber at this heat; a dashed rule
+       and a pill where it changes (here, from off to 200°C) */
+    .fx-strip{position:absolute;border-radius:7px;background:#E9B04A;display:flex;align-items:center;justify-content:center;}
+    .fx-strip span{writing-mode:vertical-rl;font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:500;color:#3D2A00;}
+    .fx-tchg{position:absolute;z-index:1;height:0;border-top:2px dashed #C98A1C;}
+    .fx-tpill{position:absolute;z-index:3;background:#E9B04A;color:#3D2A00;border-radius:999px;padding:2px 8px;font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:500;white-space:nowrap;}
+    /* the phone's timers: a thin bar per dish beside the cook's lane */
+    .fx-rail{position:absolute;box-sizing:border-box;background:var(--t);border:1.5px solid var(--c);border-radius:6px;overflow:hidden;}
+    .fx-rail.cut{border-top-width:0;border-radius:0 0 6px 6px;}
+    .fx-rail .fill{position:absolute;left:0;top:0;width:100%;background:var(--c);opacity:.55;}
+    .fx-railbell{position:absolute;z-index:1;width:17px;height:17px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;}
+    .fx-railbell svg{width:9px;height:9px;}
+    .fx-railhead{display:flex;gap:4px;}
+    .fx-railhead span{width:11px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:8.5px;font-weight:600;color:var(--c);}
+    .fx-prep{position:absolute;width:12px;border:1.5px solid var(--herb);border-left:none;border-radius:0 8px 8px 0;}
+    .fx-prep span{position:absolute;left:16px;top:50%;transform:translateY(-50%);writing-mode:vertical-rl;font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.08em;color:var(--herb-deep);white-space:nowrap;}
+    .fx-heat{position:absolute;height:0;border-top:2px dashed #C98A1C;z-index:1;}
+    .fx-heatpill{position:absolute;z-index:2;background:#E9B04A;color:#3D2A00;border-radius:999px;padding:1px 7px;font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:500;}
+    /* a Now card per cook: what they are doing (or how long they are free),
+       then what is next and when */
+    .fx-now{background:var(--herb-deep);color:#fff;border-radius:18px;padding:14px 16px;}
+    .fx-now .k{display:flex;justify-content:space-between;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#CFE3D2;}
+    .fx-now .big{font-family:'Spectral',serif;font-style:italic;font-size:30px;line-height:1.05;margin-top:6px;}
+    .fx-now .big.task{font-style:normal;font-family:'Inter',system-ui,sans-serif;font-size:17px;font-weight:600;line-height:1.25;}
+    .fx-now .bar{height:5px;border-radius:3px;background:rgba(255,255,255,.18);margin-top:10px;}
+    .fx-now .bar i{display:block;height:5px;border-radius:3px;background:#9FD3A8;}
+    .fx-now .then{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.08em;color:#CFE3D2;margin-top:12px;}
+    .fx-now .nx{font-size:14.5px;font-weight:600;margin-top:2px;}
+    .fx-now.soft{background:var(--paper);color:var(--ink);border:1px solid var(--line);}
+    .fx-now.soft .k,.fx-now.soft .then{color:var(--muted);}
+    .fx-now.soft .big{color:var(--herb-deep);}
+    .fx-now.soft .bar{background:var(--line);}
+    .fx-now.soft .bar i{background:var(--herb);}
+    .fx-run{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);}
+    .fx-run .dot{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none;}
+    .fx-run .nm{flex:1;min-width:0;font-size:12.5px;font-weight:600;}
+    .fx-run .nm .tb{height:4px;border-radius:2px;background:var(--t);margin-top:5px;}
+    .fx-run .nm .tb i{display:block;height:4px;border-radius:2px;background:var(--c);}
+    .fx-run .left{text-align:right;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:500;}
+    .fx-run .left small{display:block;font-size:9.5px;color:var(--muted);font-weight:400;}
+    .fx-cookav{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;color:#fff;background:var(--herb);flex:none;}
+    .fx-cookav.guest{background:var(--frame);color:var(--ink);border:1.5px dashed var(--muted);}
+    /* the tablet: drawn at full size (1180, an iPad in landscape), not at the
+       desk frames' scale, so a ten-pixel label reads as it will */
+    .frame.wide.fx-tab{width:1180px;}
+    .fx-tab .rail{flex:0 0 64px;padding:14px 8px 12px;}
+    .fx-tab .rail .wm{text-align:center;padding:2px 0 12px;}
+    .fx-tab .rail .ri{justify-content:center;gap:0;padding:9px 0;}
+    .fx-tab .rail .rl{display:none;}
+    .fx-side{flex:0 0 300px;box-sizing:border-box;padding:22px 20px 20px 22px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:14px;}
+    .fx-side .kick,.fx-kick{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--herb);}
+    .fx-side h3{font-family:'Spectral',serif;font-weight:500;font-size:34px;line-height:1;margin:5px 0 0;}
+    .fx-side .meta{font-size:12.5px;color:var(--muted);margin-top:7px;}
+    .fx-side .meta b{color:var(--ink);}
+    .fx-side .runh{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.14em;color:var(--muted);margin-bottom:2px;}
+    .fx-pane{flex:1;min-width:0;padding:18px 24px 14px;background:var(--paper);background-image:radial-gradient(rgba(24,33,28,.05) 1px,transparent 1px);background-size:26px 26px;}
+    .fx-heads{position:relative;height:40px;margin-bottom:8px;}
+    .fx-heads .h{position:absolute;top:0;text-align:center;}
+    .fx-heads .h b{display:block;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.14em;font-weight:500;}
+    .fx-heads .h small{display:block;font-size:10px;color:var(--muted);margin-top:2px;}
+    .fx-heads .h.ck{display:flex;align-items:center;justify-content:center;gap:6px;}
+    .fx-heads .h.ck b{display:inline;}
+    /* the phone page's header: back, the title, the serving time */
+    .fx-phead{display:flex;align-items:center;justify-content:space-between;padding:4px 18px 8px;}
+    .fx-phead .ttl{font-family:'Spectral',serif;font-size:17px;font-weight:500;}
+    .fx-phead svg,.fx-ic{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;}
+    .fx-phead .back{color:var(--muted);display:inline-flex;}
+    .fx-serving{display:inline-flex;align-items:center;gap:4px;background:#FBF1DA;color:#6E4A00;border-radius:999px;padding:3px 9px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;font-weight:500;}
+    .fx-serving svg{width:11px;height:11px;}
+    .fx-coming{display:flex;align-items:flex-end;justify-content:space-between;padding:14px 20px 8px;}
+    .fx-coming .k{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.14em;color:var(--muted);}
+    .fx-runfoot{display:flex;align-items:center;gap:9px;border-top:1px solid var(--line);margin-top:10px;padding:10px 20px 0;font-size:12.5px;}
+    .fx-runfoot .dot{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none;}
+    .fx-runfoot .w{flex:1;min-width:0;}
+    .fx-runfoot .w span{color:var(--muted);}
+    .fx-runfoot .left{font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:500;}
+    .fx-runfoot .more{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--herb-deep);background:var(--herb-soft);border-radius:999px;padding:2px 7px;}
+    /* the question sheet: the agent's question, its options as one choice
+       each, and Other; for the setup topics Other is a small form */
+    .fx-ask{font-family:'Spectral',serif;font-size:17px;font-weight:500;line-height:1.3;margin:6px 20px 12px;}
+    .fx-opt{display:flex;align-items:flex-start;gap:10px;margin:0 20px 7px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--frame);}
+    .fx-opt .rd{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line);flex:none;margin-top:1px;box-sizing:border-box;}
+    .fx-opt .ow{flex:1;min-width:0;}
+    .fx-opt .ow b{display:block;font-size:13px;font-weight:600;}
+    .fx-opt .ow small{display:block;font-size:11.5px;color:var(--muted);line-height:1.35;margin-top:2px;}
+    .fx-opt.on{border-color:var(--herb);background:var(--herb-soft);}
+    .fx-opt.on .rd{border:5px solid var(--herb);background:#fff;}
+    .fx-opt .fx-field{margin-top:8px;}
+    .fx-field{border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:12.5px;color:var(--muted);background:var(--frame);}
+    .fx-field.typed{color:var(--ink);}
+    .fx-form{margin-top:8px;display:flex;flex-direction:column;gap:6px;}
+    .fx-form .portion{margin:0;background:var(--frame);padding:7px 10px;}
+    .fx-form .portion .pl{font-size:12.5px;}
+    .fx-chips{display:flex;flex-wrap:wrap;gap:6px;}
+    .fx-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 10px 4px 4px;font-size:12.5px;background:var(--frame);}
+    .fx-chip.on{border-color:var(--herb);background:var(--herb-soft);font-weight:600;}
+    .fx-chip.add{padding-left:10px;color:var(--herb-deep);}
+    .fx-sheetfoot{display:flex;align-items:center;gap:10px;margin:12px 20px 0;}
+    .fx-sheetfoot .later{font-size:13px;color:var(--muted);padding:0 4px;}
+    .fx-sheetfoot .go{flex:1;background:var(--herb);color:#fff;border-radius:13px;padding:13px;text-align:center;font-weight:600;font-size:14px;}
+    .fx-sheetfoot .go.off{background:var(--line);color:var(--muted);}
+    /* the wait: the import's checklist, a dish a row; then a calm planning row */
+    .fx-stages{margin:6px 30px 0;}
+    .fx-stages .ir-stage .mk svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;}
+    .fx-stages .ir-stage .lb small{display:block;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);font-weight:400;margin-top:1px;}
+    .fx-calm{margin:18px 20px 0;border-radius:16px;background:var(--herb-soft);padding:16px 16px 14px;text-align:center;}
+    .fx-calm .ring{width:54px;height:54px;margin:0 auto 10px;border-radius:50%;border:3px solid rgba(44,106,58,.18);border-top-color:var(--herb);box-sizing:border-box;}
+    .fx-calm .h{font-family:'Spectral',serif;font-size:19px;font-weight:500;color:var(--herb-deep);}
+    .fx-calm .s{font-size:12px;color:var(--herb-deep);margin-top:4px;line-height:1.4;}
+    .fx-calm .el{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--herb);margin-top:8px;}
+    .fx-said{margin:14px 20px 0;}
+    .fx-said .r{display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:12px;}
+    .fx-said .r span{flex:none;width:62px;font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding-top:2px;}
+    .fx-safe{margin:16px 20px 0;display:flex;gap:9px;align-items:flex-start;font-size:12px;color:var(--muted);line-height:1.4;}
+    .fx-safe svg{width:14px;height:14px;stroke:var(--herb);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;margin-top:1px;}
+    /* outcomes */
+    .fx-ready{margin:4px 20px 0;border:1px solid var(--line);border-radius:14px;padding:12px 14px;}
+    .fx-ready .r{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:13px;}
+    .fx-ready .r+.r{border-top:1px solid var(--line);}
+    .fx-ready .r .v{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--muted);}
+    .fx-clash{margin:0 20px 7px;display:flex;gap:9px;align-items:flex-start;background:#FDF8EC;border:1px solid #F0DCB0;border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.4;color:#5C4410;}
+    .fx-clash svg{width:14px;height:14px;stroke:var(--aging);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;margin-top:1px;}
+    .fx-door .ci{display:inline-flex;align-items:center;gap:2px;color:var(--herb-deep);font-size:12px;flex:none;}
+    .fx-door .ci svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+    .fx-door .quiet{display:block;margin:0 20px 8px;text-align:right;font-size:12px;color:var(--muted);}
+    .fx-open{font-size:13.5px;line-height:1.5;max-width:86ch;padding-left:22px;margin:0;}
+    .fx-open li{margin:0 0 10px;}
+    .fx-open li b{font-weight:600;}
