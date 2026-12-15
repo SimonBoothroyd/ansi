@@ -1,6 +1,6 @@
 # Exec plan: Feast — several recipes, one kitchen, one timeline
 
-- **Status:** active — slices 1 (the domain and the checker) and 2 (prompts, tools, cases, scorer, subscription runs) built; slice 3 (the `feast` function and the paid-check runner) built and its pin chosen (Opus 5.5 at high, 15 turns), its deploy held for the owner; slice 4 (the breakdown and its synced cache) built, its migration and streams deploy held for the owner; on `claude/dazzling-feynman-jqix0q`
+- **Status:** active — slices 1 (the domain and the checker) and 2 (prompts, tools, cases, scorer, subscription runs) built; slice 3 (the `feast` function and the paid-check runner) built and its pin chosen (Opus 5.5 at high, 15 turns), its deploy held for the owner; slice 4 (the breakdown and its synced cache) built, its migration and streams deploy held for the owner; slices 5 and 6 drawn on the board (`feast.html`, proposed), awaiting the owner's sign-off; on `claude/dazzling-feynman-jqix0q`
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask)
 - **Created:** 2026-12-13
@@ -119,6 +119,18 @@ From the planning conversation and the first runs.
   in Ansi, and the case is read from each recipe's share link: the page
   embeds the recipe's own rows (lines with notes, method tokens, timers).
   The case is built from them, never from stand-ins.
+- **The plan has its own table, `feast_plan`, synced to the household.** It
+  is linked to the meal: one plan per meal, replaced when the cook plans
+  again. Ticks and nudges (slice 7) get a small table of their own later, so
+  two phones never overwrite each other's.
+- **The feast plans the meal as the week has it.** A line the week has
+  changed for this meal, such as a different amount, is what gets planned.
+  A changed line therefore misses the breakdown cache, and is read afresh.
+- **Leaving mid-plan picks up where it left off.** The conversation so far
+  is kept on the device, so no answer is asked for twice and no finished
+  turn is paid for twice.
+- **Board first.** The slice 5 and 6 screens are signed off on the board
+  (`docs/product-specs/board/feast.html`, proposed) before they are built.
 
 ## The shape
 
@@ -212,8 +224,9 @@ then flags the clash in amber rather than replanning.
 
 The canvas *Feast timeline — vertical Gantt explorations* (a private
 claude.ai artifact, https://claude.ai/artifact/N8tyyG4tDSBpeUxG2cHUQn) holds
-frames A, B and C. Frames A and C are to be drawn onto the board as a new
-`feast.html`, marked proposed, before the UI is built.
+frames A, B and C. Frames A and C are drawn on the board's `feast.html`,
+proposed, with the Christmas plan, beside the door, the wait, the questions
+and the outcomes.
 
 - **Time runs down the page.**
   - Tablet (A): one lane per oven shelf, per hob ring and per cook. The
@@ -518,7 +531,7 @@ before then.
     eval's list by a test. Where the two differ: a method in plain text is
     one text token a step (the eval has none); a recipe measure is looked
     up among the line's own target's measures; the week's line overrides
-    are not applied yet (slice 5 decides).
+    are not applied yet (slice 5 applies them; see *Rulings so far*).
   - *The client.* `EdgeFeastRelay` posts `{mode: "breakdown", recipe}`,
     reads the heartbeats, then the `result` or `error`, and gives up after
     45 s of silence or 360 s in all (both read back from
@@ -562,11 +575,13 @@ before then.
 
 ## Open questions
 
-- **Where the plan lives.** The breakdown cache settled the pattern: a
-  household-synced table (a migration, a line in each sync config, and
-  pgTAP), written insert-once under a derived id. What is left for slice 5
-  is whether the plan is a table of its own beside the meal or rides on
-  the meal's row, and how ticks and nudges from two phones merge.
+- **Where the plan lives — answered.** In a table of its own, `feast_plan`,
+  household-synced and linked to the meal, one plan per meal (see *Rulings
+  so far*). It follows the breakdown cache's pattern: a migration, a line in
+  each sync config, and pgTAP. Ticks and nudges from two phones never merge
+  into it: they get their own small table in slice 7.
+- **The board's open choices.** `feast.html` ends with a short *Open on the
+  board* list for the owner to answer before slice 5 is built.
 
 ## Decision log
 
