@@ -64,9 +64,9 @@ Hobby scale, but the basics are non-negotiable.
   to a household the caller is a live member of. The last live member out of
   a home deletes it (soft); when it was the household's last live home, the
   household goes too, and its Claude key leaves Vault.
-- **The household's food**: the nine recipe, book and ingredient tables and
-  `recipe_share` carry the family's id in `household_id`, with a foreign key
-  to `family`. `cookbook_id` is set only by the server at creation and is not
+- **The household's food**: the nine recipe, book and ingredient tables,
+  `recipe_share` and `feast_breakdown` (a recipe's cached feast breakdown)
+  carry the family's id in `household_id`, with a foreign key to `family`. `cookbook_id` is set only by the server at creation and is not
   client-writable, so a home joins a household only by being made from it by
   one of its members. `ingredient_price` is a home's, and a trigger refuses a
   price naming an ingredient outside its household. `household_member.here`

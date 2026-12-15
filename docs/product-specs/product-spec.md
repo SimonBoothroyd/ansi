@@ -588,6 +588,12 @@ its steps.
   recipe's own named amount (*a blob is 15 g*), offered only while the recipe's
   `makes` states that unit's family
   ([ADR-0018](../decisions/0018-a-recipe-measure-is-a-named-amount.md)).
+- **feast_breakdown:** `key · recipe_id · servings · schema_version · model ·
+  breakdown` — one recipe broken into a feast's tasks by the model, cached
+  for the household under a hash of what it was read from (the recipe as
+  sent at those servings, the schema version and the model), so an edited
+  recipe misses and a cached one makes no model call. Written once, synced
+  to every home of the household (migration 0064).
 - Scaling = quantity × factor (imprecise units left as-is).
 - **The scaler says servings, not a factor.** It reads `1¾ servings`, and
   the Method tab's bar `for 1¾ servings`; a multiplier like `0.44×` is the

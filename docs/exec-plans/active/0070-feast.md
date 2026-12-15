@@ -1,6 +1,6 @@
 # Exec plan: Feast — several recipes, one kitchen, one timeline
 
-- **Status:** active — slices 1 (the domain and the checker) and 2 (prompts, tools, cases, scorer, subscription runs) built; slice 3 (the `feast` function and the paid-check runner) built and its pin chosen (Opus 5.5 at high, 15 turns), its deploy held for the owner; on `claude/dazzling-feynman-jqix0q`
+- **Status:** active — slices 1 (the domain and the checker) and 2 (prompts, tools, cases, scorer, subscription runs) built; slice 3 (the `feast` function and the paid-check runner) built and its pin chosen (Opus 5.5 at high, 15 turns), its deploy held for the owner; slice 4 (the breakdown and its synced cache) built, its migration and streams deploy held for the owner; on `claude/dazzling-feynman-jqix0q`
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask)
 - **Created:** 2026-12-13
@@ -149,7 +149,8 @@ Week meal ──recipes, scaled lines + notes, method tokens──▶ Feast shee
 
   Line notes become tasks here. The cache key is the recipe's content (its
   lines, notes and method), its servings, the breakdown's schema version and
-  the model pin.
+  the model pin. The cache is the household's `feast_breakdown` table,
+  synced, so every phone and member reads a breakdown any of them paid for.
 - **Pass 2: collation.** The agent places the breakdowns against the kitchen
   (ovens, shelves, rings), the cooks and the serving time. It gives every
   task a clock time and a lane, puts all the dry prep before any heat,
@@ -488,6 +489,52 @@ before then.
     has not been run against the API.
   - *Held for the owner.* The paid run itself; from it, the model, the
     effort and the turn cap; and the function's first deploy.
+- **Slice 4 — built; the migration and the streams deploy held for the
+  owner.**
+  - *The table.* Migration `0064_feast_breakdowns.sql` adds
+    `feast_breakdown`, one row per breakdown: `household_id` (the
+    household, which its recipes carry, so every home shares it), `key`,
+    `recipe_id` (for a reader only; a recipe's hard delete nulls it),
+    `servings`, `schema_version`, `model`, `breakdown` (jsonb) and the audit
+    columns. RLS through `my_family_ids()`, like the recipes; no hard
+    delete. It syncs in the local `cookbook` bucket and in the cloud
+    streams through the home's `cookbook_id`. pgTAP:
+    `supabase/tests/feast_breakdown.sql` (shape, checks, insert-once, a
+    member of another home reads and writes, another household sees
+    nothing) and one more row in `rls_household_isolation.sql`.
+  - *The key.* A sha-256, in hex, of the canonical JSON (keys sorted, whole
+    numbers as ints) of `{model, recipe, schema_version}`, where `recipe`
+    is exactly what the function is sent. The recipe's id is not in it.
+    `FEAST_BREAKDOWN_SCHEMA_VERSION` (1) is new in `_shared/prompts/feast.ts`,
+    held to a fingerprint of the breakdown prompt and schema by
+    `feast.test.ts`, so either changing fails until the version moves. The
+    app mirrors it and `CLAUDE_FEAST_MODEL` as Dart constants, and
+    `feast_breakdown_key_test.dart` reads both from the TypeScript.
+  - *The payload.* `feastRecipePayload` builds the recipe as the eval's
+    `recipesFromRows` does, `required_sources` included, from the app's
+    own `Recipe`. `evals/runner/__fixtures__/feast_recipe_turn.json` holds
+    one recipe's rows and the turn the eval builds of them, and both sides
+    are tested against it, byte for byte. The work words are held to the
+    eval's list by a test. Where the two differ: a method in plain text is
+    one text token a step (the eval has none); a recipe measure is looked
+    up among the line's own target's measures; the week's line overrides
+    are not applied yet (slice 5 decides).
+  - *The client.* `EdgeFeastRelay` posts `{mode: "breakdown", recipe}`,
+    reads the heartbeats, then the `result` or `error`, and gives up after
+    45 s of silence or 360 s in all (both read back from
+    `feast/index.ts` by a test). Failures map as Ask's do, and each keeps
+    the function's `code` (`turn_cap` included) for slice 5's loop.
+  - *The service.* `FeastBreakdowns.forMeal` looks each recipe up, asks
+    for the misses three at a time (a recipe on the meal twice is asked
+    about once), reads and checks each answer (`feastBreakdownProblems`:
+    the dish, ids, sources, ranges, `after`, and every required source
+    covered), and caches only an answer that passes. A refusal, an
+    unreadable answer or a failed call is never cached. A row's id is a
+    UUIDv5 of the household and the key, and the connector uploads it
+    insert-once, so two phones that break one recipe down at once write
+    one row and the first answer up stays.
+  - *Held for the owner.* The migration's cloud deploy and the cloud
+    streams' deploy (both by `deploy-supabase`), with the function's.
 
 ## Acceptance criteria
 
@@ -515,8 +562,11 @@ before then.
 
 ## Open questions
 
-- **Where the plan lives.** A synced table (a migration, a sync rule and
-  `make ci-full`) or a column on the meal?
+- **Where the plan lives.** The breakdown cache settled the pattern: a
+  household-synced table (a migration, a line in each sync config, and
+  pgTAP), written insert-once under a derived id. What is left for slice 5
+  is whether the plan is a table of its own beside the meal or rides on
+  the meal's row, and how ticks and nudges from two phones merge.
 
 ## Decision log
 
