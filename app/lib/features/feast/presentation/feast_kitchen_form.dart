@@ -79,7 +79,8 @@ class HomeKitchenChips extends StatelessWidget {
         Text('Hob rings', style: ansiSans(size: 13, weight: FontWeight.w600)),
         _CountRow(
           key: const ValueKey('kitchen-small'),
-          label: 'Small ×${kitchen.small}',
+          label: 'Small',
+          counted: true,
           value: kitchen.small,
           picks: const [0, 1, 2, 3, 4],
           min: 0,
@@ -88,7 +89,8 @@ class HomeKitchenChips extends StatelessWidget {
         ),
         _CountRow(
           key: const ValueKey('kitchen-medium'),
-          label: 'Medium ×${kitchen.medium}',
+          label: 'Medium',
+          counted: true,
           value: kitchen.medium,
           picks: const [0, 1, 2, 3, 4],
           min: 0,
@@ -97,7 +99,8 @@ class HomeKitchenChips extends StatelessWidget {
         ),
         _CountRow(
           key: const ValueKey('kitchen-large'),
-          label: 'Large ×${kitchen.large}',
+          label: 'Large',
+          counted: true,
           value: kitchen.large,
           picks: const [0, 1, 2, 3, 4],
           min: 0,
@@ -123,10 +126,15 @@ class _CountRow extends HookWidget {
     required this.min,
     required this.max,
     required this.onChanged,
+    this.counted = false,
     super.key,
   });
 
   final String label;
+
+  /// A ring size: its name in bold with the count right-aligned in green,
+  /// as the portion rows above it on Account read.
+  final bool counted;
   final int value;
   final List<int> picks;
   final int min;
@@ -146,7 +154,23 @@ class _CountRow extends HookWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: ansiSans(size: 13, color: AnsiColors.muted)),
+          if (counted)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    style: ansiSans(size: 13, weight: FontWeight.w600),
+                  ),
+                ),
+                Text(
+                  '×$value',
+                  style: ansiMono(size: 12, color: AnsiColors.herbDeep),
+                ),
+              ],
+            )
+          else
+            Text(label, style: ansiSans(size: 13, color: AnsiColors.muted)),
           const SizedBox(height: 4),
           Wrap(
             spacing: 6,

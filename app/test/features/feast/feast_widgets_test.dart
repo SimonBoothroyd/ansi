@@ -2,6 +2,7 @@
 /// kitchen on Account, and Claude's question.
 library;
 
+import 'package:ansi/core/theme/ansi_tokens.dart';
 import 'package:ansi/features/feast/data/feast_providers.dart';
 import 'package:ansi/features/feast/domain/feast.dart';
 import 'package:ansi/features/feast/domain/feast_collation.dart';
@@ -249,7 +250,18 @@ void main() {
       await tester.tap(find.text('Set it now ›'));
       await tester.pump();
       expect(find.text('Baking sheets that fit on a shelf'), findsOneWidget);
-      expect(find.text('Medium ×4'), findsOneWidget);
+      // A ring size reads as the board draws it: the name in bold, the
+      // count apart from it in green.
+      final medium = find.byKey(const ValueKey('kitchen-medium'));
+      final name = tester.widget<Text>(
+        find.descendant(of: medium, matching: find.text('Medium')),
+      );
+      expect(name.style?.fontWeight, FontWeight.w600);
+      final count = tester.widget<Text>(
+        find.descendant(of: medium, matching: find.text('×4')),
+      );
+      expect(count.style?.color, AnsiColors.herbDeep);
+      expect(find.textContaining('Medium ×'), findsNothing);
       await tester.tap(
         find.descendant(
           of: find.byKey(const ValueKey('kitchen-shelves-0')),
