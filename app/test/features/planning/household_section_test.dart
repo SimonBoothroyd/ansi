@@ -72,14 +72,15 @@ Future<_FakeHouseholdRepository> _openWeekControl(
   return household;
 }
 
+/// The kitchen below Money in, unset; it has its own test.
+final _kitchenUnset = <Override>[
+  homeKitchenProvider.overrideWith((ref) => Stream.value(null)),
+];
+
 /// The section on its own — `/account` renders it under an eyebrow, and this
 /// exercises the roster without the page's chrome around it.
 Widget _host(List<Override> overrides) => ProviderScope(
-  overrides: [
-    // The kitchen below Money in has its own test.
-    homeKitchenProvider.overrideWith((ref) => Stream.value(null)),
-    ...overrides,
-  ],
+  overrides: [..._kitchenUnset, ...overrides],
   child: MaterialApp(
     home: const FScaffold(
       child: SingleChildScrollView(child: HouseholdSection()),

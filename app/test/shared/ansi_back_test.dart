@@ -54,6 +54,19 @@ const pushedPages = <Pushed>[
     home: '/week',
     view: 'leftovers_view.dart',
   ),
+  // A feast's doors are its row and its form on the Week.
+  (
+    path: '/feasts/:id',
+    open: '/feasts/f7',
+    home: '/week',
+    view: 'feast_plan_view.dart',
+  ),
+  (
+    path: '/feasts/:id/planning',
+    open: '/feasts/f7/planning',
+    home: '/week',
+    view: 'feast_planning_view.dart',
+  ),
   // The receipts belong to the Shop, which is where their door stands.
   (
     path: '/receipts',
