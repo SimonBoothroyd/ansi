@@ -75,8 +75,10 @@ POST {run_id}      header x-feast-plan-secret: the shared secret
 - `store_sql.ts`: the Postgres seam (`SUPABASE_DB_URL`, postgres.js, no prepared
   statements); jsonb goes in as text and is cast.
 - `_shared/feast_run_notify.ts`: what a run tells the home (a question, the one
-  reminder, planned, not quite there, stopped). Silent until slice 8's sender is
-  wired in.
+  reminder, planned, not quite there, stopped), sent through slice 8's
+  `_shared/push.ts` to every device of the home; a cook's own stop sends
+  nothing. Without the push secrets set, the sends count as failed and the
+  run goes on.
 - `scripted.ts`: `FEAST_PLAN_SCRIPT` names a JSON file of scripted breakdowns
   and turns that stands in for the model on a local stack. No deploy sets it,
   and it refuses to load where a KEK slot is set.

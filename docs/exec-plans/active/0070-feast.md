@@ -1047,8 +1047,10 @@ before then.
     and `feast-plan` (`step.ts`: the step machine; `store_sql.ts`: its
     Postgres seam; `live.ts`: the key door, the pool and the leases). The
     worker opens the key through `openFamilyDoor`, the door every Claude
-    function opens. Notices go through `_shared/feast_run_notify.ts`,
-    silent until slice 8's sender is wired in.
+    function opens. Notices go through `_shared/feast_run_notify.ts`
+    to slice 8's sender: *Claude has a question*, the one reminder (which
+    replaces it), *Planned*, *Not quite there*, and a stop with a reason; a
+    cook's own *Stop planning* pushes nothing.
   - *The bundle.* `feast_domain.js` (130 KB at `-O2`) and a committed
     parity corpus of 49 inputs from the repo's fixtures and their mutants,
     answered by the VM (`app/tool/feast_parity.dart`); `make feast-bundle`
@@ -1059,7 +1061,8 @@ before then.
     phone's loop, its conversation table and the pricing are gone; the
     `feast` function stays deployed, unchanged, for the old builds.
   - *Proved.* Deno: the step machine over fakes and the handler. pgTAP:
-    `feast_run.sql`, and two rows in `rls_household_isolation.sql`. An end
+    `feast_run.sql`, and two rows in `rls_household_isolation.sql`; the
+    notices' words in `_shared/feast_run_notify.test.ts`. An end
     to end run on an isolated stack: kicks queued by the triggers, the
     recipes, a question answered by a reply, a check, a submit, the plan
     written to `feast_plan`, and a second run taking the recipe as *done
@@ -1067,7 +1070,7 @@ before then.
     (`integration_test/support/feast_server.dart`).
   - *Owed.* Deploy: the function secret `FEAST_PLAN_SECRET` and the Vault
     values `feast_plan_url` and `feast_plan_secret` on each stack, before
-    the release. Slice 8's sender behind the notifier. The `feast` relay's
+    the release. The `feast` relay's
     deletion, the release after.
 
 ## Acceptance criteria

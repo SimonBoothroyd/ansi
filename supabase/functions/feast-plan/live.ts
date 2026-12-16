@@ -1,9 +1,10 @@
 // Production wiring for `feast-plan`: the run store over Postgres
 // (`SUPABASE_DB_URL`, the service role), the household's own key opened by
-// the run's household (`openFamilyDoor`), the app's compiled Dart, the
-// shared secret, and `EdgeRuntime.waitUntil`. When the worker is told it is
-// shutting down, the leases it holds end at once, so the watchdog retries
-// their steps within the minute instead of after the lease.
+// the run's household (`openFamilyDoor`), the app's compiled Dart, the home's
+// devices told by push (`_shared/push.ts`), the shared secret, and
+// `EdgeRuntime.waitUntil`. When the worker is told it is shutting down, the
+// leases it holds end at once, so the watchdog retries their steps within the
+// minute instead of after the lease.
 
 import postgres from "postgres";
 import { ClaudeFeastAdapter } from "../_shared/adapters/claude_feast.ts";
@@ -12,7 +13,15 @@ import {
   liveKeyWiring,
   openFamilyDoor,
 } from "../_shared/claude_door.ts";
-import { silentFeastRunNotifier } from "../_shared/feast_run_notify.ts";
+import {
+  type FeastRunNotifier,
+  pushFeastRunNotifier,
+} from "../_shared/feast_run_notify.ts";
+import {
+  type PushDeps,
+  pushDepsFrom,
+  sendToHousehold,
+} from "../_shared/push.ts";
 import type { FeastAdapter } from "../_shared/feast_types.ts";
 import { bundledFeastDomain } from "./domain.ts";
 import { makeHandler } from "./index.ts";
@@ -67,12 +76,27 @@ function openModel(): OpenModel {
 
 const leases = new Set<string>();
 
+// The push sender's deps, made once a worker: the services the function
+// secrets configure (`_shared/push.ts`). A platform left unset counts its
+// devices as failed and the step goes on.
+let push: Promise<PushDeps> | null = null;
+
+function notifier(): FeastRunNotifier {
+  return pushFeastRunNotifier(async (message) => {
+    push ??= pushDepsFrom(
+      (name) => Deno.env.get(name),
+      (text, params) => sql().query(text, params) as never,
+    );
+    return sendToHousehold(message, await push);
+  });
+}
+
 function deps(): FeastPlanDeps {
   return {
     store: sqlFeastRunStore(sql()),
     domain: bundledFeastDomain,
     openModel: openModel(),
-    notifier: silentFeastRunNotifier,
+    notifier: notifier(),
     now: () => new Date(),
     newId: () => crypto.randomUUID(),
     leases,
