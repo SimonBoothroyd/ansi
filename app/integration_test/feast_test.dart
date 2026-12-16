@@ -21,8 +21,8 @@
 /// sheets, rings by size); planning from the row's title — the recipes part
 /// way, the timings, a clash answered by tap and one by typing, a failed
 /// check, a passing submit, Ready; the plan's timeline (a phone's one column
-/// of every job, its Timers and the serving line; a tablet's oven, ring and
-/// dish lanes), and
+/// of every job, its Timers and the serving line; a tablet's lane per dish,
+/// the ovens' strips and where each thing is), and
 /// the same page on the day mid-cook with the clock set; Edit's *Plan again*
 /// and *Done*; a week line edit, the timeline out of date and the row's *plan
 /// again*; the limit (*Keep planning* sends the next round, *Start over*,
@@ -488,20 +488,53 @@ void main() {
     );
 
     // ------------------------------------------------------------------
-    // The plan's timeline: a lane only for what the plan uses.
+    // The plan's timeline: a lane per dish, and only dishes.
     // ------------------------------------------------------------------
     await openFeastTimeline(tester);
     if (isWide(tester)) {
-      // Frame A: the three oven places and two rings the plan uses (two in
-      // the first oven, one in the second), none for the kitchen's other
-      // five places and three rings, then a lane for each dish with work
-      // for hands: all four. Nobody is named.
-      expect(keyedCount('feast-lane-oven-'), 3);
-      expect(find.byKey(const ValueKey('feast-lane-ring-1')), findsOneWidget);
-      expect(keyedCount('feast-lane-ring-'), 2);
+      // Frame A: a lane for each of the four dishes, holding everything
+      // that dish needs, and none for an oven place or a ring. The two
+      // ovens the plan uses are a strip each beside the clock, the second's
+      // coming on a pill over the lanes, and each block says where it is.
+      // Nobody is named.
       expect(keyedCount('feast-lane-dish-'), dishes.length);
       expect(keyedCount('feast-head-dish-'), dishes.length);
+      expect(keyedCount('feast-lane-oven-'), 0);
+      expect(keyedCount('feast-lane-ring-'), 0);
       expect(keyedCount('feast-lane-cook-'), 0);
+      expect(keyedCount('feast-strip-'), 2, reason: 'one figure per oven');
+      expect(find.textContaining('oven 2 on, 160°C'), findsOneWidget);
+      for (final (id, place) in [
+        ('nut-roast', 'Oven 1 · top shelf'),
+        ('roasties-roast', 'Oven 1 · top shelf'),
+        ('stuffing-bake', 'Oven 2 · top shelf'),
+      ]) {
+        final block = find.byKey(ValueKey('feast-passive-$id'));
+        expect(
+          find.ancestor(
+            of: block,
+            matching: find.byWidgetPredicate(
+              (w) => switch (w.key) {
+                ValueKey<String>(:final value) => value.startsWith(
+                  'feast-lane-dish-',
+                ),
+                _ => false,
+              },
+            ),
+          ),
+          findsOneWidget,
+          reason: '$id sits in its dish’s lane',
+        );
+        expect(
+          find.descendant(of: block, matching: find.textContaining(place)),
+          findsOneWidget,
+          reason: '$id says where it is',
+        );
+      }
+      expect(
+        find.byKey(const ValueKey('feast-task-gravy-simmer')),
+        findsOneWidget,
+      );
       expect(
         find.text('4 dishes · 2 cooks · eat at 14:00', findRichText: true),
         findsOneWidget,
