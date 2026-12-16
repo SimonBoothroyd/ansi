@@ -492,4 +492,45 @@ void main() {
       expect(cost.cents, 100);
     });
   });
+
+  group('a feast is one meal', () {
+    PlanEntry dish(String id, String recipeId, {String feast = 'f1'}) =>
+        _meal(id, recipeId: recipeId).copyWith(feastId: feast);
+
+    test('considered and counted once, however many dishes', () {
+      final cost = sumPlannedCost(
+        [dish('d1', 'r1'), dish('d2', 'r2'), dish('d3', 'r3'), _meal('e1')],
+        costFor: (_) => _cost(100),
+        priceFor: _noPrice,
+        membersById: _members,
+      );
+      expect(cost.cents, 800, reason: 'every dish still costs');
+      expect(cost.counted, 2);
+      expect(cost.considered, 2);
+    });
+
+    test('counted only when every dish is priced', () {
+      final cost = sumPlannedCost(
+        [dish('d1', 'r1'), dish('d2', 'r2')],
+        costFor: (id) => id == 'r1' ? _cost(100) : _unpriced,
+        priceFor: _noPrice,
+        membersById: _members,
+      );
+      expect(cost.cents, 200, reason: 'the priced dish still adds');
+      expect(cost.counted, 0);
+      expect(cost.considered, 1);
+      expect(cost.unpriced, ['Chopped tomatoes']);
+    });
+
+    test('two feasts are two meals', () {
+      final cost = sumPlannedCost(
+        [dish('d1', 'r1'), dish('d2', 'r2', feast: 'f2')],
+        costFor: (_) => _cost(100),
+        priceFor: _noPrice,
+        membersById: _members,
+      );
+      expect(cost.counted, 2);
+      expect(cost.considered, 2);
+    });
+  });
 }

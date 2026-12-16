@@ -256,4 +256,145 @@ void main() {
     await store.clear('f-1');
     expect(await store.load('f-1'), isNull);
   });
+
+  group('copying last week', () {
+    final next = _week.add(const Duration(days: 7));
+    late SqlitePlanningRepository planning;
+
+    setUp(() => planning = SqlitePlanningRepository(db, householdId: _home));
+
+    Future<String> plannedFeast() async {
+      final id = await repo.createFeast(
+        weekStart: _week,
+        dayOfWeek: 4,
+        draft: _draft(scaleTo: 'r-roast'),
+      );
+      await repo.savePlan(
+        id,
+        plan: const {'tasks': <Object?>[]},
+        setup: const {'serve_at': '14:00'},
+        fingerprint: 'f' * 64,
+        spentUsd: 0.94,
+      );
+      return id;
+    }
+
+    test('copies a feast as a feast, unplanned, and counts it once', () async {
+      final source = await plannedFeast();
+      await planning.addEntry(
+        weekStart: _week,
+        dayOfWeek: 1,
+        mealSlot: 'Lunch',
+        recipeId: 'r-roasties',
+        eaterIds: const ['m-ada'],
+      );
+
+      final result = await planning.copyLastWeek(next);
+      expect(result.meals, 2, reason: 'the lunch and the feast, once');
+
+      final copies = await repo.watchWeekFeasts(next).first;
+      expect(copies, hasLength(1));
+      final copy = copies.single;
+      final was = (await repo.loadFeast(source))!;
+      expect(copy.id, isNot(source));
+      expect(copy.id, copiedFeastRowId(source, '2026-12-28'));
+      expect(copy.name, was.name);
+      expect(copy.mealSlot, was.mealSlot);
+      expect(copy.dayOfWeek, was.dayOfWeek);
+      expect(copy.eatAt, was.eatAt);
+      expect(copy.eaterIds, was.eaterIds);
+      expect(copy.guests, was.guests);
+      expect(copy.cooks, was.cooks);
+      expect(copy.scaleToRecipeId, 'r-roast');
+      expect(copy.dishes.map((d) => d.recipeId), ['r-roast', 'r-gravy']);
+      expect(
+        await repo.loadPlan(copy.id),
+        isNull,
+        reason: 'the plan stays behind: the copy is planned again',
+      );
+
+      final week = await planning.watchWeek(next).first;
+      expect(week!.entries, hasLength(3));
+      expect(
+        week.entries.where((e) => e.feastId == copy.id).map((e) => e.portions),
+        [6, 6],
+      );
+      expect(
+        week.entries.where((e) => e.feastId == null).map((e) => e.recipeId),
+        ['r-roasties'],
+      );
+      // Last week's feast is untouched.
+      expect((await repo.loadPlan(source))!.hasPlan, isTrue);
+      expect((await repo.loadFeast(source))!.dishes, hasLength(2));
+    });
+
+    test('two phones copying at once write the same rows', () async {
+      final source = await plannedFeast();
+      final (other, otherDir) = await openTestDb();
+      addTearDown(() => closeTestDb(other, otherDir));
+      // The other phone has the same week, synced down.
+      for (final table in ['week_plan', 'feast', 'plan_entry', 'recipe']) {
+        for (final row in await db.getAll('SELECT * FROM $table')) {
+          final cols = row.keys.toList();
+          await other.execute(
+            'INSERT INTO $table (${cols.join(', ')}) '
+            'VALUES (${List.filled(cols.length, '?').join(', ')})',
+            [for (final c in cols) row[c]],
+          );
+        }
+      }
+      await planning.copyLastWeek(next);
+      await SqlitePlanningRepository(
+        other,
+        householdId: _home,
+      ).copyLastWeek(next);
+
+      Future<Set<String>> feastRows(PowerSyncDatabase d) async => {
+        for (final r in await d.getAll(
+          'SELECT id FROM feast WHERE id <> ? AND deleted_at IS NULL',
+          [source],
+        ))
+          r['id']! as String,
+      };
+      Future<Set<String>> dishIds(PowerSyncDatabase d, String feast) async => {
+        for (final r in await d.getAll(
+          'SELECT id FROM plan_entry WHERE feast_id = ?',
+          [feast],
+        ))
+          r['id']! as String,
+      };
+      final mine = await feastRows(db);
+      expect(mine, hasLength(1));
+      expect(await feastRows(other), mine);
+      expect(await dishIds(other, mine.single), await dishIds(db, mine.single));
+    });
+
+    test('a copy that stands is left alone; one deleted comes back, '
+        'unplanned', () async {
+      await plannedFeast();
+      await planning.copyLastWeek(next);
+      final copy = (await repo.watchWeekFeasts(next).first).single;
+      await repo.updateFeast(copy.id, _draft(name: 'Boxing Day'));
+
+      await planning.copyLastWeek(next);
+      final after = await repo.watchWeekFeasts(next).first;
+      expect(after.map((f) => f.name), ['Boxing Day']);
+      expect(after.single.dishes, hasLength(2));
+
+      await repo.savePlan(
+        copy.id,
+        plan: const {'tasks': <Object?>[]},
+        setup: const {'serve_at': '14:00'},
+        fingerprint: 'f' * 64,
+        spentUsd: 0.5,
+      );
+      await repo.removeFeast(copy.id);
+      await planning.copyLastWeek(next);
+      final back = (await repo.watchWeekFeasts(next).first).single;
+      expect(back.id, copy.id);
+      expect(back.name, 'Christmas dinner');
+      expect(back.dishes, hasLength(2));
+      expect(await repo.loadPlan(copy.id), isNull);
+    });
+  });
 }

@@ -25,6 +25,11 @@ import 'week_variant_repository_impl.dart' show copyOptionalTicksIn;
 
 const _uuid = Uuid();
 
+/// The id of the copy of the feast or feast dish [sourceId] in the week
+/// [targetWeekKey]: the same on every phone, so two copies at once are one.
+String copiedFeastRowId(String sourceId, String targetWeekKey) =>
+    _uuid.v5(Namespace.url.value, 'ansi:feast_copy:$sourceId:$targetWeekKey');
+
 class SqlitePlanningRepository implements PlanningRepository {
   const SqlitePlanningRepository(
     this._db, {
@@ -696,37 +701,70 @@ class SqlitePlanningRepository implements PlanningRepository {
     await _db.writeTransaction((tx) async {
       final weekId = await _getOrCreateWeek(tx, key);
       final entries = source.entries;
+      // A feast is copied as a feast: its row, then its dishes pointing at
+      // the copy. Null where the copy already stands, so its dishes stay as
+      // they are too.
+      final feasts = await _copyFeastsIn(
+        tx,
+        sourceWeekId: source.id,
+        targetKey: key,
+        targetWeekId: weekId,
+        now: now,
+      );
       for (var i = 0; i < entries.length; i++) {
         final e = entries[i];
+        final feast = e.feastId;
+        final String? feastCopy;
+        if (feast != null && feasts.containsKey(feast)) {
+          feastCopy = feasts[feast];
+          if (feastCopy == null) continue;
+        } else {
+          feastCopy = null;
+        }
         final stated = e.macros;
-        // Copies the whole row whatever its kind, including a snack's amount
-        // and a meal out's words and figures.
-        await tx.execute(
-          'INSERT INTO plan_entry (id, household_id, week_plan_id, '
-          'day_of_week, meal_slot, recipe_id, ingredient_id, label, macros, '
-          'quantity, unit, measure_id, eaters, portions, sort_order, '
-          'created_at, updated_at) '
-          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          [
-            _uuid.v4(),
-            _householdId,
-            weekId,
-            e.dayOfWeek,
-            e.mealSlot,
-            e.recipeId,
-            e.ingredientId,
-            e.label,
-            if (stated == null) null else jsonEncode(stated.toJson()),
-            e.quantity,
-            e.unit?.id,
-            e.measureId,
-            jsonEncode(e.eaterIds),
-            e.portions,
-            i,
-            now,
-            now,
-          ],
+        final values = [
+          _householdId,
+          weekId,
+          e.dayOfWeek,
+          e.mealSlot,
+          e.recipeId,
+          e.ingredientId,
+          e.label,
+          if (stated == null) null else jsonEncode(stated.toJson()),
+          e.quantity,
+          e.unit?.id,
+          e.measureId,
+          jsonEncode(e.eaterIds),
+          e.portions,
+          feastCopy,
+          i,
+          now,
+        ];
+        if (feastCopy == null) {
+          // Copies the whole row whatever its kind, including a snack's
+          // amount and a meal out's words and figures.
+          await _insertCopiedEntry(tx, _uuid.v4(), values);
+          continue;
+        }
+        // A dish's id follows from the copy, as the feast's does, so two
+        // phones copying at once write one row.
+        final id = copiedFeastRowId(e.id, key);
+        final standing = await tx.getOptional(
+          'SELECT id FROM plan_entry WHERE id = ?',
+          [id],
         );
+        if (standing == null) {
+          await _insertCopiedEntry(tx, id, values);
+        } else {
+          await tx.execute(
+            'UPDATE plan_entry SET household_id = ?, week_plan_id = ?, '
+            'day_of_week = ?, meal_slot = ?, recipe_id = ?, ingredient_id = ?, '
+            'label = ?, macros = ?, quantity = ?, unit = ?, measure_id = ?, '
+            'eaters = ?, portions = ?, feast_id = ?, sort_order = ?, '
+            'updated_at = ?, deleted_at = NULL WHERE id = ?',
+            [...values, id],
+          );
+        }
       }
       await copyOptionalTicksIn(
         tx,
@@ -738,9 +776,96 @@ class SqlitePlanningRepository implements PlanningRepository {
       );
     });
     return (
-      meals: source.entries.length,
+      meals: mealsIn(source.entries),
       variantsLeftBehind: await _variantsLeftBehind(source.id),
     );
+  }
+
+  /// `household_id, week_plan_id, day_of_week, meal_slot, recipe_id,
+  /// ingredient_id, label, macros, quantity, unit, measure_id, eaters,
+  /// portions, feast_id, sort_order` and the time, as [values] holds them.
+  Future<void> _insertCopiedEntry(
+    SqliteWriteContext tx,
+    String id,
+    List<Object?> values,
+  ) => tx.execute(
+    'INSERT INTO plan_entry (id, household_id, week_plan_id, day_of_week, '
+    'meal_slot, recipe_id, ingredient_id, label, macros, quantity, unit, '
+    'measure_id, eaters, portions, feast_id, sort_order, created_at, '
+    'updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [id, ...values, values.last],
+  );
+
+  /// Copies the live feasts of the week [sourceWeekId] into [targetWeekId]:
+  /// the name, slot, time to eat, eaters, guests, cooks and Scale to, and no
+  /// plan, so each is planned again. Returns each source feast's copy by its
+  /// id, or null for one whose copy already stands, which is left alone.
+  ///
+  /// A copy's id follows from its source and the target week, so two phones
+  /// copying at once write one feast. A copy deleted since is brought back
+  /// with the source's values and its old plan set aside.
+  Future<Map<String, String?>> _copyFeastsIn(
+    SqliteWriteContext tx, {
+    required String sourceWeekId,
+    required String targetKey,
+    required String targetWeekId,
+    required String now,
+  }) async {
+    final rows = await tx.getAll(
+      'SELECT id, day_of_week, meal_slot, name, eat_at, eaters, guests, cooks, '
+      'scale_to_recipe_id FROM feast '
+      'WHERE week_plan_id = ? AND deleted_at IS NULL',
+      [sourceWeekId],
+    );
+    final copies = <String, String?>{};
+    for (final r in rows) {
+      final source = r['id'] as String;
+      final id = copiedFeastRowId(source, targetKey);
+      final values = [
+        _householdId,
+        targetWeekId,
+        r['day_of_week'],
+        r['meal_slot'],
+        r['name'],
+        r['eat_at'],
+        r['eaters'],
+        r['guests'],
+        r['cooks'],
+        r['scale_to_recipe_id'],
+        now,
+      ];
+      final standing = await tx.getOptional(
+        'SELECT deleted_at FROM feast WHERE id = ?',
+        [id],
+      );
+      if (standing == null) {
+        await tx.execute(
+          'INSERT INTO feast (id, household_id, week_plan_id, day_of_week, '
+          'meal_slot, name, eat_at, eaters, guests, cooks, scale_to_recipe_id, '
+          'updated_at, created_at) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [id, ...values, now],
+        );
+      } else if (standing['deleted_at'] != null) {
+        await tx.execute(
+          'UPDATE feast SET household_id = ?, week_plan_id = ?, '
+          'day_of_week = ?, meal_slot = ?, name = ?, eat_at = ?, eaters = ?, '
+          'guests = ?, cooks = ?, scale_to_recipe_id = ?, updated_at = ?, '
+          'deleted_at = NULL WHERE id = ?',
+          [...values, id],
+        );
+        await tx.execute(
+          'UPDATE feast_plan SET deleted_at = ?, updated_at = ? '
+          'WHERE feast_id = ? AND deleted_at IS NULL',
+          [now, now, id],
+        );
+      } else {
+        copies[source] = null;
+        continue;
+      }
+      copies[source] = id;
+    }
+    return copies;
   }
 
   @override

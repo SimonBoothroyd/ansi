@@ -106,6 +106,10 @@ PortionCost ingredientPortionCost(PlanEntry entry, UnitPrice? price) {
 /// portions; under a lens its meals here are the member's shares, as any
 /// meal. A meal in a cooking bought elsewhere (or food said by hand) was
 /// bought there: like a meal out, neither a cost nor a gap here.
+///
+/// A feast is one meal however many dishes it has, as `sumPlannedMacros`
+/// reads it: considered once, and counted only when every dish of it in
+/// scope was priced. Every dish priced still adds to the cents.
 PlannedCost sumPlannedCost(
   Iterable<PlanEntry> entries, {
   required RecipeCostSummary? Function(String recipeId) costFor,
@@ -121,6 +125,10 @@ PlannedCost sumPlannedCost(
   var counted = 0;
   var considered = 0;
   final unpriced = <String>[];
+  // A feast's dishes in scope, and those of them not priced: the feast is
+  // one meal, counted only when none is.
+  final feasts = <String>{};
+  final feastsShort = <String>{};
 
   void name(String what) {
     if (what.isNotEmpty && !unpriced.contains(what)) unpriced.add(what);
@@ -133,7 +141,9 @@ PlannedCost sumPlannedCost(
         !eaters.contains(lensMemberId)) {
       continue;
     }
-    considered++;
+    // A substitute hangs off the meal it replaced and is never a feast's dish.
+    final feast = entry.insteadOf == null ? entry.feastId : null;
+    if (feast == null) considered++;
 
     final label = entry.title ?? deletedTargetLabel(entry);
     final factorsSum = eatersDemand(eaters, membersById);
@@ -141,21 +151,26 @@ PlannedCost sumPlannedCost(
     if (demand <= 0 ||
         (lensMemberId != null && (eaters.isEmpty || factorsSum <= 0))) {
       // No eaters means no demand; not a pricing gap, so nothing is named.
+      if (feast != null) {
+        feasts.add(feast);
+        feastsShort.add(feast);
+      }
       continue;
     }
 
     // A meal in a cooking bought elsewhere was costed there.
     if (entry.cooking != null && !boughtHere.contains(entry.id)) {
-      considered--;
+      if (feast == null) considered--;
       continue;
     }
 
     // Every kind is handled explicitly. A meal eaten out is neither a cost nor
     // a gap: it is skipped unnamed and uncounted.
+    if (feast != null) feasts.add(feast);
     final double? perServing;
     switch (entry.kind) {
       case PlanEntryKind.out:
-        considered--;
+        if (feast == null) considered--;
         continue;
       case PlanEntryKind.ingredient:
         // An ingredient meal always names a vocabulary row.
@@ -165,6 +180,7 @@ PlannedCost sumPlannedCost(
         );
         if (priced.cents == null) {
           name(label);
+          if (feast != null) feastsShort.add(feast);
           continue;
         }
         perServing = priced.cents;
@@ -174,6 +190,7 @@ PlannedCost sumPlannedCost(
             : costFor(entry.recipeId!);
         if (summary == null) {
           name(label);
+          if (feast != null) feastsShort.add(feast);
           continue;
         }
         if (summary.perServingCents == null) {
@@ -181,12 +198,13 @@ PlannedCost sumPlannedCost(
           for (final note in summary.unpriced) {
             name(note.name);
           }
+          if (feast != null) feastsShort.add(feast);
           continue;
         }
         perServing = summary.perServingCents;
         // The household's figure costs a cooking once, below.
         if (lensMemberId == null && boughtHere.contains(entry.id)) {
-          counted++;
+          if (feast == null) counted++;
           continue;
         }
     }
@@ -196,7 +214,7 @@ PlannedCost sumPlannedCost(
         : (membersById[lensMemberId]?.portionFactor ?? 1) *
               (entry.portions == null ? 1 : demand / factorsSum);
     total = (total ?? 0) + perServing! * servings;
-    counted++;
+    if (feast == null) counted++;
   }
 
   // Each cooking bought this week, once, for what it made.
@@ -212,8 +230,8 @@ PlannedCost sumPlannedCost(
 
   return (
     cents: total,
-    counted: counted,
-    considered: considered,
+    counted: counted + feasts.difference(feastsShort).length,
+    considered: considered + feasts.length,
     unpriced: List.unmodifiable(unpriced),
   );
 }
