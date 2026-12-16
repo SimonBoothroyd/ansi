@@ -27,6 +27,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../features/books/data/book_repository_impl.dart';
+import '../../features/push/data/push_providers.dart';
 import '../config/env.dart';
 import '../observability/crash_sink.dart';
 import 'auth_events.dart';
@@ -647,6 +648,9 @@ class SessionController extends _$SessionController {
   /// Signs the user out; the auth-change listener tears down sync and clears
   /// local data.
   Future<void> signOut() async {
+    // This device stops ringing for this person first, while the session can
+    // still say so (`features/push`); best-effort, and bounded.
+    await forgetPushDevice(ref);
     try {
       await ref.read(supabaseClientProvider).auth.signOut();
     } on Exception {

@@ -40,6 +40,9 @@ const Map<String, Set<String>> jsonbColumnsByTable = {
   'feast_plan': {'plan', 'setup', 'clashes'},
   'feast_nudge': {'kept'},
   'household': {'kitchen'},
+  // Never synced or written here (the RPC sets it); named so the map stays
+  // the migrations' whole list.
+  'push_device': {'keys'},
 };
 
 /// Returns [data] with any [jsonbColumnsByTable] columns of [table] decoded

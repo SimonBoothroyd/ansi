@@ -34,11 +34,17 @@ abstract final class DevicePrefs {
   /// tour is seen per phone, so signing out must not replay it.
   static const tourPrefix = 'ansi.tour.';
 
+  /// `+ device` → this device's `push_device` id while someone is signed in
+  /// (`features/push`). Swept on sign-out, and read by the Android push
+  /// service (`AnsiPushService.kt`), which shows nothing without it.
+  static const pushPrefix = 'ansi.push.';
+
   /// Every prefix above that sign-out sweeps, in the order it sweeps them.
   static const sweptOnSignOut = [
     householdIdPrefix,
     bookCollapsedPrefix,
     cookTimersPrefix,
     healthPrefix,
+    pushPrefix,
   ];
 }

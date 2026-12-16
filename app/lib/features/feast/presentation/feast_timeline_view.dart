@@ -38,6 +38,7 @@ import '../../../shared/guarded_navigation.dart';
 import '../../../shared/write.dart';
 import '../../account/data/household_providers.dart';
 import '../../planning/presentation/week_view_models.dart';
+import '../../push/presentation/ring_here.dart';
 import '../data/feast_providers.dart';
 import '../domain/feast.dart';
 import '../domain/feast_check.dart';
@@ -522,6 +523,7 @@ class _WideTimeline extends HookConsumerWidget {
             day: feast.day,
             ticked: page.ticked,
           ),
+          const AlsoRingingLine(),
         ],
       ],
     );

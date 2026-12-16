@@ -48,7 +48,10 @@ states: ready (the recipe's words), running (a herb wash draining), paused
   step: *Time’s up: Roasties in*. Its row opens the plan. Stopping it ticks
   the task, and a tick anywhere stops it. The same runner fires each job's
   *start by* prompt (`CookTimers.prompt`: a buzz, and a notification of its
-  own channel, `ansi_feast_prompt`).
+  own channel, `ansi_feast_prompt`). The server also pushes a feast's timers
+  to every device of the home (`features/push`): on Android the push uses
+  this timer's channel and notification id, and is not shown on a phone that
+  holds the timer.
 - **The end time is the timer.** Every reading takes `now`; the tick only moves
   `now` on screen. The set is kept in `SharedPreferences` so a killed app finds
   it again, and swept on sign-out.

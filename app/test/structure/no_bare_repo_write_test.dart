@@ -143,6 +143,15 @@ const _allowed = <String, String>{
       'tick: written from the timer set, not a screen, so there is no context '
       'to toast on. A failure is noted and logged; the job stays unticked on '
       'the plan for anyone to tick.',
+  'lib/features/push/presentation/push_runner.dart:setTick':
+      'Stop on a pushed feast timer is a tick: written from a notification '
+      'button, often with no screen up, so there is no context to toast on. '
+      'A failure is logged; the job stays unticked on the plan for anyone to '
+      'tick.',
+  'lib/features/push/presentation/push_runner.dart:register':
+      'a device registers itself for push as a session settles and on '
+      'resume, with no person asking: a failure is logged and the next '
+      'resume tries again, so a toast would name nothing they did.',
   'lib/features/planning/presentation/week_variant_view_models.dart:'
           'saveOverrides':
       'held by the week-mode draft notifier; its only caller — the editor '

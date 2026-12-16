@@ -6,6 +6,15 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Push (plan 0070, slice 8): the Firebase project's google-services.json is
+// the owner's, never committed (the repo is public). The release workflow
+// writes it from the GOOGLE_SERVICES_JSON secret when that is set; without
+// it the plugin is not applied, the build has no Firebase app, and Ansi skips
+// push registration quietly (PushBridge.kt answers no token).
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 // Release signing lives outside the repo: android/key.properties (gitignored)
 // points at the keystore. Without it, release builds fall back to debug keys —
 // installable, but a different signature, so devices with the real-signed app
@@ -99,4 +108,7 @@ dependencies {
     // Health Connect, spoken to directly from MainActivity (features/health).
     implementation("androidx.health.connect:connect-client:1.1.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    // Push (plan 0070): FCM, spoken to directly from AnsiPushService and
+    // PushBridge (features/push). Inert until google-services.json is there.
+    implementation("com.google.firebase:firebase-messaging:26.0.3")
 }

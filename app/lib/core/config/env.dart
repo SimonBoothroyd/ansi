@@ -15,6 +15,11 @@ abstract final class Env {
   /// link, which is right until the public page exists.
   static const shareBaseUrl = String.fromEnvironment('SHARE_BASE_URL');
 
+  /// The server's VAPID public key, which a browser subscribes to Web Push
+  /// with (`features/push`). Public by design, and optional: blank means a
+  /// browser is never reached by push.
+  static const vapidPublicKey = String.fromEnvironment('VAPID_PUBLIC_KEY');
+
   /// True when the core config is present. Fail fast in bootstrap if false.
   static bool get isConfigured =>
       supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;

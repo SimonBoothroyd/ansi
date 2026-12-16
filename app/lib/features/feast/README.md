@@ -11,7 +11,9 @@ and the plan never has more hands-on jobs going at once than that. An agent writ
 domain and the checker, each recipe's breakdown with its synced cache, the
 feast on the Week with its form, the home's kitchen, planning up to a saved
 plan, and the plan's timeline, live on the feast's day: ticks, *Nudge*, the
-kitchen's Now card, and the plan's own timers and prompts on this device.
+kitchen's Now card, and the plan's own timers and prompts on this device,
+and every timer ringing on every device of the home by push
+([`features/push`](../push/README.md)).
 
 ## Layout
 
@@ -155,8 +157,10 @@ the page closed; each arming starts fresh). Every 15 seconds and on every change
 ticked, with what its plan has left of it (`CookTimers.startFeast`); it stops
 the timer of a task ticked anywhere; it fires each job's *start by* prompt
 once as its start comes round (`TimerPlatform.prompt`); and a feast timer
-the cook stops is a tick. Everything rings on this device only; ringing on
-every device is slice 8.
+the cook stops is a tick. The server also rings every timer by push on
+every device of the home as it ends (`features/push`, `feast-ring`): a phone
+that holds the timer shows no push for it, and the Timers sheet's foot is
+*Ring on this phone*, the wide side column's *Also ringing on*.
 
 ## Breakdowns and their cache
 

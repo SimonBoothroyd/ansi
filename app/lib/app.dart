@@ -9,6 +9,7 @@ import 'core/theme/ansi_theme.dart';
 import 'features/account/data/household_providers.dart';
 import 'features/cook_plan/data/cook_plan_providers.dart';
 import 'features/health/presentation/health_sync.dart';
+import 'features/push/presentation/push_runner.dart';
 import 'features/timers/presentation/timer_chrome.dart';
 import 'shared/ansi_scroll.dart';
 import 'shared/ansi_toast.dart';
@@ -28,6 +29,7 @@ class AnsiApp extends ConsumerWidget {
       // screen; it does nothing until the Account switch is on. Listened,
       // not watched: what it reports is Account's to show.
       ..listen(healthSyncRunnerProvider, (_, _) {})
+      ..listen(pushRunnerProvider, (_, _) {})
       // Carries the last release's fridge rows over to cookings, once.
       ..listen(cookingCarryOverProvider, (_, _) {})
       // Keeps the household's Claude key status read, so a Claude door knows

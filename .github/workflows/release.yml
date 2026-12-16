@@ -221,6 +221,21 @@ jobs:
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "versionName=$name  versionCode=$code"
 
+      # Push (plan 0070): the Firebase project's config, from a secret, never
+      # committed. Unset, the build has no Firebase and the phone skips push
+      # quietly (build.gradle.kts applies the plugin only when the file is
+      # there; docs/cloud-setup.md §3e).
+      - name: Firebase config for push
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            echo "google-services.json written: push on"
+          else
+            echo "GOOGLE_SERVICES_JSON unset: this build has no push"
+          fi
+
       - name: Build the AAB (release, signed, arm64)
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -501,6 +516,9 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           POWERSYNC_URL: ${{ secrets.POWERSYNC_URL }}
           SHARE_BASE_URL: ${{ vars.SHARE_BASE_URL }}
+          # A variable, not a secret: the VAPID public key is public by
+          # design. Unset, a browser is never reached by push (§3e).
+          VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
           BASE_HREF: ${{ steps.pages.outputs.base }}
         run: |
           flutter build web --release \
@@ -508,7 +526,8 @@ jobs:
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
             --dart-define=POWERSYNC_URL="$POWERSYNC_URL" \
-            --dart-define=SHARE_BASE_URL="$SHARE_BASE_URL"
+            --dart-define=SHARE_BASE_URL="$SHARE_BASE_URL" \
+            --dart-define=VAPID_PUBLIC_KEY="$VAPID_PUBLIC_KEY"
           du -sh build/web
           ls -l build/web
 

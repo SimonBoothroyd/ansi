@@ -213,6 +213,18 @@ const schema = Schema([
     Column.text('nudged_at'),
     ..._audit,
   ]),
+  // A phone or browser a push reaches (0070): made by the
+  // `push_device_register` RPC, never inserted here. Synced without its token;
+  // the device itself changes only `rings` (*Ring on this phone*).
+  Table('push_device', [
+    Column.text('household_id'),
+    Column.text('member_id'), // → household_member.id
+    Column.text('platform'), // android | web
+    Column.text('form'), // phone | tablet | computer
+    Column.integer('rings'), // 0/1
+    Column.text('seen_at'),
+    ..._audit,
+  ]),
   // A member saying they ate a planned meal (0055). Written only for the
   // member signed in on this phone; an untick sets `deleted_at`. Duplicates
   // merge on read, oldest canonical, so an offline double tick never fails
