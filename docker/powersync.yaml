@@ -79,6 +79,8 @@ sync_rules:
           - select * from feast_plan        where household_id = bucket.household_id
           - select * from feast_tick        where household_id = bucket.household_id
           - select * from feast_nudge       where household_id = bucket.household_id
+          # Push (0070): the home's devices, never their tokens or keys.
+          - select id, household_id, member_id, platform, form, rings, seen_at, created_at, updated_at, deleted_at from push_device where household_id = bucket.household_id
           - select * from shopping_list_entry        where household_id = bucket.household_id
           - select * from shopping_list_contribution where household_id = bucket.household_id
           - select * from receipt                    where household_id = bucket.household_id

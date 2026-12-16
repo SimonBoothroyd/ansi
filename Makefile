@@ -157,7 +157,7 @@ docs-check: ## Validate the knowledge base (links + required files)
 # Two targets because one of CI's legs needs Docker. `ci` is everything that
 # runs on a laptop in seconds; `ci-full` adds the database legs, which is the
 # only way to run the pgTAP suite at all.
-.PHONY: fns-lint seed-test scripts-test share-bundle worker-test ci ci-full
+.PHONY: fns-lint seed-test scripts-test share-bundle worker-test vapid-keys ci ci-full
 
 fns-lint: ## Deno fmt + lint on the edge functions and the seed scripts
 	cd $(FNS) && deno fmt --check && deno lint
@@ -179,6 +179,9 @@ share-bundle: ## Rebuild the share page's JS bundle beside share-recipe, and ren
 
 worker-test: ## The share host's Cloudflare Worker: fmt, lint and tests (Deno)
 	cd cloudflare/share-worker && deno fmt --check && deno lint && deno task test
+
+vapid-keys: ## Print a new VAPID key pair for Web Push (the owner, once; see docs/cloud-setup.md)
+	deno run scripts/vapid_keys.ts
 
 ci: format analyze fns-lint test seed-test scripts-test share-bundle worker-test docs-check ## The fast local subset of CI
 ci-full: ci db-reset ## Everything CI runs, needs Docker (adds migrations + pgTAP)

@@ -59,6 +59,8 @@ streams:
       - SELECT * FROM feast_plan        WHERE household_id = auth.parameter('household_id')
       - SELECT * FROM feast_tick        WHERE household_id = auth.parameter('household_id')
       - SELECT * FROM feast_nudge       WHERE household_id = auth.parameter('household_id')
+      # Push (0070): the home's devices, never their tokens or keys.
+      - SELECT id, household_id, member_id, platform, form, rings, seen_at, created_at, updated_at, deleted_at FROM push_device WHERE household_id = auth.parameter('household_id')
       - SELECT * FROM shopping_list_entry        WHERE household_id = auth.parameter('household_id')
       - SELECT * FROM shopping_list_contribution WHERE household_id = auth.parameter('household_id')
       - SELECT * FROM receipt                    WHERE household_id = auth.parameter('household_id')

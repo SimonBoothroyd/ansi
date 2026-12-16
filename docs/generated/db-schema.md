@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — do not edit. Regenerate with `make docs` (scripts/gen_docs.sh). -->
 # Database schema (generated)
 
-Parsed from `supabase/migrations/*.sql` (69 migrations, 39 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
+Parsed from `supabase/migrations/*.sql` (70 migrations, 41 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
 
 **Limitations (honest 90% parse):** indexes, RLS policy bodies, grants,
 functions, triggers, and seed data are not listed — read the migration for
@@ -727,3 +727,42 @@ introduced in `0068_feast_ticks_and_nudges.sql` · RLS enabled · in the `powers
 | `created_at` | `timestamptz` | no | not null default now() |
 | `updated_at` | `timestamptz` | no | not null default now() |
 | `deleted_at` | `timestamptz` | yes |  |
+
+## `push_device`
+
+introduced in `0070_push_devices.sql` · RLS enabled · in the `powersync` publication
+
+| Column | Type | Nullable | Details |
+|---|---|---|---|
+| `id` | `uuid` | no | primary key |
+| `household_id` | `uuid` | no | not null references household(id) |
+| `member_id` | `uuid` | no | not null references household_member(id) |
+| `auth_user_id` | `uuid` | no | not null references auth.users(id) on delete cascade |
+| `platform` | `text` | no | not null constraint push_device_platform check (platform in ('android', 'web')) |
+| `form` | `text` | no | not null constraint push_device_form check (form in ('phone', 'tablet', 'computer')) |
+| `token` | `text` | no | not null constraint push_device_token_nonblank check (btrim(token) <> '') |
+| `keys` | `jsonb` | yes | constraint push_device_keys_is_object check (keys is null or jsonb_typeof(keys) = 'object') |
+| `time_zone` | `text` | yes |  |
+| `rings` | `boolean` | no | not null default true |
+| `seen_at` | `timestamptz` | no | not null default now() |
+| `created_at` | `timestamptz` | no | not null default now() |
+| `updated_at` | `timestamptz` | no | not null default now() |
+| `deleted_at` | `timestamptz` | yes |  |
+
+Table constraints: `constraint push_device_web_keys check ( (platform = 'web') = (keys is not null))`
+
+## `feast_ring`
+
+introduced in `0070_push_devices.sql` · RLS enabled
+
+| Column | Type | Nullable | Details |
+|---|---|---|---|
+| `feast_id` | `uuid` | no | not null references feast(id) |
+| `task_id` | `text` | no | not null |
+| `plan_planned_at` | `timestamptz` | no | not null |
+| `ends_at` | `timestamptz` | no | not null |
+| `household_id` | `uuid` | no | not null references household(id) |
+| `claimed_at` | `timestamptz` | no | not null default now() |
+| `sent_at` | `timestamptz` | yes |  |
+
+Table constraints: `primary key (feast_id, task_id, plan_planned_at, ends_at)`

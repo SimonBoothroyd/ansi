@@ -94,6 +94,13 @@ verify_jwt = true
 enabled = true
 verify_jwt = false
 
+# A feast's timers rung on every device of the home (plan 0070, slice 8).
+# Called by Postgres (pg_cron → pg_net), never by the app, so no JWT: the
+# shared secret FEAST_RING_SECRET is the whole door (supabase/functions/feast-ring).
+[functions.feast-ring]
+enabled = true
+verify_jwt = false
+
 # PowerSync needs asymmetric JWTs + (for the demo pattern) anonymous sign-in.
 # See the powersync-community/flutter-powersync-supabase starter.
 # signing_keys_path = "./signing_keys.json"
