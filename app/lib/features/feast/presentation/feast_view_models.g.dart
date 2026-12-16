@@ -655,7 +655,7 @@ final class FeastStandingProvider
   }
 }
 
-String _$feastStandingHash() => r'982223d79265966f0686ff816cf8d8afa8a414dd';
+String _$feastStandingHash() => r'757755e37d4e80985a390fe17351b295007fc821';
 
 /// A feast's standing from its newest run, its plan record and what it is
 /// planned from now; null while any of those is still loading.

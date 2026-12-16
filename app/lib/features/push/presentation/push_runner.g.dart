@@ -40,7 +40,7 @@ final class PushRunnerProvider extends $NotifierProvider<PushRunner, PushHere> {
   }
 }
 
-String _$pushRunnerHash() => r'82d022894b3282c53c979835e77e681ab58a93fb';
+String _$pushRunnerHash() => r'19cb277cbd2584e8e87ff3bb477ebc09d5606b99';
 
 abstract class _$PushRunner extends $Notifier<PushHere> {
   PushHere build();

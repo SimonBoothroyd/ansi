@@ -61,7 +61,7 @@ final class FeastOnTheDayProvider
   }
 }
 
-String _$feastOnTheDayHash() => r'697ebb4ea212be46f453c5fb2d524550ea8522ef';
+String _$feastOnTheDayHash() => r'eee7c333c17b7e7ee59d11cb6f7ac210e2a33b94';
 
 /// Armed: true. Watch it to arm the feast on this device.
 

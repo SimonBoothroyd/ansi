@@ -66,7 +66,7 @@ final class FeastPlanningControllerProvider
 }
 
 String _$feastPlanningControllerHash() =>
-    r'82ec1d97603a1e98990c0c3d59dad0ff760cf0d7';
+    r'61ea21b5662a2c316c38396cff5945554b382bc5';
 
 /// The planning of one feast. Kept alive, so a cook who leaves comes back to
 /// the same screen; the run itself lives on the server.
