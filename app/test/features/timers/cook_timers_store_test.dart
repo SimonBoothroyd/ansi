@@ -178,4 +178,53 @@ void main() {
       container.read(cookTimersProvider.notifier).stop('r1:s3:t0');
     });
   });
+
+  test('a feast’s timer starts once, as its plan says, and is kept', () {
+    fakeAsync((async) {
+      final (:container, :platform, :store) = scripted(async);
+      void begin({Duration left = const Duration(minutes: 20)}) => container
+          .read(cookTimersProvider.notifier)
+          .startFeast(
+            feast: const CookTimerFeast(
+              feastId: 'f1',
+              taskId: 'roast-cooks',
+              label: 'Roast cooks',
+              letter: 'N',
+            ),
+            recipeId: 'r-nut',
+            dishTitle: 'Nut Roast',
+            total: const Duration(minutes: 45),
+            left: left,
+          );
+      begin();
+      async.flushMicrotasks();
+      final id = feastTimerId('f1', 'roast-cooks');
+      final held = container.read(cookTimersProvider)[id]!;
+      expect(held.endsAt, start.add(const Duration(minutes: 20)));
+      expect(store.timers.single.feast?.taskId, 'roast-cooks');
+      expect(platform.synced.single.id, id);
+      expect(platform.asked, 0, reason: 'the feast asks when it is opened');
+      // Its plan asks again a moment later: the one already held stays.
+      async.elapse(const Duration(seconds: 30));
+      begin(left: const Duration(minutes: 19));
+      expect(container.read(cookTimersProvider)[id], held);
+      container.read(cookTimersProvider.notifier).stop(id);
+      // Nothing left of it: nothing starts.
+      begin(left: Duration.zero);
+      expect(container.read(cookTimersProvider).isEmpty, isTrue);
+    });
+  });
+
+  test('a start-by prompt buzzes once and says the job', () {
+    fakeAsync((async) {
+      final (:container, :platform, store: _) = scripted(async);
+      container
+          .read(cookTimersProvider.notifier)
+          .prompt(key: 'k', title: 'Time to start', body: 'Peel 7 parsnips');
+      async.flushMicrotasks();
+      expect(platform.prompted, ['k: Time to start · Peel 7 parsnips']);
+      expect(platform.buzzes, 1);
+      expect(platform.chimes, 0, reason: 'a prompt is not an alarm');
+    });
+  });
 }

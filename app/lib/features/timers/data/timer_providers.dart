@@ -174,6 +174,43 @@ class CookTimers extends _$CookTimers {
     }
   }
 
+  /// Starts a feast task's timer as its plan says, with [left] of [total]
+  /// to run, unless it is already held or has nothing left.
+  void startFeast({
+    required CookTimerFeast feast,
+    required String recipeId,
+    required String dishTitle,
+    required Duration total,
+    required Duration left,
+  }) {
+    if (left <= Duration.zero) return;
+    final timer = CookTimer.forFeast(
+      feast: feast,
+      recipeId: recipeId,
+      dishTitle: dishTitle,
+      total: total,
+      left: left,
+      now: _now(),
+    );
+    if (state.byId.containsKey(timer.id)) return;
+    _commit({...state.byId, timer.id: timer});
+    if (_platform.isWeb) ref.read(keepScreenOnProvider.notifier).hold();
+  }
+
+  /// Asks, once on this device, for what a timer needs to ring with the
+  /// phone asleep: before a feast's own timers start themselves.
+  void askOnce() => unawaited(_platform.askOnce());
+
+  /// A feast job's *start by* prompt: one buzz and a notification.
+  void prompt({
+    required String key,
+    required String title,
+    required String body,
+  }) {
+    unawaited(_platform.buzz());
+    unawaited(_platform.prompt(key: key, title: title, body: body));
+  }
+
   void pause(String id) => _update(id, (t, now) => t.pause(now));
 
   void resume(String id) => _update(id, (t, now) => t.resume(now));

@@ -23,6 +23,9 @@ class FakeTimerPlatform implements TimerPlatform {
   bool? awake;
   final announced = <String>[];
 
+  /// Each [prompt], as `key: title · body`.
+  final prompted = <String>[];
+
   /// What the last [sync] was handed.
   List<CookTimer> synced = const [];
 
@@ -40,6 +43,13 @@ class FakeTimerPlatform implements TimerPlatform {
 
   @override
   Future<void> announceDue(CookTimer timer) async => announced.add(timer.id);
+
+  @override
+  Future<void> prompt({
+    required String key,
+    required String title,
+    required String body,
+  }) async => prompted.add('$key: $title · $body');
 
   @override
   Future<void> chime() async {

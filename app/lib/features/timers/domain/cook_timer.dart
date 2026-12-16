@@ -18,6 +18,52 @@ const kTimerNudge = Duration(minutes: 1);
 /// Where a timer stands at a given moment.
 enum CookTimerState { running, paused, due }
 
+/// A feast's timer: one task of its plan, started by the plan itself at its
+/// planned time rather than from a chip.
+@immutable
+class CookTimerFeast {
+  const CookTimerFeast({
+    required this.feastId,
+    required this.taskId,
+    required this.label,
+    required this.letter,
+  });
+
+  factory CookTimerFeast.fromJson(Map<String, Object?> json) => CookTimerFeast(
+    feastId: json['feastId']! as String,
+    taskId: json['taskId']! as String,
+    label: json['label']! as String,
+    letter: json['letter']! as String,
+  );
+
+  final String feastId;
+  final String taskId;
+
+  /// What the task is, in the plan's words: *Roast cooks*.
+  final String label;
+
+  /// Its dish's letter, as the plan's thin bars carry it.
+  final String letter;
+
+  Map<String, Object?> toJson() => {
+    'feastId': feastId,
+    'taskId': taskId,
+    'label': label,
+    'letter': letter,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is CookTimerFeast &&
+      other.feastId == feastId &&
+      other.taskId == taskId &&
+      other.label == label &&
+      other.letter == letter;
+
+  @override
+  int get hashCode => Object.hash(feastId, taskId, label, letter);
+}
+
 @immutable
 class CookTimer {
   const CookTimer({
@@ -30,6 +76,7 @@ class CookTimer {
     required this.total,
     this.endsAt,
     this.pausedLeft,
+    this.feast,
   }) : assert(
          (endsAt == null) != (pausedLeft == null),
          'a timer is either running toward an end or paused with time left',
@@ -58,9 +105,32 @@ class CookTimer {
     );
   }
 
+  /// A feast's task, started by its plan with [left] to run of [total]:
+  /// opened late, it runs only what the plan has left of it, so it ends when
+  /// the timeline says.
+  factory CookTimer.forFeast({
+    required CookTimerFeast feast,
+    required String recipeId,
+    required String dishTitle,
+    required Duration total,
+    required Duration left,
+    required DateTime now,
+  }) => CookTimer(
+    recipeId: recipeId,
+    recipeTitle: dishTitle,
+    step: 0,
+    ordinal: 0,
+    lowSeconds: total.inSeconds,
+    highSeconds: total.inSeconds,
+    total: total,
+    endsAt: now.add(left),
+    feast: feast,
+  );
+
   factory CookTimer.fromJson(Map<String, Object?> json) {
     final endsAt = json['endsAt'] as int?;
     final pausedLeft = json['pausedLeft'] as int?;
+    final feast = json['feast'];
     return CookTimer(
       recipeId: json['recipeId']! as String,
       recipeTitle: json['recipeTitle']! as String,
@@ -75,6 +145,9 @@ class CookTimer {
       pausedLeft: pausedLeft == null
           ? null
           : Duration(milliseconds: pausedLeft),
+      feast: feast is Map
+          ? CookTimerFeast.fromJson(Map<String, Object?>.from(feast))
+          : null,
     );
   }
 
@@ -105,8 +178,30 @@ class CookTimer {
   /// What was left at the pause. Set while paused; null while it runs.
   final Duration? pausedLeft;
 
-  /// One timer per chip: starting a running chip again opens it instead.
-  String get id => timerIdFor(recipeId, step, ordinal);
+  /// Set when a feast's plan started it: then [recipeTitle] is the dish's
+  /// title, and [step] and [ordinal] mean nothing.
+  final CookTimerFeast? feast;
+
+  /// One timer per chip: starting a running chip again opens it instead. A
+  /// feast's is one per task of its plan.
+  String get id => switch (feast) {
+    final f? => feastTimerId(f.feastId, f.taskId),
+    null => timerIdFor(recipeId, step, ordinal),
+  };
+
+  /// What it times, in lower case beside its title: `step 3`, or a feast
+  /// task's own words.
+  String get what => feast?.label ?? 'step ${step + 1}';
+
+  /// The mark in the dock's narrow column: the step's number, or the dish's
+  /// letter.
+  String get mark => feast?.letter ?? '${step + 1}';
+
+  /// What its notification and its band say once it is due.
+  String get doneTitle => switch (feast) {
+    final f? => 'Time’s up: ${f.label}',
+    null => 'Step ${step + 1} is done',
+  };
 
   bool get paused => pausedLeft != null;
 
@@ -170,6 +265,7 @@ class CookTimer {
     'total': total.inMilliseconds,
     if (endsAt != null) 'endsAt': endsAt!.toUtc().millisecondsSinceEpoch,
     if (pausedLeft != null) 'pausedLeft': pausedLeft!.inMilliseconds,
+    if (feast != null) 'feast': feast!.toJson(),
   };
 
   CookTimer _copy({
@@ -186,6 +282,7 @@ class CookTimer {
     total: total ?? this.total,
     endsAt: endsAt,
     pausedLeft: pausedLeft,
+    feast: feast,
   );
 
   @override
@@ -199,7 +296,8 @@ class CookTimer {
       other.highSeconds == highSeconds &&
       other.total == total &&
       other.endsAt == endsAt &&
-      other.pausedLeft == pausedLeft;
+      other.pausedLeft == pausedLeft &&
+      other.feast == feast;
 
   @override
   int get hashCode => Object.hash(
@@ -212,12 +310,16 @@ class CookTimer {
     total,
     endsAt,
     pausedLeft,
+    feast,
   );
 }
 
 /// The key one chip's timer is held under.
 String timerIdFor(String recipeId, int step, int ordinal) =>
     '$recipeId:s$step:t$ordinal';
+
+/// The key a feast task's timer is held under.
+String feastTimerId(String feastId, String taskId) => 'feast:$feastId:$taskId';
 
 /// The middle of a printed range, to the second.
 int midpointSeconds(int lowSeconds, int highSeconds) =>

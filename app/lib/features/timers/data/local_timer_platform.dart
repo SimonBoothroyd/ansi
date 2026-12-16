@@ -32,6 +32,7 @@ import 'browser_alarm.dart'
 const _ongoingId = 1;
 
 const _dueChannel = 'ansi_timer_due';
+const _promptChannel = 'ansi_feast_prompt';
 const _runningChannel = 'ansi_timer_running';
 const _darwinCategory = 'ansi_timer';
 const _stopAction = 'stop';
@@ -208,7 +209,7 @@ class LocalTimerPlatform implements TimerPlatform {
     await _notifications.zonedSchedule(
       id: notificationIdFor(timer.id),
       scheduledDate: tz.TZDateTime.from(endsAt.toUtc(), tz.UTC),
-      title: 'Step ${timer.step + 1} is done',
+      title: timer.doneTitle,
       body: timer.recipeTitle,
       payload: timer.id,
       androidScheduleMode: exact
@@ -270,8 +271,8 @@ class LocalTimerPlatform implements TimerPlatform {
         ? first.recipeTitle
         : '${live.length} timers running';
     final body = live.length == 1
-        ? 'Step ${first.step + 1}'
-        : '${first.recipeTitle} · step ${first.step + 1}';
+        ? first.feast?.label ?? 'Step ${first.step + 1}'
+        : '${first.recipeTitle} · ${first.what}';
     final key = '$title|$body|${first.endsAt}';
     if (key == _ongoing) return;
     _ongoing = key;
@@ -303,9 +304,42 @@ class LocalTimerPlatform implements TimerPlatform {
   @override
   Future<void> announceDue(CookTimer timer) async {
     if (!kIsWeb || !browserTabHidden) return;
-    showBrowserNotification(
-      title: 'Step ${timer.step + 1} is done',
-      body: timer.recipeTitle,
+    showBrowserNotification(title: timer.doneTitle, body: timer.recipeTitle);
+  }
+
+  @override
+  Future<void> prompt({
+    required String key,
+    required String title,
+    required String body,
+  }) async {
+    if (kIsWeb) {
+      if (browserTabHidden) showBrowserNotification(title: title, body: body);
+      return;
+    }
+    if (!_schedules || !_ready) return;
+    await _guard(
+      () => _notifications.show(
+        id: notificationIdFor(key),
+        title: title,
+        body: body,
+        payload: key,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            _promptChannel,
+            'Feast jobs',
+            channelDescription: 'A job in a feast’s plan, due to start.',
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+          iOS: DarwinNotificationDetails(
+            presentBanner: true,
+            presentList: true,
+            presentSound: true,
+            interruptionLevel: InterruptionLevel.active,
+          ),
+        ),
+      ),
     );
   }
 

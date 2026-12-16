@@ -32,9 +32,14 @@ import '../domain/cook_timer.dart';
 import 'timer_sheet.dart';
 
 /// Opens [timer]'s step: scrolls the recipe page when it is the one on
-/// screen, pushes it at the step otherwise.
+/// screen, pushes it at the step otherwise. A feast's timer opens its plan.
 void openTimerStep(BuildContext context, WidgetRef ref, CookTimer timer) {
   final path = GoRouter.of(context).state.uri.path;
+  if (timer.feast case final feast?) {
+    final plan = '/feasts/${feast.feastId}';
+    if (path != plan) context.pushOnce(plan);
+    return;
+  }
   if (path == '/recipes/${timer.recipeId}') {
     ref
         .read(methodStepFocusProvider.notifier)
@@ -142,8 +147,7 @@ class TimerBand extends ConsumerWidget {
             children: [
               FTappable(
                 onPress: () => openTimerStep(context, ref, timer),
-                semanticsLabel:
-                    'Step ${timer.step + 1} is done, ${timer.recipeTitle}',
+                semanticsLabel: '${timer.doneTitle}, ${timer.recipeTitle}',
                 child: Row(
                   children: [
                     Expanded(
@@ -151,7 +155,9 @@ class TimerBand extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Step ${timer.step + 1} is done',
+                            timer.doneTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: ansiSans(
                               size: 14,
                               weight: FontWeight.w600,
@@ -360,7 +366,7 @@ class TimerRow extends StatelessWidget {
         child: Row(
           children: [
             Text(
-              '${timer.step + 1}',
+              timer.mark,
               style: ansiMono(
                 size: 11,
                 weight: FontWeight.w600,
@@ -389,7 +395,7 @@ class TimerRow extends StatelessWidget {
 }
 
 String _spoken(CookTimer timer, CookTimerState state, String count) {
-  final what = '${timer.recipeTitle}, step ${timer.step + 1}';
+  final what = '${timer.recipeTitle}, ${timer.what}';
   return switch (state) {
     CookTimerState.running => '$what, $count left',
     CookTimerState.paused => '$what, paused at $count',
@@ -468,16 +474,16 @@ class TimerListRow extends ConsumerWidget {
     final meta = switch (state) {
       CookTimerState.running =>
         compact
-            ? 'step ${timer.step + 1}'
-            : 'step ${timer.step + 1} · rings at '
+            ? timer.what
+            : '${timer.what} · rings at '
                   '${formatClockTime(timer.endsAt!)}',
       CookTimerState.paused =>
         // The dashed edge already says it in the sidebar's narrow column.
-        compact ? 'step ${timer.step + 1}' : 'step ${timer.step + 1} · paused',
+        compact ? timer.what : '${timer.what} · paused',
       CookTimerState.due =>
         compact
-            ? 'step ${timer.step + 1}'
-            : 'step ${timer.step + 1} · rang at '
+            ? timer.what
+            : '${timer.what} · rang at '
                   '${formatClockTime(timer.endsAt!)}',
     };
     return TimerWash(

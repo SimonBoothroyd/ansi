@@ -51,6 +51,16 @@ abstract interface class TimerPlatform {
   /// (a hidden browser tab).
   Future<void> announceDue(CookTimer timer);
 
+  /// Says once, now, that a job is due to start: a feast's *start by*
+  /// prompt. A plain notification under [key] (one per job, so a second
+  /// prompt for it replaces the first), never an alarm; on the web, only
+  /// while the tab is hidden.
+  Future<void> prompt({
+    required String key,
+    required String title,
+    required String body,
+  });
+
   /// Starts the in-app chime, repeating until [hush].
   Future<void> chime();
 

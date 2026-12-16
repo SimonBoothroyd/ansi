@@ -127,6 +127,49 @@ void main() {
     expect(CookTimer.fromJson(paused.toJson()), paused);
   });
 
+  group('a feast’s timer', () {
+    const feast = CookTimerFeast(
+      feastId: 'f1',
+      taskId: 'roast-cooks',
+      label: 'Roast cooks',
+      letter: 'N',
+    );
+    CookTimer roast() => CookTimer.forFeast(
+      feast: feast,
+      recipeId: 'r-nut',
+      dishTitle: 'Nut Roast',
+      total: const Duration(minutes: 45),
+      left: const Duration(minutes: 20),
+      now: t0,
+    );
+
+    test('runs what the plan has left of it, held per task', () {
+      final t = roast();
+      expect(t.id, feastTimerId('f1', 'roast-cooks'));
+      expect(t.endsAt, t0.add(const Duration(minutes: 20)));
+      expect(t.remainingShare(t0), closeTo(20 / 45, 1e-9));
+    });
+
+    test('says its task and its dish, not a step', () {
+      final t = roast();
+      expect(t.what, 'Roast cooks');
+      expect(t.mark, 'N');
+      expect(t.doneTitle, 'Time’s up: Roast cooks');
+      expect(t.recipeTitle, 'Nut Roast');
+      expect(simmer().what, 'step 4');
+      expect(simmer().mark, '4');
+      expect(simmer().doneTitle, 'Step 4 is done');
+    });
+
+    test('json round-trips, and keeps its feast through an adjust', () {
+      final t = roast();
+      expect(CookTimer.fromJson(t.toJson()), t);
+      final later = t.adjust(kTimerNudge, t0);
+      expect(later.feast, feast);
+      expect(later.id, t.id);
+    });
+  });
+
   test('the dock lists what needs you first', () {
     CookTimer at(int step, int minutes) => CookTimer.start(
       recipeId: 'r',

@@ -52,7 +52,7 @@ class _TimerSheet extends ConsumerWidget {
 
     return AnsiSheetShell(
       title: timer.recipeTitle,
-      subtitle: 'step ${timer.step + 1} · $range',
+      subtitle: '${timer.what} · $range',
       centerTitle: false,
       children: [
         const SizedBox(height: 18),
