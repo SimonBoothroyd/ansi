@@ -2483,7 +2483,7 @@
     .fx-heads .h.dish{display:flex;flex-direction:column;align-items:center;gap:3px;}
     .fx-heads .h.dish .fx-letter{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:var(--c);color:var(--on);font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;}
     .fx-heads .h.dish small{margin-top:0;color:var(--ink);font-weight:600;white-space:nowrap;}
-    /* dish lanes only, proposed: a hands-on job while its dish cooks sits over the
+    /* dish lanes only: a hands-on job while its dish cooks sits over the
        cooking block's right side, edged in the frame's white; free time's words
        sit in one empty lane, over the hatch that runs behind them all */
     .fx-b.hands.over{z-index:1;box-shadow:0 0 0 2px var(--frame);padding:2px 5px;}

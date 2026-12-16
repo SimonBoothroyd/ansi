@@ -2,8 +2,8 @@
 ///
 /// On a wide screen (frame A) it fills the window: the app's rail steps
 /// aside, *‹ Week* is the way back, the feast and the Timers sit on the
-/// left, and a lane for each oven place and hob ring the plan uses, then a
-/// lane per dish for its hands-on jobs, runs down the rest. On a phone
+/// left, and a lane per dish, holding everything that dish needs, runs down
+/// the rest, beside the oven's temperature strip. On a phone
 /// (frame C) it is the whole plan in one column, the same on every phone,
 /// with the kitchen's timers as thin bars beside it and the next timer at
 /// the foot. Nobody is named: whoever is free takes the next job.
@@ -39,7 +39,6 @@ import '../domain/feast_plan.dart';
 import '../domain/feast_repository.dart';
 import '../domain/feast_setup.dart';
 import '../domain/feast_timeline.dart';
-import '../domain/home_kitchen.dart';
 import 'feast_dish_palette.dart';
 import 'feast_planning_controller.dart';
 import 'feast_timeline_lanes.dart';
@@ -424,10 +423,7 @@ class _WideTimeline extends HookConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    FeastWideHeads(
-                      timeline: timeline,
-                      ovenNotes: _ovenNotes(timeline, kitchen),
-                    ),
+                    FeastWideHeads(timeline: timeline),
                     const SizedBox(height: 8),
                     Expanded(
                       child: SingleChildScrollView(
@@ -440,6 +436,7 @@ class _WideTimeline extends HookConsumerWidget {
                             now: now,
                             clashes: page.read.clashTasks,
                           ),
+                          kitchen: kitchen,
                           nowKey: nowKey,
                         ),
                       ),
@@ -452,30 +449,6 @@ class _WideTimeline extends HookConsumerWidget {
         ],
       ),
     );
-  }
-
-  /// What each oven holds, in the cook's words when the home's kitchen still
-  /// matches the one the plan was made for, else its places.
-  static Map<String, String> _ovenNotes(
-    FeastTimeline timeline,
-    HomeKitchen? kitchen,
-  ) {
-    final now = kitchen?.toSetup().ovens ?? const <FeastOven>[];
-    return {
-      for (final use in timeline.ovens)
-        use.oven.id: () {
-          final i = now.indexWhere((o) => o.id == use.oven.id);
-          if (i >= 0 && now[i].shelves == use.oven.shelves) {
-            final o = kitchen!.ovens[i];
-            final shelves =
-                '${o.shelves} ${plural(o.shelves, 'shelf', plural: 'shelves')}';
-            return o.sheets == 1
-                ? shelves
-                : '$shelves, ${o.sheets} sheets each';
-          }
-          return '${use.oven.shelves} ${plural(use.oven.shelves, 'place')}';
-        }(),
-    };
   }
 }
 

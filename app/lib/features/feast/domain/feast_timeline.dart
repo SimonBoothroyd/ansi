@@ -1,18 +1,20 @@
-/// What the timeline draws of a saved plan: the lanes it uses, what runs in
-/// each, which hands-on jobs sit side by side, the free time when no job
-/// needs hands, the oven's temperature, and the kitchen's timers. Pure Dart.
+/// What the timeline draws of a saved plan: a lane per dish and what sits
+/// where in it, the free time when no job needs hands, the oven's
+/// temperature, where each task is in the kitchen's words, and the kitchen's
+/// timers. Pure Dart.
 ///
-/// Nobody is named: the hands-on jobs are laid out by dish, never by cook.
-/// The timeline uses only what the plan uses: an oven's sheet place, a hob
-/// ring or a dish with nothing in the plan gets no lane. A task with no
-/// station that cooks or waits by itself (cooling, resting, standing) gets no
-/// lane either; it is one of the [FeastTimeline.timers], with an hourglass.
+/// Nobody is named: the jobs are laid out by dish, never by cook. A lane is a
+/// dish's, and only a dish's: there are no lanes for the oven's places or the
+/// hob's rings, so nothing is drawn twice. Every task of a dish sits in its
+/// lane, in the oven, on the hob, resting or in your hands; a dish with
+/// nothing in the plan gets no lane.
 library;
 
 import 'package:meta/meta.dart';
 
 import 'feast_plan.dart';
 import 'feast_setup.dart';
+import 'home_kitchen.dart';
 
 /// How many hues the dish palette has. Dishes past it take the hues again
 /// under a pattern, never a new hue.
@@ -71,21 +73,20 @@ class FeastOvenSpan {
   final int? fromC;
 }
 
-/// One oven the plan uses: the sheet places it puts something on, and its
-/// temperature over the day.
+/// One oven the plan uses, and its temperature over the day.
 @immutable
 class FeastOvenUse {
-  const FeastOvenUse({
-    required this.oven,
-    required this.places,
-    required this.spans,
-  });
+  const FeastOvenUse({required this.oven, required this.spans, this.number});
 
   final FeastOven oven;
-
-  /// The places used, counted from 1 as the plan's `shelf` counts them.
-  final List<int> places;
   final List<FeastOvenSpan> spans;
+
+  /// Counted from 1 in the kitchen's order when it has more than one oven,
+  /// else null: *Oven 2*, or plain *Oven*.
+  final int? number;
+
+  /// How its blocks and pills name it: `Oven`, or `Oven 2`.
+  String get title => number == null ? 'Oven' : 'Oven $number';
 }
 
 /// A stretch with no hands-on job anywhere in the kitchen.
@@ -153,6 +154,43 @@ Map<FeastTask, FeastSide> feastSideBySide(List<FeastTask> sorted) {
   return out;
 }
 
+/// How much of its dish's lane a hands-on job takes when it runs while that
+/// dish cooks: the right side, a little over half, over the cooking block.
+const kFeastOverWidth = 0.56;
+
+/// Where a task sits across its dish's lane, in parts of the lane's width.
+///
+/// Something cooking or waiting keeps the whole lane. A hands-on job while
+/// its dish cooks sits [over] the cooking block's right side
+/// ([kFeastOverWidth]); two hands-on jobs of one dish at once split the lane
+/// in two. Nothing is narrower than that, but for a plan whose dish runs
+/// three things at once.
+@immutable
+class FeastSlot {
+  const FeastSlot({required this.left, required this.width, this.over = false});
+
+  static const whole = FeastSlot(left: 0, width: 1);
+
+  final double left;
+  final double width;
+
+  /// Drawn over the dish's cooking, edged so it reads apart from it.
+  final bool over;
+
+  @override
+  bool operator ==(Object other) =>
+      other is FeastSlot &&
+      other.left == left &&
+      other.width == width &&
+      other.over == over;
+
+  @override
+  int get hashCode => Object.hash(left, width, over);
+
+  @override
+  String toString() => 'FeastSlot($left, $width${over ? ', over' : ''})';
+}
+
 @immutable
 class FeastTimeline {
   FeastTimeline._({
@@ -160,50 +198,32 @@ class FeastTimeline {
     required this.start,
     required this.end,
     required this.ovens,
-    required this.rings,
-    required this.handDishes,
+    required this.dishes,
     required this.hands,
-    required Map<String, List<FeastTask>> ovenTasks,
-    required Map<int, List<FeastTask>> ringTasks,
-    required Map<String, List<FeastTask>> dishHands,
+    required Map<String, List<FeastTask>> dishTasks,
+    required Map<FeastTask, FeastSlot> slots,
     required this.timers,
     required this.railDishes,
     required Map<String, List<FeastTask>> rails,
     required this.firstHeat,
     required Map<String, String> letters,
-  }) : _ovenTasks = ovenTasks,
-       _ringTasks = ringTasks,
-       _dishHands = dishHands,
+  }) : _dishTasks = dishTasks,
+       _slots = slots,
        _rails = rails,
        _letters = letters,
-       _dishSides = {
-         for (final jobs in dishHands.values) ...feastSideBySide(jobs),
-       },
        _handSides = feastSideBySide(hands);
 
   /// Lays [plan] out against the [setup] it was checked against.
   factory FeastTimeline.of(FeastSetup setup, FeastPlan plan) {
     final tasks = [...plan.tasks]..sort(_byStart);
-    final ovenTasks = <String, List<FeastTask>>{};
-    final ringTasks = <int, List<FeastTask>>{};
-    final dishHands = <String, List<FeastTask>>{};
+    final dishTasks = <String, List<FeastTask>>{};
     final hands = <FeastTask>[];
     final timers = <FeastTask>[];
     final rails = <String, List<FeastTask>>{};
     int? firstHeat;
     for (final t in tasks) {
-      switch (t.station) {
-        case OvenStation(:final ovenId, :final shelf):
-          (ovenTasks[_placeKey(ovenId, shelf)] ??= []).add(t);
-        case HobStation(:final ring):
-          (ringTasks[ring] ??= []).add(t);
-        case null:
-          break;
-      }
-      if (t.kind == FeastTaskKind.hands) {
-        hands.add(t);
-        (dishHands[t.dish] ??= []).add(t);
-      }
+      (dishTasks[t.dish] ??= []).add(t);
+      if (t.kind == FeastTaskKind.hands) hands.add(t);
       final cooksAlone = t.kind == FeastTaskKind.passive;
       if (t.timer != null || (cooksAlone && t.station == null)) timers.add(t);
       if (t.timer != null || cooksAlone) (rails[t.dish] ??= []).add(t);
@@ -214,24 +234,21 @@ class FeastTimeline {
       }
     }
 
+    final several = setup.kitchen.ovens.length > 1;
     final ovens = <FeastOvenUse>[
-      for (final oven in setup.kitchen.ovens)
+      for (final (i, oven) in setup.kitchen.ovens.indexed)
         if (_ovenSpans(oven.id, tasks) case final spans when spans.isNotEmpty)
           FeastOvenUse(
             oven: oven,
-            places: [
-              for (var p = 1; p <= oven.shelves; p++)
-                if (ovenTasks.containsKey(_placeKey(oven.id, p))) p,
-            ],
             spans: spans,
+            number: several ? i + 1 : null,
           ),
     ];
-    final rings = ringTasks.keys.toList()..sort();
     // The feast's order, then any dish the setup does not name.
-    final handDishes = [
+    final dishes = [
       for (final d in setup.dishes)
-        if (dishHands.containsKey(d.id)) d.id,
-      for (final id in dishHands.keys)
+        if (dishTasks.containsKey(d.id)) d.id,
+      for (final id in dishTasks.keys)
         if (setup.dishById(id) == null) id,
     ];
 
@@ -247,12 +264,10 @@ class FeastTimeline {
       start: first - first % 10,
       end: last % 10 == 0 ? last : last - last % 10 + 10,
       ovens: ovens,
-      rings: rings,
-      handDishes: handDishes,
+      dishes: dishes,
       hands: hands,
-      ovenTasks: ovenTasks,
-      ringTasks: ringTasks,
-      dishHands: dishHands,
+      dishTasks: dishTasks,
+      slots: {for (final jobs in dishTasks.values) ..._slotsIn(jobs)},
       timers: timers,
       railDishes: [
         for (final d in setup.dishes)
@@ -273,15 +288,13 @@ class FeastTimeline {
   /// time and the last task's end.
   final int end;
 
-  /// The ovens the plan uses, in the kitchen's order.
+  /// The ovens the plan uses, in the kitchen's order: a temperature strip
+  /// each beside the tablet's clock.
   final List<FeastOvenUse> ovens;
 
-  /// The hob rings the plan uses, lowest first.
-  final List<int> rings;
-
-  /// The dishes with a hands-on job, in the feast's order: a lane each on
-  /// the wide screen.
-  final List<String> handDishes;
+  /// The dishes with anything in the plan, in the feast's order: a lane each
+  /// on the wide screen.
+  final List<String> dishes;
 
   /// Every hands-on job, in start order: the phone's one column.
   final List<FeastTask> hands;
@@ -299,29 +312,29 @@ class FeastTimeline {
   /// anything.
   final int? firstHeat;
 
-  final Map<String, List<FeastTask>> _ovenTasks;
-  final Map<int, List<FeastTask>> _ringTasks;
-  final Map<String, List<FeastTask>> _dishHands;
-  final Map<FeastTask, FeastSide> _dishSides;
+  final Map<String, List<FeastTask>> _dishTasks;
+  final Map<FeastTask, FeastSlot> _slots;
   final Map<FeastTask, FeastSide> _handSides;
   final Map<String, List<FeastTask>> _rails;
   final Map<String, String> _letters;
 
   int get serveAt => setup.serveAt;
 
-  /// What is on [place] of oven [ovenId], in start order.
-  List<FeastTask> ovenTasks(String ovenId, int place) =>
-      _ovenTasks[_placeKey(ovenId, place)] ?? const [];
+  /// Everything [dishId] has in the plan, in start order: its lane.
+  List<FeastTask> dishTasks(String dishId) => _dishTasks[dishId] ?? const [];
 
-  /// What is on [ring], in start order.
-  List<FeastTask> ringTasks(int ring) => _ringTasks[ring] ?? const [];
+  /// Where [t] sits across its dish's lane.
+  FeastSlot slotOf(FeastTask t) => _slots[t] ?? FeastSlot.whole;
 
-  /// [dishId]'s hands-on jobs, in start order.
-  List<FeastTask> dishHands(String dishId) => _dishHands[dishId] ?? const [];
-
-  /// Where hands-on job [t] sits in its dish's lane, beside that dish's
-  /// other jobs at the same time.
-  FeastSide sideInDish(FeastTask t) => _dishSides[t] ?? (column: 0, of: 1);
+  /// The hands-on jobs drawn over [t] while it cooks, in start order.
+  List<FeastTask> overlaysOn(FeastTask t) => [
+    for (final o in dishTasks(t.dish))
+      if (o.kind == FeastTaskKind.hands &&
+          slotOf(o).over &&
+          o.start < t.end &&
+          t.start < o.end)
+        o,
+  ];
 
   /// Where hands-on job [t] sits in the phone's one column, beside every
   /// other job at the same time.
@@ -360,6 +373,52 @@ class FeastTimeline {
     return gaps;
   }
 
+  /// The first lane with nothing in it for the whole of [gap], where its
+  /// words go; null when every lane has something cooking, and then the
+  /// hatching says it alone.
+  String? freeLane(FeastGap gap) {
+    for (final id in dishes) {
+      if (!dishTasks(id).any((t) => t.start < gap.end && gap.start < t.end)) {
+        return id;
+      }
+    }
+    return null;
+  }
+
+  /// Where [t] is, in the kitchen's words: `Oven · top shelf`, `Oven 2 ·
+  /// bottom shelf`, `Hob · ring 1`; null for a task with no station, such
+  /// as a rest. An oven's shelves come from the home's [kitchen] while it
+  /// still matches the one the plan was made for (a place is a sheet, so
+  /// two sheets to a shelf share its words); otherwise the plan's place.
+  String? placeOf(FeastTask t, {HomeKitchen? kitchen}) => switch (t.station) {
+    null => null,
+    HobStation(:final ring) => 'Hob · ring $ring',
+    OvenStation(:final ovenId, :final shelf) => _ovenPlace(
+      ovenId,
+      shelf,
+      kitchen,
+    ),
+  };
+
+  String _ovenPlace(String ovenId, int place, HomeKitchen? kitchen) {
+    final ovens = setup.kitchen.ovens;
+    final i = ovens.indexWhere((o) => o.id == ovenId);
+    final title = ovens.length > 1 && i >= 0 ? 'Oven ${i + 1}' : 'Oven';
+    if (i < 0) return title;
+    final places = ovens[i].shelves;
+    final home = kitchen?.toSetup().ovens ?? const <FeastOven>[];
+    final h = home.indexWhere((o) => o.id == ovenId && o.shelves == places);
+    final String? where;
+    if (h >= 0) {
+      final o = kitchen!.ovens[h];
+      final index = ((place - 1) ~/ o.sheets).clamp(0, o.shelves - 1);
+      where = _shelfWords(index, o.shelves);
+    } else {
+      where = places == 1 ? null : 'place $place';
+    }
+    return where == null ? title : '$title · $where';
+  }
+
   /// The timers running at [now], soonest to end first.
   List<FeastTask> runningAt(int now) => [
     for (final t in timers)
@@ -374,12 +433,55 @@ class FeastTimeline {
   ];
 }
 
+/// Each of one dish's [jobs] (in start order) placed across its lane.
+Map<FeastTask, FeastSlot> _slotsIn(List<FeastTask> jobs) {
+  final cooking = [
+    for (final t in jobs)
+      if (t.kind != FeastTaskKind.hands) t,
+  ];
+  final hands = [
+    for (final t in jobs)
+      if (t.kind == FeastTaskKind.hands) t,
+  ];
+  final out = Map<FeastTask, FeastSlot>.identity();
+  for (final MapEntry(key: t, value: side) in feastSideBySide(
+    cooking,
+  ).entries) {
+    out[t] = _split(side);
+  }
+  for (final MapEntry(key: t, value: side) in feastSideBySide(hands).entries) {
+    final over = cooking.any((c) => c.start < t.end && t.start < c.end);
+    out[t] = side.of > 1
+        ? _split(side, over: over)
+        : over
+        ? const FeastSlot(
+            left: 1 - kFeastOverWidth,
+            width: kFeastOverWidth,
+            over: true,
+          )
+        : FeastSlot.whole;
+  }
+  return out;
+}
+
+FeastSlot _split(FeastSide side, {bool over = false}) => side.of == 1
+    ? FeastSlot.whole
+    : FeastSlot(left: side.column / side.of, width: 1 / side.of, over: over);
+
+/// Shelf [index] (from 0 at the top) of [count], in a cook's words; null for
+/// an oven of one shelf, where `Oven` says it.
+String? _shelfWords(int index, int count) {
+  if (count == 1) return null;
+  if (index == 0) return 'top shelf';
+  if (index == count - 1) return 'bottom shelf';
+  if (count == 3) return 'middle shelf';
+  return 'shelf ${index + 1}';
+}
+
 int _byStart(FeastTask a, FeastTask b) {
   final s = a.start.compareTo(b.start);
   return s != 0 ? s : a.end.compareTo(b.end);
 }
-
-String _placeKey(String ovenId, int place) => '$ovenId#$place';
 
 /// The oven's temperature from its first use to its last, one span per
 /// change. Between two uses at one figure the oven stays on.

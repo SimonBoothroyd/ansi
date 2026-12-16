@@ -1,7 +1,9 @@
-/// The plan's timeline: frame A on a tablet with a lane per dish, frame C on
-/// a phone with the whole plan in one column, the lanes it hides, narrow
-/// lanes, a plan kept with its clashes, one the feast has moved on from, a
-/// long plan, and the dish palette. Nobody is named anywhere.
+/// The plan's timeline: frame A on a tablet with a lane per dish and only
+/// dishes (what sits over what, where each thing is, the oven's strip and
+/// pills, the free time's words), frame C on a phone with the whole plan in
+/// one column, narrow lanes, a plan kept with its clashes, one the feast has
+/// moved on from, a long plan, the dish palette, and the words read at the
+/// tablet's real widths in the app's real fonts. Nobody is named anywhere.
 library;
 
 import 'dart:math' as math;
@@ -11,10 +13,13 @@ import 'package:ansi/core/theme/ansi_tokens.dart';
 import 'package:ansi/core/week_shape.dart';
 import 'package:ansi/features/account/data/household_providers.dart';
 import 'package:ansi/features/feast/domain/feast.dart';
+import 'package:ansi/features/feast/domain/feast_plan.dart';
 import 'package:ansi/features/feast/domain/feast_repository.dart';
+import 'package:ansi/features/feast/domain/feast_setup.dart';
 import 'package:ansi/features/feast/domain/feast_timeline.dart';
 import 'package:ansi/features/feast/domain/home_kitchen.dart';
 import 'package:ansi/features/feast/presentation/feast_dish_palette.dart';
+import 'package:ansi/features/feast/presentation/feast_timeline_lanes.dart';
 import 'package:ansi/features/feast/presentation/feast_timeline_view.dart';
 import 'package:ansi/features/feast/presentation/feast_view_models.dart';
 import 'package:ansi/features/planning/domain/planning.dart';
@@ -28,9 +33,13 @@ import 'package:forui/forui.dart';
 // Riverpod 3 keeps `Override` in the misc barrel.
 import 'package:hooks_riverpod/misc.dart' show Override;
 
+import '../../helpers/fonts.dart';
 import '../../helpers/pump_app.dart';
 
 const _tablet = Size(1180, 820);
+
+/// A tablet held upright: 1032 wide, beside the 300 side column.
+const _portrait = Size(1032, 1376);
 const _phone = Size(390, 844);
 
 const _members = [
@@ -168,6 +177,10 @@ List<Override> _overrides({
   FeastStanding standing = FeastStanding.planned,
   DateTime? now,
   String? me = 'm-ada',
+  HomeKitchen kitchen = const HomeKitchen(
+    ovens: [HomeOven(sheets: 2)],
+    medium: 5,
+  ),
 }) {
   final at = now ?? DateTime(2026, 12, 25, 13, 23);
   return [
@@ -183,11 +196,7 @@ List<Override> _overrides({
     currentMemberIdProvider.overrideWithValue(me),
     membersProvider.overrideWith((ref) => Stream.value(_members)),
     weekShapeProvider.overrideWithValue(WeekShape.monday),
-    homeKitchenProvider.overrideWith(
-      (ref) => Stream.value(
-        const HomeKitchen(ovens: [HomeOven(sheets: 2)], medium: 5),
-      ),
-    ),
+    homeKitchenProvider.overrideWith((ref) => Stream.value(kitchen)),
   ];
 }
 
@@ -223,6 +232,67 @@ int keyedLanes(String prefix) => find
     )
     .evaluate()
     .length;
+
+/// The place among [stack]'s children of the one that is, or holds, the
+/// first widget [f] finds: the order they paint in.
+int _childHolding(WidgetTester tester, Stack stack, Finder f) {
+  final target = f.evaluate().first.widget;
+  return stack.children.indexWhere(
+    (c) =>
+        identical(c, target) ||
+        find
+            .descendant(of: find.byWidget(c), matching: find.byWidget(target))
+            .evaluate()
+            .isNotEmpty,
+  );
+}
+
+/// Christmas's first five dishes, or fewer, then a job each for the rest:
+/// the setup and the tasks.
+(Map<String, Object?>, List<Map<String, Object?>>) _withDishes(int dishes) {
+  final all = _setup(dishes: math.max(dishes, 5));
+  final kept = (all['dishes']! as List).take(dishes).toList();
+  final ids = {for (final d in kept) (d as Map)['id']};
+  return (
+    {...all, 'dishes': kept},
+    [
+      for (final t in _tasks())
+        if (ids.contains(t['dish'])) t,
+      for (var i = 6; i <= dishes; i++)
+        _task('x$i', 'd$i', 'Job $i', '12:00', 10, hands: true),
+    ],
+  );
+}
+
+/// The timeline with [dishes] dishes ([_withDishes]) on [window].
+Future<void> _pumpDishes(WidgetTester tester, Size window, int dishes) async {
+  final (setup, tasks) = _withDishes(dishes);
+  await _pump(
+    tester,
+    window,
+    overrides: _overrides(
+      record: _record(setup: setup, tasks: tasks),
+    ),
+  );
+  expect(tester.takeException(), isNull);
+}
+
+/// The names of the jobs for hands drawn over their dish's cooking on a
+/// single line: at just over half a lane they may end in …, as the board
+/// draws them.
+Set<String> _oneLineOver(int dishes) {
+  final (setup, tasks) = _withDishes(dishes);
+  final t = FeastTimeline.of(
+    FeastSetup.fromJson(setup),
+    FeastPlan.fromJson({'tasks': tasks}),
+  );
+  return {
+    for (final x in t.hands)
+      if (t.slotOf(x).over &&
+          FeastTimelineScale.wide.blockHeight(x.minutes) < 30)
+        x.label,
+  };
+}
 
 /// How many of [finder]'s texts are laid out: a block shows its words or
 /// its dish's letter, whichever its width allows, and words too wide to wrap
@@ -265,12 +335,66 @@ void expectNoBrokenWord(WidgetTester tester, Finder within) {
   }
 }
 
+/// Fails unless every block in the lanes shows its words, not its letter,
+/// and every task's name but those in [mayCut] is drawn in full: on its own,
+/// within its lines; on one line before its place, wholly before the cut.
+/// Returns how many names it read.
+int _expectWordsRead(WidgetTester tester, {Set<String> mayCut = const {}}) {
+  final lanes = _key('feast-lanes');
+  expect(
+    _shown(find.descendant(of: lanes, matching: _key('feast-letter-badge'))),
+    0,
+    reason: 'no block narrowed to its letter',
+  );
+  final labels = {
+    for (final t in _tasks())
+      if (!mayCut.contains(t['label'])) t['label']! as String,
+  };
+  var read = 0;
+  for (final p in tester.renderObjectList<RenderParagraph>(
+    find.descendant(of: lanes, matching: find.byType(RichText)),
+  )) {
+    if (!p.hasSize) continue;
+    final text = p.text.toPlainText();
+    if (labels.contains(text)) {
+      expect(p.didExceedMaxLines, isFalse, reason: '"$text" is cut');
+      read++;
+      continue;
+    }
+    for (final label in labels) {
+      if (!text.startsWith('$label · ')) continue;
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: _styleOf(p.text)),
+        textDirection: TextDirection.ltr,
+        textScaler: p.textScaler,
+        maxLines: 1,
+      )..layout();
+      expect(
+        painter.width,
+        lessThanOrEqualTo(p.size.width - 8),
+        reason: '"$label" is cut in "$text"',
+      );
+      painter.dispose();
+      read++;
+    }
+  }
+  return read;
+}
+
+/// The style [span]'s first words are drawn in.
+TextStyle? _styleOf(InlineSpan span) {
+  final own = span.style;
+  if (span is TextSpan && span.text == null && span.children != null) {
+    final inner = _styleOf(span.children!.first);
+    return own == null ? inner : own.merge(inner);
+  }
+  return own;
+}
+
 void main() {
   group('on a tablet (frame A)', () {
     testWidgets('fills the screen: the feast and its Timers on the left, a '
-        'lane per oven place and ring, then per dish, on the right', (
-      tester,
-    ) async {
+        'lane per dish and only dishes on the right', (tester) async {
       await _pump(tester, _tablet);
       expect(
         AnsiLayout.of(tester.element(_key('feast-timeline'))),
@@ -287,15 +411,21 @@ void main() {
         findsOneWidget,
       );
 
-      // The heads, in the cook's words, then each dish's letter and name.
-      expect(find.text('OVEN'), findsOneWidget);
-      expect(find.text('2 shelves, 2 sheets each'), findsOneWidget);
-      expect(find.text('HOB'), findsOneWidget);
-      expect(find.text('rings 1 · 2'), findsOneWidget);
+      // The heads: a small oven over its strip, then each dish's letter and
+      // name, the roasties too, though they only cook.
+      expect(
+        find.descendant(
+          of: _key('feast-head-oven'),
+          matching: find.text('oven'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('HOB'), findsNothing);
       for (final (id, letter, title) in [
         ('nut', 'N', 'Nut Roast'),
         ('york', 'Y', 'Yorkshire Puddings'),
         ('stuff', 'S', 'Sage & Onion Stuffing'),
+        ('roast', 'R', 'Roasties'),
         ('gravy', 'E', 'Easy Vegan Gravy'),
       ]) {
         final head = _key('feast-head-dish-$id');
@@ -313,36 +443,27 @@ void main() {
       expect(find.text('MUM'), findsNothing);
       expect(keyedLanes('feast-lane-cook-'), 0);
 
-      for (final place in [1, 2, 3, 4]) {
-        expect(_key('feast-lane-oven-oven-$place'), findsOneWidget);
+      // Everything a dish has sits in its lane: what takes hands, what
+      // cooks in the oven or on the hob, and what rests.
+      for (final (dish, ids) in [
+        ('nut', ['task-n1', 'passive-pre', 'passive-n2', 'passive-n3']),
+        ('stuff', ['task-s1', 'task-s2', 'passive-s3']),
+        ('roast', ['passive-r1', 'passive-r2']),
+        ('gravy', ['task-g1', 'passive-g2']),
+      ]) {
+        for (final id in ids) {
+          expect(
+            find.descendant(
+              of: _key('feast-lane-dish-$dish'),
+              matching: _key('feast-$id'),
+            ),
+            findsOneWidget,
+            reason: '$dish: $id',
+          );
+        }
       }
-      // Hands-on jobs in their dish's lane, solid; a hands-on job at the hob
-      // shows in the ring's lane too.
-      expect(
-        find.descendant(
-          of: _key('feast-lane-dish-nut'),
-          matching: _key('feast-task-n1'),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: _key('feast-lane-dish-stuff'),
-          matching: _key('feast-task-s1'),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: _key('feast-lane-ring-2'),
-          matching: _key('feast-station-s1'),
-        ),
-        findsOneWidget,
-      );
       // Free time is the kitchen's, when no dish needs hands: one band
-      // across every dish's lane.
-      expect(find.text('15 min free'), findsOneWidget);
-      expect(find.text('7 min'), findsOneWidget);
+      // behind every lane, its words in the first lane with nothing in it.
       final band = tester.getRect(_key('feast-free-${13 * 60}'));
       expect(
         band.left,
@@ -352,7 +473,24 @@ void main() {
         band.right,
         greaterThan(tester.getRect(_key('feast-lane-dish-gravy')).right - 4),
       );
+      expect(
+        find.descendant(
+          of: _key('feast-lane-dish-york'),
+          matching: find.text('15 min free'),
+        ),
+        findsOneWidget,
+        reason: 'the nut roast is in the oven; the Yorkshires wait',
+      );
+      expect(
+        find.descendant(
+          of: _key('feast-lane-dish-gravy'),
+          matching: find.text('7 min'),
+        ),
+        findsOneWidget,
+        reason: 'every other dish has something cooking',
+      );
       expect(find.text('12:25 · oven on, 200°C'), findsOneWidget);
+      expect(find.text('12:20 · first pan on'), findsOneWidget);
       expect(find.text('On the table · 14:00'), findsOneWidget);
       // Now, on the feast's day.
       expect(find.text('13:23'), findsOneWidget);
@@ -370,9 +508,8 @@ void main() {
           matching: find.byIcon(FLucideIcons.hourglass),
         ),
         findsOneWidget,
-        reason: 'a rest has no station: an hourglass, and no lane',
+        reason: 'a rest has no station: an hourglass in the Timers',
       );
-      expect(_key('feast-station-n3'), findsNothing);
 
       // A running timer fills up to now: the tins, 13:20 to 13:27, are
       // three minutes of seven in at 13:23.
@@ -393,19 +530,54 @@ void main() {
       await _done(tester);
     });
 
-    testWidgets('a lane only for what the plan uses', (tester) async {
-      await _pump(tester, _tablet);
-      expect(_key('feast-lane-ring-1'), findsOneWidget);
-      expect(_key('feast-lane-ring-2'), findsOneWidget);
-      for (final ring in [3, 4, 5]) {
-        expect(_key('feast-lane-ring-$ring'), findsNothing);
-      }
-      // The roasties only cook: no hands, so no lane of their own.
-      for (final dish in ['nut', 'york', 'stuff', 'gravy']) {
+    testWidgets('a lane per dish and only dishes: none for an oven place or '
+        'a ring, none for a dish with nothing in the plan', (tester) async {
+      await _pump(
+        tester,
+        _tablet,
+        overrides: _overrides(record: _record(setup: _setup(dishes: 6))),
+      );
+      expect(keyedLanes('feast-lane-oven-'), 0);
+      expect(keyedLanes('feast-lane-ring-'), 0);
+      expect(keyedLanes('feast-lane-hands'), 0);
+      for (final dish in ['nut', 'york', 'stuff', 'roast', 'gravy']) {
         expect(_key('feast-lane-dish-$dish'), findsOneWidget);
+        expect(_key('feast-head-dish-$dish'), findsOneWidget);
       }
-      expect(_key('feast-lane-dish-roast'), findsNothing);
-      expect(_key('feast-head-dish-roast'), findsNothing);
+      expect(_key('feast-lane-dish-d6'), findsNothing);
+      expect(_key('feast-head-dish-d6'), findsNothing);
+      // Each task drawn once.
+      for (final t in _tasks()) {
+        final kind = t['kind'] == 'hands' ? 'task' : 'passive';
+        expect(_key('feast-$kind-${t['id']}'), findsOneWidget);
+      }
+      await _done(tester);
+    });
+
+    testWidgets("each block says where it is in the kitchen's words; a rest "
+        "says no place, and no block says the oven's figure", (tester) async {
+      await _pump(tester, _tablet);
+      // Two sheets to a shelf: places 1 and 2 are the top shelf.
+      Finder said(String id, String text) => find.descendant(
+        of: _key('feast-$id'),
+        matching: find.textContaining(text, findRichText: true),
+      );
+      expect(_shown(said('passive-n2', 'Oven · top shelf')), 1);
+      expect(_shown(said('passive-r2', 'Oven · top shelf')), 1);
+      expect(_shown(said('passive-s3', 'Oven · bottom shelf')), 1);
+      expect(_shown(said('passive-g2', 'Hob · ring 1')), 1);
+      expect(_shown(said('task-s1', 'Hob · ring 2')), 1);
+      expect(_shown(said('passive-n3', 'Nut roast rests')), 1);
+      expect(_shown(said('passive-n3', '·')), 0, reason: 'a rest: no place');
+      expect(_shown(said('task-n1', 'Oven')), 0, reason: 'no station');
+      expect(
+        find.descendant(
+          of: _key('feast-lanes'),
+          matching: find.textContaining('200°C', findRichText: true),
+        ),
+        findsOneWidget,
+        reason: 'the strip, and no block',
+      );
       await _done(tester);
     });
 
@@ -438,42 +610,175 @@ void main() {
       await _done(tester);
     });
 
-    testWidgets('an oven with one place reads in full: its head, and the '
-        'pill at its change over every lane', (tester) async {
-      // Only the nut roast in the oven: one narrow place beside the hob and
-      // the dishes.
-      final tasks = [
-        for (final t in _tasks())
-          if ((t['station'] as Map<String, Object?>?)?['shelf'] case null || 1)
-            t,
-      ];
-      await _pump(
-        tester,
-        _tablet,
-        overrides: _overrides(record: _record(tasks: tasks)),
-      );
-      expect(tester.takeException(), isNull);
-      expect(keyedLanes('feast-lane-oven-'), 1);
-      final pill = find.text('12:47 · oven on, 200°C');
-      expect(pill, findsOneWidget);
-      // Painted over the lanes, not inside one of them.
+    testWidgets('the oven has no lane: its figure is a strip beside the '
+        'clock, and each change a dashed line across every lane with its '
+        'pill over them', (tester) async {
+      await _pump(tester, _tablet);
+      final strip = tester.getRect(_key('feast-strip-oven-${12 * 60 + 25}'));
+      final nut = tester.getRect(_key('feast-lane-dish-nut'));
+      final gravy = tester.getRect(_key('feast-lane-dish-gravy'));
+      final tick = tester.getRect(_key('feast-tick-12:30'));
+      expect(strip.left, greaterThanOrEqualTo(tick.right));
+      expect(strip.right, lessThanOrEqualTo(nut.left));
+      expect(strip.width, 14);
       expect(
-        find.ancestor(of: pill, matching: _key('feast-lane-oven-oven-1')),
+        find.descendant(
+          of: _key('feast-strip-oven-${12 * 60 + 25}'),
+          matching: find.text('200°C'),
+        ),
+        findsOneWidget,
+      );
+      final line = tester.getRect(_key('feast-heat-line-${12 * 60 + 25}'));
+      expect(line.left, lessThanOrEqualTo(strip.left));
+      expect(line.right, greaterThanOrEqualTo(gravy.right));
+      final firstPan = tester.getRect(_key('feast-heat-line-${12 * 60 + 20}'));
+      expect(firstPan.right, greaterThanOrEqualTo(gravy.right));
+
+      final pill = _key('feast-oven-pill-oven-${12 * 60 + 25}');
+      // Painted over the lanes, not inside one of them, and just above its
+      // line, from the first lane.
+      expect(
+        find.ancestor(of: pill, matching: _key('feast-lane-dish-nut')),
         findsNothing,
       );
       expect(
         find.ancestor(of: pill, matching: find.byType(IgnorePointer)),
         findsWidgets,
       );
-      // And clear of the next lane, the hob's.
+      expect(tester.getRect(pill).bottom, lessThanOrEqualTo(line.top + 1));
+      expect(tester.getRect(pill).left, closeTo(nut.left, 3));
+      await _done(tester);
+    });
+
+    testWidgets('two ovens: a numbered strip each, and their blocks and '
+        'pills say which', (tester) async {
+      final setup = {
+        ..._setup(),
+        'kitchen': {
+          'ovens': [
+            {'id': 'oven-1', 'name': 'oven 1', 'shelves': 4},
+            {'id': 'oven-2', 'name': 'oven 2', 'shelves': 2},
+          ],
+          'hob_rings': 5,
+        },
+      };
+      final tasks = [
+        for (final t in _tasks())
+          if ((t['station'] as Map<String, Object?>?)?['oven'] != null)
+            {
+              ...t,
+              'station': t['dish'] == 'stuff'
+                  ? {'oven': 'oven-2', 'shelf': 2, 'temp_c': 160}
+                  : {
+                      ...t['station']! as Map<String, Object?>,
+                      'oven': 'oven-1',
+                    },
+            }
+          else
+            t,
+      ];
+      await _pump(
+        tester,
+        _tablet,
+        overrides: _overrides(
+          record: _record(setup: setup, tasks: tasks),
+          kitchen: const HomeKitchen(
+            ovens: [HomeOven(sheets: 2), HomeOven()],
+            medium: 5,
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
       expect(
-        tester.getRect(pill).right,
-        lessThanOrEqualTo(tester.getRect(_key('feast-lane-ring-1')).left),
+        find.descendant(
+          of: _key('feast-head-oven'),
+          matching: find.text('ovens'),
+        ),
+        findsOneWidget,
       );
-      final note = tester.renderObject<RenderParagraph>(
-        find.text('2 shelves, 2 sheets each'),
+      expect(find.text('1 · 200°C'), findsOneWidget);
+      expect(find.text('2 · 160°C'), findsOneWidget);
+      expect(
+        tester.getRect(_key('feast-strip-oven-2-${13 * 60 + 25}')).left,
+        greaterThan(
+          tester.getRect(_key('feast-strip-oven-1-${12 * 60 + 25}')).right,
+        ),
       );
-      expect(note.didExceedMaxLines, isFalse);
+      expect(find.text('13:25 · oven 2 on, 160°C'), findsOneWidget);
+      expect(find.text('12:25 · oven 1 on, 200°C'), findsOneWidget);
+      expect(
+        _shown(
+          find.descendant(
+            of: _key('feast-passive-s3'),
+            matching: find.textContaining(
+              'Oven 2 · bottom shelf',
+              findRichText: true,
+            ),
+          ),
+        ),
+        1,
+      );
+      expect(
+        _shown(
+          find.descendant(
+            of: _key('feast-passive-n2'),
+            matching: find.textContaining(
+              'Oven 1 · top shelf',
+              findRichText: true,
+            ),
+          ),
+        ),
+        1,
+      );
+      await _done(tester);
+    });
+
+    testWidgets('a job for hands while its dish cooks sits over the right of '
+        'the cooking block, edged in white; the block keeps its width and '
+        'its words clear', (tester) async {
+      await _pump(tester, _tablet);
+      // The batter is poured as the Yorkshires go in.
+      final lane = tester.getRect(_key('feast-lane-dish-york'));
+      final bake = tester.getRect(_key('feast-passive-y3'));
+      final pour = tester.getRect(_key('feast-task-y4'));
+      final inner = lane.width - 6;
+      expect(bake.left, closeTo(lane.left + 3, 0.5));
+      expect(bake.width, closeTo(inner, 0.5));
+      expect(pour.right, closeTo(bake.right, 0.5));
+      expect(pour.width, closeTo(kFeastOverWidth * inner - 1, 0.5));
+      expect(pour.top, closeTo(bake.top, 0.5));
+      final edge = tester
+          .widgetList<DecoratedBox>(
+            find.descendant(
+              of: _key('feast-task-y4'),
+              matching: find.byType(DecoratedBox),
+            ),
+          )
+          .map((b) => b.decoration)
+          .whereType<BoxDecoration>()
+          .expand((d) => d.boxShadow ?? const <BoxShadow>[]);
+      expect(edge.single.color, AnsiColors.surface);
+      // Drawn over the block: later in the lane.
+      final stack = tester.widget<Stack>(_key('feast-lane-dish-york'));
+      int at(Finder f) => _childHolding(tester, stack, f);
+      expect(
+        at(_key('feast-task-y4')),
+        greaterThan(at(_key('feast-passive-y3'))),
+      );
+      // The Yorkshires' words start under the pouring, across the block.
+      final words = tester.getRect(
+        find
+            .descendant(
+              of: _key('feast-passive-y3'),
+              matching: _words('Yorkshires'),
+            )
+            .first,
+      );
+      expect(words.top, greaterThanOrEqualTo(pour.bottom));
+      // Apart in time, a job for hands takes the whole lane.
+      final whisk = tester.getRect(_key('feast-task-g1'));
+      final gravy = tester.getRect(_key('feast-lane-dish-gravy'));
+      expect(whisk.width, closeTo(gravy.width - 6, 0.5));
       await _done(tester);
     });
 
@@ -534,96 +839,18 @@ void main() {
   });
 
   group('words on the lanes', () {
-    testWidgets("a hob ring's lane carries the dish's letter, not its "
-        'words', (tester) async {
+    testWidgets('a tall job has its start under its words; a short one says '
+        'its words and its place on one line', (tester) async {
       await _pump(tester, _tablet);
-      final ring2 = _key('feast-lane-ring-2');
-      expect(
-        _shown(find.descendant(of: ring2, matching: _words('Fry the onion'))),
-        0,
-      );
-      expect(
-        find.descendant(
-          of: ring2,
-          matching: find.descendant(
-            of: _key('feast-letter-badge'),
-            matching: find.text('S'),
-          ),
-        ),
-        findsOneWidget,
-      );
-      // The words read in full in the dish's lane.
       expect(
         _shown(
           find.descendant(
-            of: _key('feast-lane-dish-stuff'),
-            matching: _words('Fry the onion'),
+            of: _key('feast-task-s2'),
+            matching: _words('Roll 18 stuffing balls'),
           ),
         ),
         1,
       );
-      expect(
-        _shown(
-          find.descendant(
-            of: _key('feast-lane-ring-1'),
-            matching: _words('Gravy thickens'),
-          ),
-        ),
-        0,
-      );
-      // At five dishes the oven's places narrow to a letter too, their
-      // words in the Timers.
-      expect(
-        _shown(
-          find.descendant(
-            of: _key('feast-lane-oven-oven-1'),
-            matching: _words('Nut roast'),
-          ),
-        ),
-        0,
-      );
-      expect(
-        _shown(
-          find.descendant(
-            of: _key('feast-lane-oven-oven-1'),
-            matching: find.descendant(
-              of: _key('feast-letter-badge'),
-              matching: find.text('N'),
-            ),
-          ),
-        ),
-        1,
-      );
-      await _done(tester);
-    });
-
-    Future<void> pumpDishes(WidgetTester tester, int dishes) async {
-      await _pump(
-        tester,
-        _tablet,
-        overrides: _overrides(
-          record: _record(
-            setup: _setup(dishes: dishes),
-            tasks: [
-              ..._tasks(),
-              for (var i = 6; i <= dishes; i++)
-                _task('x$i', 'd$i', 'Job $i', '12:00', 10, hands: true),
-            ],
-          ),
-        ),
-      );
-      expect(tester.takeException(), isNull);
-    }
-
-    Finder rollWords() => find.descendant(
-      of: _key('feast-lane-dish-stuff'),
-      matching: _words('Roll 18 stuffing balls'),
-    );
-
-    testWidgets('a dish lane keeps its words at five dishes', (tester) async {
-      await pumpDishes(tester, 5);
-      expect(_shown(rollWords()), 1);
-      // A tall job has its start under its words.
       expect(
         _shown(
           find.descendant(
@@ -633,14 +860,31 @@ void main() {
         ),
         1,
       );
+      expect(
+        _shown(
+          find.descendant(
+            of: _key('feast-task-s1'),
+            matching: _words('Fry the onion · Hob · ring 2'),
+          ),
+        ),
+        1,
+      );
       await _done(tester);
     });
 
-    testWidgets('from about eight dishes a lane shows the letter only', (
+    testWidgets('only a very narrow lane shows the letter alone', (
       tester,
     ) async {
-      await pumpDishes(tester, 8);
-      expect(_shown(rollWords()), 0);
+      await _pumpDishes(tester, _tablet, 8);
+      final roll = find.descendant(
+        of: _key('feast-task-s2'),
+        matching: _words('Roll 18 stuffing balls'),
+      );
+      expect(_shown(roll), 1, reason: 'eight dishes still read');
+      await _done(tester);
+
+      await _pumpDishes(tester, _tablet, 12);
+      expect(_shown(roll), 0);
       expect(
         _shown(
           find.descendant(of: _key('feast-task-s2'), matching: find.text('S')),
@@ -650,7 +894,7 @@ void main() {
       await _done(tester);
     });
 
-    testWidgets('two jobs of one dish at once sit side by side in its lane', (
+    testWidgets('two jobs of one dish at once split its lane in two', (
       tester,
     ) async {
       await _pump(
@@ -668,9 +912,10 @@ void main() {
       final lane = tester.getRect(_key('feast-lane-dish-nut'));
       final mix = tester.getRect(_key('feast-task-n1'));
       final tin = tester.getRect(_key('feast-task-n5'));
-      expect(mix.width, lessThan(lane.width / 2));
+      expect(mix.width, closeTo((lane.width - 6) / 2 - 1, 0.5));
+      expect(mix.left, closeTo(lane.left + 3, 0.5));
       expect(tin.left, greaterThan(mix.right));
-      expect(tin.right, lessThanOrEqualTo(lane.right));
+      expect(tin.right, closeTo(lane.right - 3, 0.5));
       await _done(tester);
     });
 
@@ -678,7 +923,7 @@ void main() {
       testWidgets('no word is broken across two lines on a $name', (
         tester,
       ) async {
-        // A word longer than an oven place is wide.
+        // A word wider than its block.
         final tasks = [
           for (final t in _tasks())
             if (t['id'] == 'y3')
@@ -710,22 +955,15 @@ void main() {
       expect(_key('feast-tick-13:40'), findsNothing);
       expect(_key('feast-tick-13:30'), findsOneWidget);
       expect(_key('feast-tick-13:50'), findsOneWidget);
-      // In every lane the line is drawn before, so under, the blocks.
-      final lane = tester.widget<Stack>(
-        find
-            .descendant(
-              of: _key('feast-lane-ring-2'),
-              matching: find.byType(Stack),
-            )
-            .first,
-      );
-      final keys = [
-        for (final c in lane.children)
-          c.key ?? (c is Positioned ? c.child.key : null),
-      ];
-      // The lane's ground first, then the line, then every block.
-      expect(keys.indexOf(const ValueKey('feast-now-under')), 1);
-      expect(lane.children.length, greaterThan(2));
+      // On every lane's ground, drawn before, so under, the blocks; the
+      // lines at a change of heat too.
+      final lanes = tester.widget<Stack>(_key('feast-lanes'));
+      int at(Finder f) => _childHolding(tester, lanes, f);
+      final blocks = at(_key('feast-lane-dish-nut'));
+      expect(_key('feast-now-under'), findsNWidgets(5));
+      expect(at(_key('feast-now-under').first), lessThan(blocks));
+      expect(at(_key('feast-heat-line-${12 * 60 + 25}')), lessThan(blocks));
+      expect(at(_key('feast-free-${13 * 60}')), lessThan(blocks));
       await _done(tester);
     });
 
@@ -1040,7 +1278,7 @@ void main() {
       });
     }
 
-    testWidgets('every task is drawn once in its lane on the tablet', (
+    testWidgets("every task is drawn once in its dish's lane on the tablet", (
       tester,
     ) async {
       final tasks = long();
@@ -1054,7 +1292,10 @@ void main() {
       for (final t in tasks) {
         final hands = t['kind'] == 'hands';
         expect(
-          _key('feast-${hands ? 'task' : 'station'}-${t['id']}'),
+          find.descendant(
+            of: _key('feast-lane-dish-${t['dish']}'),
+            matching: _key('feast-${hands ? 'task' : 'passive'}-${t['id']}'),
+          ),
           findsOneWidget,
           reason: '${t['id']}',
         );
@@ -1205,6 +1446,55 @@ void main() {
           reason: 'dish ${i + 1} on the page',
         );
       }
+    });
+  });
+
+  // Last, since the real faces stay loaded for whatever runs after.
+  group("words read at the tablet's widths, in the real fonts", () {
+    setUpAll(loadAnsiFonts);
+
+    for (final (name, window, dishes) in [
+      ('five dishes in landscape', _tablet, 5),
+      ('four dishes in portrait', _portrait, 4),
+    ]) {
+      testWidgets('every name reads in full at $name, but a one-line job '
+          "over its dish's cooking", (tester) async {
+        await _pumpDishes(tester, window, dishes);
+        expect(
+          AnsiLayout.of(tester.element(_key('feast-timeline'))),
+          AnsiLayout.expanded,
+        );
+        expect(keyedLanes('feast-lane-dish-'), dishes);
+        final cut = _oneLineOver(dishes);
+        expect(cut, {'Pour the batter'});
+        final read = _expectWordsRead(tester, mayCut: cut);
+        expect(read, greaterThan(10), reason: 'the names were found');
+        await _done(tester);
+      });
+    }
+
+    testWidgets('at five dishes in portrait every block still has words; '
+        "a job over its dish's cooking may end in …", (tester) async {
+      await _pumpDishes(tester, _portrait, 5);
+      expect(
+        _shown(
+          find.descendant(
+            of: _key('feast-lanes'),
+            matching: _key('feast-letter-badge'),
+          ),
+        ),
+        0,
+      );
+      expect(
+        _shown(
+          find.descendant(
+            of: _key('feast-task-y4'),
+            matching: _words('Pour the batter'),
+          ),
+        ),
+        1,
+      );
+      await _done(tester);
     });
   });
 }

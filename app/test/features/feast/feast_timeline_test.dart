@@ -1,11 +1,14 @@
-/// The timeline's layout of a plan: the lanes it uses and hides, the
-/// hands-on jobs by dish and side by side, the free time when no job needs
-/// hands, the oven's temperature, the kitchen's timers, and each dish's look
-/// under the palette rule.
+/// The timeline's layout of a plan: a lane per dish and only dishes, where
+/// each task sits across its lane, the free time when no job needs hands and
+/// the lane that says it, where each task is in the kitchen's words, the
+/// oven's temperature, the kitchen's timers, and each dish's look under the
+/// palette rule.
 library;
 
 import 'package:ansi/features/feast/domain/feast_clock.dart';
+import 'package:ansi/features/feast/domain/feast_plan.dart';
 import 'package:ansi/features/feast/domain/feast_timeline.dart';
+import 'package:ansi/features/feast/domain/home_kitchen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'feast_fixture.dart';
@@ -49,15 +52,17 @@ void main() {
       expect(formatClock(t.end), '14:00');
     });
 
-    test('a lane only for what the plan uses', () {
-      // Three shelves and four rings in the kitchen; the plan uses shelf 1
-      // and ring 1.
-      final t = FeastTimeline.of(setup(), plan());
-      expect(t.ovens.single.oven.id, 'main');
-      expect(t.ovens.single.places, [1]);
-      expect(t.rings, [1]);
-      // The gravy only simmers: no hands, no lane of its own.
-      expect(t.handDishes, ['roast', 'yorks']);
+    test('a lane per dish with anything in the plan, and only dishes', () {
+      final t = FeastTimeline.of(
+        setup(
+          (s) =>
+              (s['dishes']! as List).add({'id': 'greens', 'title': 'Greens'}),
+        ),
+        plan(),
+      );
+      // The gravy only simmers, and still has its lane; the greens have
+      // nothing in the plan, so none.
+      expect(t.dishes, ['roast', 'yorks', 'gravy']);
     });
 
     test('a lane per dish, in the feast order, whoever cooks', () {
@@ -65,12 +70,21 @@ void main() {
         setup((s) => s['cooks'] = 4),
         plan((tasks) => tasks['y1']!['dish'] = 'gravy'),
       );
-      expect(t.handDishes, ['roast', 'gravy']);
-      expect(t.dishHands('gravy').map((x) => x.id), ['y1']);
-      expect(t.dishHands('yorks'), isEmpty);
+      expect(t.dishes, ['roast', 'yorks', 'gravy']);
+      expect(t.dishTasks('gravy').map((x) => x.id), ['y1', 'g1']);
+      expect(t.dishTasks('yorks').map((x) => x.id), ['y2']);
     });
 
-    test('an oven nothing goes in gets no lane', () {
+    test("each dish's lane holds everything it has, in start order", () {
+      final t = FeastTimeline.of(setup(), plan());
+      expect(t.dishTasks('roast').map((x) => x.id), ['r1', 'r2', 'r3']);
+      expect(t.dishTasks('yorks').map((x) => x.id), ['y1', 'y2']);
+      expect(t.dishTasks('gravy').map((x) => x.id), ['g1']);
+      expect(t.dishTasks('greens'), isEmpty);
+      expect(t.hands.map((x) => x.id), ['y1', 'r1', 'r3']);
+    });
+
+    test('an oven nothing goes in gets no strip; two ovens are numbered', () {
       final t = FeastTimeline.of(
         setup(
           (s) => ((s['kitchen']! as Map)['ovens']! as List).add({
@@ -82,16 +96,11 @@ void main() {
         plan(),
       );
       expect(t.ovens.map((o) => o.oven.id), ['main']);
-    });
+      expect(t.ovens.single.title, 'Oven 1');
 
-    test('each lane holds its tasks in start order', () {
-      final t = FeastTimeline.of(setup(), plan());
-      expect(t.ovenTasks('main', 1).map((x) => x.id), ['r2', 'y2']);
-      expect(t.ringTasks(1).map((x) => x.id), ['g1']);
-      expect(t.dishHands('roast').map((x) => x.id), ['r1', 'r3']);
-      expect(t.dishHands('yorks').map((x) => x.id), ['y1']);
-      expect(t.hands.map((x) => x.id), ['y1', 'r1', 'r3']);
-      expect(t.ovenTasks('main', 2), isEmpty);
+      final one = FeastTimeline.of(setup(), plan());
+      expect(one.ovens.single.number, isNull);
+      expect(one.ovens.single.title, 'Oven');
     });
 
     test('free time runs from the top to the serving time, when no job '
@@ -151,16 +160,268 @@ void main() {
       );
       FeastSide all(String id) =>
           t.sideInAll(t.hands.firstWhere((x) => x.id == id));
-      FeastSide dish(String id) =>
-          t.sideInDish(t.hands.firstWhere((x) => x.id == id));
+      FeastSlot slot(String id) =>
+          t.slotOf(t.hands.firstWhere((x) => x.id == id));
       expect(all('y1'), (column: 0, of: 2));
       expect(all('r1'), (column: 1, of: 2));
       expect(all('r3'), (column: 0, of: 2));
       expect(all('r4'), (column: 1, of: 2));
-      // In the dishes' own lanes, the batter and the roast are apart.
-      expect(dish('y1'), (column: 0, of: 1));
-      expect(dish('r1'), (column: 0, of: 1));
-      expect(dish('r4'), (column: 1, of: 2));
+      // In the dishes' own lanes, the batter and the roast are apart; the
+      // two roast jobs at once split the roast's lane in two.
+      expect(slot('y1'), FeastSlot.whole);
+      expect(slot('r1'), FeastSlot.whole);
+      expect(slot('r3'), const FeastSlot(left: 0, width: 0.5));
+      expect(slot('r4'), const FeastSlot(left: 0.5, width: 0.5));
+    });
+
+    test('what cooks keeps its lane; a job for hands while it runs sits over '
+        'its right side; two at once split the lane', () {
+      FeastTimeline laidOut(
+        void Function(Map<String, Map<String, Object?>>) e,
+      ) => FeastTimeline.of(setup(), plan(e));
+      FeastTask task(FeastTimeline t, String id) => [
+        for (final d in t.dishes) ...t.dishTasks(d),
+      ].firstWhere((x) => x.id == id);
+
+      // Nothing at once: everything whole.
+      final apart = laidOut((_) {});
+      for (final id in ['r1', 'r2', 'r3']) {
+        expect(apart.slotOf(task(apart, id)), FeastSlot.whole, reason: id);
+      }
+      expect(apart.overlaysOn(task(apart, 'r2')), isEmpty);
+
+      // The roast is basted while it cooks.
+      final baste = laidOut(
+        (tasks) => tasks['b'] = {
+          ...tasks['r1']!,
+          'id': 'b',
+          'label': 'Baste the roast',
+          'start': '12:30',
+          'minutes': 3,
+        },
+      );
+      expect(baste.slotOf(task(baste, 'r2')), FeastSlot.whole);
+      expect(
+        baste.slotOf(task(baste, 'b')),
+        const FeastSlot(
+          left: 1 - kFeastOverWidth,
+          width: kFeastOverWidth,
+          over: true,
+        ),
+      );
+      expect(baste.overlaysOn(task(baste, 'r2')).map((x) => x.id), ['b']);
+
+      // Two jobs for hands at once over it: halves, never narrower.
+      final two = laidOut((tasks) {
+        tasks['b'] = {
+          ...tasks['r1']!,
+          'id': 'b',
+          'start': '12:30',
+          'minutes': 3,
+        };
+        tasks['c'] = {
+          ...tasks['r1']!,
+          'id': 'c',
+          'start': '12:31',
+          'minutes': 3,
+        };
+      });
+      expect(
+        two.slotOf(task(two, 'b')),
+        const FeastSlot(left: 0, width: 0.5, over: true),
+      );
+      expect(
+        two.slotOf(task(two, 'c')),
+        const FeastSlot(left: 0.5, width: 0.5, over: true),
+      );
+
+      // Two things cooking at once for one dish share the lane.
+      final both = laidOut(
+        (tasks) => tasks['g2'] = {
+          ...tasks['g1']!,
+          'id': 'g2',
+          'label': 'Onions caramelise',
+          'start': '13:10',
+          'minutes': 10,
+          'station': {'hob': 2},
+        },
+      );
+      expect(
+        both.slotOf(task(both, 'g1')),
+        const FeastSlot(left: 0, width: 0.5),
+      );
+      expect(
+        both.slotOf(task(both, 'g2')),
+        const FeastSlot(left: 0.5, width: 0.5),
+      );
+    });
+
+    test('free time says how long in the first lane with nothing in it, '
+        'and nowhere when every lane is busy', () {
+      final t = FeastTimeline.of(
+        setup(),
+        plan(
+          (tasks) => tasks['warm'] = {
+            'id': 'warm',
+            'dish': 'roast',
+            'label': 'Tin warms',
+            'kind': 'passive',
+            'start': '11:40',
+            'minutes': 10,
+            'station': {'oven': 'main', 'shelf': 2, 'temp_c': 200},
+            'sources': ['step:r1'],
+          },
+        ),
+      );
+      String? lane(String from) => t.freeLane(
+        t.freeTime().firstWhere((g) => formatClock(g.start) == from),
+      );
+      // The roast's tin warms from 11:40; the batter starts at 11:45.
+      expect(lane('11:40'), 'yorks');
+      // 12:05 to 13:30: the roast, the Yorkshires and the gravy all cook.
+      expect(lane('12:05'), isNull);
+      expect(lane('13:45'), 'roast');
+    });
+
+    group("where each task is, in the kitchen's words", () {
+      FeastTimeline timeline({
+        required List<Map<String, Object?>> ovens,
+        required Map<String, Object?> station,
+      }) => FeastTimeline.of(
+        setup((s) => (s['kitchen']! as Map)['ovens'] = ovens),
+        plan(
+          (tasks) => tasks
+            ..clear()
+            ..['t'] = {
+              'id': 't',
+              'dish': 'roast',
+              'label': 'Roast cooks',
+              'kind': 'passive',
+              'start': '13:00',
+              'minutes': 30,
+              'station': station,
+              'sources': ['step:r1'],
+            },
+        ),
+      );
+      String? said(FeastTimeline t, {HomeKitchen? kitchen}) =>
+          t.placeOf(t.dishTasks('roast').single, kitchen: kitchen);
+      Map<String, Object?> oven(String id, int place) => {
+        'oven': id,
+        'shelf': place,
+        'temp_c': 200,
+      };
+
+      test("a shelf from the home's kitchen: two sheets to a shelf share "
+          'its words', () {
+        const home = HomeKitchen(ovens: [HomeOven(sheets: 2)]);
+        final four = [
+          {'id': 'oven', 'name': 'the oven', 'shelves': 4},
+        ];
+        for (final (place, words) in [
+          (1, 'Oven · top shelf'),
+          (2, 'Oven · top shelf'),
+          (3, 'Oven · bottom shelf'),
+          (4, 'Oven · bottom shelf'),
+        ]) {
+          expect(
+            said(
+              timeline(ovens: four, station: oven('oven', place)),
+              kitchen: home,
+            ),
+            words,
+          );
+        }
+      });
+
+      test('three shelves have a middle; more are counted from the top', () {
+        for (final (shelves, place, words) in [
+          (3, 2, 'Oven · middle shelf'),
+          (5, 2, 'Oven · shelf 2'),
+          (5, 5, 'Oven · bottom shelf'),
+          (1, 1, 'Oven'),
+        ]) {
+          expect(
+            said(
+              timeline(
+                ovens: [
+                  {'id': 'oven', 'name': 'the oven', 'shelves': shelves},
+                ],
+                station: oven('oven', place),
+              ),
+              kitchen: HomeKitchen(ovens: [HomeOven(shelves: shelves)]),
+            ),
+            words,
+          );
+        }
+      });
+
+      test('two ovens are numbered', () {
+        const home = HomeKitchen(
+          ovens: [HomeOven(shelves: 3), HomeOven(shelves: 1)],
+        );
+        final ovens = [
+          {'id': 'oven-1', 'name': 'oven 1', 'shelves': 3},
+          {'id': 'oven-2', 'name': 'oven 2', 'shelves': 1},
+        ];
+        expect(
+          said(
+            timeline(ovens: ovens, station: oven('oven-1', 1)),
+            kitchen: home,
+          ),
+          'Oven 1 · top shelf',
+        );
+        expect(
+          said(
+            timeline(ovens: ovens, station: oven('oven-2', 1)),
+            kitchen: home,
+          ),
+          'Oven 2',
+        );
+      });
+
+      test("the plan's place when the home's kitchen is unknown or has "
+          'changed since', () {
+        final four = [
+          {'id': 'oven', 'name': 'the oven', 'shelves': 4},
+        ];
+        final t = timeline(ovens: four, station: oven('oven', 3));
+        expect(said(t), 'Oven · place 3');
+        expect(
+          said(t, kitchen: const HomeKitchen(ovens: [HomeOven(shelves: 3)])),
+          'Oven · place 3',
+        );
+      });
+
+      test('a ring; and a rest says no place', () {
+        final ring = timeline(
+          ovens: [
+            {'id': 'oven', 'name': 'the oven', 'shelves': 2},
+          ],
+          station: {'hob': 3},
+        );
+        expect(said(ring), 'Hob · ring 3');
+        final rest = FeastTimeline.of(
+          setup(),
+          plan(
+            (tasks) => tasks['rest'] = {
+              'id': 'rest',
+              'dish': 'roast',
+              'label': 'Roast rests',
+              'kind': 'passive',
+              'start': '13:05',
+              'minutes': 10,
+              'sources': ['step:r1'],
+            },
+          ),
+        );
+        expect(
+          rest.placeOf(
+            rest.dishTasks('roast').firstWhere((x) => x.id == 'rest'),
+          ),
+          isNull,
+        );
+      });
     });
 
     test('a job takes the leftmost column free at its start', () {
@@ -218,7 +479,6 @@ void main() {
       expect(spans, hasLength(1));
       expect(formatClock(spans.single.start), '12:05');
       expect(formatClock(spans.single.end), '13:30');
-      expect(t.ovens.single.places, [1, 2]);
     });
 
     test('the Timers: what is on a recipe timer, and what waits alone with '

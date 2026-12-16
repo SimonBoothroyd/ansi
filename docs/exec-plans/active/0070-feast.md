@@ -1,6 +1,6 @@
 # Exec plan: Feast — several recipes, one kitchen, one timeline
 
-- **Status:** active — slices 1 (the domain and the checker) and 2 (prompts, tools, cases, scorer, subscription runs) built; slice 3 (the `feast` function and the paid-check runner) built and its pin chosen (Opus 5.5 at high, 15 turns), its deploy held for the owner; slice 4 (the breakdown and its synced cache) built, its migration and streams deploy held for the owner; slice 5 (the feast, its form and Week row, the home's kitchen, planning to a saved plan) built, its migration (0065) and streams deploy held for the owner; slice 6 (the timeline, read-only: frame A on a tablet, frame C on a phone) built; cooks a number, never names (the form's count, the checker's cap, a lane per dish, the phone's one column) built, its migration (0067) held for the owner with 0065; slices 7 and 8 drawn on the board (`feast.html`, proposed); on `claude/dazzling-feynman-jqix0q`
+- **Status:** active — slices 1 (the domain and the checker) and 2 (prompts, tools, cases, scorer, subscription runs) built; slice 3 (the `feast` function and the paid-check runner) built and its pin chosen (Opus 5.5 at high, 15 turns), its deploy held for the owner; slice 4 (the breakdown and its synced cache) built, its migration and streams deploy held for the owner; slice 5 (the feast, its form and Week row, the home's kitchen, planning to a saved plan) built, its migration (0065) and streams deploy held for the owner; slice 6 (the timeline, read-only: frame A on a tablet, frame C on a phone) built; cooks a number, never names (the form's count, the checker's cap, a lane per dish, the phone's one column) built, its migration (0067) held for the owner with 0065; the tablet in dish lanes only (every task of a dish in its lane, no lanes for the oven's places or the hob's rings) built; slices 7 and 8 drawn on the board (`feast.html`, proposed); on `claude/dazzling-feynman-jqix0q`
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask)
 - **Created:** 2026-12-13
@@ -107,8 +107,8 @@ From the planning conversation and the first runs.
   oven keeps only its temperature strip beside the clock, with its
   dashed line and pill across every lane at each change. A hands-on job
   while its dish cooks sits over the cooking block's right side; two
-  hands-on jobs of one dish at once split the lane in two. The board draws
-  it, proposed; the build still has the station lanes. The phone shows
+  hands-on jobs of one dish at once split the lane in two. Built. The
+  phone shows
   the whole plan in one column, jobs at the same time side by side. The
   owner's caveat on A: *"it does look a bit calendar app like... Maybe some
   softening or more text? But maybe not. I guess it is what it is, a
@@ -359,8 +359,7 @@ the clash sheet, the outcomes and the pushed timers. The feast's frames on
 the Week are on `week.html`; the home's kitchen is on `account.html`.
 
 - **Time runs down the page.**
-  - Tablet (A): one lane per dish, holding every task of that dish
-    (built: lanes for the oven's places and the hob's rings too). The
+  - Tablet (A): one lane per dish, holding every task of that dish. The
     oven's temperature is a coloured strip beside the clock that turns
     from amber to red when it goes up.
   - Phone (C): the whole plan in one column, with
@@ -745,17 +744,26 @@ before then.
 - **Slice 6 — built: the timeline, read-only** (`/feasts/:id`).
   - *The layout.* `FeastTimeline` (pure Dart, `domain/feast_timeline.dart`)
     lays a saved plan out against the setup it was checked against: a lane
-    for each oven place, hob ring and dish with hands-on work the plan uses
-    and none for the rest, each lane's tasks in order, jobs that overlap
-    side by side (`feastSideBySide`: a dish's within its lane, all of them
-    in the phone's column, never more than the cooks), the kitchen's free
-    time (no dish needing hands, from the top of the timeline to the
-    serving time, two minutes or more), each oven's
-    temperature as spans with their changes, the Timers (every task on a
-    recipe timer, and every task that waits alone with no station, which
-    gets an hourglass and no lane), the phone's thin bars (whatever cooks or
-    is timed, one column per dish), and when the first pan goes on (a
-    warm-up does not count; see *What counts as cooking*).
+    per dish with anything in the plan and none for the rest, each holding
+    every task of its dish in start order; where each task sits across its
+    lane (`FeastSlot`: what cooks or waits keeps the whole lane, a hands-on
+    job while its dish cooks sits over the right 56% of it, two hands-on
+    jobs of one dish at once take half each, and two things cooking at once
+    share it the same way); jobs at the same time side by side in the
+    phone's column (`feastSideBySide`, never more than the cooks); the
+    kitchen's free time (no dish needing hands, from the top of the timeline
+    to the serving time, two minutes or more) and the first lane with
+    nothing in it for the whole of it, which says how long (`freeLane`);
+    where each task is in the kitchen's words (`placeOf`: *Oven · top
+    shelf*, *Oven 2 · bottom shelf*, *Hob · ring 1*, nothing for a rest; the
+    shelf read from the home's kitchen while it still matches the plan's,
+    two sheets to a shelf sharing its words, else *place 3*); each oven's
+    temperature as spans with their changes, numbered when the kitchen has
+    two; the Timers (every task on a recipe timer, and every task that
+    waits alone with no station, which gets an hourglass there); the
+    phone's thin bars (whatever cooks or is timed, one column per dish);
+    and when the first pan goes on (a warm-up does not count; see *What
+    counts as cooking*).
   - *The tablet (frame A).* From 1024 the page takes the whole window: the
     wide shell drops its rail on `/feasts/:id` (`ansiFullScreenLocation`),
     and *‹ Week* is the way back. On the left the day, the feast, its dishes,
@@ -763,23 +771,33 @@ before then.
     letter and name), and the Timers (running ones with the time left, then
     everything still to come). Time left is a span, never a clock time:
     `13 min`, `1 h 5 min`, and `0:45` only under a minute
-    (`formatTimeLeft`). On the right the lane heads (OVEN and its
-    shelves and sheets, HOB and the rings used, then each dish's letter and
-    name) and the lanes, down the page at 64 px to ten minutes: hands-on jobs solid
-    in the dish's colour, timers tinted with a bell and their end, anything
-    warming with no timer dashed, free time hatched in one band across the
-    dish lanes, the oven's figure as a
-    strip from amber to red with a dashed line and pill at each change, the
-    gold serving rule, and on the day a green now line, with what has ended
-    faded and a running timer filled up to now. It opens on now. The now
-    line runs under the blocks, never through their words, and its pill
-    hides the ten-minute tick it would cover. A block narrower than about
-    54 points shows its dish's letter in a badge in place of its words: a
-    hob ring's always, an oven place's from about five dishes, and a dish
-    lane's from about eight, where the lanes are letters only and the words
-    are on the phone (the Now card, slice 7, will carry them on the
-    tablet). A tall dish block puts its start under its words. No word on
-    the timeline is ever broken
+    (`formatTimeLeft`). On the right a small *oven* over the temperature
+    strips, each dish's letter and name over its lane, and the lanes, down
+    the page at 64 px to ten minutes. Hands-on jobs are solid in the dish's
+    colour; timers tinted with a bell and their end; anything warming with
+    no timer dashed. Each says where it is under its name (a block one line
+    tall says it after its name on that line); a tall hands-on job takes the
+    lines its words need first, then its place, then its start. A hands-on
+    job over its dish's cooking is edged in white, and the cooking block's
+    words start below one at its top and stop above the next. Free time is
+    hatched behind every lane, its words in the first lane with nothing in
+    it, none when every lane is busy. The oven's figure is a strip from
+    amber to red beside the clock, one per oven used and numbered when
+    there are two (*1 · 200°C*); each change, and the first pan on, is a
+    dashed line across every lane with its pill over the first lane
+    (*12:25 · oven on, 200°C*, *13:25 · oven 2 on, 160°C*, *12:20 · first
+    pan on*), pills that would overlap sharing a row. Temperature is said
+    only there, never on a block. Then the gold serving rule, and on the day
+    a green now line, with what has ended faded and a running timer filled
+    up to now. It opens on now. The now line, the heat lines and the hatch
+    run under the blocks, never through their words, and the now pill hides
+    the ten-minute tick it would cover. Five dishes in landscape (1180) and
+    four in portrait (1032, beside the 300 side column) get about 150 px a
+    lane and every name reads in full but a one-line job over its dish's
+    cooking, which may end in `…` at just over half a lane, as the board
+    draws it; five in portrait get about 120. A block narrower than about
+    44 points inside shows its dish's letter in a badge in place of its
+    words, from about a dozen dishes. No word on the timeline is ever broken
     across two lines: one wider than its block keeps to one line and ends in
     `…` (`FeastWordSafeText`).
   - *The phone (frame C).* The whole plan in one column, the same for
@@ -808,26 +826,28 @@ before then.
     the running fill and the pattern. A patterned job's words sit on a plate
     of the solid. No test re-runs the colour-blind simulation; the hues
     themselves have not changed since the board measured them.
-  - *The oven's head and pill.* An oven's places take at least the width of
-    150 parts of the lanes' weights, so its head (two lines if it must) and
-    the pill at a change of temperature read in full beside one place. The
-    pills are drawn over every lane, so no lane paints over one.
   - *Left for slice 7.* The Now cards, ticks, timers that start themselves,
     and *Nudge*; for slice 8, *Also ringing on* and *Ring on this phone*.
-  - *Tests.* `feast_timeline_test.dart` (the layout) and
-    `feast_timeline_view_test.dart` (both forms at their sizes, the dish
-    lanes and the one column, jobs side by side, narrow lanes, hidden lanes, clashes kept, out of date, a sixty-task plan
-    without overflow, the palette); `ansi_wide_shell_test.dart` holds the
-    rail stepping aside.
+  - *Tests.* `feast_timeline_test.dart` (the layout: lanes, slots, free
+    lanes, places, ovens) and `feast_timeline_view_test.dart` (both forms at
+    their sizes, a lane per dish and only dishes, place words, the strip and
+    pills, one oven and two, a job over its dish's cooking, two at once,
+    narrow lanes, clashes kept, out of date, a sixty-task plan without
+    overflow, the palette, and, in the app's real fonts, every name read in
+    full at five dishes on 1180 × 820 and four on a portrait 1032 × 1376);
+    `ansi_wide_shell_test.dart` holds the rail stepping aside.
   - *The simulator smoke.* `integration_test/feast_test.dart` opens the
     timeline from *See the plan*: on a phone every job in one column, the
     Timers sheet and the serving line; on a tablet a lane for each dish and
-    only the oven places and rings the plan uses. It opens the page again with `clockProvider` set to the feast's day
-    mid-cook (the now line, a timer filling, its time left, what has ended
-    faded), the page out of date after a week line edit, and the plan kept
-    with its clashes. The Week row says *not planned* before the plan and on
-    the copied feast. Its steps for the count and the dish lanes are written
-    and not yet run on the simulator.
+    none for an oven place or a ring, a strip for each of the two ovens, the
+    second oven's pill, and the oven blocks in their dish's lanes saying
+    their place (*Oven 2 · top shelf*). It opens the page again with
+    `clockProvider` set to the feast's day mid-cook (the now line, a timer
+    filling, its time left, what has ended faded), the page out of date
+    after a week line edit, and the plan kept with its clashes. The Week row
+    says *not planned* before the plan and on the copied feast. Its steps
+    for the count and the dish lanes are written and not yet run on the
+    simulator.
 - **Slice 5, the server half — built** (on `feast-slice5-ts`).
   - *The prompt.* The collation's first turn carries the setup whole
     (`serve_at`, `kitchen`, `cooks`, `dishes`, `required_sources`, the
