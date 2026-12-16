@@ -7,8 +7,8 @@ first, then every step in a human order on clock times, sharing one oven and
 one hob between however many cooks there are, all landing on the table at the
 serving time. An agent writes the plan and the app checks it. So far: the
 domain and the checker, each recipe's breakdown with its synced cache, the
-feast on the Week with its form, the home's kitchen, and planning up to a
-saved plan. The plan's page is a plain list until the timeline is built.
+feast on the Week with its form, the home's kitchen, planning up to a saved
+plan, and the plan's timeline, read-only.
 
 ## Layout
 
@@ -50,6 +50,10 @@ feast/
                        the conversation, the plan kept
     feast_spend.dart   each call's usage in dollars
     feast_repository.dart      FeastRepository · HomeKitchenRepository
+    feast_timeline.dart        FeastTimeline — the lanes a plan uses, each
+                       lane's tasks, a cook's free time, the oven's
+                       temperature, the Timers, the phone's thin bars ·
+                       feastDishLook() — a dish's hue and pattern
   data/
     remote_feast_relay.dart    EdgeFeastRelay — the `feast` function's event
                        stream, its two waits, its failures
@@ -64,7 +68,12 @@ feast/
                        planning
     feast_planning_controller.dart · feast_planning_view.dart   planning
     feast_question_sheet.dart  Claude's question
-    feast_plan_view.dart       the saved plan, a plain list for now
+    feast_timeline_view.dart   the plan's page: frame A from 1024 (full
+                       screen), frame C below it with the cook switch
+    feast_timeline_lanes.dart  the drawing: lanes, blocks, free time, the
+                       oven strip, the serving and now lines
+    feast_timers_list.dart     the Timers, and the phone's Timers sheet
+    feast_dish_palette.dart    the five hues and their patterns
     feast_view_models.dart     the live reads, and a feast's standing
 app/tool/feast_check.dart   the checker as a command, for the eval
 ```
@@ -156,6 +165,29 @@ planned on …* rather than paying twice. Its `fingerprint`
 and the kitchen; when it no longer matches and no phone is planning, the
 Week row says *plan again*.
 
+## The timeline
+
+The plan's page draws the saved plan against the setup it was checked
+against, never against the kitchen or cooks as they are now. `FeastTimeline`
+gives a lane only to what the plan uses (an oven's sheet place, a hob ring,
+a cook with a hands-on job). A hands-on job at a station shows in both its
+cook's lane and the station's. A task that waits alone with no station
+(resting, cooling) has no lane: it is in the Timers, with an hourglass.
+
+From 1024 it is frame A, full screen: the wide shell drops its rail on
+`/feasts/:id` (`ansiFullScreenLocation` in `shared/ansi_wide_shell.dart`),
+and *‹ Week* is the way back. Below that it is frame C: one cook's lane, the
+signed-in member's when they cook, with a chip per cook to follow another's.
+The clock (`clockProvider`) moves the now line, fades what has ended and
+fills a running timer; on any other day nothing moves. It is read-only: a
+plan kept with its clashes shows them in amber, and a plan the feast has
+moved on from shows *plan again*, which plans again.
+
+Dish colours are the five Okabe–Ito hues in dish order, striped for dishes
+6–10 and dotted for 11–15 (`feastDishLook`, `feast_dish_palette.dart`).
+Colour is never the only cue: every block names its task, every rail carries
+its dish's letter.
+
 ## The command
 
 ```
@@ -179,5 +211,8 @@ the cache on the real PowerSync schema, two phones included. The feast's
 repositories on the real schema; the form, the kitchen and what makes a
 plan out of date; the loop over a scripted function
 (`feast_planning_loop_test.dart`); the first turn against the function's
-`collate_turn`; the row, the form, the kitchen and the question sheet.
+`collate_turn`; the row, the form, the kitchen and the question sheet. The timeline's layout
+(`feast_timeline_test.dart`) and its page on a tablet and a phone
+(`feast_timeline_view_test.dart`): the cook switch, hidden lanes, clashes
+kept, out of date, a sixty-task plan, the palette.
 pgTAP: `supabase/tests/feast_breakdown.sql`, `supabase/tests/feast.sql`.

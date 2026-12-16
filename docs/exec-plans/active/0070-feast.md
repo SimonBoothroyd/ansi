@@ -1,6 +1,6 @@
 # Exec plan: Feast — several recipes, one kitchen, one timeline
 
-- **Status:** active — slices 1 (the domain and the checker) and 2 (prompts, tools, cases, scorer, subscription runs) built; slice 3 (the `feast` function and the paid-check runner) built and its pin chosen (Opus 5.5 at high, 15 turns), its deploy held for the owner; slice 4 (the breakdown and its synced cache) built, its migration and streams deploy held for the owner; slice 5 (the feast, its form and Week row, the home's kitchen, planning to a saved plan) built, its migration (0065) and streams deploy held for the owner; slice 6 and the pushed timers of slice 8 drawn on the board (`feast.html`, proposed); on `claude/dazzling-feynman-jqix0q`
+- **Status:** active — slices 1 (the domain and the checker) and 2 (prompts, tools, cases, scorer, subscription runs) built; slice 3 (the `feast` function and the paid-check runner) built and its pin chosen (Opus 5.5 at high, 15 turns), its deploy held for the owner; slice 4 (the breakdown and its synced cache) built, its migration and streams deploy held for the owner; slice 5 (the feast, its form and Week row, the home's kitchen, planning to a saved plan) built, its migration (0065) and streams deploy held for the owner; slice 6 (the timeline, read-only: frame A on a tablet, frame C on a phone) built; slices 7 and 8 drawn on the board (`feast.html`, proposed); on `claude/dazzling-feynman-jqix0q`
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask)
 - **Created:** 2026-12-13
@@ -683,10 +683,53 @@ before then.
     recipes and the spend; *Use it as it is* saves the best go with its
     clashes. Another phone's marker shows *Being planned on Ada's phone*
     with *Start over here*; the board has no frame for it yet.
-  - *The plan's page* is a plain list of jobs by time and cook until the
-    timeline (slice 6) replaces it.
   - *Held for the owner.* Migration 0065 and the cloud streams
     (`deploy-supabase`), with the function's deploy.
+- **Slice 6 — built: the timeline, read-only** (`/feasts/:id`).
+  - *The layout.* `FeastTimeline` (pure Dart, `domain/feast_timeline.dart`)
+    lays a saved plan out against the setup it was checked against: a lane
+    for each oven place, hob ring and cook the plan uses and none for the
+    rest, each lane's tasks in order, a cook's free time (from the top of the
+    timeline to the serving time, two minutes or more), each oven's
+    temperature as spans with their changes, the Timers (every task on a
+    recipe timer, and every task that waits alone with no station, which
+    gets an hourglass and no lane), the phone's thin bars (whatever cooks or
+    is timed, one column per dish), and when the first pan goes on (an
+    empty oven warming up does not count).
+  - *The tablet (frame A).* From 1024 the page takes the whole window: the
+    wide shell drops its rail on `/feasts/:id` (`ansiFullScreenLocation`),
+    and *‹ Week* is the way back. On the left the day, the feast, its dishes,
+    cooks and time to eat, and the Timers (running ones with the time left,
+    then everything still to come). On the right the lane heads (OVEN and its
+    shelves and sheets, HOB and the rings used, each cook's face and name)
+    and the lanes, down the page at 64 px to ten minutes: hands-on jobs solid
+    in the dish's colour, timers tinted with a bell and their end, anything
+    warming with no timer dashed, free time hatched, the oven's figure as a
+    strip from amber to red with a dashed line and pill at each change, the
+    gold serving rule, and on the day a green now line, with what has ended
+    faded and a running timer filled up to now. It opens on now.
+  - *The phone (frame C).* The signed-in cook's lane, or the first cook's for
+    anyone else, with a chip per cook to follow another's; the thin bars
+    lettered at their heads; the first pan's dashed line; and a foot with
+    the next timer to go off (the time left and how many more run), or
+    *Nothing cooking yet. First pan on at 11:55.* before the heat, which
+    opens the Timers as a sheet. From 640 to 1023 it is this layout, centred.
+  - *The plan's state.* A plan kept with its clashes lists the checker's
+    sentences in amber and edges the tasks they name in amber. A plan the
+    feast has moved on from (`FeastStanding.changedElsewhere`, not on a day
+    gone by) shows the Week row's amber *plan again*, which plans again.
+  - *The palette.* The five hues, their tints and inks are
+    `presentation/feast_dish_palette.dart`; dishes 6–10 are striped and
+    11–15 dotted (`feastDishLook`), and a sixteenth starts the round again.
+    Tests hold the order, the patterns, the light and dark split, and the
+    words' contrast (4.5 to 1 on a solid, 3 to 1 on a tint).
+  - *Left for slice 7.* The Now cards, ticks, timers that start themselves,
+    and *Nudge*; for slice 8, *Also ringing on* and *Ring on this phone*.
+  - *Tests.* `feast_timeline_test.dart` (the layout) and
+    `feast_timeline_view_test.dart` (both forms at their sizes, the cook
+    switch, hidden lanes, clashes kept, out of date, a sixty-task plan
+    without overflow, the palette); `ansi_wide_shell_test.dart` holds the
+    rail stepping aside.
 - **Slice 5, the server half — built** (on `feast-slice5-ts`).
   - *The prompt.* The collation's first turn carries the setup whole
     (`serve_at`, `kitchen`, `cooks`, `dishes`, `required_sources`, the
@@ -741,7 +784,8 @@ before then.
       their dishes want them.
 - [ ] Nothing in the plan comes before the day it is cooked.
 - [ ] Timeline A on wide screens and C on the phone: the timers' ends, the
-      *start by* points and the free time all visible.
+      *start by* points and the free time all visible. (Built read-only in
+      slice 6, without the *start by* points.)
 - [ ] Tick, the plan's own timers, and Nudge (shift only, offline).
 - [ ] Members' lanes on their own phones. A guest's lane on the shared
       device.

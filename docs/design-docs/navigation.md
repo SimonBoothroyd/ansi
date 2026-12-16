@@ -19,8 +19,12 @@ The sidebar is drawn outside the navigator that holds the pages, so a push does
 not animate it, duplicate it or lose it. On a pushed page it goes **neutral**:
 nothing lit, because nothing in the loop is where you are, and the page's own
 header chevron is the way back. That is the same sentence the phone says by
-taking the bar away, in the one form a sidebar can say it. Widths, forms and the
-full-pane opt-out: [`wide-screen.md`](./wide-screen.md).
+taking the bar away, in the one form a sidebar can say it. One page takes the
+whole window instead: a feast's timeline (`/feasts/:id`), propped on the
+counter, for which the outer shell draws no sidebar at all
+(`ansiFullScreenLocation`); its own *‹ Week* is the way back, and the sidebar
+returns with the page gone. Widths, forms and the full-pane opt-out:
+[`wide-screen.md`](./wide-screen.md).
 
 ---
 
