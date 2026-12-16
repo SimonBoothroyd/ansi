@@ -50,13 +50,17 @@ push/
   feast open there) shows no push for it. A browser shows every push it is
   sent, as Safari requires.
 - **The buttons.** *Stop* ticks the job unless it is ticked already, and
-  stops this device's timer for it. *+1 min* is this device's: a minute on
-  the timer it holds, or a fresh one-minute timer for the job (and the feast
-  armed here, so stopping it ticks). A tap opens `/feasts/<id>`, or the
-  push's `route`.
-- ***Ring on this phone*** is the foot of the phone's Timers sheet, shown
-  only where push reaches; ***Also ringing on*** names the home's other
-  devices that ring, under the wide side column's timers.
+  stops this device's timer for it. *+1 min* makes the job's timer a minute
+  longer everywhere (`FeastRepository.extend`, a `feast_extension` row), a
+  whole minute from now once it is over; this device then follows the plan
+  like any other. A tap opens `/feasts/<id>`, or the push's `route`.
+- ***Ring on this phone*** (*tablet*, *computer*: the noun follows the
+  device) is shown only where push reaches: at the foot of the phone's
+  Timers sheet, and under ***Also ringing on***, which names the home's
+  other devices that ring, below the wide side column's timers. Off in a
+  browser until tapped, since Safari asks only from a tap.
+- **The words** are the server's (`feast-ring`): *Nut roast is done*, then
+  the dish's next job.
 
 ## Tests
 

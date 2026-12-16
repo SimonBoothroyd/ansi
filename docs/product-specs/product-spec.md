@@ -981,6 +981,15 @@ go. There is no re-chip — tokenization happens only inside the import call.
   saved plan in order. Both name the plan they were made on by its
   `planned_at`, so a plan made again starts clean. Neither merges into
   `feast_plan`.
+- `feast_extension: id · household_id · feast_id · task_id · plan_planned_at
+  · minutes · extended_at` (migration 0070) — **a feast timer given more
+  time.** One row per *+1 min* (or −1 min), never edited: the minutes added
+  to that one job, start unmoved. Every device and the server's ring add
+  them up for the plan the row names, so the timer ends later everywhere.
+- `push_device` (migration 0070) — **the devices a push reaches**: one row
+  per signed-in phone or browser, against its person, with *Ring on this
+  phone* as `rings`. Made by an RPC, never inserted by a client, and synced
+  without its token.
 - `plan_entry.leftover_of`, `plan_entry.from_leftover`, `leftover` and
   `batch_leftover` (migrations 0057–0060) are **read-only**: migration 0061
   copied them into cookings and links, and the app's one-off carry-over reads

@@ -126,11 +126,14 @@ old setup's named cooks) reads as its length, held to 1..4.
 by the nudge, later or earlier. A started task stays where it is. Nothing is
 replanned: a clash the shift causes is what `checkFeast` reports.
 
-Ticks and nudges are kept apart from the plan, in two small synced tables,
-so two phones never overwrite each other's: `feast_tick`, one row per feast
+Ticks, nudges and a timer's extra minutes are kept apart from the plan, in
+small synced tables, so two phones never overwrite each other's: `feast_tick`, one row per feast
 and task (a UUIDv5 of both; an undo sets `deleted_at`, a tick again clears
 it), and `feast_nudge`, one row per nudge with its `minutes` and `kept`, the
-task ids that stayed put (started by then, or ticked: `feastKeptAt`). Each
+task ids that stayed put (started by then, or ticked: `feastKeptAt`), and
+`feast_extension`, one row per *+1 min* (or −1 min) on one task's timer with
+its `minutes` (`FeastRepository.extend`), which lengthens that task, its
+start unmoved (`FeastLive.extended`, applied after the nudges). Each
 row carries the plan's `planned_at`, and `watchLive` keeps only the rows of
 the plan the feast has now, so a plan made again starts clean. `FeastLive`
 replays the nudges over the saved plan in the order they were made; the page
@@ -156,11 +159,15 @@ the page closed; each arming starts fresh). Every 15 seconds and on every change
 (`FeastTask.rings`: a timer, or a rest with no place) that is running and not
 ticked, with what its plan has left of it (`CookTimers.startFeast`); it stops
 the timer of a task ticked anywhere; it fires each job's *start by* prompt
-once as its start comes round (`TimerPlatform.prompt`); and a feast timer
-the cook stops is a tick. The server also rings every timer by push on
-every device of the home as it ends (`features/push`, `feast-ring`): a phone
-that holds the timer shows no push for it, and the Timers sheet's foot is
-*Ring on this phone*, the wide side column's *Also ringing on*.
+once as its start comes round (`TimerPlatform.prompt`); a feast timer the
+cook stops is a tick; a held timer follows its plan's end (`CookTimers
+.retime`), so *+1 min* pressed anywhere moves it here; and a minute the cook
+gives or takes a held timer here is written as an extension, so it moves
+everywhere. The server also rings every timer by push on every device of
+the home as it ends (`features/push`, `feast-ring`): a phone that holds the
+timer shows no push for it. *Ring on this phone* is the Timers sheet's foot;
+on a wide screen *Ring on this tablet* sits under *Also ringing on*, below
+the side column's timers.
 
 ## Breakdowns and their cache
 

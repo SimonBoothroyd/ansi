@@ -927,13 +927,14 @@ before then.
     can never read a token or keys. It syncs to the home without them (both
     sync configs), so a device can say which others ring.
   - *When a timer rings.* The server works out every feast timer's end from
-    the saved plan, the nudges and the ticks (`feast_rings_between`), in
+    the saved plan, the nudges, the extra minutes and the ticks
+    (`feast_rings_between`), in
     the kitchen's own zone: the zone of the home's most recently seen
     device, else UTC (no other zone is stored anywhere). pg_cron runs
     `feast_rings_kick()` every ten seconds; when a timer has just ended (up
     to five minutes late) and no push has rung it, it posts through pg_net
     to `feast-ring`, which claims it in `feast_ring`, sends it, and marks it
-    sent. A nudge or a tick before the end moves or cancels the ring, since
+    sent. A nudge, a *+1 min* or a tick moves or cancels the ring, since
     each pass reads them afresh; a re-plan starts clean. So the push is sent
     as the timer ends, at most about ten seconds late, never at its start:
     a browser cannot hold a pushed ring for later.
@@ -945,10 +946,13 @@ before then.
     vector) to a browser. A device the push service says is gone is
     forgotten. Its header is the contract slice 9 sends through;
     `push_fake.ts` holds the fakes.
-  - *What it says.* The title is the app's own, *Time’s up: Nut roast in
-    the oven* (`CookTimer.doneTitle`); the line is what to do, the dish's
-    next job not yet ticked (*Nut roast rests*), else the dish; the feast's
-    name heads it on Android. One push per timer: a later one replaces it
+  - *What it says,* as the frame draws it. The title is the timer or its
+    dish in plain words: *Nut roast is done* when the job is named for its
+    dish (*Nut roast in the oven*), else the job (*Tins heating is done*),
+    `doneTitle` in `feast-ring`. The line is what to do, the dish's next job
+    not yet ticked (*Nut roast rests*), else the dish; the feast's name
+    heads it on Android. The ring a device holds itself keeps the timers'
+    own *Time’s up: <task>*. One push per timer: a later one replaces it
     (its tag is the timer's id, the same id as the local ring's).
   - *On Android* (`AnsiPushService.kt`, `PushBridge.kt`; no Flutter
     Firebase plugin). The service shows the push itself, on the timers'
@@ -964,30 +968,42 @@ before then.
     on the page's scope with one that unregisters itself) never touches it.
     It shows every push, with the two buttons where the browser draws them
     (Safari draws none; a tap opens the feast). A browser subscribes only
-    once *Ring on this phone* is turned on there, as Safari asks for
-    notifications only from a tap; the web build needs
+    once its *Ring on this tablet* (or *computer*) is turned on there, as
+    Safari asks for notifications only from a tap; the web build needs
     `--dart-define=VAPID_PUBLIC_KEY` (the `VAPID_PUBLIC_KEY` repository
     variable).
   - *The buttons.* *Stop* ticks the job (unless already ticked), so it stops
-    on every device. *+1 min* adds a minute on the device it was pressed
-    on: to the timer it holds, or, holding none, a fresh one-minute timer
-    for the job, arming the feast there so stopping that timer ticks the
-    job. It is not a tick and changes nothing elsewhere: see *Open
-    questions*.
+    on every device. *+1 min* makes the job's timer a minute longer
+    everywhere: a `feast_extension` row (one per press, never edited, read
+    for the current `planned_at` like a nudge) whose minutes every device
+    adds to that task's length, its start unmoved (`FeastLive.extended`),
+    and the server adds to its ring. On a timer already over it is a whole
+    minute from now, rounded out to the plan's whole minutes. The device
+    that pressed it is one of the others: a timer it holds follows the
+    plan's new end (`FeastOnTheDay` retimes held timers), and the server
+    pushes the new end to every device. The same goes for *+1 min* (and the
+    sheet's −1 min) on a feast timer held in the app: the runner writes the
+    change as an extension.
   - *The app* (`features/push`). `PushRunner` registers the device as a
     session settles, on resume (hourly at most) and on a new token; signing
     out forgets it first (`forgetPushDevice`) and the device id
     (`ansi.push.device`) is swept with the other device prefs. *Ring on
-    this phone* (*this tablet* on a tablet) is the foot of the phone's
-    Timers sheet, shown only where push can reach; *Also ringing on Ada’s
-    and Jun’s phones* sits under the wide side column's timers.
-  - *Tests.* pgTAP `push_device.sql` (48: the grants, registering and
+    this phone* (*this tablet*, *this computer*) is one flag on the
+    device's row, shown only where push can reach: at the foot of the
+    phone's Timers sheet, and on a wide screen under *Also ringing on Ada’s
+    and Jun’s phones*, below the side column's timers. In a browser not yet
+    subscribed it starts off, and turning it on asks for notifications
+    from that tap.
+  - *Tests.* pgTAP `push_device.sql` (51: the grants, registering and
     re-registering, a token moving to a new sign-in, forgetting, the rings'
-    ends in a zone, nudges and ticks moving them, a re-plan, the claim and
-    the ledger, the kick through Vault) and the isolation file's case;
+    ends in a zone, nudges, extra minutes and ticks moving them, a re-plan,
+    the claim and the ledger, the kick through Vault) and the isolation
+    file's two cases;
     Deno `_shared/push*.test.ts` and `feast-ring/index.test.ts`; Flutter
     `test/features/push/` (the words, the repository on the real schema,
-    the buttons, the two widgets).
+    the buttons, the two widgets); `feast_live_test.dart`,
+    `feast_repository_impl_test.dart` and `feast_on_the_day_test.dart` for
+    the extra minutes; the timeline's side column for the tablet's switch.
   - *Not verified here.* No real FCM or Web Push send, no Android or web
     run of the native service or the worker; the owner steps (§3e) come
     first.
@@ -1084,9 +1100,8 @@ every device of the home by push, so they ring with Ansi closed:
 - **The keys.** The owner makes one free Firebase project and sets its
   service-account key, and a VAPID key pair, as function secrets
   (`docs/cloud-setup.md` §3e). There is no third service.
-- A notification carries *+1 min* and *Stop*. *Stop* is a tick, so it
-  changes the timer everywhere; *+1 min* is this device's own (see *Open
-  questions*).
+- A notification carries *+1 min* and *Stop*, and each changes the timer
+  everywhere: *Stop* is a tick, *+1 min* an extra minute on that job.
 - **The sender** (`supabase/functions/_shared/push.ts`) is one call any
   server door can make; slice 9's pushes go through it.
 
@@ -1439,25 +1454,6 @@ two planning pushes on the lock screen.
      question* in amber while Claude waits on one.
   6. *Slices 8 and 9 ship in one release*, built side by side.
 
-- **Is *+1 min* on a pushed timer a tick? — open (slice 8).** The board
-  says *Stop* and *+1 min* are each a tick, so either changes the timer
-  everywhere. A tick marks a job done, so *+1 min* cannot be one, and
-  nothing synced says *one more minute on this job*. Built for now: *+1
-  min* is the pressing device's own minute (its timer, or a fresh
-  one-minute one), and the other devices are not changed. The two ways to
-  make it everywhere: a one-task nudge (a `feast_nudge` row of one minute
-  keeping every other job), which moves the ring for every device and
-  reads as the plan moving on; or a small synced record of extra minutes
-  per job, which the server's ring and every device add on. The owner's
-  call.
-- **Where the tablet turns ringing on — open (slice 8).** The frames draw
-  *Ring on this phone* only in the phone's Timers sheet; the wide side
-  column has *Also ringing on* and no switch. A browser must ask for
-  notifications from a tap, so in full screen the iPad subscribes only once
-  Safari has allowed Ansi's notifications some other way (a timer started
-  there asks). Built as drawn; a switch row under *Also ringing on* would
-  close it. The owner's call.
-
 ## Decision log
 
 - 2026-12-13 — Direction agreed in conversation (see *Rulings so far*). An
@@ -1502,6 +1498,30 @@ two planning pushes on the lock screen.
   replies are insert-once rows whose id fixes the first answer as the one
   kept. **The cap** is checked before each paid call, so a run passes it by
   at most one call. **The relay** stays one release for v0.45.0 phones.
+- 2026-12-16 — Slice 8's choices. **+1 min is everywhere** (the owner's
+  ruling) and is kept as its own synced table, `feast_extension`: one row
+  per press holding the minutes added to one task, summed by every device
+  (`FeastLive.extended`, applied after the nudges) and by
+  `feast_rings_between`. Not a one-task nudge: a nudge moves a task's
+  start, would tell the Now card the plan *moved* a minute, and the
+  previous release would replay it as a slide of the whole plan. Rows, not
+  one edited total, so two phones pressing at once both count; a press on
+  an overdue timer writes enough minutes for a whole minute from now. A
+  held timer follows the plan's end, so the pressing device behaves like
+  the others. **The push is sent at each timer's end,** found every ten
+  seconds by pg_cron, never scheduled ahead: a browser cannot hold a push
+  for later, and a nudge, extra minute or tick in the meantime is read
+  afresh. **The kitchen's time zone** is that of the home's most recently
+  seen device (else UTC), as no zone is stored elsewhere. **Ring on this
+  tablet** sits under *Also ringing on* in the wide side column (the
+  owner's ruling); on Android it is the same flag as the phone sheet's. **The
+  words** are the frame's (the owner's ruling): the timer or dish *is
+  done*, then the dish's next job. Smaller ones: the switch's noun follows
+  the device (*phone*, *tablet*, *computer*); a browser's switch is off
+  until tapped, since Safari asks only from a tap; Safari draws no buttons,
+  so there a tap opens the feast; the iOS app has no push (no Apple
+  program, so the iPad is the installed web app); the feast's name is the
+  Android notification's subtext.
 
 ## Step-done checklist
 

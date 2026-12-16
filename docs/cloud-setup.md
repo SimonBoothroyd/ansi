@@ -764,10 +764,9 @@ rings. `supabase functions logs feast-ring` shows each call's counts
 (`{rings, sent, gone, failed}`); `select * from feast_ring order by
 claimed_at desc limit 5;` shows what was claimed and sent. On the iPad, Ansi
 (opened from the Home Screen) rings by push once Safari allows it
-notifications: a narrow window's Timers sheet asks from its *Ring on this
-tablet* switch, and a timer started there asks too; the tablet registers the
-next time Ansi comes to the front. The full-screen layout draws no switch
-(plan 0070, open questions).
+notifications: turn on *Ring on this tablet*, under *Also ringing on* below
+the feast's timers (or at the foot of the Timers sheet in a narrow window),
+and Safari asks from that tap.
 
 ## 4. Point the app at cloud
 
