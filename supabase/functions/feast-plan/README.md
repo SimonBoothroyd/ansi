@@ -81,7 +81,11 @@ POST {run_id}      header x-feast-plan-secret: the shared secret
   goes on.
 - `scripted.ts`: `FEAST_PLAN_SCRIPT` names a JSON file of scripted breakdowns
   and turns that stands in for the model on a local stack. No deploy sets it,
-  and it refuses to load where a KEK slot is set.
+  and it refuses to load where a KEK slot is set. The edge runtime reads only
+  files bundled with the function: list the script under `static_files` in
+  `[functions.feast-plan]` for the run
+  (`static_files = ["./functions/feast-plan/<script>.json"]`), and name it as
+  `./functions/feast-plan/<script>.json`.
 
 ## Deploying
 
