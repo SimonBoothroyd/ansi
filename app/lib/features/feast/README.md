@@ -197,8 +197,10 @@ and *‹ Week* is the way back: a lane per dish under its letter and name.
 The oven has no lane: its figure is a strip beside the clock, one per oven
 and numbered when there are two, and each change, like the first pan on, is
 a dashed line across every lane with its pill. A job for hands over its
-dish's cooking is edged in white, and the cooking block's words keep clear
-of it. Five dishes in landscape and four in portrait read in full; a block
+dish's cooking is edged in white and always two lines tall, so a short one
+looks longer than it lasts; where that would reach the next thing in its
+part of the lane or the lane's end, it moves up to end just above it. The
+cooking block's words keep clear of it. Five dishes in landscape and four in portrait read in full; a block
 too narrow for its words (about 44 points inside) shows its dish's letter,
 from about a dozen dishes, and a word too long for its block is cut with
 "…". Below 1024 it is frame C: the whole plan in one column, the same for
@@ -253,7 +255,8 @@ plan out of date; the loop over a scripted function
 `collate_turn`; the row, the form, the kitchen and the question sheet. The timeline's layout
 (`feast_timeline_test.dart`) and its page on a tablet and a phone
 (`feast_timeline_view_test.dart`): a lane per dish and only dishes, place
-words, the oven's strips and pills, a job over its dish's cooking, the one
+words, the oven's strips and pills, a job over its dish's cooking and how a
+stretched one meets the next, the one
 column and jobs side by side, narrow lanes, clashes kept, out of date, a
 sixty-task plan, the palette and its contrast, the dish key, and the words
 read in the real fonts at five dishes on 1180 and four on a portrait 1032;

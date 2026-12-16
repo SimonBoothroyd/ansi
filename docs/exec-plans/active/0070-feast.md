@@ -107,8 +107,10 @@ From the planning conversation and the first runs.
   oven keeps only its temperature strip beside the clock, with its
   dashed line and pill across every lane at each change. A hands-on job
   while its dish cooks sits over the cooking block's right side; two
-  hands-on jobs of one dish at once split the lane in two. Built. The
-  phone shows
+  hands-on jobs of one dish at once split the lane in two. A hands-on job
+  over its dish's cooking always has room for two lines of words, even when
+  that makes it look longer than it lasts: the owner chose that over its
+  words ending in `…`. Built. The phone shows
   the whole plan in one column, jobs at the same time side by side. The
   owner's caveat on A: *"it does look a bit calendar app like... Maybe some
   softening or more text? But maybe not. I guess it is what it is, a
@@ -778,8 +780,13 @@ before then.
     no timer dashed. Each says where it is under its name (a block one line
     tall says it after its name on that line); a tall hands-on job takes the
     lines its words need first, then its place, then its start. A hands-on
-    job over its dish's cooking is edged in white, and the cooking block's
-    words start below one at its top and stop above the next. Free time is
+    job over its dish's cooking is edged in white and always at least two
+    lines tall, so a short one looks longer than it lasts; where that would
+    reach the next thing in its part of the lane (a block, free time's
+    words) or the lane's end, it moves up to end just above it, never above
+    the thing before, and with no room for two lines even then it keeps the
+    room there is and its words end in `…`. The cooking block's words start
+    below one at its top and stop above the next. Free time is
     hatched behind every lane, its words in the first lane with nothing in
     it, none when every lane is busy. The oven's figure is a strip from
     amber to red beside the clock, one per oven used and numbered when
@@ -793,9 +800,9 @@ before then.
     run under the blocks, never through their words, and the now pill hides
     the ten-minute tick it would cover. Five dishes in landscape (1180) and
     four in portrait (1032, beside the 300 side column) get about 150 px a
-    lane and every name reads in full but a one-line job over its dish's
-    cooking, which may end in `…` at just over half a lane, as the board
-    draws it; five in portrait get about 120. A block narrower than about
+    lane and every name reads in full, a job over its dish's cooking on its
+    two lines too; five in portrait get about 120, where such a job may
+    still end in `…`. A block narrower than about
     44 points inside shows its dish's letter in a badge in place of its
     words, from about a dozen dishes. No word on the timeline is ever broken
     across two lines: one wider than its block keeps to one line and ends in
@@ -831,7 +838,9 @@ before then.
   - *Tests.* `feast_timeline_test.dart` (the layout: lanes, slots, free
     lanes, places, ovens) and `feast_timeline_view_test.dart` (both forms at
     their sizes, a lane per dish and only dishes, place words, the strip and
-    pills, one oven and two, a job over its dish's cooking, two at once,
+    pills, one oven and two, a job over its dish's cooking and how a
+    stretched one moves up before the next job and the lane's end, two at
+    once,
     narrow lanes, clashes kept, out of date, a sixty-task plan without
     overflow, the palette, and, in the app's real fonts, every name read in
     full at five dishes on 1180 × 820 and four on a portrait 1032 × 1376);

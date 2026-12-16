@@ -425,6 +425,14 @@ class _WideLanes extends StatelessWidget {
 
 /// One dish's lane: everything the dish has, in its colour, each block where
 /// its [FeastSlot] puts it, and the words of any free time it holds.
+///
+/// A job for hands over its dish's cooking always has room for two lines of
+/// words ([feastOverLeast]), so it may look longer than it lasts. Stretched,
+/// it grows down from its start; where that would reach the next thing in
+/// its part of the lane (another block, free time's words) or the lane's
+/// end, it moves up to end just above it, no higher than the thing before;
+/// with no room for two lines even then, it keeps the room there is and its
+/// words end in `…`.
 class _DishLane extends StatelessWidget {
   const _DishLane({
     required this.timeline,
@@ -447,16 +455,18 @@ class _DishLane extends StatelessWidget {
     final look = timeline.lookOf(dish);
     final letter = timeline.letterOf(dish);
     final tasks = timeline.dishTasks(dish);
+    final overs = _overBoxes(tasks);
     // Each block takes its slot's part of the lane's width, a hair from a
     // block beside it.
     Widget slotted(FeastTask t, Widget block) {
       final slot = timeline.slotOf(t);
       final whole = slot.width >= 1;
+      final box = overs[t];
       return Positioned(
         left: 3,
         right: 3,
-        top: _scale.y(timeline, t.start) + 1,
-        height: _scale.blockHeight(t.minutes),
+        top: box?.top ?? _scale.y(timeline, t.start) + 1,
+        height: box?.height ?? _scale.blockHeight(t.minutes),
         child: Align(
           alignment: whole
               ? Alignment.topLeft
@@ -506,16 +516,16 @@ class _DishLane extends StatelessWidget {
                 place: timeline.placeOf(t, kitchen: kitchen),
                 covers: [
                   for (final o in timeline.overlaysOn(t))
-                    (
-                      top:
-                          _scale.y(timeline, o.start) -
-                          _scale.y(timeline, t.start),
-                      bottom:
-                          _scale.y(timeline, o.start) -
-                          _scale.y(timeline, t.start) +
-                          _scale.blockHeight(o.minutes) +
-                          2,
-                    ),
+                    if (overs[o] case final box?)
+                      (
+                        top: box.top - _scale.y(timeline, t.start) - 1,
+                        bottom:
+                            box.top -
+                            _scale.y(timeline, t.start) -
+                            1 +
+                            box.height +
+                            2,
+                      ),
                 ],
               ),
             ),
@@ -532,12 +542,76 @@ class _DishLane extends StatelessWidget {
                 timeUnder: true,
                 place: timeline.placeOf(t, kitchen: kitchen),
                 over: timeline.slotOf(t).over,
+                height: overs[t]?.height,
               ),
             ),
       ],
     );
   }
+
+  /// Where each job for hands over its dish's cooking is drawn: at its
+  /// start, at least [feastOverLeast] tall, moved up or kept short where
+  /// the next thing in its part of the lane, or the lane's end, comes first.
+  Map<FeastTask, ({double top, double height})> _overBoxes(
+    List<FeastTask> tasks,
+  ) {
+    const gap = 2.0;
+    final least = feastOverLeast(_scale);
+    final laneTop = _scale.y(timeline, timeline.start);
+    final laneEnd = _scale.y(timeline, timeline.end);
+    final out = Map<FeastTask, ({double top, double height})>.identity();
+    ({double top, double bottom}) extent(FeastTask o) {
+      if (out[o] case final b?) return (top: b.top, bottom: b.top + b.height);
+      final top = _scale.y(timeline, o.start) + 1;
+      return (top: top, bottom: top + _scale.blockHeight(o.minutes));
+    }
+
+    bool across(FeastSlot a, FeastSlot b) =>
+        a.left < b.left + b.width - 0.001 && b.left < a.left + a.width - 0.001;
+
+    for (final t in tasks) {
+      final slot = timeline.slotOf(t);
+      if (t.kind != FeastTaskKind.hands || !slot.over) continue;
+      final top0 = _scale.y(timeline, t.start) + 1;
+      final own = _scale.blockHeight(t.minutes);
+      var below = laneEnd;
+      var above = laneTop;
+      void meet(double top, double bottom) {
+        if (top > top0 + 0.5) {
+          below = math.min(below, top - gap);
+        } else if (bottom <= top0 + 0.5) {
+          above = math.max(above, bottom + gap);
+        }
+      }
+
+      for (final o in tasks) {
+        if (identical(o, t)) continue;
+        // The cooking it sits over is not in its way.
+        final under =
+            o.kind != FeastTaskKind.hands && o.start < t.end && t.start < o.end;
+        if (under || !across(timeline.slotOf(o), slot)) continue;
+        final e = extent(o);
+        meet(e.top, e.bottom);
+      }
+      for (final g in freeWords) {
+        final top = _scale.y(timeline, g.start) + 1;
+        meet(top, top + g.minutes * _scale.perMinute - 2);
+      }
+      var top = top0;
+      var height = math.max(own, least);
+      if (top + height > below) {
+        top = math.max(math.min(top0, above), below - height);
+        height = math.max(own, below - top);
+      }
+      out[t] = (top: top, height: height);
+    }
+    return out;
+  }
 }
+
+/// The least height of a job for hands over its dish's cooking: two lines of
+/// its words.
+double feastOverLeast(FeastTimelineScale scale) => 4 + 2 * scale.label * 1.25;
 
 /// The oven's figure as a strip that turns from amber to red as it goes up,
 /// numbered when the kitchen has more than one oven.
@@ -1005,6 +1079,7 @@ class _HandsBlock extends StatelessWidget {
     this.showTime = true,
     this.place,
     this.over = false,
+    this.height,
   });
 
   final FeastTask task;
@@ -1017,13 +1092,17 @@ class _HandsBlock extends StatelessWidget {
   final String? place;
   final bool over;
 
+  /// How tall it is drawn, when not its minutes' height: a job over its
+  /// dish's cooking, stretched to two lines.
+  final double? height;
+
   /// The least height that holds a line of words and a line under it.
   static const _underLeast = 30.0;
 
   @override
   Widget build(BuildContext context) {
     final hue = feastHueOf(look);
-    final height = scale.blockHeight(task.minutes);
+    final height = this.height ?? scale.blockHeight(task.minutes);
     final radius = BorderRadius.circular(8);
     final under = timeUnder && showTime && height >= _underLeast;
     final labelStyle = ansiSans(

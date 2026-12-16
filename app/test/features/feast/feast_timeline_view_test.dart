@@ -13,9 +13,7 @@ import 'package:ansi/core/theme/ansi_tokens.dart';
 import 'package:ansi/core/week_shape.dart';
 import 'package:ansi/features/account/data/household_providers.dart';
 import 'package:ansi/features/feast/domain/feast.dart';
-import 'package:ansi/features/feast/domain/feast_plan.dart';
 import 'package:ansi/features/feast/domain/feast_repository.dart';
-import 'package:ansi/features/feast/domain/feast_setup.dart';
 import 'package:ansi/features/feast/domain/feast_timeline.dart';
 import 'package:ansi/features/feast/domain/home_kitchen.dart';
 import 'package:ansi/features/feast/presentation/feast_dish_palette.dart';
@@ -277,23 +275,6 @@ Future<void> _pumpDishes(WidgetTester tester, Size window, int dishes) async {
   expect(tester.takeException(), isNull);
 }
 
-/// The names of the jobs for hands drawn over their dish's cooking on a
-/// single line: at just over half a lane they may end in …, as the board
-/// draws them.
-Set<String> _oneLineOver(int dishes) {
-  final (setup, tasks) = _withDishes(dishes);
-  final t = FeastTimeline.of(
-    FeastSetup.fromJson(setup),
-    FeastPlan.fromJson({'tasks': tasks}),
-  );
-  return {
-    for (final x in t.hands)
-      if (t.slotOf(x).over &&
-          FeastTimelineScale.wide.blockHeight(x.minutes) < 30)
-        x.label,
-  };
-}
-
 /// How many of [finder]'s texts are laid out: a block shows its words or
 /// its dish's letter, whichever its width allows, and words too wide to wrap
 /// show as one line; what is not shown is never laid out. Each text counts
@@ -336,20 +317,17 @@ void expectNoBrokenWord(WidgetTester tester, Finder within) {
 }
 
 /// Fails unless every block in the lanes shows its words, not its letter,
-/// and every task's name but those in [mayCut] is drawn in full: on its own,
-/// within its lines; on one line before its place, wholly before the cut.
-/// Returns how many names it read.
-int _expectWordsRead(WidgetTester tester, {Set<String> mayCut = const {}}) {
+/// and every task's name is drawn in full: on its own, within its lines; on
+/// one line before its place, wholly before the cut. Returns how many names
+/// it read.
+int _expectWordsRead(WidgetTester tester) {
   final lanes = _key('feast-lanes');
   expect(
     _shown(find.descendant(of: lanes, matching: _key('feast-letter-badge'))),
     0,
     reason: 'no block narrowed to its letter',
   );
-  final labels = {
-    for (final t in _tasks())
-      if (!mayCut.contains(t['label'])) t['label']! as String,
-  };
+  final labels = {for (final t in _tasks()) t['label']! as String};
   var read = 0;
   for (final p in tester.renderObjectList<RenderParagraph>(
     find.descendant(of: lanes, matching: find.byType(RichText)),
@@ -747,6 +725,13 @@ void main() {
       expect(pour.right, closeTo(bake.right, 0.5));
       expect(pour.width, closeTo(kFeastOverWidth * inner - 1, 0.5));
       expect(pour.top, closeTo(bake.top, 0.5));
+      // Two minutes, drawn two lines tall: longer than it lasts, so its
+      // words read.
+      expect(
+        pour.height,
+        closeTo(feastOverLeast(FeastTimelineScale.wide), 0.5),
+      );
+      expect(pour.height, greaterThan(2 * 6.4));
       final edge = tester
           .widgetList<DecoratedBox>(
             find.descendant(
@@ -779,6 +764,73 @@ void main() {
       final whisk = tester.getRect(_key('feast-task-g1'));
       final gravy = tester.getRect(_key('feast-lane-dish-gravy'));
       expect(whisk.width, closeTo(gravy.width - 6, 0.5));
+      await _done(tester);
+    });
+
+    testWidgets("a stretched job over its dish's cooking moves up rather "
+        'than cover the next job or run past the lane', (tester) async {
+      await _pump(
+        tester,
+        _tablet,
+        overrides: _overrides(
+          record: _record(
+            tasks: [
+              ..._tasks(),
+              // The gravy is stirred two minutes before it is done, and
+              // poured as soon as it is.
+              _task(
+                'g3',
+                'gravy',
+                'Stir in the juices',
+                '13:51',
+                2,
+                hands: true,
+              ),
+              _task('g4', 'gravy', 'Pour the gravy', '13:53', 3, hands: true),
+              // The stuffing keeps warm to the end, garnished at the last.
+              _task('s4', 'stuff', 'Keeps warm', '13:55', 5, station: _oven(3)),
+              _task(
+                's5',
+                'stuff',
+                'Garnish the stuffing',
+                '13:58',
+                2,
+                hands: true,
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final least = feastOverLeast(FeastTimelineScale.wide);
+      final stir = tester.getRect(_key('feast-task-g3'));
+      final pour = tester.getRect(_key('feast-task-g4'));
+      final simmer = tester.getRect(_key('feast-passive-g2'));
+      expect(stir.height, closeTo(least, 0.5));
+      expect(stir.bottom, lessThanOrEqualTo(pour.top - 1.5));
+      // Moved up from its start, 13:51, eight minutes into the simmer.
+      expect(stir.top, lessThan(simmer.top + 8 * 6.4 - 1));
+      expect(stir.top, greaterThan(simmer.top), reason: 'still over it');
+      final whisk = tester.getRect(_key('feast-task-g1'));
+      expect(stir.top, greaterThanOrEqualTo(whisk.bottom));
+
+      final lane = tester.getRect(_key('feast-lane-dish-stuff'));
+      final garnish = tester.getRect(_key('feast-task-s5'));
+      // The lanes' ground ends at 14:00, 100 minutes below 12:20.
+      final end = lane.top + FeastTimelineScale.wide.top + 100 * 6.4;
+      expect(garnish.height, closeTo(least, 0.5));
+      expect(garnish.bottom, lessThanOrEqualTo(end + 0.5));
+      for (final id in ['g3', 's5']) {
+        expect(
+          _shown(
+            find.descendant(
+              of: _key('feast-task-$id'),
+              matching: _key('feast-letter-badge'),
+            ),
+          ),
+          0,
+        );
+      }
       await _done(tester);
     });
 
@@ -1457,17 +1509,15 @@ void main() {
       ('five dishes in landscape', _tablet, 5),
       ('four dishes in portrait', _portrait, 4),
     ]) {
-      testWidgets('every name reads in full at $name, but a one-line job '
-          "over its dish's cooking", (tester) async {
+      testWidgets('every name reads in full at $name, a job over its '
+          "dish's cooking too", (tester) async {
         await _pumpDishes(tester, window, dishes);
         expect(
           AnsiLayout.of(tester.element(_key('feast-timeline'))),
           AnsiLayout.expanded,
         );
         expect(keyedLanes('feast-lane-dish-'), dishes);
-        final cut = _oneLineOver(dishes);
-        expect(cut, {'Pour the batter'});
-        final read = _expectWordsRead(tester, mayCut: cut);
+        final read = _expectWordsRead(tester);
         expect(read, greaterThan(10), reason: 'the names were found');
         await _done(tester);
       });
