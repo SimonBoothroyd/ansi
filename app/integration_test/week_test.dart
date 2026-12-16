@@ -386,7 +386,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text("WHO'S EATING"), findsOneWidget);
+    expect(find.text('WHO’S EATING'), findsOneWidget);
     await tester.tap(find.text('Jun'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Close'));

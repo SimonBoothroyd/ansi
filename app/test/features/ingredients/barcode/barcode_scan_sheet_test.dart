@@ -162,7 +162,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text("Ansi can't open the camera"), findsOneWidget);
+      expect(find.text('Ansi can’t open the camera'), findsOneWidget);
       expect(find.text('Open Settings'), findsOneWidget);
       expect(
         find.text(
@@ -191,7 +191,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text("Ansi can't open the camera"), findsOneWidget);
+      expect(find.text('Ansi can’t open the camera'), findsOneWidget);
       expect(
         find.text('Open Settings'),
         findsNothing,
@@ -216,7 +216,7 @@ void main() {
 
       await _typeAndLookUp(tester, _code);
 
-      expect(find.text("$_code isn't in Open Food Facts"), findsOneWidget);
+      expect(find.text('$_code isn’t in Open Food Facts'), findsOneWidget);
       expect(
         resolver.count,
         0,
@@ -253,7 +253,7 @@ void main() {
 
       await _typeAndLookUp(tester, _code);
 
-      expect(find.text("Can't reach Open Food Facts"), findsOneWidget);
+      expect(find.text('Can’t reach Open Food Facts'), findsOneWidget);
       expect(
         find.text('You’re offline. Add it by hand or try again.'),
         findsOneWidget,

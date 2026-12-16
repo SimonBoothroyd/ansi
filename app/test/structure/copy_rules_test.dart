@@ -3,11 +3,15 @@
 /// The rules are short and easy to break one string at a time: a fragment,
 /// not a sentence; no em dash and no semicolon, because each one joins two
 /// thoughts that should be one, or two strings; no tap hint, because a control
-/// that needs its gesture spelled out wants redesigning, not a caption; and no
+/// that needs its gesture spelled out wants redesigning, not a caption; no
 /// "nothing is saved until …", because reassurance about a Save button is a
-/// sentence nobody needed. `docs/exec-plans/active/0057-copy-pass.md` holds the
-/// whole list and the table that applied it. This test is why the four rules a
-/// scan can see keep holding after the pass.
+/// sentence nobody needed; and no straight `'` inside a word, because it is a
+/// tick in every bundled face, so a contraction or a possessive takes the
+/// typographic `’` (whose Spectral glyph `serif_quotes_are_curled_test.dart`
+/// holds).
+/// `docs/exec-plans/active/0057-copy-pass.md` holds the whole list and the
+/// table that applied it. This test is why the rules a scan can see keep
+/// holding after the pass.
 ///
 /// **What it reads.** Every string literal in the files that build what a
 /// person sees: each feature's widget directories (`presentation/`, and
@@ -28,7 +32,7 @@
 ///
 /// **What it can be defeated by**, stated plainly: a dash or semicolon built
 /// at runtime (`String.fromCharCode`), and a tap hint phrased another way
-/// ("press to …"). It holds the four rules as written, not their spirit.
+/// ("press to …"). It holds the rules as written, not their spirit.
 ///
 /// **The allowlist** is for a string that is right as it stands, each entry
 /// naming its file, its text and why. Prefer rewriting the string by the rules
@@ -76,6 +80,15 @@ final _rules = <_Rule>[
     ),
     instead: 'drop it. The Save button already says when something is saved.',
   ),
+  (
+    name: 'a straight apostrophe',
+    // Between two letters only: a contraction or a possessive (`What's`,
+    // `week's`). A quote mark around a word is not an apostrophe.
+    pattern: RegExp("[A-Za-z]'[A-Za-z]"),
+    instead:
+        'write the typographic ’ (`What’s`). A straight one is a tick in all '
+        'three bundled faces.',
+  ),
 ];
 
 /// A string that is right as it stands. Its `text` is the literal as the scan
@@ -89,6 +102,13 @@ const _allowlist = <_Allowed>[
     why:
         'the one-line form of the two-line error state: the dash stands for '
         'the line break between what failed and the mapped reason',
+  ),
+  (
+    file: 'lib/features/ask/presentation/ask_figures_wiring.dart',
+    text: "this week's variant",
+    why:
+        'the basis an Ask tool result hands the model, worded as '
+        '`ask/domain` words it; no person reads it',
   ),
 ];
 
@@ -384,6 +404,9 @@ String describe() {
     expect(broken(';'), isNull, reason: 'a lone semicolon is a separator');
     expect(broken(' — {}'), 'an em dash', reason: 'it joins a value on');
     expect(broken('Sun – Sat'), isNull, reason: 'an en dash is a range');
+    expect(broken("What's left"), 'a straight apostrophe');
+    expect(broken('What’s left'), isNull);
+    expect(broken("'{}' is taken"), isNull, reason: 'quote marks, not one');
   });
 
   test('every allowlisted string is still there', () {

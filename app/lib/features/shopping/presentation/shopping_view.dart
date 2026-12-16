@@ -1320,7 +1320,7 @@ class _SpareBanner extends ConsumerWidget {
         children: [
           Expanded(
             child: Text(
-              "${n == 1 ? '1 thing' : '$n things'} left from last week's shop",
+              "${n == 1 ? '1 thing' : '$n things'} left from last week’s shop",
               style: ansiSans(size: 13),
             ),
           ),
@@ -1328,7 +1328,7 @@ class _SpareBanner extends ConsumerWidget {
             size: FButtonSizeVariant.sm,
             variant: FButtonVariant.outline,
             onPress: () => unawaited(
-              ref.write(context, "use last week's spare food", () async {
+              ref.write(context, 'use last week’s spare food', () async {
                 final repo = ref.read(shoppingRepositoryProvider);
                 final week = ref.read(viewedWeekStartProvider);
                 for (final MapEntry(key: id, value: offer) in offers.entries) {

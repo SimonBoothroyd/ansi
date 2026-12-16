@@ -1437,7 +1437,7 @@ void main() {
     // own `?week=` (`week_in_the_location.dart`).
     expect(router.state.uri.path, '/week');
     expect(find.text('SLOT'), findsOneWidget);
-    expect(find.text("WHO'S EATING"), findsOneWidget);
+    expect(find.text('WHO’S EATING'), findsOneWidget);
     expect(find.text('PORTIONS'), findsOneWidget);
     expect(find.text('DAY'), findsNothing);
     expect(find.text('DAY \u00b7 SLOT'), findsNothing);
@@ -1526,7 +1526,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(EaterAvatarStack).first);
       await tester.pumpAndSettle();
-      expect(find.text("WHO'S EATING"), findsOneWidget);
+      expect(find.text('WHO’S EATING'), findsOneWidget);
     }
 
     testWidgets('the Portions row says the fraction and who makes it up', (
@@ -1711,7 +1711,7 @@ void main() {
       expect(find.text('Office lunch'), findsOneWidget);
       expect(find.textContaining('not cooked, not bought'), findsOneWidget);
       expect(find.text('SLOT'), findsOneWidget);
-      expect(find.text("WHO'S EATING"), findsOneWidget);
+      expect(find.text('WHO’S EATING'), findsOneWidget);
       expect(find.text('PORTIONS'), findsOneWidget);
       expect(find.text('MACROS · PER PORTION'), findsOneWidget);
       expect(find.text('optional'), findsOneWidget);

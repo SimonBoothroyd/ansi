@@ -45,8 +45,8 @@ class _WhatsLeftSheet extends StatelessWidget {
       letterSpacing: 1,
     );
     return AnsiSheetShell(
-      title: "What's left",
-      subtitle: "from last week's shop",
+      title: 'What’s left',
+      subtitle: 'from last week’s shop',
       centerTitle: false,
       scrollable: true,
       children: [

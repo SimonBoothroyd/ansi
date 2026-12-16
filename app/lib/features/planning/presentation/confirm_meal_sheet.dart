@@ -440,7 +440,7 @@ class _ConfirmMealSheet extends HookConsumerWidget {
           onChanged: (s) => slotState.value = s,
         ),
         const SizedBox(height: 18),
-        const AnsiMicroLabel("Who's eating"),
+        const AnsiMicroLabel('Who’s eating'),
         members.when(
           loading: () => const SizedBox.shrink(),
           error: (_, __) => const SizedBox.shrink(),

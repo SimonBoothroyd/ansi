@@ -795,10 +795,10 @@ void main() {
       await tester.pumpWidget(host());
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text("what's left ›"));
+      await tester.tap(find.text('what’s left ›'));
       await tester.pumpAndSettle();
 
-      expect(find.text("What's left"), findsOneWidget);
+      expect(find.text('What’s left'), findsOneWidget);
       expect(find.text('500 g in · 200 g used'), findsOneWidget);
       expect(find.text('NOT SUGGESTED'), findsOneWidget);
       expect(find.text('10 g spinach'), findsOneWidget);

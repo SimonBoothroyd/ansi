@@ -140,15 +140,15 @@ class UseUpBlock extends ConsumerWidget {
               ),
               child: Row(
                 children: [
-                  Expanded(child: Text("USES LAST WEEK'S SHOP", style: label)),
+                  Expanded(child: Text('USES LAST WEEK’S SHOP', style: label)),
                   if (onWhatsLeft case final open?)
                     AnsiTap(
                       onTap: open,
-                      semanticsLabel: "What's left from last week's shop",
+                      semanticsLabel: 'What’s left from last week’s shop',
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Text(
-                          "what's left ›",
+                          'what’s left ›',
                           style: ansiSans(
                             size: 12,
                             color: AnsiColors.herbDeep,

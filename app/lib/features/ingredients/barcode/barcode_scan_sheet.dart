@@ -270,7 +270,7 @@ class _CameraFrame extends StatelessWidget {
   }
 }
 
-/// "Ansi can't open the camera": shown in place of the preview, with the typed
+/// 'Ansi can’t open the camera': shown in place of the preview, with the typed
 /// field below still live. Public so widget tests can assert the copy.
 class CameraOffNotice extends HookWidget {
   const CameraOffNotice({
@@ -301,7 +301,7 @@ class CameraOffNotice extends HookWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
-            "Ansi can't open the camera",
+            'Ansi can’t open the camera',
             textAlign: TextAlign.center,
             style: ansiSans(size: 14, color: AnsiColors.surface),
           ),
@@ -374,11 +374,11 @@ class BarcodeFailurePanel extends StatelessWidget {
     final notFound = failure.reason == BarcodeLookupFailure.notFound;
     final (title, body) = switch (failure.reason) {
       BarcodeLookupFailure.notFound => (
-        "${failure.barcode} isn't in Open Food Facts",
+        '${failure.barcode} isn’t in Open Food Facts',
         'Add it by hand.',
       ),
       BarcodeLookupFailure.offline => (
-        "Can't reach Open Food Facts",
+        'Can’t reach Open Food Facts',
         'You’re offline. Add it by hand or try again.',
       ),
       BarcodeLookupFailure.unavailable => (
@@ -386,11 +386,11 @@ class BarcodeFailurePanel extends StatelessWidget {
         'Try again soon or add it by hand.',
       ),
       BarcodeLookupFailure.malformed => (
-        "Open Food Facts sent something we can't read",
+        'Open Food Facts sent something we can’t read',
         'Try again or add it by hand.',
       ),
       BarcodeLookupFailure.invalidCode => (
-        "That isn't a barcode",
+        'That isn’t a barcode',
         'A product barcode is 8 to 14 digits. Check the number and try again.',
       ),
     };

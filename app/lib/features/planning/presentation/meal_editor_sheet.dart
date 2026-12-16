@@ -135,7 +135,7 @@ class _MealEditorSheet extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 18),
-        const AnsiMicroLabel("Who's eating"),
+        const AnsiMicroLabel('Who’s eating'),
         members.when(
           loading: () => const SizedBox.shrink(),
           error: (_, _) => const SizedBox.shrink(),

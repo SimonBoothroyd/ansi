@@ -2391,7 +2391,7 @@ void main() {
       expect(find.text('300 g left from last week?'), findsOneWidget);
       // A counted row is offered a count, in its own words.
       expect(find.text('½ piece left from last week?'), findsOneWidget);
-      expect(find.text("2 things left from last week's shop"), findsOneWidget);
+      expect(find.text('2 things left from last week’s shop'), findsOneWidget);
       // Nothing is taken without a tap.
       expect(repo.atHomeSet, isEmpty);
 
@@ -2406,7 +2406,7 @@ void main() {
       deskWidth(tester);
       final repo = await pump(tester);
       expect(find.text('300 g left from last week?'), findsOneWidget);
-      expect(find.text("2 things left from last week's shop"), findsOneWidget);
+      expect(find.text('2 things left from last week’s shop'), findsOneWidget);
       await tester.tap(find.text('Use it').first);
       await tester.pumpAndSettle();
       expect(repo.atHomeSet.map((a) => a.ingredientId), ['spinach']);

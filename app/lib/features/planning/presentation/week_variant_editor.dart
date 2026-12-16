@@ -79,7 +79,7 @@ class WeekVariantEditorView extends ConsumerWidget {
                 : () async {
                     final saved = await ref.write(
                       context,
-                      "save this week's changes",
+                      'save this week’s changes',
                       notifier.save,
                     );
                     if (saved == null || !context.mounted) return;
@@ -94,7 +94,7 @@ class WeekVariantEditorView extends ConsumerWidget {
       child: async.when(
         loading: () => const Center(child: FCircularProgress()),
         error: (e, st) => AnsiErrorState(
-          what: "this week's changes",
+          what: 'this week’s changes',
           error: e,
           stackTrace: st,
           onRetry: () => ref.invalidate(draft),
