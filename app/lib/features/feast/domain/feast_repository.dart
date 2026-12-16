@@ -5,6 +5,7 @@ library;
 import 'package:meta/meta.dart';
 
 import 'feast.dart';
+import 'feast_live.dart';
 import 'home_kitchen.dart';
 
 /// Planning left part-way on some phone: whose, which phone, since when.
@@ -104,6 +105,30 @@ abstract interface class FeastRepository {
 
   /// Says planning is no longer under way anywhere.
   Future<void> clearUnderWay(String feastId);
+
+  /// What the kitchen has done to the feast's current plan, live: its ticks
+  /// and its nudges. Those made on an earlier plan are not read, so a plan
+  /// made again starts with none.
+  Stream<FeastLive> watchLive(String feastId);
+
+  /// Ticks [taskId] off the current plan, as done at [at], or undoes its
+  /// tick when [done] is false. One row per feast and task, so two phones
+  /// ticking one job write one row.
+  Future<void> setTick(
+    String feastId,
+    String taskId, {
+    required bool done,
+    required DateTime at,
+  });
+
+  /// Slides every task of the current plan not in [kept] by [minutes],
+  /// later when positive. A row of its own, never merged into the plan.
+  Future<void> nudge(
+    String feastId, {
+    required int minutes,
+    required Set<String> kept,
+    required DateTime at,
+  });
 }
 
 abstract interface class HomeKitchenRepository {

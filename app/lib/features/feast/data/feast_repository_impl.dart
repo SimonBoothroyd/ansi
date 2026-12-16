@@ -21,6 +21,7 @@ import '../../planning/data/planning_repository_impl.dart'
     show getOrCreateWeekPlan;
 import '../domain/feast.dart';
 import '../domain/feast_clock.dart';
+import '../domain/feast_live.dart';
 import '../domain/feast_repository.dart';
 import '../domain/home_kitchen.dart';
 
@@ -29,6 +30,10 @@ const _uuid = Uuid();
 /// The `feast_plan` row of [feastId], on every phone.
 String feastPlanRowId(String feastId) =>
     _uuid.v5(Namespace.url.value, 'ansi:feast_plan:$feastId');
+
+/// The `feast_tick` row of [taskId] in [feastId]'s plan, on every phone.
+String feastTickRowId(String feastId, String taskId) =>
+    _uuid.v5(Namespace.url.value, 'ansi:feast_tick:$feastId:$taskId');
 
 class SqliteFeastRepository implements FeastRepository {
   const SqliteFeastRepository(
@@ -402,6 +407,140 @@ class SqliteFeastRepository implements FeastRepository {
     const [],
   );
 
+  @override
+  Stream<FeastLive> watchLive(String feastId) => _db
+      .watch(
+        // One column from each table the read takes, so a tick, a nudge or a
+        // new plan re-fires it.
+        'SELECT id FROM feast_tick WHERE feast_id = ? '
+        'UNION ALL SELECT id FROM feast_nudge WHERE feast_id = ? '
+        'UNION ALL SELECT updated_at FROM feast_plan WHERE id = ?',
+        parameters: [feastId, feastId, feastPlanRowId(feastId)],
+      )
+      .asyncMap((_) => _loadLive(feastId));
+
+  Future<FeastLive> _loadLive(String feastId) async {
+    final plan = await _db.getOptional(
+      'SELECT planned_at FROM feast_plan WHERE id = ? AND deleted_at IS NULL',
+      [feastPlanRowId(feastId)],
+    );
+    final plannedAt = _instant(plan?['planned_at']);
+    if (plannedAt == null) return FeastLive.none;
+    bool onThisPlan(Row r) =>
+        _instant(r['plan_planned_at'])?.isAtSameMomentAs(plannedAt) ?? false;
+    final ticks = await _db.getAll(
+      'SELECT task_id, plan_planned_at, ticked_at FROM feast_tick '
+      'WHERE feast_id = ? AND deleted_at IS NULL',
+      [feastId],
+    );
+    final nudges = await _db.getAll(
+      'SELECT id, plan_planned_at, minutes, kept, nudged_at FROM feast_nudge '
+      'WHERE feast_id = ? AND deleted_at IS NULL',
+      [feastId],
+    );
+    return FeastLive(
+      ticks: {
+        for (final r in ticks)
+          if (onThisPlan(r))
+            if (_instant(r['ticked_at']) case final at?)
+              r['task_id'] as String: at,
+      },
+      nudges:
+          [
+            for (final r in nudges)
+              if (onThisPlan(r))
+                if (_instant(r['nudged_at']) case final at?)
+                  FeastNudge(
+                    id: r['id'] as String,
+                    minutes: (r['minutes'] as int?) ?? 0,
+                    kept: _strings(r['kept']).toSet(),
+                    at: at,
+                  ),
+          ]..sort((a, b) {
+            final byAt = a.at.compareTo(b.at);
+            return byAt != 0 ? byAt : a.id.compareTo(b.id);
+          }),
+    );
+  }
+
+  @override
+  Future<void> setTick(
+    String feastId,
+    String taskId, {
+    required bool done,
+    required DateTime at,
+  }) => _db.writeTransaction((tx) async {
+    final id = feastTickRowId(feastId, taskId);
+    final now = _now();
+    final there = await tx.getOptional(
+      'SELECT id FROM feast_tick WHERE id = ?',
+      [id],
+    );
+    if (!done) {
+      if (there != null) {
+        await tx.execute(
+          'UPDATE feast_tick SET deleted_at = ?, updated_at = ? WHERE id = ?',
+          [now, now, id],
+        );
+      }
+      return;
+    }
+    final plannedAt = await _plannedAt(tx, feastId);
+    final tickedAt = at.toUtc().toIso8601String();
+    if (there == null) {
+      await tx.execute(
+        'INSERT INTO feast_tick (id, household_id, feast_id, task_id, '
+        'plan_planned_at, ticked_at, created_at, updated_at) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [id, _householdId, feastId, taskId, plannedAt, tickedAt, now, now],
+      );
+    } else {
+      await tx.execute(
+        'UPDATE feast_tick SET plan_planned_at = ?, ticked_at = ?, '
+        'deleted_at = NULL, updated_at = ? WHERE id = ?',
+        [plannedAt, tickedAt, now, id],
+      );
+    }
+  });
+
+  @override
+  Future<void> nudge(
+    String feastId, {
+    required int minutes,
+    required Set<String> kept,
+    required DateTime at,
+  }) => _db.writeTransaction((tx) async {
+    final now = _now();
+    await tx.execute(
+      'INSERT INTO feast_nudge (id, household_id, feast_id, plan_planned_at, '
+      'minutes, kept, nudged_at, created_at, updated_at) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        _uuid.v4(),
+        _householdId,
+        feastId,
+        await _plannedAt(tx, feastId),
+        minutes,
+        jsonEncode(kept.toList()..sort()),
+        at.toUtc().toIso8601String(),
+        now,
+        now,
+      ],
+    );
+  });
+
+  /// The current plan's `planned_at`, as stored: what a tick or a nudge
+  /// names it by.
+  Future<String> _plannedAt(SqliteReadContext tx, String feastId) async {
+    final row = await tx.getOptional(
+      'SELECT planned_at FROM feast_plan WHERE id = ? AND deleted_at IS NULL',
+      [feastPlanRowId(feastId)],
+    );
+    final plannedAt = row?['planned_at'] as String?;
+    if (plannedAt == null) throw StateError('that feast has no plan yet');
+    return plannedAt;
+  }
+
   /// Sets [assignments] on the feast's plan row, making the row first when
   /// this phone has none.
   Future<void> _writePlanRow(
@@ -501,6 +640,11 @@ List<Object?> _list(Object? text) {
     return const [];
   }
 }
+
+/// A stored time as an instant, whichever way it was written: this phone's
+/// ISO text or the server's.
+DateTime? _instant(Object? text) =>
+    text is String ? DateTime.tryParse(text) : null;
 
 List<String> _strings(Object? text) => [
   for (final v in _list(text))

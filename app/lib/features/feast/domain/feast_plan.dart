@@ -200,6 +200,12 @@ class FeastTask {
   /// Whether it puts food on the heat: any oven or hob job but a warm-up.
   bool get isHeated => station != null && !isWarmUp;
 
+  /// Whether it is one of the plan's timers: on a recipe timer, or cooking
+  /// or waiting by itself with no place on the stove (resting, cooling). It
+  /// is in the Timers, starts itself on the day, and rings at its end.
+  bool get rings =>
+      timer != null || (kind == FeastTaskKind.passive && station == null);
+
   FeastTask movedTo(int newStart) => FeastTask(
     id: id,
     dish: dish,

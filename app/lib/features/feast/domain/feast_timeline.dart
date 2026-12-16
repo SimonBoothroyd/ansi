@@ -225,7 +225,7 @@ class FeastTimeline {
       (dishTasks[t.dish] ??= []).add(t);
       if (t.kind == FeastTaskKind.hands) hands.add(t);
       final cooksAlone = t.kind == FeastTaskKind.passive;
-      if (t.timer != null || (cooksAlone && t.station == null)) timers.add(t);
+      if (t.rings) timers.add(t);
       if (t.timer != null || cooksAlone) (rails[t.dish] ??= []).add(t);
       if (t.isHeated) {
         firstHeat = firstHeat == null || t.start < firstHeat

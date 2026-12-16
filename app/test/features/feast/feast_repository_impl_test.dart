@@ -9,6 +9,7 @@ import 'package:ansi/features/feast/data/feast_conversation_store_impl.dart';
 import 'package:ansi/features/feast/data/feast_repository_impl.dart';
 import 'package:ansi/features/feast/domain/feast.dart';
 import 'package:ansi/features/feast/domain/feast_collation.dart';
+import 'package:ansi/features/feast/domain/feast_live.dart';
 import 'package:ansi/features/feast/domain/home_kitchen.dart';
 import 'package:ansi/features/planning/data/planning_repository_impl.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -215,6 +216,111 @@ void main() {
       expect(cleared.hasPlan, isTrue, reason: 'the plan outlives the marker');
     },
   );
+
+  group('ticks and nudges', () {
+    Future<String> planned() async {
+      final id = await repo.createFeast(
+        weekStart: _week,
+        dayOfWeek: 4,
+        draft: _draft(),
+      );
+      await repo.savePlan(
+        id,
+        plan: const {'tasks': <Object?>[]},
+        setup: const {'serve_at': '14:00'},
+        fingerprint: 'f' * 64,
+        spentUsd: 0.5,
+      );
+      return id;
+    }
+
+    final at = DateTime.utc(2026, 12, 25, 11, 29);
+
+    test('a tick, a second phone’s tick of it, and its undo', () async {
+      final id = await planned();
+      expect(await repo.watchLive(id).first, isA<FeastLive>());
+      await repo.setTick(id, 'peel', done: true, at: at);
+      // Another phone ticks the same job: the same row.
+      await repo.setTick(id, 'peel', done: true, at: at);
+      final rows = await db.getAll('SELECT id FROM feast_tick');
+      expect(rows.map((r) => r['id']), [feastTickRowId(id, 'peel')]);
+      final live = await repo.watchLive(id).first;
+      expect(live.ticks.keys, ['peel']);
+      expect(live.ticks['peel']!.isAtSameMomentAs(at), isTrue);
+
+      await repo.setTick(id, 'peel', done: false, at: at);
+      expect((await repo.watchLive(id).first).ticks, isEmpty);
+      await repo.setTick(id, 'peel', done: true, at: at);
+      expect((await repo.watchLive(id).first).ticks.keys, ['peel']);
+    });
+
+    test('nudges come back in the order they were made', () async {
+      final id = await planned();
+      await repo.nudge(
+        id,
+        minutes: -5,
+        kept: const {'b', 'a'},
+        at: at.add(const Duration(minutes: 1)),
+      );
+      await repo.nudge(id, minutes: 10, kept: const {'a'}, at: at);
+      final live = await repo.watchLive(id).first;
+      expect([for (final n in live.nudges) n.minutes], [10, -5]);
+      expect(live.nudges.last.kept, {'a', 'b'});
+      expect(live.nudgedBy, 5);
+      final kept = await db.get(
+        'SELECT kept FROM feast_nudge WHERE minutes = -5',
+      );
+      expect(jsonDecode(kept['kept'] as String), ['a', 'b']);
+    });
+
+    test('a plan made again starts with no ticks and no nudges', () async {
+      final id = await planned();
+      await repo.setTick(id, 'peel', done: true, at: at);
+      await repo.nudge(id, minutes: 5, kept: const {}, at: at);
+      expect((await repo.watchLive(id).first).ticks, isNotEmpty);
+      await repo.savePlan(
+        id,
+        plan: const {'tasks': <Object?>[]},
+        setup: const {'serve_at': '14:00'},
+        fingerprint: 'e' * 64,
+        spentUsd: 0.6,
+      );
+      final live = await repo.watchLive(id).first;
+      expect(live.ticks, isEmpty);
+      expect(live.nudges, isEmpty);
+    });
+
+    test('a tick or a nudge the server sent back still reads', () async {
+      final id = await planned();
+      final row = await db.get(
+        'SELECT planned_at FROM feast_plan WHERE id = ?',
+        [feastPlanRowId(id)],
+      );
+      // The server writes the same instant its own way.
+      final server = DateTime.parse(
+        row['planned_at'] as String,
+      ).toUtc().toIso8601String().replaceFirst('T', ' ');
+      await db.execute(
+        'INSERT INTO feast_tick (id, household_id, feast_id, task_id, '
+        'plan_planned_at, ticked_at) VALUES (?, ?, ?, ?, ?, ?)',
+        ['t-1', _home, id, 'peel', server, '2026-12-25 11:29:00Z'],
+      );
+      expect((await repo.watchLive(id).first).ticks.keys, ['peel']);
+    });
+
+    test('a tick wants a plan to tick', () async {
+      final id = await repo.createFeast(
+        weekStart: _week,
+        dayOfWeek: 4,
+        draft: _draft(),
+      );
+      await expectLater(
+        repo.setTick(id, 'peel', done: true, at: at),
+        throwsStateError,
+      );
+      expect(await repo.watchLive(id).first, same(FeastLive.none));
+    });
+  });
 
   test('the kitchen is the home’s, null until set', () async {
     final kitchens = SqliteHomeKitchenRepository(db, householdId: _home);
