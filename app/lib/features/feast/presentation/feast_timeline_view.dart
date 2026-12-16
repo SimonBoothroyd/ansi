@@ -127,7 +127,7 @@ class _ReadPlan {
     }
     final clashes = <String>[];
     final tasks = <String>{};
-    if (live.nudges.isEmpty) {
+    if (live.nudges.isEmpty && live.extended.isEmpty) {
       for (final c in record.clashes ?? const <Map<String, Object?>>[]) {
         if (c['message'] case final String m) clashes.add(m);
         if (c['tasks'] case final List<Object?> ids) {
@@ -135,7 +135,8 @@ class _ReadPlan {
         }
       }
     } else {
-      // A nudge never replans: a clash it causes is shown, not fixed.
+      // A nudge or a timer's extra minute never replans: a clash it causes
+      // is shown, not fixed.
       for (final v in checkFeast(setup, plan)) {
         clashes.add(v.message);
         tasks.addAll(v.taskIds);
@@ -524,6 +525,8 @@ class _WideTimeline extends HookConsumerWidget {
             ticked: page.ticked,
           ),
           const AlsoRingingLine(),
+          // This tablet's own switch: a browser asks from its tap.
+          const RingHereRow(divided: false),
         ],
       ],
     );

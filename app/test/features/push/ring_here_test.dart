@@ -129,6 +129,21 @@ void main() {
     expect(repo.rings, isEmpty);
   });
 
+  testWidgets('a browser tablet not yet asked says tablet, and asks', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      const RingHereRow(divided: false),
+      here: const PushHere(available: true, form: PushForm.tablet),
+      devices: const [],
+    );
+    expect(find.text('Ring on this tablet'), findsOneWidget);
+    await tester.tap(find.byType(FSwitch));
+    await tester.pumpAndSettle();
+    expect(_enabled, 1);
+  });
+
   testWidgets('a tablet says so', (tester) async {
     await pump(
       tester,

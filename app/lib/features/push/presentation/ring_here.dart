@@ -15,13 +15,17 @@ import '../data/push_providers.dart';
 import '../domain/push.dart';
 import 'push_runner.dart';
 
-/// *Ring on this phone*: this device's own switch. Starts on once the device
-/// is registered; off quiets this device and no other. Shown only where push
-/// can reach (a phone with Firebase in its build, a browser that has push).
-/// In a browser that has not asked for notifications yet, turning it on
-/// asks.
+/// *Ring on this phone*: this device's own switch, at the foot of the
+/// phone's Timers sheet and under *Also ringing on* on a wide screen. Starts
+/// on once the device is registered; off quiets this device and no other.
+/// Shown only where push can reach (a phone with Firebase in its build, a
+/// browser that has push). In a browser that has not asked for
+/// notifications yet, turning it on asks, from that tap.
 class RingHereRow extends ConsumerWidget {
-  const RingHereRow({super.key});
+  const RingHereRow({this.divided = true, super.key});
+
+  /// A rule above it: off where *Also ringing on* draws one already.
+  final bool divided;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -33,15 +37,17 @@ class RingHereRow extends ConsumerWidget {
         : ref.watch(pushDevicesProvider).asData?.value ?? const [];
     final mine = devices.where((d) => d.id == id).firstOrNull;
     final on = id != null && (mine?.rings ?? true);
-    final noun = (mine?.form ?? PushForm.phone).name;
+    final noun = (mine?.form ?? here.form).name;
     final title = 'Ring on this $noun';
 
     return Container(
       key: const ValueKey('ring-here'),
-      padding: const EdgeInsets.only(top: 14),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: AnsiColors.line)),
-      ),
+      padding: EdgeInsets.only(top: divided ? 14 : 10),
+      decoration: divided
+          ? const BoxDecoration(
+              border: Border(top: BorderSide(color: AnsiColors.line)),
+            )
+          : null,
       child: Row(
         children: [
           Expanded(
