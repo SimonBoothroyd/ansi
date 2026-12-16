@@ -185,6 +185,24 @@ class FeastTask {
 
   bool overlaps(FeastTask other) => start < other.end && other.start < end;
 
+  /// Whether it only warms the oven: a passive oven job that waits on
+  /// nothing, has no timer and covers no recipe line. An oven job with a
+  /// timer, or one that covers a line, is cooking; so is one that waits on
+  /// something, which is what went in after it.
+  ///
+  /// A warm-up puts no food on the heat: the dry prep may run beside it, and
+  /// it is not the first pan on. The checker and the timeline both read
+  /// [isHeated], so the two never disagree.
+  bool get isWarmUp =>
+      kind == FeastTaskKind.passive &&
+      station is OvenStation &&
+      after.isEmpty &&
+      timer == null &&
+      !sources.any((s) => s.startsWith('timer:') || s.startsWith('line:'));
+
+  /// Whether it puts food on the heat: any oven or hob job but a warm-up.
+  bool get isHeated => station != null && !isWarmUp;
+
   FeastTask movedTo(int newStart) => FeastTask(
     id: id,
     dish: dish,

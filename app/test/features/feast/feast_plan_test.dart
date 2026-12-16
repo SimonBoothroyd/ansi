@@ -171,4 +171,69 @@ void main() {
       expect(after.toJson()..remove('start'), before.toJson()..remove('start'));
     });
   });
+
+  group('what counts as cooking', () {
+    FeastTask oven({
+      List<String> after = const [],
+      Set<String> sources = const {'step:r1'},
+      FeastTimer? timer,
+      FeastTaskKind kind = FeastTaskKind.passive,
+    }) => FeastTask(
+      id: 'o',
+      dish: 'roast',
+      label: 'Oven',
+      kind: kind,
+      start: 600,
+      minutes: 15,
+      cook: kind == FeastTaskKind.hands ? 'simon' : null,
+      station: const OvenStation(ovenId: 'main', shelf: 1, tempC: 200),
+      after: after,
+      sources: sources,
+      timer: timer,
+    );
+
+    test('a bare oven job that waits on nothing is a warm-up', () {
+      expect(oven().isWarmUp, isTrue);
+      expect(oven().isHeated, isFalse);
+    });
+
+    test('an oven job with a timer, or covering a line, is cooking', () {
+      const timer = FeastTimer(lowSeconds: 900, highSeconds: 900);
+      for (final t in [
+        oven(timer: timer),
+        oven(sources: {'timer:r1'}),
+        oven(sources: {'step:r1', 'line:r1'}),
+        oven(after: ['r1']),
+        oven(kind: FeastTaskKind.hands),
+      ]) {
+        expect(t.isWarmUp, isFalse, reason: t.toJson().toString());
+        expect(t.isHeated, isTrue, reason: t.toJson().toString());
+      }
+    });
+
+    test('the hob is always heat, and no station never is', () {
+      const hob = FeastTask(
+        id: 'h',
+        dish: 'gravy',
+        label: 'Simmer',
+        kind: FeastTaskKind.passive,
+        start: 600,
+        minutes: 10,
+        station: HobStation(ring: 1),
+        sources: {'step:g1'},
+      );
+      expect(hob.isHeated, isTrue);
+      const rest = FeastTask(
+        id: 'r',
+        dish: 'roast',
+        label: 'Rest',
+        kind: FeastTaskKind.passive,
+        start: 600,
+        minutes: 10,
+        sources: {'step:r1'},
+      );
+      expect(rest.isHeated, isFalse);
+      expect(rest.isWarmUp, isFalse);
+    });
+  });
 }

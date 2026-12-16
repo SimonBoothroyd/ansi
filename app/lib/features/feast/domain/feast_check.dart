@@ -497,22 +497,12 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
   return [for (final (_, v) in indexed) v];
 }
 
-/// An oven warming up: a passive oven task that waits on nothing. It puts
-/// no food on the clock, so it may run during the dry prep.
-bool _isPreheat(FeastTask t) =>
-    t.kind == FeastTaskKind.passive &&
-    t.station is OvenStation &&
-    t.after.isEmpty;
-
-/// A task on the oven or the hob, other than a preheat.
-bool _isHeated(FeastTask t) => t.station != null && !_isPreheat(t);
-
 /// The heated task that starts first (the earlier in the plan on a tie), or
 /// `null` when nothing is heated.
 FeastTask? _firstHeat(List<FeastTask> tasks) {
   FeastTask? first;
   for (final t in tasks) {
-    if (!_isHeated(t)) continue;
+    if (!t.isHeated) continue;
     if (first == null || t.start < first.start) first = t;
   }
   return first;

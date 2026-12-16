@@ -584,7 +584,8 @@ void main() {
     });
 
     test('a preheat is not heat: prep may run while the oven warms', () {
-      // The oven warms from 11:30 with nothing in it and waits on nothing.
+      // The oven warms from 11:30 with nothing in it: it waits on nothing,
+      // has no timer and covers no line.
       void preheat(Map<String, Map<String, Object?>> t) {
         t['p1'] = {
           'id': 'p1',
@@ -613,6 +614,54 @@ void main() {
       expect(
         v.message,
         contains('"Heat the oil" (Vegan roast) puts the heat on at 11:30'),
+      );
+    });
+
+    test('an oven job on a timer is cooking, though it waits on nothing', () {
+      // A dish that goes straight in is not an empty oven warming.
+      final v = only(FeastRule.dryPrepAfterHeat, (t) {
+        t['p1'] = {
+          'id': 'p1',
+          'dish': 'roast',
+          'label': 'Roast the nut roast',
+          'kind': 'passive',
+          'start': '11:30',
+          'minutes': 15,
+          'station': {'oven': 'main', 'shelf': 2, 'temp_c': 200},
+          'sources': ['step:p1'],
+          'timer': {'low_seconds': 900, 'high_seconds': 900},
+        };
+        onion('11:30')(t);
+      }, work(['line:o1']));
+      expect(
+        v.message,
+        contains(
+          '"Roast the nut roast" (Vegan roast) puts the heat on at '
+          '11:30',
+        ),
+      );
+    });
+
+    test('so is one that covers a recipe line', () {
+      final v = only(FeastRule.dryPrepAfterHeat, (t) {
+        t['p1'] = {
+          'id': 'p1',
+          'dish': 'roast',
+          'label': 'Toast the almonds',
+          'kind': 'passive',
+          'start': '11:30',
+          'minutes': 10,
+          'station': {'oven': 'main', 'shelf': 2, 'temp_c': 180},
+          'sources': ['line:a1'],
+        };
+        onion('11:30')(t);
+      }, work(['line:o1', 'line:a1']));
+      expect(
+        v.message,
+        contains(
+          '"Toast the almonds" (Vegan roast) puts the heat on at '
+          '11:30',
+        ),
       );
     });
   });

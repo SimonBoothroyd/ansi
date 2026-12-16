@@ -208,6 +208,26 @@ void main() {
       expect(formatClock(t.firstHeat!), '12:05');
     });
 
+    test('a dish that goes straight in on a timer is the first pan on', () {
+      final t = FeastTimeline.of(
+        setup(),
+        plan((tasks) {
+          tasks['pre'] = {
+            'id': 'pre',
+            'dish': 'roast',
+            'label': 'Roast the nut roast',
+            'kind': 'passive',
+            'start': '11:50',
+            'minutes': 15,
+            'station': {'oven': 'main', 'shelf': 3, 'temp_c': 200},
+            'sources': ['step:r1'],
+            'timer': {'low_seconds': 900, 'high_seconds': 900},
+          };
+        }),
+      );
+      expect(formatClock(t.firstHeat!), '11:50');
+    });
+
     test("a rail's letter is the dish's first, or its first two when another "
         'dish shares it', () {
       final t = FeastTimeline.of(

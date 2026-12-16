@@ -160,7 +160,7 @@ class FeastTimeline {
       final cooksAlone = t.kind == FeastTaskKind.passive;
       if (t.timer != null || (cooksAlone && t.station == null)) timers.add(t);
       if (t.timer != null || cooksAlone) (rails[t.dish] ??= []).add(t);
-      if (t.station != null && !_isPreheat(t)) {
+      if (t.isHeated) {
         firstHeat = firstHeat == null || t.start < firstHeat
             ? t.start
             : firstHeat;
@@ -239,8 +239,9 @@ class FeastTimeline {
   /// phone's thin bars, one column each.
   final List<String> railDishes;
 
-  /// When the first pan goes on (an oven or hob task other than an empty
-  /// oven warming up), or null for a plan that never heats anything.
+  /// When the first pan goes on (the first [FeastTask.isHeated] task: an
+  /// oven warming up is not one), or null for a plan that never heats
+  /// anything.
   final int? firstHeat;
 
   final Map<String, List<FeastTask>> _ovenTasks;
@@ -314,13 +315,6 @@ int _byStart(FeastTask a, FeastTask b) {
 }
 
 String _placeKey(String ovenId, int place) => '$ovenId#$place';
-
-/// An empty oven warming up: a passive oven task that waits on nothing, as
-/// the checker reads it. It is not the first pan on.
-bool _isPreheat(FeastTask t) =>
-    t.kind == FeastTaskKind.passive &&
-    t.station is OvenStation &&
-    t.after.isEmpty;
 
 /// The oven's temperature from its first use to its last, one span per
 /// change. Between two uses at one figure the oven stays on.

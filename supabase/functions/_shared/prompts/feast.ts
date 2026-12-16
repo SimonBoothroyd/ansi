@@ -101,8 +101,9 @@ before.
 any heat goes on, so the cook is never prepping against the clock. Dry prep \
 is every breakdown task marked prep and every line note's work (chopped, \
 peeled, crushed, beaten); it ends before the first oven or hob task starts. \
-Warming an empty oven, a passive oven task that waits on nothing, may run \
-alongside it. Prep that waits on something cooking, resting or chilling \
+Warming an empty oven may run alongside it: a passive oven task that waits \
+on nothing, has no timer and cites no line. An oven task with a timer, or \
+one that cites a line, is cooking, and is heat. Prep that waits on something cooking, resting or chilling \
 (seeding a chilled salad) comes when that is ready.
 - Making a component (a batter, a mix, a dough, a sauce) is not dry prep: \
 make each when it makes sense for its dish, early or late.
