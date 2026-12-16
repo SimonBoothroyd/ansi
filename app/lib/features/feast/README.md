@@ -7,11 +7,14 @@ first, then every step in a human order on clock times, sharing one oven and
 one hob between however many cooks there are, all landing on the table at the
 serving time. Nobody is named: everyone cooks from the one plan, and whoever
 is free takes the next job. The feast says only how many are cooking, 1 to 4,
-and the plan never has more hands-on jobs going at once than that. An agent writes the plan and the app checks it. So far: the
+and the plan never has more hands-on jobs going at once than that. An agent
+writes the plan on the server (`supabase/functions/feast-plan`) and the
+app's own checker, compiled for it, holds the plan to the rules. So far: the
 domain and the checker, each recipe's breakdown with its synced cache, the
-feast on the Week with its form, the home's kitchen, planning up to a saved
-plan, and the plan's timeline, live on the feast's day: ticks, *Nudge*, the
-kitchen's Now card, and the plan's own timers and prompts on this device.
+feast on the Week with its form, the home's kitchen, planning on the server
+up to a saved plan, and the plan's timeline, live on the feast's day: ticks,
+*Nudge*, the kitchen's Now card, and the plan's own timers and prompts on
+this device.
 
 ## Layout
 
@@ -30,27 +33,24 @@ feast/
     feast_check.dart   checkFeast() — every rule, one message each ·
                        feastCheckReport() — the command's whole job
     feast_recipe_payload.dart  feastRecipePayload() — one recipe at its
-                       servings as the `feast` function is sent it, with
-                       its required_sources (the eval's builder, byte for
-                       byte)
+                       servings as a breakdown is asked for it, with its
+                       required_sources (the eval's builder, byte for
+                       byte) · its JSON, as a run's dish carries it
     feast_breakdown_key.dart   feastBreakdownKey() · the model pin and
                        schema version, mirrored from the function
     feast_breakdown.dart       FeastBreakdown · feastBreakdownProblems()
-    feast_breakdowns.dart      FeastBreakdowns.forMeal() — cache, fetch the
-                       misses, check, store
-    feast_breakdown_repository.dart · feast_relay.dart   the two seams
     feast.dart         Feast · FeastDraft (the form) · feastCooksFromRow() ·
                        Scale to and its result line · feastPlanAffected()
     home_kitchen.dart  HomeKitchen — ovens (shelves, sheets per shelf) and
                        hob rings by size; toSetup() for the agent
     feast_inputs.dart  a recipe as this week cooks it · the setup · the
-                       first turn · feastFingerprint()
-    feast_collation.dart       FeastConversation (kept on the phone) ·
-                       FeastCollation — the loop over ask_cook, check_plan
-                       and submit_plan
-    feast_planner.dart FeastPlanner — where planning stands, the recipes,
-                       the conversation, the plan kept
-    feast_spend.dart   each call's usage in dollars
+                       first turn · feastFingerprint() · FeastRunInputs ·
+                       feastBegin() — the setup and first turn from a run
+    feast_run.dart     FeastRun and its dishes, question and answers, as
+                       the server writes them · FeastRunRepository
+    feast_planner.dart FeastPlanner — what a feast is planned from, read as
+                       planning opens, and the request that asks for it
+    feast_spend.dart   formatFeastSpend() — what it cost, in words
     feast_repository.dart      FeastRepository · HomeKitchenRepository
     feast_live.dart    FeastLive — ticks and nudges, replayed over the plan ·
                        feastKeptAt() · feastNow() — the Now card's reading ·
@@ -61,20 +61,21 @@ feast/
                        the lane that says it, the oven's temperature, the
                        Timers, the phone's column and thin bars ·
                        feastDishLook() — a dish's hue and pattern
+  server/              the bundle's entry (`dart compile js`)
+    feast_server.dart  the four calls the server makes, JSON in and out
+    feast_server_main.dart     puts them on globalThis
   data/
-    remote_feast_relay.dart    EdgeFeastRelay — the `feast` function's event
-                       stream, its two waits, its failures
-    feast_breakdown_repository_impl.dart   the cache on PowerSync
     feast_repository_impl.dart feasts, plans and the kitchen on PowerSync
-    feast_conversation_store_impl.dart     the local-only conversation
+    feast_run_repository_impl.dart    a run asked, read and replied to
     feast_providers.dart       the wiring
   presentation/
     feast_week_row.dart        the Week's row, and where its title goes
     feast_form_sheet.dart      New feast · Edit
     feast_kitchen_form.dart    the kitchen's chips, on Account and once in
                        planning
-    feast_planning_controller.dart · feast_planning_view.dart   planning
-    feast_question_sheet.dart  Claude's question
+    feast_planning_controller.dart · feast_planning_view.dart   planning:
+                       the newest run, shown
+    feast_question_sheet.dart  Claude's question, and Stop planning
     feast_timeline_view.dart   the plan's page: frame A from 1024 (full
                        screen), frame C below it in one column
     feast_timeline_lanes.dart  the drawing: dish lanes, blocks, free time,
@@ -87,6 +88,7 @@ feast/
                        on them, and the dish key
     feast_view_models.dart     the live reads, and a feast's standing
 app/tool/feast_check.dart   the checker as a command, for the eval
+app/tool/feast_parity.dart  the bundle's parity corpus, answered by the VM
 ```
 
 ## The model plans; the app checks
@@ -161,9 +163,9 @@ every device is slice 8.
 ## Breakdowns and their cache
 
 The plan's first pass breaks each recipe into tasks, one model call a
-recipe. `feastRecipePayload` builds what the function is sent: the recipe
-at the meal's servings (the scale and every amount kept to four places, a
-pinch left as it is), its lines with their notes, its method as tokens, and
+recipe. `feastRecipePayload` builds what each is asked with: the recipe at
+the meal's servings (the scale and every amount kept to four places, a pinch
+left as it is), its lines with their notes, its method as tokens, and
 `required_sources`, the work its tasks must cover between them (every line
 whose note is work, then each step and its timers). It is the eval's
 builder, and `evals/runner/__fixtures__/feast_recipe_turn.json` holds the
@@ -174,16 +176,14 @@ every home, under `feastBreakdownKey`: a sha-256 of the canonical JSON of
 the recipe as sent, `feastBreakdownSchemaVersion` and `feastModelPin`. An
 edited recipe, other servings, a new prompt or schema (its version moves
 with it, held by `feast.test.ts`) or a new model is a new key, so the cache
-simply misses; nothing is ever invalidated. The pin, the version and the
-client's two waits mirror the TypeScript, and the tests read the TypeScript
-to keep them in step.
+simply misses; nothing is ever invalidated. The pin and the version mirror
+the TypeScript, and the tests read the TypeScript to keep them in step.
 
-`FeastBreakdowns.forMeal` reads each recipe from the cache, asks for the
-misses three at a time, reads and checks each answer, and caches only one
-that passes. A refusal, an unreadable answer or a failed call comes back as
-`FeastBreakdownMissing` and is never cached. A row's id is a UUIDv5 of the
-household and the key, and the connector uploads the table insert-once, so
-two phones that break one recipe down at once write one row.
+The server reads the cache, asks for the misses three at a time, checks each
+answer with `feastBreakdownProblems` and caches only one that passes, under
+a row id that is a UUIDv5 of the household and the key, so two runs that
+break one recipe down at once write one row. The app only reads the cache
+by way of the run: a dish found there is *done last time*.
 
 ## The feast and its plan
 
@@ -192,25 +192,40 @@ A feast is a `feast` row and one ordinary meal per dish (`plan_entry` with
 draws the feast as one row at its first dish. Every dish is made for the
 same whole number: everyone eating, or the Scale to dish's own servings.
 
-Planning (`FeastPlanner`, driven by `FeastPlanningController`): the home's
-kitchen first, once; the recipes as this week cooks them through
-`FeastBreakdowns`; the first turn, `{title, day, servings, setup,
-breakdowns}`, exactly as the function reads it, with the timers and holds
-kept back for the checker; then the loop. Each `ask_cook` is a sheet whose
-tap sends `{answer}`; `check_plan` and `submit_plan` run `checkFeast`; a
-passing submit is saved to `feast_plan` for every phone. The conversation
-is kept in the local-only `feast_conversation` table after every step, so
-leaving loses at most the call in flight. At the round's limit the best go
-is shown with what still clashes: *Keep planning* sends the next round (to
-`feastMaxRounds`), *Start over* keeps the recipes and the spend, and *Use
-it as it is* saves the best go with its clashes.
+Planning happens on the server, so the phone can be locked or switched off
+(`feast-plan`; plan 0070's *Slice 9*). The phone asks and reads:
 
-`feast_plan` has one row per feast (a UUIDv5 of the feast). Besides the
-plan it says who is planning on which phone, so another phone shows *Being
-planned on …* rather than paying twice. Its `fingerprint`
-(`feastFingerprint`) covers each dish's breakdown key, the time, how many
-cook and the kitchen; when it no longer matches and no phone is planning, the
-Week row says *plan again*.
+- **Asking.** `FeastPlanner` reads the home's kitchen (asked once, first),
+  each dish's recipe as this week cooks it, and the fingerprint, and builds
+  the request: `FeastRunRepository.start` inserts one `feast_run` (its
+  `inputs`, `FeastRunInputs`) and a `feast_run_dish` per dish with its
+  payload, and only the columns a phone may insert. Opening the screen asks
+  only when no run is going or waiting on a cook for what the feast is now,
+  and no plan is kept for it.
+- **Reading.** `watchLatest` reads the feast's newest run with its dishes,
+  live, and the controller shows it: the recipes from the dish rows (a dish
+  the cache had is *done last time*), *Working out the timings* while it
+  plans, Claude's question as a sheet while it asks (on every phone; the
+  first answer up is kept, and a phone whose sheet was open closes it and
+  says whose answer it was), then *Ready* from the feast's plan row, *Not
+  quite there* at the round's limit or the feast's $5 (*Allow another $5*),
+  *Planning stopped*, or the server's failure in its own sentence. A
+  failure on the phone itself says only *Something went wrong on this
+  phone*; the error behind any failure is kept for *Copy details*.
+- **Replying.** An answer, *Stop planning*, *Keep planning*, *Allow another
+  $5*, *Use it as it is* and *Try again* are each one `feast_run_reply`,
+  inserted and never read back (`Table.insertOnly`, uploaded as a plain
+  insert). *Start over* asks for a new run; the recipes already gone
+  through are not paid for again, and the spend is carried.
+
+`feast_plan` has one row per feast (a UUIDv5 of the feast), written by the
+server when a run is ready or kept. Its `fingerprint` (`feastFingerprint`)
+covers each dish's breakdown key, the time, how many cook and the kitchen;
+when it no longer matches, the Week row says *plan again*. While a run is
+going the row says *planning* in grey, and *a question* in amber while it
+waits on a cook; both open the planning screen. The server also keeps the
+old builds' under-way marker on the plan row; this build neither writes nor
+reads it.
 
 ## The timeline
 
@@ -288,13 +303,14 @@ keeps a second copy of the rules.
 `test/features/feast/`: the clock, reading and writing a plan, the nudge, and
 each rule against one small passing dinner (`feast_fixture.dart`) changed
 one field at a time. The payload against the shared fixture; the key, each
-input missing it; reading and checking a breakdown; the event stream, the
-waits and the failures over a fake function; the service over fakes; and
-the cache on the real PowerSync schema, two phones included. The feast's
-repositories on the real schema; the form, the kitchen and what makes a
-plan out of date; the loop over a scripted function
-(`feast_planning_loop_test.dart`); the first turn against the function's
-`collate_turn`; the row, the form, the kitchen and the question sheet. The timeline's layout
+input missing it; reading and checking a breakdown. The feast's
+repositories on the real schema, runs included
+(`feast_run_repository_impl_test.dart`: what a phone inserts, the newest
+run, a reply insert-only); the form, the kitchen and what makes a plan out
+of date; the planning screen and its controller against a server played in
+memory (`feast_planning_controller_test.dart`); the first turn against the
+function's `collate_turn`; the row, the form, the kitchen and the question
+sheet. The timeline's layout
 (`feast_timeline_test.dart`) and its page on a tablet and a phone
 (`feast_timeline_view_test.dart`): a lane per dish and only dishes, place
 words, the oven's strips and pills, a job over its dish's cooking and how a
@@ -309,7 +325,8 @@ another day. A copied week, ticks and nudges and a re-plan's reset in
 *start by* points in `feast_live_test.dart`; the runner over fakes in
 `feast_on_the_day_test.dart`. The simulator smoke
 (`integration_test/feast_test.dart`) drives the whole flow over the real
-stack with the function scripted, the timeline included: its dish lanes,
+stack with the server played in the app (`support/feast_server.dart`), the
+timeline included: its dish lanes,
 the ovens' strips and each oven block's place, the phone's one column and its Timers, the page on the
 day mid-cook with `clockProvider` set (the ovens' timers started by
 themselves), the day's first jobs prompting, ticked and nudged, and next
@@ -318,4 +335,5 @@ Its scripted plan reads as a real one: two cooks, never three jobs at once,
 both ovens and two rings,
 the dry prep grouped first, every job named for its dish.
 pgTAP: `supabase/tests/feast_breakdown.sql`, `supabase/tests/feast.sql`,
-`supabase/tests/feast_live.sql`.
+`supabase/tests/feast_live.sql`, `supabase/tests/feast_run.sql`. The
+server's step machine: `supabase/functions/feast-plan/*.test.ts`.

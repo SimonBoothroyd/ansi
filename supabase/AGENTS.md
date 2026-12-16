@@ -19,11 +19,15 @@ Overrides/extends the root `AGENTS.md` for `supabase/`.
   A fourth, `ask/`, is Ansi's relay: the same gate, its own
   model pin, the conversation in and the assistant's blocks out, and no SQL
   either — the app runs every tool ([README](./functions/ask/README.md)).
-  A fifth, `feast/`, is the feast planner's relay on Ask's pattern: a recipe's
-  breakdown or one turn of the plan's conversation, streamed back behind
-  heartbeats because an Opus turn takes minutes, a turn cap, and no SQL
-  ([README](./functions/feast/README.md)).
-  All five spend the caller's **household's own Claude key**, sealed under a
+  A fifth, `feast/`, is the feast planner's relay on Ask's pattern, kept
+  only for v0.45.0 phones ([README](./functions/feast/README.md)). A sixth,
+  `feast-plan/`, plans a feast on the server a step at a time: called by the
+  database (`pg_net` on each committed step, `pg_cron` as the watchdog) with
+  a shared secret and no JWT, it answers `202` and runs one step, at most
+  one model call stored with its spend, the app's checker compiled to JS
+  ([README](./functions/feast-plan/README.md)). It is the one door with no
+  caller: it opens the run's household's key with `openFamilyDoor`.
+  All six spend the **household's own Claude key**, sealed under a
   functions-only KEK and stored in Vault: `set-claude-key/` sets it, and
   `_shared/claude_door.ts` opens it per call and maps what Anthropic says of it
   to the `no_key`/`key_unreadable`/`key_refused`/`no_credit`/`busy` codes
