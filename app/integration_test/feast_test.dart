@@ -214,11 +214,8 @@ void main() {
     // One cook unless the feast says more; nobody is named.
     await _tapInForm(tester, find.byKey(const ValueKey('feast-cooks-more')));
     expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('feast-cooks')),
-        matching: find.text('2'),
-      ),
-      findsOneWidget,
+      tester.widget<Text>(find.byKey(const ValueKey('feast-cooks'))).data,
+      '2',
     );
     await shoot(tester, 'feast-form-cooks');
 
