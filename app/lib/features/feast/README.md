@@ -10,7 +10,8 @@ is free takes the next job. The feast says only how many are cooking, 1 to 4,
 and the plan never has more hands-on jobs going at once than that. An agent writes the plan and the app checks it. So far: the
 domain and the checker, each recipe's breakdown with its synced cache, the
 feast on the Week with its form, the home's kitchen, planning up to a saved
-plan, and the plan's timeline, read-only.
+plan, and the plan's timeline, live on the feast's day: ticks, *Nudge*, the
+kitchen's Now card, and the plan's own timers and prompts on this device.
 
 ## Layout
 
@@ -51,6 +52,9 @@ feast/
                        the conversation, the plan kept
     feast_spend.dart   each call's usage in dollars
     feast_repository.dart      FeastRepository · HomeKitchenRepository
+    feast_live.dart    FeastLive — ticks and nudges, replayed over the plan ·
+                       feastKeptAt() · feastNow() — the Now card's reading ·
+                       feastTimersDue() · feastJobsStarting() · feastJobsLine()
     feast_timeline.dart        FeastTimeline — a lane per dish, where each
                        task sits across it (FeastSlot), each task's place
                        in the kitchen's words, the kitchen's free time and
@@ -76,6 +80,9 @@ feast/
     feast_timeline_lanes.dart  the drawing: dish lanes, blocks, free time,
                        the oven strips and pills, the serving and now lines
     feast_timers_list.dart     the Timers, and the phone's Timers sheet
+    feast_now_card.dart        the Now card, After that, and Nudge
+    feast_on_the_day.dart      FeastOnTheDay — the feast armed on this
+                       device: its timers start themselves, its jobs prompt
     feast_dish_palette.dart    the five hues, their patterns, the words
                        on them, and the dish key
     feast_view_models.dart     the live reads, and a feast's standing
@@ -111,11 +118,44 @@ whole minutes, stations as `{"oven": "main", "shelf": 1, "temp_c": 200}` or
 among them. The setup's `cooks` is a whole number from 1 to 4; a list (an
 old setup's named cooks) reads as its length, held to 1..4.
 
-## Nudge
+## Ticks and Nudge
 
 `FeastPlan.nudged(minutes, started:)` slides every task that has not started
 by the nudge, later or earlier. A started task stays where it is. Nothing is
 replanned: a clash the shift causes is what `checkFeast` reports.
+
+Ticks and nudges are kept apart from the plan, in two small synced tables,
+so two phones never overwrite each other's: `feast_tick`, one row per feast
+and task (a UUIDv5 of both; an undo sets `deleted_at`, a tick again clears
+it), and `feast_nudge`, one row per nudge with its `minutes` and `kept`, the
+task ids that stayed put (started by then, or ticked: `feastKeptAt`). Each
+row carries the plan's `planned_at`, and `watchLive` keeps only the rows of
+the plan the feast has now, so a plan made again starts clean. `FeastLive`
+replays the nudges over the saved plan in the order they were made; the page
+and the device's runner both read that plan. Anyone can tick any job, and
+only on the feast's day; a nudge needs no connection and never calls the
+agent.
+
+## On the day
+
+The page leads with one Now card for the kitchen (`feastNow`): a hands job
+not ticked by its end holds it in amber (*N minutes over*, the longest over
+first); a tick before a job's end is *N minutes ahead* until that end, with
+what is due next and what is still going; else the job under way with its
+progress, or how long is free till the next, or *Nothing left to do*. Under
+it, on a wide screen only, the soft *After that* card; then *Nudge*. A nudged
+plan has the checker run on it again, and what clashes now replaces the
+clashes kept with it.
+
+Opening the plan on its day arms `FeastOnTheDay` (keep-alive, so it stays
+armed with the page closed). Every 15 seconds and on every change it reads
+`clockProvider` and the live plan: it starts each ringing task
+(`FeastTask.rings`: a timer, or a rest with no place) that is running and not
+ticked, with what its plan has left of it (`CookTimers.startFeast`); it stops
+the timer of a task ticked anywhere; it fires each job's *start by* prompt
+once as its start comes round (`TimerPlatform.prompt`); and a feast timer
+the cook stops is a tick. Everything rings on this device only; ringing on
+every device is slice 8.
 
 ## Breakdowns and their cache
 
@@ -206,9 +246,10 @@ from about a dozen dishes, and a word too long for its block is cut with
 "…". Below 1024 it is frame C: the whole plan in one column, the same for
 everyone.
 The clock (`clockProvider`) moves the now line, fades what has ended and
-fills a running timer; on any other day nothing moves. It is read-only: a
-plan kept with its clashes shows them in amber, and a plan the feast has
-moved on from shows *plan again*, which plans again.
+fills a running timer; on any other day nothing moves and nothing ticks. A
+ticked job is ruled through and greyed, and leaves the Timers. A plan kept
+with its clashes shows them in amber, and a plan the feast has moved on from
+shows *plan again*, which plans again.
 
 Dish colours are the five Okabe–Ito hues in dish order, striped for dishes
 6–10 and dotted for 11–15 (`feastDishLook`, `feast_dish_palette.dart`).
@@ -259,14 +300,21 @@ words, the oven's strips and pills, a job over its dish's cooking and how a
 stretched one meets the next, the one
 column and jobs side by side, narrow lanes, clashes kept, out of date, a
 sixty-task plan, the palette and its contrast, the dish key, and the words
-read in the real fonts at five dishes on 1180 and four on a portrait 1032;
-a copied week in
-`feast_repository_impl_test.dart`. The simulator smoke
+read in the real fonts at five dishes on 1180 and four on a portrait 1032,
+and on the day the Now card in each state, After that, a tick and its undo,
+*Nudge* and what it keeps, a nudged plan re-checked, and nothing live on
+another day. A copied week, ticks and nudges and a re-plan's reset in
+`feast_repository_impl_test.dart`; every Now card, the timers due and the
+*start by* points in `feast_live_test.dart`; the runner over fakes in
+`feast_on_the_day_test.dart`. The simulator smoke
 (`integration_test/feast_test.dart`) drives the whole flow over the real
 stack with the function scripted, the timeline included: its dish lanes,
 the ovens' strips and each oven block's place, the phone's one column and its Timers, the page on the
-day mid-cook with `clockProvider` set, and next week copied with the feast.
+day mid-cook with `clockProvider` set (the ovens' timers started by
+themselves), the day's first jobs prompting, ticked and nudged, and next
+week copied with the feast.
 Its scripted plan reads as a real one: two cooks, never three jobs at once,
 both ovens and two rings,
 the dry prep grouped first, every job named for its dish.
-pgTAP: `supabase/tests/feast_breakdown.sql`, `supabase/tests/feast.sql`.
+pgTAP: `supabase/tests/feast_breakdown.sql`, `supabase/tests/feast.sql`,
+`supabase/tests/feast_live.sql`.

@@ -180,7 +180,7 @@ List<Override> _overrides({
   String? me = 'm-ada',
   FeastLive live = FeastLive.none,
   FakeTimerPlatform? platform,
-  FeastRepository? feasts,
+  _Writes? feasts,
   HomeKitchen kitchen = const HomeKitchen(
     ovens: [HomeOven(sheets: 2)],
     medium: 5,
@@ -202,14 +202,31 @@ List<Override> _overrides({
     weekShapeProvider.overrideWithValue(WeekShape.monday),
     homeKitchenProvider.overrideWith((ref) => Stream.value(kitchen)),
     feastLiveProvider('f-1').overrideWith((ref) => Stream.value(live)),
-    if (feasts != null) feastRepositoryProvider.overrideWithValue(feasts),
+    feastRepositoryProvider.overrideWithValue(
+      (feasts ?? _Writes())
+        ..record = record ?? _record()
+        ..live = live,
+    ),
     ...timerOverrides(platform: platform ?? FakeTimerPlatform()),
   ];
 }
 
-/// Records the ticks and nudges the page writes.
+/// What the page and the day's runner read, and the ticks and nudges the
+/// page writes.
 class _Writes implements FeastRepository {
+  FeastPlanRecord record = _record();
+  FeastLive live = FeastLive.none;
   final ticks = <String>[];
+
+  @override
+  Stream<Feast?> watchFeast(String feastId) => Stream.value(_feast);
+
+  @override
+  Stream<FeastPlanRecord?> watchPlan(String feastId) => Stream.value(record);
+
+  @override
+  Stream<FeastLive> watchLive(String feastId) => Stream.value(live);
+
   final nudges = <({int minutes, Set<String> kept})>[];
 
   @override

@@ -1,6 +1,6 @@
 # Exec plan: Feast — several recipes, one kitchen, one timeline
 
-- **Status:** active — slices 1 (the domain and the checker) and 2 (prompts, tools, cases, scorer, subscription runs) built; slice 3 (the `feast` function and the paid-check runner) built and its pin chosen (Opus 5.5 at high, 15 turns), its deploy held for the owner; slice 4 (the breakdown and its synced cache) built, its migration and streams deploy held for the owner; slice 5 (the feast, its form and Week row, the home's kitchen, planning to a saved plan) built, its migration (0065) and streams deploy held for the owner; slice 6 (the timeline, read-only: frame A on a tablet, frame C on a phone) built; cooks a number, never names (the form's count, the checker's cap, a lane per dish, the phone's one column) built, its migration (0067) held for the owner with 0065; the tablet in dish lanes only (every task of a dish in its lane, no lanes for the oven's places or the hob's rings) built; slices 7 and 8 drawn on the board (`feast.html`, proposed); on `claude/dazzling-feynman-jqix0q`
+- **Status:** active — slices 1 (the domain and the checker) and 2 (prompts, tools, cases, scorer, subscription runs) built; slice 3 (the `feast` function and the paid-check runner) built and its pin chosen (Opus 5.5 at high, 15 turns), its deploy held for the owner; slice 4 (the breakdown and its synced cache) built, its migration and streams deploy held for the owner; slice 5 (the feast, its form and Week row, the home's kitchen, planning to a saved plan) built, its migration (0065) and streams deploy held for the owner; slice 6 (the timeline, read-only: frame A on a tablet, frame C on a phone) built; cooks a number, never names (the form's count, the checker's cap, a lane per dish, the phone's one column) built, its migration (0067) held for the owner with 0065; the tablet in dish lanes only (every task of a dish in its lane, no lanes for the oven's places or the hob's rings) built; slice 7 (live: ticks, *Nudge*, the plan's timers starting themselves, *start by* prompts, the Now card and *After that*) built, its migration (0068) held for the owner with 0065 and 0067; slice 8 drawn on the board (`feast.html`, proposed); on `claude/dazzling-feynman-jqix0q`
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask)
 - **Created:** 2026-12-13
@@ -174,8 +174,8 @@ From the planning conversation and the first runs.
   The case is built from them, never from stand-ins.
 - **The plan has its own table, `feast_plan`, synced to the household.** It
   is linked to the feast: one plan per feast, replaced when the cook plans
-  again. Ticks and nudges (slice 7) get a small table of their own later, so
-  two phones never overwrite each other's.
+  again. Ticks and nudges have small tables of their own (`feast_tick`,
+  `feast_nudge`), so two phones never overwrite each other's.
 - **The feast plans the meal as the week has it.** A line the week has
   changed for this meal, such as a different amount, is what gets planned.
   A changed line therefore misses the breakdown cache, and is read afresh.
@@ -833,8 +833,7 @@ before then.
     the running fill and the pattern. A patterned job's words sit on a plate
     of the solid. No test re-runs the colour-blind simulation; the hues
     themselves have not changed since the board measured them.
-  - *Left for slice 7.* The Now cards, ticks, timers that start themselves,
-    and *Nudge*; for slice 8, *Also ringing on* and *Ring on this phone*.
+  - *Left for slice 8.* *Also ringing on* and *Ring on this phone*.
   - *Tests.* `feast_timeline_test.dart` (the layout: lanes, slots, free
     lanes, places, ovens) and `feast_timeline_view_test.dart` (both forms at
     their sizes, a lane per dish and only dishes, place words, the strip and
@@ -857,6 +856,58 @@ before then.
     says *not planned* before the plan and on the copied feast. Its steps
     for the count and the dish lanes are written and not yet run on the
     simulator.
+- **Slice 7 — built: live** (migration 0068 held for the owner).
+  - *The tables.* `feast_tick` (a task ticked: one row per feast and task,
+    its id a v5 of both, undone by `deleted_at`) and `feast_nudge` (one row
+    per nudge: `minutes`, ±240 and never 0, and `kept`, the task ids that
+    stayed put). Both are household-scoped with RLS and pgTAP
+    (`feast_live.sql`, and the isolation file's cases), in both sync
+    configs, and each row carries `plan_planned_at`: the reader keeps only
+    the rows of the plan the feast has now, so a re-plan starts clean.
+  - *The domain* (`domain/feast_live.dart`, pure). `FeastLive` replays the
+    nudges over the saved plan in order; `feastKeptAt` is what a nudge made
+    now keeps (started by now, or ticked); `feastNow` reads the Now card
+    (over beats ahead beats doing beats free beats done: a hands job not
+    ticked by its end holds the card, the longest over first; a tick before
+    a job's end is *N minutes ahead* until that end; *free* says how long
+    till the next job); `feastTimersDue` and `feastJobsStarting` drive the
+    timers and the prompts. A task rings (`FeastTask.rings`) when it has a
+    timer, or is a rest with no place.
+  - *The page* on the feast's day: the Now card (herb green; amber when a
+    job is over, *STILL GOING?* over it), the soft *After that* card under
+    it on a wide screen only, and *Nudge* (−5 min, +5 min, and how far the
+    plan has moved). A tap on a job ticks it, a second undoes it, through
+    `ref.write`; ticked jobs are ruled through at 0.45 and leave the Timers.
+    A nudged plan has the checker's rules run on it again and shows what
+    clashes now, in place of the clashes kept with it. Any other day the
+    page only reads, as before.
+  - *On this device* (`presentation/feast_on_the_day.dart`). Opening the
+    plan on its day arms `FeastOnTheDay`, a keep-alive runner that looks at
+    `clockProvider` every 15 seconds and on every change: it starts each
+    ringing task's timer that is running and not ticked, with what its plan
+    has left of it (`CookTimers.startFeast`, id `feast:<feast>:<task>`); it
+    stops the timer of a task ticked anywhere; it fires each job's *start
+    by* prompt once as its start comes round (`TimerPlatform.prompt`, a
+    local notification); and a feast timer the cook stops is a tick. Asks
+    for notifications once, as it arms. The dock is hidden on the plan's
+    page, whose side column (or sheet) lists the timers; a due one still
+    raises the band, *Time’s up: <task>*.
+  - *Tests.* `feast_live_test.dart` (nudges, kept, every Now card, groups,
+    timers due, start-by), `feast_repository_impl_test.dart` (ticks and
+    nudges on a real PowerSync schema, a re-plan's reset),
+    `feast_on_the_day_test.dart` (timers start and follow, prompts once, a
+    stop is a tick, a tick stops), `feast_timeline_view_test.dart` (the
+    cards on both forms, ticking and undoing, *Nudge* and what it keeps, a
+    nudged plan re-checked, nothing live on another day),
+    `timer_chrome_test.dart` (no dock on the plan's page) and the timer
+    tests for a feast's timer.
+  - *The simulator smoke.* `feast_test.dart` at 13:42 checks the ovens'
+    three timers started themselves and the Now card is amber; at 12:15 it
+    checks the two first jobs prompted, ticks both (*15 minutes ahead*, two
+    `feast_tick` rows) and nudges five minutes on (*NEXT, DUE AT 12:35*, a
+    `feast_nudge` row keeping both). Its shots: `timeline-day-start`,
+    `timeline-ticked-early`, `timeline-nudged`. Written and not yet run on
+    the simulator.
 - **Slice 5, the server half — built** (on `feast-slice5-ts`).
   - *The prompt.* The collation's first turn carries the setup whole
     (`serve_at`, `kitchen`, `cooks`, `dishes`, `required_sources`, the
@@ -911,9 +962,10 @@ before then.
       their dishes want them.
 - [ ] Nothing in the plan comes before the day it is cooked.
 - [ ] Timeline A on wide screens and C on the phone: the timers' ends, the
-      *start by* points and the free time all visible. (Built read-only in
-      slice 6, without the *start by* points.)
-- [ ] Tick, the plan's own timers, and Nudge (shift only, offline).
+      *start by* points and the free time all visible. (Built in slices 6
+      and 7; a *start by* is a prompt as the job comes round, not a mark
+      on the timeline.)
+- [x] Tick, the plan's own timers, and Nudge (shift only, offline).
 - [ ] The whole plan on the tablet and every phone; the timers ring on
       every device of everyone in the home. No plan has more hands-on jobs
       at once than the feast's cooks.
@@ -947,7 +999,8 @@ the phones by push, so they ring with Ansi closed:
   household-synced and linked to the feast, one plan per feast (see *Rulings
   so far*). It follows the breakdown cache's pattern: a migration, a line in
   each sync config, and pgTAP. Ticks and nudges from two phones never merge
-  into it: they get their own small table in slice 7.
+  into it: they have small tables of their own, `feast_tick` and
+  `feast_nudge`.
 - **The board's open choices — answered.** The owner answered the whole
   *Open on the board* list in his second review; each answer is a ruling
   above.

@@ -23,9 +23,9 @@ import '../domain/feast.dart';
 import '../domain/feast_clock.dart';
 import '../domain/feast_live.dart';
 import '../domain/feast_plan.dart';
+import '../domain/feast_repository.dart';
 import '../domain/feast_setup.dart';
 import '../domain/feast_timeline.dart';
-import 'feast_view_models.dart';
 
 part 'feast_on_the_day.g.dart';
 
@@ -60,17 +60,29 @@ class FeastOnTheDay extends _$FeastOnTheDay {
   /// is written back for them.
   final _stopping = <String>{};
 
+  /// The feast, its plan and what the kitchen has done to it, as they come
+  /// in. Read from the repository straight, as a runner that outlives the
+  /// page may not hold the page's own reads.
+  Feast? _feast;
+  FeastPlanRecord? _record;
+  FeastLive? _live;
+
   @override
   bool build(String feastId) {
+    final repo = ref.watch(feastRepositoryProvider);
+    final subs = [
+      repo.watchFeast(feastId).listen((f) => _look(() => _feast = f)),
+      repo.watchPlan(feastId).listen((r) => _look(() => _record = r)),
+      repo.watchLive(feastId).listen((l) => _look(() => _live = l)),
+    ];
     ref.onDispose(() {
       _every?.cancel();
       _every = null;
+      for (final s in subs) {
+        unawaited(s.cancel());
+      }
     });
-    ref
-      ..listen(feastByIdProvider(feastId), (_, _) => _look())
-      ..listen(feastPlanRecordProvider(feastId), (_, _) => _look())
-      ..listen(feastLiveProvider(feastId), (_, _) => _look())
-      ..listen(cookTimersProvider, _onTimers);
+    ref.listen(cookTimersProvider, _onTimers);
     _every = Timer.periodic(kFeastOnTheDayEvery, (_) => _look());
     // Asked here, as the feast's timers are armed, never by a timer
     // starting itself out of the blue.
@@ -90,9 +102,9 @@ class FeastOnTheDay extends _$FeastOnTheDay {
     int minute,
   })?
   _read() {
-    final feast = ref.read(feastByIdProvider(feastId)).asData?.value;
-    final record = ref.read(feastPlanRecordProvider(feastId)).asData?.value;
-    final live = ref.read(feastLiveProvider(feastId)).asData?.value;
+    final feast = _feast;
+    final record = _record;
+    final live = _live;
     if (feast == null || record == null || !record.hasPlan || live == null) {
       return null;
     }
@@ -119,8 +131,10 @@ class FeastOnTheDay extends _$FeastOnTheDay {
     );
   }
 
-  void _look() {
+  /// Looks at the clock and the plan, after [change] if it brings one in.
+  void _look([void Function()? change]) {
     if (!ref.mounted) return;
+    change?.call();
     final read = _read();
     if (read == null) {
       _last = null;

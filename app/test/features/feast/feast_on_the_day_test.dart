@@ -8,7 +8,6 @@ import 'package:ansi/features/feast/domain/feast.dart';
 import 'package:ansi/features/feast/domain/feast_live.dart';
 import 'package:ansi/features/feast/domain/feast_repository.dart';
 import 'package:ansi/features/feast/presentation/feast_on_the_day.dart';
-import 'package:ansi/features/feast/presentation/feast_view_models.dart';
 import 'package:ansi/features/planning/presentation/week_view_models.dart';
 import 'package:ansi/features/timers/data/timer_providers.dart';
 import 'package:ansi/features/timers/domain/cook_timer.dart';
@@ -87,9 +86,22 @@ const _record = FeastPlanRecord(
   fingerprint: 'fp',
 );
 
-/// Records the ticks it is asked for.
+/// The feast, its plan and [live] as the repository streams them, and the
+/// ticks it is asked for.
 class _Feasts implements FeastRepository {
+  _Feasts(this.live);
+
+  final StreamController<FeastLive> live;
   final ticks = <String>[];
+
+  @override
+  Stream<Feast?> watchFeast(String feastId) => Stream.value(_feast);
+
+  @override
+  Stream<FeastPlanRecord?> watchPlan(String feastId) => Stream.value(_record);
+
+  @override
+  Stream<FeastLive> watchLive(String feastId) => live.stream;
 
   @override
   Future<void> setTick(
@@ -115,18 +127,13 @@ typedef _Kitchen = ({
 Future<_Kitchen> _arm(WidgetTester tester, DateTime at) async {
   var now = at;
   final platform = FakeTimerPlatform();
-  final feasts = _Feasts();
   final live = StreamController<FeastLive>();
   addTearDown(live.close);
+  final feasts = _Feasts(live);
   final container = ProviderContainer(
     overrides: [
       clockProvider.overrideWithValue(() => now),
       feastRepositoryProvider.overrideWithValue(feasts),
-      feastByIdProvider('f-1').overrideWith((ref) => Stream.value(_feast)),
-      feastPlanRecordProvider(
-        'f-1',
-      ).overrideWith((ref) => Stream.value(_record)),
-      feastLiveProvider('f-1').overrideWith((ref) => live.stream),
       ...timerOverrides(platform: platform, clock: () => now),
     ],
   );
