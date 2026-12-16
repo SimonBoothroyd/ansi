@@ -23,7 +23,10 @@
 /// check, a passing submit, Ready; the plan's timeline (a phone's one column
 /// of every job, its Timers and the serving line; a tablet's lane per dish,
 /// the ovens' strips and where each thing is), and
-/// the same page on the day mid-cook with the clock set; Edit's *Plan again*
+/// the same page on the day mid-cook with the clock set (the ovens' timers
+/// started by themselves, the Now card amber with a job over), and at the
+/// day's first jobs (each prompting as it starts, both ticked fifteen
+/// minutes ahead, *Nudge* five minutes on); Edit's *Plan again*
 /// and *Done*; a week line edit, the timeline out of date and the row's *plan
 /// again*; the limit (*Keep planning* sends the next round, *Start over*,
 /// *Use it as it is*) and the timeline with its clashes kept; a
@@ -59,6 +62,7 @@ import 'package:ansi/features/feast/domain/feast_plan.dart';
 import 'package:ansi/features/feast/domain/feast_relay.dart';
 import 'package:ansi/features/feast/domain/feast_setup.dart';
 import 'package:ansi/features/feast/domain/home_kitchen.dart';
+import 'package:ansi/features/feast/presentation/feast_on_the_day.dart';
 import 'package:ansi/features/planning/data/planning_repository_impl.dart'
     show copiedFeastRowId;
 import 'package:ansi/features/planning/data/week_variant_repository_impl.dart';
@@ -67,13 +71,17 @@ import 'package:ansi/features/planning/presentation/week_header.dart'
 import 'package:ansi/features/planning/presentation/week_view_models.dart'
     show clockProvider;
 import 'package:ansi/features/recipes/domain/line_override.dart';
+import 'package:ansi/features/timers/data/timer_providers.dart';
+import 'package:ansi/features/timers/domain/cook_timer.dart' show feastTimerId;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart' show ProviderScope;
 import 'package:integration_test/integration_test.dart';
 import 'package:powersync/powersync.dart' show PowerSyncDatabase;
 
 import '../test/features/feast/scripted_feast_relay.dart';
+import '../test/helpers/fake_timer_platform.dart';
 import 'support/drive.dart';
 import 'support/feast.dart';
 import 'support/shots.dart';
@@ -160,6 +168,7 @@ void main() {
     ignoreForuiSemanticsAssertion();
     final db = stack.db;
     final relay = ScriptedFeastRelay(holdsMinutes: _holds);
+    final timers = FakeTimerPlatform();
     await stack.openLibrary(
       tester,
       overrides: [
@@ -168,6 +177,9 @@ void main() {
         ),
         feastRelayProvider.overrideWithValue(relay),
         clockProvider.overrideWithValue(() => clockAt ?? DateTime.now()),
+        // No real notification asks or rings in a smoke: the feast's
+        // timers and prompts land here.
+        ...timerOverrides(platform: timers),
       ],
     );
     final dishes = await seedFeastRecipes(db, householdId: stack.householdId);
@@ -597,9 +609,35 @@ void main() {
     // the gravy simmering, and the prep long ended.
     // ------------------------------------------------------------------
     final feastDay = WeekShape.monday.dateFor(weekStart, dayIndex);
-    clockAt = DateTime(feastDay.year, feastDay.month, feastDay.day, 13, 42);
+    DateTime onTheDay(int hour, int minute) =>
+        DateTime(feastDay.year, feastDay.month, feastDay.day, hour, minute);
+    clockAt = onTheDay(13, 42);
     await openFeastTimeline(tester);
     expect(find.text('3 min'), findsWidgets, reason: 'the roast’s time left');
+    final container = ProviderScope.containerOf(
+      tester.element(find.byKey(const ValueKey('feast-timeline'))),
+      listen: false,
+    );
+    // Opened on its day, the plan's own timers start themselves: the three
+    // in the ovens, each with what its plan has left of it.
+    final ovenTimers = [
+      for (final id in ['nut-roast', 'stuffing-bake', 'roasties-roast'])
+        feastTimerId(feastId, id),
+    ];
+    await pumpUntilFound(tester, find.byKey(const ValueKey('feast-now')));
+    expect(
+      container.read(cookTimersProvider).byId.keys,
+      unorderedEquals(ovenTimers),
+    );
+    expect(timers.asked, greaterThan(0), reason: 'asked as the feast arms');
+    // Nothing ticked by 13:42: the card holds the longest over, in amber.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('feast-now')),
+        matching: find.text('STILL GOING?'),
+      ),
+      findsOneWidget,
+    );
     if (isWide(tester)) {
       await shoot(tester, 'timeline-live-tablet');
     } else {
@@ -612,6 +650,78 @@ void main() {
       await settleBriefly(tester);
     }
     await leaveFeastTimeline(tester);
+    // Disarmed before its timers stop, so the stops are not ticks.
+    void disarm() {
+      container.invalidate(feastOnTheDayProvider(feastId));
+      final held = container.read(cookTimersProvider.notifier);
+      for (final id in [...container.read(cookTimersProvider).byId.keys]) {
+        held.stop(id);
+      }
+    }
+
+    disarm();
+
+    // ------------------------------------------------------------------
+    // The day's first jobs at 12:15: each prompts as its start comes
+    // round; both ticked at once are fifteen minutes ahead; *Nudge* moves
+    // everything not started five minutes on.
+    // ------------------------------------------------------------------
+    clockAt = onTheDay(12, 15);
+    await openFeastTimeline(tester);
+    await pumpUntilFound(tester, find.byKey(const ValueKey('feast-now')));
+    expect(timers.prompted, hasLength(2), reason: '${timers.prompted}');
+    expect(
+      timers.prompted.first,
+      contains('Chop the almonds and onion for the nut roast'),
+    );
+    expect(timers.prompted.first, contains('start by 12:15'));
+    await shoot(tester, 'timeline-day-start');
+
+    for (final id in ['nut-chop', 'onions-prep']) {
+      final job = find.byKey(ValueKey('feast-task-$id'));
+      await tester.ensureVisible(job);
+      await settleBriefly(tester);
+      await tester.tap(job);
+      await pumpUntilFound(tester, find.byKey(ValueKey('feast-ticked-$id')));
+    }
+    await pumpUntilFound(tester, find.text('15 minutes ahead'));
+    expect(
+      (await db.getAll(
+        'SELECT task_id FROM feast_tick '
+        'WHERE feast_id = ? AND deleted_at IS NULL ORDER BY task_id',
+        [feastId],
+      )).map((r) => r['task_id']),
+      ['nut-chop', 'onions-prep'],
+    );
+    await shoot(tester, 'timeline-ticked-early');
+
+    final later = find.byKey(const ValueKey('feast-nudge-later'));
+    await tester.ensureVisible(later);
+    await settleBriefly(tester);
+    await tester.tap(later);
+    await pumpUntilFound(tester, find.text('moved 5 min later'));
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('feast-now')),
+        matching: find.text('NEXT, DUE AT 12:35'),
+      ),
+      findsOneWidget,
+      reason: 'the onion softens five minutes on',
+    );
+    final nudges = await db.getAll(
+      'SELECT minutes, kept FROM feast_nudge '
+      'WHERE feast_id = ? AND deleted_at IS NULL',
+      [feastId],
+    );
+    expect(nudges, hasLength(1));
+    expect(nudges.single['minutes'], 5);
+    expect((jsonDecode(nudges.single['kept'] as String) as List).toSet(), {
+      'nut-chop',
+      'onions-prep',
+    });
+    await shoot(tester, 'timeline-nudged');
+    await leaveFeastTimeline(tester);
+    disarm();
     clockAt = null;
     await tapBack(tester);
 

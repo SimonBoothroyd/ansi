@@ -254,6 +254,90 @@ final class FeastPlanRecordFamily extends $Family
   String toString() => r'feastPlanRecordProvider';
 }
 
+/// What the kitchen has done to a feast's current plan: its ticks and its
+/// nudges.
+
+@ProviderFor(feastLive)
+const feastLiveProvider = FeastLiveFamily._();
+
+/// What the kitchen has done to a feast's current plan: its ticks and its
+/// nudges.
+
+final class FeastLiveProvider
+    extends
+        $FunctionalProvider<AsyncValue<FeastLive>, FeastLive, Stream<FeastLive>>
+    with $FutureModifier<FeastLive>, $StreamProvider<FeastLive> {
+  /// What the kitchen has done to a feast's current plan: its ticks and its
+  /// nudges.
+  const FeastLiveProvider._({
+    required FeastLiveFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'feastLiveProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$feastLiveHash();
+
+  @override
+  String toString() {
+    return r'feastLiveProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $StreamProviderElement<FeastLive> $createElement($ProviderPointer pointer) =>
+      $StreamProviderElement(pointer);
+
+  @override
+  Stream<FeastLive> create(Ref ref) {
+    final argument = this.argument as String;
+    return feastLive(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is FeastLiveProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$feastLiveHash() => r'283dee32a50c7465fbc8e1243753ba1d07539e55';
+
+/// What the kitchen has done to a feast's current plan: its ticks and its
+/// nudges.
+
+final class FeastLiveFamily extends $Family
+    with $FunctionalFamilyOverride<Stream<FeastLive>, String> {
+  const FeastLiveFamily._()
+    : super(
+        retry: null,
+        name: r'feastLiveProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// What the kitchen has done to a feast's current plan: its ticks and its
+  /// nudges.
+
+  FeastLiveProvider call(String feastId) =>
+      FeastLiveProvider._(argument: feastId, from: this);
+
+  @override
+  String toString() => r'feastLiveProvider';
+}
+
 /// This home's kitchen; null until it is set.
 
 @ProviderFor(homeKitchen)

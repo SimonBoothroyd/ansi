@@ -412,9 +412,9 @@ class SqliteFeastRepository implements FeastRepository {
       .watch(
         // One column from each table the read takes, so a tick, a nudge or a
         // new plan re-fires it.
-        'SELECT id FROM feast_tick WHERE feast_id = ? '
-        'UNION ALL SELECT id FROM feast_nudge WHERE feast_id = ? '
-        'UNION ALL SELECT updated_at FROM feast_plan WHERE id = ?',
+        'SELECT t.id FROM feast_tick t WHERE t.feast_id = ? '
+        'UNION ALL SELECT n.id FROM feast_nudge n WHERE n.feast_id = ? '
+        'UNION ALL SELECT p.updated_at FROM feast_plan p WHERE p.id = ?',
         parameters: [feastId, feastId, feastPlanRowId(feastId)],
       )
       .asyncMap((_) => _loadLive(feastId));

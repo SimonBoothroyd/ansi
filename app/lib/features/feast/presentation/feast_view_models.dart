@@ -11,6 +11,7 @@ import '../../recipes/presentation/recipe_view_models.dart';
 import '../data/feast_providers.dart';
 import '../domain/feast.dart';
 import '../domain/feast_inputs.dart';
+import '../domain/feast_live.dart';
 import '../domain/feast_repository.dart';
 import '../domain/home_kitchen.dart';
 
@@ -30,6 +31,12 @@ Stream<Feast?> feastById(Ref ref, String feastId) =>
 @riverpod
 Stream<FeastPlanRecord?> feastPlanRecord(Ref ref, String feastId) =>
     ref.watch(feastRepositoryProvider).watchPlan(feastId);
+
+/// What the kitchen has done to a feast's current plan: its ticks and its
+/// nudges.
+@riverpod
+Stream<FeastLive> feastLive(Ref ref, String feastId) =>
+    ref.watch(feastRepositoryProvider).watchLive(feastId);
 
 /// This home's kitchen; null until it is set.
 @riverpod

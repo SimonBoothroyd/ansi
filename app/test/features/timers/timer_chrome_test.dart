@@ -71,6 +71,10 @@ void main() {
               ],
             ),
             GoRoute(
+              path: '/feasts/:id',
+              builder: (_, state) => tab('feast ${state.pathParameters['id']}'),
+            ),
+            GoRoute(
               path: '/recipes/:id',
               builder: (_, state) => tab(
                 'recipe ${state.pathParameters['id']} '
@@ -182,6 +186,33 @@ void main() {
       step: 3,
       serial: 1,
     ));
+    await stopAll(tester);
+  });
+
+  testWidgets('a feast’s plan lists its own timers: no dock there, and a '
+      'due one still raises the band', (tester) async {
+    await pumpApp(tester, size: phone);
+    container
+        .read(cookTimersProvider.notifier)
+        .startFeast(
+          feast: const CookTimerFeast(
+            feastId: 'f1',
+            taskId: 'roast',
+            label: 'Roasties in',
+            letter: 'R',
+          ),
+          recipeId: 'r1',
+          dishTitle: 'Roasties',
+          total: const Duration(minutes: 40),
+          left: const Duration(minutes: 1),
+        );
+    unawaited(router.push('/feasts/f1'));
+    await tester.pumpAndSettle();
+    expect(find.text('feast f1'), findsOneWidget);
+    expect(find.byType(TimerDock), findsNothing);
+
+    await tester.pump(const Duration(seconds: 61));
+    expect(find.text('Time’s up: Roasties in'), findsOneWidget);
     await stopAll(tester);
   });
 

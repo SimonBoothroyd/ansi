@@ -362,7 +362,7 @@ final class CookTimersProvider
   }
 }
 
-String _$cookTimersHash() => r'0c5a1ae441a763dc10b87217300afb7936d122b4';
+String _$cookTimersHash() => r'f80f22e0405771d31a31e2f2ebbf4ccc5995361b';
 
 abstract class _$CookTimers extends $Notifier<CookTimersState> {
   CookTimersState build();

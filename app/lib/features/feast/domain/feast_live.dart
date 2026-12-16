@@ -287,12 +287,13 @@ List<FeastTask> feastJobsStarting(
 ]..sort((a, b) => a.start.compareTo(b.start));
 
 /// [tasks]' words as one line: *Thicken the gravy, and push the Yorkshires’
-/// centres down*. Each after the first starts lower case unless its first
-/// word is a name in capitals (two capitals running, as *OK*).
-String feastJobsLine(List<FeastTask> tasks) {
+/// centres down*. Each after the first starts lower case, and the first too
+/// when the line goes [midSentence], unless its first word is a name in
+/// capitals (two capitals running, as *OK*).
+String feastJobsLine(List<FeastTask> tasks, {bool midSentence = false}) {
   final words = [
     for (final (i, t) in tasks.indexed)
-      if (i == 0) t.label else _lowerFirst(t.label),
+      if (i == 0 && !midSentence) t.label else _lowerFirst(t.label),
   ];
   if (words.length < 2) return words.join();
   return '${words.sublist(0, words.length - 1).join(', ')}, and ${words.last}';

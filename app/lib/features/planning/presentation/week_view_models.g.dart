@@ -225,7 +225,7 @@ final class ViewedWeekStartProvider
   }
 }
 
-String _$viewedWeekStartHash() => r'6033277c1b4b16b4747df0761ee78702dae19961';
+String _$viewedWeekStartHash() => r'6aec7b1b608e75010991c0cd9519a3c9af015d06';
 
 /// The first day of the week on screen; Cook and Shop derive from it. Defaults
 /// to the week containing today, and re-seats there when the household's

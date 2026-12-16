@@ -12,7 +12,9 @@ import 'package:ansi/core/sync/session.dart';
 import 'package:ansi/core/theme/ansi_tokens.dart';
 import 'package:ansi/core/week_shape.dart';
 import 'package:ansi/features/account/data/household_providers.dart';
+import 'package:ansi/features/feast/data/feast_providers.dart';
 import 'package:ansi/features/feast/domain/feast.dart';
+import 'package:ansi/features/feast/domain/feast_live.dart';
 import 'package:ansi/features/feast/domain/feast_repository.dart';
 import 'package:ansi/features/feast/domain/feast_timeline.dart';
 import 'package:ansi/features/feast/domain/home_kitchen.dart';
@@ -31,6 +33,7 @@ import 'package:forui/forui.dart';
 // Riverpod 3 keeps `Override` in the misc barrel.
 import 'package:hooks_riverpod/misc.dart' show Override;
 
+import '../../helpers/fake_timer_platform.dart';
 import '../../helpers/fonts.dart';
 import '../../helpers/pump_app.dart';
 
@@ -175,6 +178,9 @@ List<Override> _overrides({
   FeastStanding standing = FeastStanding.planned,
   DateTime? now,
   String? me = 'm-ada',
+  FeastLive live = FeastLive.none,
+  FakeTimerPlatform? platform,
+  FeastRepository? feasts,
   HomeKitchen kitchen = const HomeKitchen(
     ovens: [HomeOven(sheets: 2)],
     medium: 5,
@@ -195,8 +201,44 @@ List<Override> _overrides({
     membersProvider.overrideWith((ref) => Stream.value(_members)),
     weekShapeProvider.overrideWithValue(WeekShape.monday),
     homeKitchenProvider.overrideWith((ref) => Stream.value(kitchen)),
+    feastLiveProvider('f-1').overrideWith((ref) => Stream.value(live)),
+    if (feasts != null) feastRepositoryProvider.overrideWithValue(feasts),
+    ...timerOverrides(platform: platform ?? FakeTimerPlatform()),
   ];
 }
+
+/// Records the ticks and nudges the page writes.
+class _Writes implements FeastRepository {
+  final ticks = <String>[];
+  final nudges = <({int minutes, Set<String> kept})>[];
+
+  @override
+  Future<void> setTick(
+    String feastId,
+    String taskId, {
+    required bool done,
+    required DateTime at,
+  }) async => ticks.add('$taskId:$done');
+
+  @override
+  Future<void> nudge(
+    String feastId, {
+    required int minutes,
+    required Set<String> kept,
+    required DateTime at,
+  }) async => nudges.add((minutes: minutes, kept: kept));
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Christmas at 13:23 with every job before it ticked off at its end.
+FeastLive _onTime() => FeastLive(
+  ticks: {
+    for (final id in ['s1', 'n1', 's2', 'y1'])
+      id: DateTime(2026, 12, 25, 13, 20),
+  },
+);
 
 Future<void> _pump(
   WidgetTester tester,
@@ -470,10 +512,21 @@ void main() {
       expect(find.text('12:25 · oven on, 200°C'), findsOneWidget);
       expect(find.text('12:20 · first pan on'), findsOneWidget);
       expect(find.text('On the table · 14:00'), findsOneWidget);
-      // Now, on the feast's day.
-      expect(find.text('13:23'), findsOneWidget);
+      // Now, on the feast's day: the line's pill, and the Now card's.
+      expect(find.text('13:23'), findsNWidgets(2));
 
-      // The Timers: three running, and the rest to come.
+      // The Timers: three running, and the rest to come, under the Now
+      // cards.
+      expect(_key('feast-now'), findsOneWidget);
+      expect(_key('feast-after'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('TIMERS · 3'),
+        200,
+        scrollable: find.descendant(
+          of: _key('feast-timeline-side'),
+          matching: find.byType(Scrollable),
+        ),
+      );
       expect(find.text('TIMERS · 3'), findsOneWidget);
       expect(_key('feast-timer-y2'), findsOneWidget);
       // Time left is a span, never a clock time beside the clock times.
@@ -1003,7 +1056,13 @@ void main() {
         _tablet,
         overrides: _overrides(now: DateTime(2026, 12, 25, 13, 42)),
       );
-      expect(find.text('13:42'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: _key('feast-timeline'),
+          matching: find.text('13:42'),
+        ),
+        findsOneWidget,
+      );
       expect(_key('feast-tick-13:40'), findsNothing);
       expect(_key('feast-tick-13:30'), findsOneWidget);
       expect(_key('feast-tick-13:50'), findsOneWidget);
@@ -1021,7 +1080,13 @@ void main() {
 
     testWidgets('away from a tick the pill hides none', (tester) async {
       await _pump(tester, _tablet);
-      expect(find.text('13:23'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: _key('feast-timeline'),
+          matching: find.text('13:23'),
+        ),
+        findsOneWidget,
+      );
       expect(_key('feast-tick-13:20'), findsOneWidget);
       await _done(tester);
     });
@@ -1544,6 +1609,213 @@ void main() {
         ),
         1,
       );
+      await _done(tester);
+    });
+  });
+
+  group('on the feast’s day', () {
+    testWidgets('one Now card for the kitchen, and After that under it on '
+        'the tablet', (tester) async {
+      await _pump(tester, _tablet, overrides: _overrides(live: _onTime()));
+      final now = _key('feast-now');
+      Finder inNow(String text) =>
+          find.descendant(of: now, matching: find.text(text));
+      expect(inNow('NOW'), findsOneWidget);
+      expect(inNow('13:23'), findsOneWidget);
+      expect(inNow('4 minutes free'), findsOneWidget);
+      expect(inNow('THEN, AT 13:27'), findsOneWidget);
+      expect(inNow('Pour the batter'), findsOneWidget);
+      final after = _key('feast-after');
+      expect(
+        find.descendant(of: after, matching: find.text('Whisk the gravy')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: after, matching: find.text('13:40')),
+        findsOneWidget,
+      );
+      expect(_key('feast-nudge'), findsOneWidget);
+      expect(_key('feast-nudge-moved'), findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets('a job not ticked by its end holds the card, in amber', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _phone,
+        overrides: _overrides(
+          live: FeastLive(
+            ticks: {
+              for (final id in ['s1', 'n1', 's2'])
+                id: DateTime(2026, 12, 25, 13),
+            },
+          ),
+        ),
+      );
+      final now = _key('feast-now');
+      expect(
+        find.descendant(of: now, matching: find.text('3 minutes over')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: now, matching: find.text('STILL GOING?')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: now, matching: find.text('Finish the batter')),
+        findsOneWidget,
+      );
+      final box = tester.widget<Container>(now).decoration! as BoxDecoration;
+      expect(box.color, AnsiColors.cautionInk);
+      // The phone has no After that card.
+      expect(_key('feast-after'), findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets('ticked off early: how far ahead, and what is next', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _phone,
+        overrides: _overrides(
+          now: DateTime(2026, 12, 25, 13, 16),
+          live: FeastLive(
+            ticks: {
+              for (final id in ['s1', 'n1', 's2'])
+                id: DateTime(2026, 12, 25, 13),
+              'y1': DateTime(2026, 12, 25, 13, 17),
+            },
+          ),
+        ),
+      );
+      final now = _key('feast-now');
+      expect(
+        find.descendant(of: now, matching: find.text('3 minutes ahead')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: now, matching: find.text('NEXT, DUE AT 13:27')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: now,
+          matching: find.text('Start it now if you like.'),
+        ),
+        findsOneWidget,
+      );
+      await _done(tester);
+    });
+
+    testWidgets('a tap ticks a job off; a second undoes it', (tester) async {
+      final writes = _Writes();
+      await _pump(
+        tester,
+        _tablet,
+        overrides: _overrides(live: _onTime(), feasts: writes),
+      );
+      await tester.tap(_key('feast-task-g1'));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(writes.ticks, ['g1:true']);
+      // A ticked job is ruled through and greyed; a tap undoes it.
+      expect(_key('feast-ticked-y1'), findsOneWidget);
+      expect(
+        tester.widget<Opacity>(_key('feast-task-y1')).opacity,
+        closeTo(0.45, 0.001),
+      );
+      final words = tester.widget<Text>(
+        find
+            .descendant(
+              of: _key('feast-task-y1'),
+              matching: find.text('Finish the batter'),
+            )
+            .first,
+      );
+      expect(words.style?.decoration, TextDecoration.lineThrough);
+      await tester.tap(_key('feast-ticked-y1'));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(writes.ticks, ['g1:true', 'y1:false']);
+      await _done(tester);
+    });
+
+    testWidgets('Nudge moves what has not started; what has stays put', (
+      tester,
+    ) async {
+      final writes = _Writes();
+      await _pump(
+        tester,
+        _tablet,
+        overrides: _overrides(live: _onTime(), feasts: writes),
+      );
+      await tester.tap(_key('feast-nudge-later'));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(writes.nudges, hasLength(1));
+      final (:minutes, :kept) = writes.nudges.single;
+      expect(minutes, 5);
+      // Started by 13:23, or ticked: the nut roast and the tins are going.
+      expect(kept, containsAll(['n2', 'y2', 'y1', 'r2']));
+      expect(kept, isNot(contains('y4')));
+      expect(kept, isNot(contains('g1')));
+      await _done(tester);
+    });
+
+    testWidgets('a nudged plan reads moved, and its clashes are checked '
+        'again', (tester) async {
+      await _pump(
+        tester,
+        _tablet,
+        overrides: _overrides(
+          record: _record(
+            clashes: [
+              {
+                'message': 'A clash the nudge has left behind',
+                'tasks': ['y4'],
+              },
+            ],
+          ),
+          live: FeastLive(
+            ticks: _onTime().ticks,
+            nudges: [
+              FeastNudge(
+                id: 'n',
+                minutes: 5,
+                kept: const {'pre', 'n1', 'n2', 'r1', 'r2', 's1', 's2', 'y1'},
+                at: DateTime(2026, 12, 25, 13, 10),
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(find.text('moved 5 min later'), findsOneWidget);
+      expect(find.text('A clash the nudge has left behind'), findsNothing);
+      expect(
+        find.descendant(
+          of: _key('feast-now'),
+          matching: find.text('THEN, AT 13:32'),
+        ),
+        findsOneWidget,
+        reason: 'the batter is poured at 13:32, five minutes on',
+      );
+      await _done(tester);
+    });
+
+    testWidgets('any other day: no Now card, no Nudge, nothing to tick', (
+      tester,
+    ) async {
+      final writes = _Writes();
+      await _pump(
+        tester,
+        _tablet,
+        overrides: _overrides(now: DateTime(2026, 12, 24, 18), feasts: writes),
+      );
+      expect(_key('feast-now'), findsNothing);
+      expect(_key('feast-nudge'), findsNothing);
+      await tester.tap(_key('feast-task-g1'), warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(writes.ticks, isEmpty);
       await _done(tester);
     });
   });

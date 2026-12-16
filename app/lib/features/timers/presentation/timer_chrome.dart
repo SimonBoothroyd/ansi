@@ -67,11 +67,13 @@ class TimerFrame extends ConsumerWidget {
     final timers = ref.watch(cookTimersProvider);
     final form = AnsiShell.of(context);
     // The tab shell draws its own dock above the bar; a desk's sidebar holds
-    // the list instead.
-    final tabRoot = ansiBranchLocations.contains(
-      GoRouter.of(context).state.uri.path,
-    );
+    // the list instead. A feast's plan has its own Timers, so no dock either;
+    // a due timer's band still shows over it.
+    final path = GoRouter.of(context).state.uri.path;
+    final tabRoot = ansiBranchLocations.contains(path);
+    final feastPlan = _feastPlanPath.hasMatch(path);
     final dock = switch (form) {
+      _ when feastPlan => false,
       AnsiShell.bar => !tabRoot,
       AnsiShell.rail => true,
       AnsiShell.sidebar => false,
@@ -102,6 +104,9 @@ class TimerFrame extends ConsumerWidget {
     );
   }
 }
+
+/// A feast's plan page, which lists its own timers.
+final _feastPlanPath = RegExp(r'^/feasts/[^/]+$');
 
 bool _keyboardUp(BuildContext context) =>
     MediaQuery.viewInsetsOf(context).bottom > 0;

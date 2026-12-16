@@ -192,7 +192,7 @@ void main() {
           ['y2'],
         );
         expect(
-          FeastTask.fromJson({
+          FeastTask.fromJson(const {
             'id': 'rest',
             'dish': 'roast',
             'label': 'Rest',
@@ -212,7 +212,7 @@ void main() {
     expect(
       feastJobsLine([
         fx.plan().taskById('r1')!,
-        FeastTask.fromJson({
+        FeastTask.fromJson(const {
           'id': 'o',
           'dish': 'roast',
           'label': 'OK the oven',

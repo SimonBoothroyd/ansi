@@ -8,9 +8,13 @@
 /// with the kitchen's timers as thin bars beside it and the next timer at
 /// the foot. Nobody is named: whoever is free takes the next job.
 ///
-/// Read-only: it draws the saved plan against the clock. A plan kept with
-/// its clashes shows them in amber; a plan the feast has moved on from
-/// shows *plan again*.
+/// It draws the saved plan, with every nudge replayed over it, against the
+/// clock. On the feast's day the kitchen's one Now card leads it, a tap on a
+/// job ticks it off (a second tap undoes it), *Nudge* slides everything not
+/// yet started, and opening it arms the plan's own timers on this device
+/// ([FeastOnTheDay]). Any other day it only reads. A plan kept with its
+/// clashes, or nudged into new ones, shows them in amber; a plan the feast
+/// has moved on from shows *plan again*.
 library;
 
 import 'dart:async';
@@ -31,15 +35,21 @@ import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_sheet_shell.dart';
 import '../../../shared/ansi_tap.dart';
 import '../../../shared/guarded_navigation.dart';
+import '../../../shared/write.dart';
 import '../../account/data/household_providers.dart';
 import '../../planning/presentation/week_view_models.dart';
+import '../data/feast_providers.dart';
 import '../domain/feast.dart';
+import '../domain/feast_check.dart';
 import '../domain/feast_clock.dart';
+import '../domain/feast_live.dart';
 import '../domain/feast_plan.dart';
 import '../domain/feast_repository.dart';
 import '../domain/feast_setup.dart';
 import '../domain/feast_timeline.dart';
 import 'feast_dish_palette.dart';
+import 'feast_now_card.dart';
+import 'feast_on_the_day.dart';
 import 'feast_planning_controller.dart';
 import 'feast_timeline_lanes.dart';
 import 'feast_timers_list.dart';
@@ -68,7 +78,9 @@ class FeastTimelineView extends ConsumerWidget {
         ),
       );
     }
-    final read = _ReadPlan.of(record);
+    final live =
+        ref.watch(feastLiveProvider(feastId)).asData?.value ?? FeastLive.none;
+    final read = _ReadPlan.of(record, live);
     if (read == null) {
       return _Bare(
         title: feast.name,
@@ -78,7 +90,11 @@ class FeastTimelineView extends ConsumerWidget {
         ),
       );
     }
-    final past = feast.day.isBefore(ref.watch(todayProvider));
+    final today = ref.watch(todayProvider);
+    final past = feast.day.isBefore(today);
+    // Opened on its day, the feast is under way on this device: its timers
+    // start themselves and its jobs prompt, the page closed or not.
+    if (feast.day == today) ref.watch(feastOnTheDayProvider(feastId));
     final outOfDate =
         !past &&
         ref.watch(feastStandingProvider(feastId)) ==
@@ -90,40 +106,61 @@ class FeastTimelineView extends ConsumerWidget {
   }
 }
 
-/// A saved plan read against the setup it was checked against, and the
-/// clashes the cook chose to keep.
+/// A saved plan with the kitchen's nudges replayed over it, read against
+/// the setup it was checked against, and what still clashes: the clashes
+/// the cook chose to keep, or, once nudged, the checker's rules run again.
 class _ReadPlan {
   const _ReadPlan({
+    required this.plan,
     required this.timeline,
+    required this.live,
     required this.clashes,
     required this.clashTasks,
   });
 
   /// Null when the plan or its setup does not read.
-  static _ReadPlan? of(FeastPlanRecord record) {
-    final FeastTimeline timeline;
+  static _ReadPlan? of(FeastPlanRecord record, FeastLive live) {
+    final FeastSetup setup;
+    final FeastPlan plan;
     try {
-      timeline = FeastTimeline.of(
-        FeastSetup.fromJson(record.setup),
-        FeastPlan.fromJson(record.plan),
-      );
+      setup = FeastSetup.fromJson(record.setup);
+      plan = live.apply(FeastPlan.fromJson(record.plan));
     } on FormatException {
       return null;
     }
     final clashes = <String>[];
     final tasks = <String>{};
-    for (final c in record.clashes ?? const <Map<String, Object?>>[]) {
-      if (c['message'] case final String m) clashes.add(m);
-      if (c['tasks'] case final List<Object?> ids) {
-        tasks.addAll(ids.whereType<String>());
+    if (live.nudges.isEmpty) {
+      for (final c in record.clashes ?? const <Map<String, Object?>>[]) {
+        if (c['message'] case final String m) clashes.add(m);
+        if (c['tasks'] case final List<Object?> ids) {
+          tasks.addAll(ids.whereType<String>());
+        }
+      }
+    } else {
+      // A nudge never replans: a clash it causes is shown, not fixed.
+      for (final v in checkFeast(setup, plan)) {
+        clashes.add(v.message);
+        tasks.addAll(v.taskIds);
       }
     }
-    return _ReadPlan(timeline: timeline, clashes: clashes, clashTasks: tasks);
+    return _ReadPlan(
+      plan: plan,
+      timeline: FeastTimeline.of(setup, plan),
+      live: live,
+      clashes: clashes,
+      clashTasks: tasks,
+    );
   }
 
+  /// The plan as the kitchen has it now: saved, then nudged.
+  final FeastPlan plan;
   final FeastTimeline timeline;
 
-  /// The checker's sentences, as kept.
+  /// Its ticks and its nudges.
+  final FeastLive live;
+
+  /// The checker's sentences.
   final List<String> clashes;
 
   /// The tasks they name.
@@ -145,6 +182,81 @@ class _Page {
   final bool outOfDate;
 
   FeastTimeline get timeline => read.timeline;
+
+  Set<String> get ticked => read.live.ticks.keys.toSet();
+
+  /// What the drawing marks at [now]: on the feast's day a tap ticks a job
+  /// off, or undoes its tick.
+  FeastTimelineMarks marks(BuildContext context, WidgetRef ref, int? now) =>
+      FeastTimelineMarks(
+        now: now,
+        clashes: read.clashTasks,
+        ticked: ticked,
+        onTap: now == null ? null : (task) => _tick(context, ref, task),
+      );
+
+  void _tick(BuildContext context, WidgetRef ref, FeastTask task) {
+    final repo = ref.read(feastRepositoryProvider);
+    final at = ref.read(clockProvider)();
+    final done = !read.live.isTicked(task.id);
+    unawaited(
+      ref.write(
+        context,
+        done ? 'tick that off' : 'undo that tick',
+        () => repo.setTick(feast.id, task.id, done: done, at: at),
+      ),
+    );
+  }
+
+  /// Slides everything not yet started by [minutes], from [now].
+  void slide(BuildContext context, WidgetRef ref, int minutes, int now) {
+    final repo = ref.read(feastRepositoryProvider);
+    final at = ref.read(clockProvider)();
+    final kept = feastKeptAt(read.plan, now: now, ticked: ticked);
+    unawaited(
+      ref.write(
+        context,
+        'move the plan',
+        () => repo.nudge(feast.id, minutes: minutes, kept: kept, at: at),
+      ),
+    );
+  }
+}
+
+/// The Now card, and *Nudge* under it, on the feast's day; with [after], the
+/// soft *After that* card between them.
+class _Live extends ConsumerWidget {
+  const _Live({required this.page, required this.now, this.after = false});
+
+  final _Page page;
+  final int now;
+  final bool after;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final read = page.read;
+    final card = feastNow(
+      read.plan,
+      now: now,
+      ticked: read.live.ticksOn(page.feast.day),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FeastNowCardView(card: card, now: now, serveAt: page.timeline.serveAt),
+        if (after)
+          if (card.after case final a?) ...[
+            const SizedBox(height: 10),
+            FeastAfterCard(after: a, then: card.afterNext),
+          ],
+        const SizedBox(height: 10),
+        FeastNudgeRow(
+          nudgedBy: read.live.nudgedBy,
+          onNudge: (minutes) => page.slide(context, ref, minutes, now),
+        ),
+      ],
+    );
+  }
 }
 
 /// *plan again*: planning from the recipes, those gone through before read
@@ -387,6 +499,10 @@ class _WideTimeline extends HookConsumerWidget {
             child: _PlanAgainMark(feastId: feast.id),
           ),
         ],
+        if (now != null) ...[
+          const SizedBox(height: 16),
+          _Live(page: page, now: now, after: true),
+        ],
         if (page.read.clashes.isNotEmpty) ...[
           const SizedBox(height: 14),
           _Clashes(clashes: page.read.clashes),
@@ -395,9 +511,17 @@ class _WideTimeline extends HookConsumerWidget {
         FeastDishKey(timeline: timeline),
         if (timeline.timers.isNotEmpty) ...[
           const SizedBox(height: 18),
-          FeastTimersHeading(timeline: timeline, day: feast.day),
+          FeastTimersHeading(
+            timeline: timeline,
+            day: feast.day,
+            ticked: page.ticked,
+          ),
           const SizedBox(height: 2),
-          FeastTimersList(timeline: timeline, day: feast.day),
+          FeastTimersList(
+            timeline: timeline,
+            day: feast.day,
+            ticked: page.ticked,
+          ),
         ],
       ],
     );
@@ -432,10 +556,7 @@ class _WideTimeline extends HookConsumerWidget {
                         child: FeastWideCanvas(
                           key: const ValueKey('feast-timeline'),
                           timeline: timeline,
-                          marks: FeastTimelineMarks(
-                            now: now,
-                            clashes: page.read.clashTasks,
-                          ),
+                          marks: page.marks(context, ref, now),
                           kitchen: kitchen,
                           nowKey: nowKey,
                         ),
@@ -490,6 +611,11 @@ class _PhoneTimeline extends HookConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (now != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
+              child: _Live(page: page, now: now),
+            ),
           if (page.read.clashes.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
@@ -520,15 +646,12 @@ class _PhoneTimeline extends HookConsumerWidget {
               child: FeastPhoneCanvas(
                 key: const ValueKey('feast-timeline'),
                 timeline: timeline,
-                marks: FeastTimelineMarks(
-                  now: now,
-                  clashes: page.read.clashTasks,
-                ),
+                marks: page.marks(context, ref, now),
                 nowKey: nowKey,
               ),
             ),
           ),
-          _PhoneFoot(timeline: timeline, day: feast.day),
+          _PhoneFoot(timeline: timeline, day: feast.day, ticked: page.ticked),
         ],
       ),
     );
@@ -567,18 +690,26 @@ class _ServingPill extends StatelessWidget {
 /// The phone's foot: the next timer to go off, or when the first pan goes
 /// on. It opens the Timers.
 class _PhoneFoot extends HookConsumerWidget {
-  const _PhoneFoot({required this.timeline, required this.day});
+  const _PhoneFoot({
+    required this.timeline,
+    required this.day,
+    required this.ticked,
+  });
 
   final FeastTimeline timeline;
   final DateTime day;
+  final Set<String> ticked;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final at = useFeastClock(ref, day, every: const Duration(seconds: 1));
     final now = at == null ? null : at.hour * 60 + at.minute;
-    final running = now == null ? const <FeastTask>[] : timeline.runningAt(now);
+    final running = feastRunning(timeline, now, ticked);
     final heat = timeline.firstHeat;
-    final coming = timeline.comingAfter(now);
+    final coming = [
+      for (final t in timeline.comingAfter(now))
+        if (!ticked.contains(t.id)) t,
+    ];
     final muted = ansiSans(size: 12.5, color: AnsiColors.muted);
 
     final Widget line;
@@ -669,7 +800,12 @@ class _PhoneFoot extends HookConsumerWidget {
       key: const ValueKey('feast-timeline-foot'),
       semanticsLabel: 'Timers',
       onPress: () => unawaited(
-        showFeastTimersSheet(context, timeline: timeline, day: day),
+        showFeastTimersSheet(
+          context,
+          timeline: timeline,
+          day: day,
+          ticked: ticked,
+        ),
       ),
       child: foot,
     );

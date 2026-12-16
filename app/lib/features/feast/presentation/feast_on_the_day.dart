@@ -1,0 +1,205 @@
+/// The feast on its day, kept going on this device: the plan's own timers
+/// start themselves at their planned times, each job's *start by* prompt
+/// fires as its start comes round, and a feast timer stopped is a tick.
+///
+/// It is armed by opening the plan's page on the feast's day, and stays
+/// armed for the rest of the session, the page closed or not: whoever opened
+/// the plan has the feast under way. Every reading of the time is the app's
+/// [clockProvider], so a test pins it. Everything rings here only: another
+/// device rings when it has the feast open too.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../../core/observability/crash_sink.dart';
+import '../../planning/presentation/week_view_models.dart';
+import '../../timers/data/timer_providers.dart';
+import '../../timers/domain/cook_timer.dart';
+import '../data/feast_providers.dart';
+import '../domain/feast.dart';
+import '../domain/feast_clock.dart';
+import '../domain/feast_live.dart';
+import '../domain/feast_plan.dart';
+import '../domain/feast_setup.dart';
+import '../domain/feast_timeline.dart';
+import 'feast_view_models.dart';
+
+part 'feast_on_the_day.g.dart';
+
+/// How often the kitchen looks at the clock between changes to the plan.
+const kFeastOnTheDayEvery = Duration(seconds: 15);
+
+/// The prompt's title and line for [task] of [timeline], due at its start.
+({String title, String body}) feastStartByWords(
+  FeastTimeline timeline,
+  FeastTask task,
+) => (
+  title: task.label,
+  body:
+      '${timeline.dishTitle(task.dish)} · start by ${formatClock(task.start)}',
+);
+
+/// Armed: true. Watch it to arm the feast on this device.
+@Riverpod(keepAlive: true)
+class FeastOnTheDay extends _$FeastOnTheDay {
+  Timer? _every;
+
+  /// The last minute looked at, so each start is prompted once.
+  int? _last;
+
+  /// The jobs prompted, by id and start: a nudged job is a new start.
+  final _prompted = <String>{};
+
+  /// Timers stopped here whose tick is still on its way: not restarted.
+  final _stopped = <String>{};
+
+  /// Timers this kitchen stopped itself, for a tick from elsewhere: no tick
+  /// is written back for them.
+  final _stopping = <String>{};
+
+  @override
+  bool build(String feastId) {
+    ref.onDispose(() {
+      _every?.cancel();
+      _every = null;
+    });
+    ref
+      ..listen(feastByIdProvider(feastId), (_, _) => _look())
+      ..listen(feastPlanRecordProvider(feastId), (_, _) => _look())
+      ..listen(feastLiveProvider(feastId), (_, _) => _look())
+      ..listen(cookTimersProvider, _onTimers);
+    _every = Timer.periodic(kFeastOnTheDayEvery, (_) => _look());
+    // Asked here, as the feast's timers are armed, never by a timer
+    // starting itself out of the blue.
+    ref.read(cookTimersProvider.notifier).askOnce();
+    scheduleMicrotask(_look);
+    return true;
+  }
+
+  /// What the kitchen reads, when everything has come in and it is the
+  /// feast's day.
+  ({
+    Feast feast,
+    FeastPlan plan,
+    FeastTimeline timeline,
+    FeastLive live,
+    DateTime now,
+    int minute,
+  })?
+  _read() {
+    final feast = ref.read(feastByIdProvider(feastId)).asData?.value;
+    final record = ref.read(feastPlanRecordProvider(feastId)).asData?.value;
+    final live = ref.read(feastLiveProvider(feastId)).asData?.value;
+    if (feast == null || record == null || !record.hasPlan || live == null) {
+      return null;
+    }
+    final now = ref.read(clockProvider)();
+    final day = feast.day;
+    if (now.year != day.year || now.month != day.month || now.day != day.day) {
+      return null;
+    }
+    final FeastPlan plan;
+    final FeastTimeline timeline;
+    try {
+      plan = live.apply(FeastPlan.fromJson(record.plan));
+      timeline = FeastTimeline.of(FeastSetup.fromJson(record.setup), plan);
+    } on FormatException {
+      return null;
+    }
+    return (
+      feast: feast,
+      plan: plan,
+      timeline: timeline,
+      live: live,
+      now: now,
+      minute: feastMinuteOf(now, day),
+    );
+  }
+
+  void _look() {
+    if (!ref.mounted) return;
+    final read = _read();
+    if (read == null) {
+      _last = null;
+      return;
+    }
+    final (:feast, :plan, :timeline, :live, :now, :minute) = read;
+    final timers = ref.read(cookTimersProvider.notifier);
+    final ticked = live.ticks.keys.toSet();
+    _stopped.removeWhere(ticked.contains);
+
+    // A ticked task's timer stops, wherever it was ticked.
+    for (final t in ref.read(cookTimersProvider).byId.values) {
+      final f = t.feast;
+      if (f == null || f.feastId != feastId || !ticked.contains(f.taskId)) {
+        continue;
+      }
+      _stopping.add(t.id);
+      timers.stop(t.id);
+    }
+
+    final dayStart = DateTime(now.year, now.month, now.day);
+    for (final t in feastTimersDue(plan, now: minute, ticked: ticked)) {
+      if (_stopped.contains(t.id)) continue;
+      timers.startFeast(
+        feast: CookTimerFeast(
+          feastId: feastId,
+          taskId: t.id,
+          label: t.label,
+          letter: timeline.letterOf(t.dish),
+        ),
+        recipeId: t.dish,
+        dishTitle: timeline.dishTitle(t.dish),
+        total: Duration(minutes: t.minutes),
+        left: dayStart.add(Duration(minutes: t.end)).difference(now),
+      );
+    }
+
+    // On arming, a job starting this very minute still prompts.
+    final from = _last ?? minute - 1;
+    for (final t in feastJobsStarting(
+      plan,
+      from: from,
+      to: minute,
+      ticked: ticked,
+    )) {
+      if (!_prompted.add('${t.id}@${t.start}')) continue;
+      final words = feastStartByWords(timeline, t);
+      timers.prompt(
+        key: 'feast:${feast.id}:${t.id}:start',
+        title: words.title,
+        body: words.body,
+      );
+    }
+    _last = minute;
+  }
+
+  /// A feast timer gone from the set was stopped: by the cook, which is a
+  /// tick, or by this kitchen for a tick already made.
+  void _onTimers(CookTimersState? before, CookTimersState after) {
+    if (before == null) return;
+    for (final t in before.byId.values) {
+      final f = t.feast;
+      if (f == null || f.feastId != feastId || after.byId.containsKey(t.id)) {
+        continue;
+      }
+      if (_stopping.remove(t.id)) continue;
+      final read = _read();
+      if (read == null || read.live.isTicked(f.taskId)) continue;
+      _stopped.add(f.taskId);
+      final crashes = ref.read(crashSinkProvider);
+      unawaited(
+        ref
+            .read(feastRepositoryProvider)
+            .setTick(feastId, f.taskId, done: true, at: read.now)
+            .catchError((Object error, StackTrace stack) {
+              debugPrint('feast: a stopped timer was not ticked: $error');
+              crashes.note(error, stack);
+            }),
+      );
+    }
+  }
+}

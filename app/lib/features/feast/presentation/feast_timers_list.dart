@@ -49,21 +49,33 @@ DateTime? useFeastClock(
   return today ? now : null;
 }
 
-/// The list itself: the running timers, then those to come.
+/// The list itself: the running timers, then those to come. A ticked one
+/// is done and gone from it.
 class FeastTimersList extends HookConsumerWidget {
-  const FeastTimersList({required this.timeline, required this.day, super.key});
+  const FeastTimersList({
+    required this.timeline,
+    required this.day,
+    this.ticked = const {},
+    super.key,
+  });
 
   final FeastTimeline timeline;
 
   /// The feast's day, for the clock.
   final DateTime day;
 
+  /// The tasks ticked off.
+  final Set<String> ticked;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final at = useFeastClock(ref, day, every: const Duration(seconds: 1));
     final now = at == null ? null : at.hour * 60 + at.minute;
-    final running = now == null ? const <FeastTask>[] : timeline.runningAt(now);
-    final coming = timeline.comingAfter(now);
+    final running = feastRunning(timeline, now, ticked);
+    final coming = [
+      for (final t in timeline.comingAfter(now))
+        if (!ticked.contains(t.id)) t,
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -89,6 +101,19 @@ class FeastTimersList extends HookConsumerWidget {
   static String _left(DateTime at, FeastTask t) => feastTimeLeft(at, t);
 }
 
+/// The timers running at [now] and not ticked, soonest done first; none
+/// when [now] is null (any day but the feast's).
+List<FeastTask> feastRunning(
+  FeastTimeline timeline,
+  int? now,
+  Set<String> ticked,
+) => now == null
+    ? const []
+    : [
+        for (final t in timeline.runningAt(now))
+          if (!ticked.contains(t.id)) t,
+      ];
+
 /// The time from [at] to [t]'s end, as a span ([formatTimeLeft]): it sits
 /// beside clock times, so it must never read as one.
 String feastTimeLeft(DateTime at, FeastTask t) => formatTimeLeft(
@@ -104,16 +129,18 @@ class FeastTimersHeading extends HookConsumerWidget {
   const FeastTimersHeading({
     required this.timeline,
     required this.day,
+    this.ticked = const {},
     super.key,
   });
 
   final FeastTimeline timeline;
   final DateTime day;
+  final Set<String> ticked;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final now = useFeastMinute(ref, day, every: const Duration(seconds: 30));
-    final running = now == null ? 0 : timeline.runningAt(now).length;
+    final running = feastRunning(timeline, now, ticked).length;
     return Text(
       running == 0 ? 'TIMERS' : 'TIMERS · $running',
       style: ansiMono(size: 10, color: AnsiColors.muted, letterSpacing: 1.4),
@@ -233,6 +260,7 @@ Future<void> showFeastTimersSheet(
   BuildContext context, {
   required FeastTimeline timeline,
   required DateTime day,
+  Set<String> ticked = const {},
 }) => showAnsiSheet<void>(
   context: context,
   builder: (context) => AnsiSheetShell(
@@ -241,7 +269,7 @@ Future<void> showFeastTimersSheet(
     dismiss: AnsiSheetDismiss.close,
     scrollable: true,
     children: [
-      FeastTimersList(timeline: timeline, day: day),
+      FeastTimersList(timeline: timeline, day: day, ticked: ticked),
       const SizedBox(height: 18),
       // The phone has no side column: its colours and its rails' letters are
       // named here.

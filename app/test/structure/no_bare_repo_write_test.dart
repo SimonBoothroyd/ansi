@@ -138,6 +138,11 @@ const _allowed = <String, String>{
       'not a write at all — `read-label` issues no SQL, held by its own '
       'no_write.test.ts — and the form notifier catches every failure onto '
       '`draft.message`, which the dock renders inline above Save.',
+  'lib/features/feast/presentation/feast_on_the_day.dart:setTick':
+      'a feast timer stopped from the band, the dock or a notification is a '
+      'tick: written from the timer set, not a screen, so there is no context '
+      'to toast on. A failure is noted and logged; the job stays unticked on '
+      'the plan for anyone to tick.',
   'lib/features/planning/presentation/week_variant_view_models.dart:'
           'saveOverrides':
       'held by the week-mode draft notifier; its only caller — the editor '

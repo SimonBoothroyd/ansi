@@ -103,10 +103,16 @@ const _serveInk = Color(0xFFB8860B);
 const _hatchDark = AnsiColors.herbSoft;
 const _hatchLight = Color(0xFFF5F9F4);
 
-/// What the drawing needs besides the plan: the clock and the clashes.
+/// What the drawing needs besides the plan: the clock, the clashes, the
+/// ticks, and what a tap on a job does.
 @immutable
 class FeastTimelineMarks {
-  const FeastTimelineMarks({this.now, this.clashes = const {}});
+  const FeastTimelineMarks({
+    this.now,
+    this.clashes = const {},
+    this.ticked = const {},
+    this.onTap,
+  });
 
   /// Minutes since the feast day's midnight, or null when the feast is not
   /// today: then nothing is faded and no timer fills.
@@ -115,7 +121,44 @@ class FeastTimelineMarks {
   /// The tasks a kept clash names, outlined in amber.
   final Set<String> clashes;
 
+  /// The tasks ticked off: ruled through and greyed.
+  final Set<String> ticked;
+
+  /// Ticks a job off, or undoes its tick; null where nothing is ticked (any
+  /// day but the feast's).
+  final void Function(FeastTask task)? onTap;
+
   bool isPast(FeastTask t) => now != null && t.end <= now!;
+
+  bool isTicked(FeastTask t) => ticked.contains(t.id);
+
+  /// A ticked job greyed as a struck step is; one ended, faded.
+  double opacityOf(FeastTask t) => isTicked(t)
+      ? 0.45
+      : isPast(t)
+      ? 0.42
+      : 1;
+
+  /// [style] ruled through when [t] is ticked.
+  TextStyle struck(FeastTask t, TextStyle style) => isTicked(t)
+      ? style.copyWith(
+          decoration: TextDecoration.lineThrough,
+          decorationColor: style.color,
+        )
+      : style;
+
+  /// [child], the block drawn for [t], answering a tap when the day allows.
+  Widget tappable(FeastTask t, Widget child) {
+    final tap = onTap;
+    if (tap == null) return child;
+    return FTappable(
+      semanticsLabel: isTicked(t) ? '${t.label}, done' : t.label,
+      onPress: () => tap(t),
+      child: isTicked(t)
+          ? KeyedSubtree(key: ValueKey('feast-ticked-${t.id}'), child: child)
+          : child,
+    );
+  }
 
   /// How far a running task is through, or null when it is not running.
   double? progress(FeastTask t) {
@@ -760,7 +803,7 @@ class FeastPhoneCanvas extends StatelessWidget {
         left: 0,
         right: 0,
         child: Opacity(
-          opacity: marks.isPast(t) ? 0.42 : 1,
+          opacity: marks.opacityOf(t),
           child: Container(
             decoration: BoxDecoration(
               color: hue.tint,
@@ -799,7 +842,7 @@ class FeastPhoneCanvas extends StatelessWidget {
         top: top + height - 9,
         left: (width - 17) / 2,
         child: Opacity(
-          opacity: marks.isPast(t) ? 0.42 : 1,
+          opacity: marks.opacityOf(t),
           child: Container(
             width: 17,
             height: 17,
@@ -1105,11 +1148,14 @@ class _HandsBlock extends StatelessWidget {
     final height = this.height ?? scale.blockHeight(task.minutes);
     final radius = BorderRadius.circular(8);
     final under = timeUnder && showTime && height >= _underLeast;
-    final labelStyle = ansiSans(
-      size: scale.label,
-      weight: FontWeight.w600,
-      color: hue.onSolid,
-      height: 1.2,
+    final labelStyle = marks.struck(
+      task,
+      ansiSans(
+        size: scale.label,
+        weight: FontWeight.w600,
+        color: hue.onSolid,
+        height: 1.2,
+      ),
     );
     Widget words(double room, [String? text]) => _Plate(
       look: look,
@@ -1147,10 +1193,13 @@ class _HandsBlock extends StatelessWidget {
               child: FeastWordSafeText(
                 p,
                 maxLines: 1,
-                style: ansiSans(
-                  size: scale.label - 1.5,
-                  color: hue.onSolid,
-                  height: 1.2,
+                style: marks.struck(
+                  task,
+                  ansiSans(
+                    size: scale.label - 1.5,
+                    color: hue.onSolid,
+                    height: 1.2,
+                  ),
                 ),
               ),
             ),
@@ -1175,51 +1224,59 @@ class _HandsBlock extends StatelessWidget {
     }
     return Opacity(
       key: ValueKey('feast-task-${task.id}'),
-      opacity: marks.isPast(task) ? 0.42 : 1,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: hue.solid,
-              borderRadius: radius,
-              boxShadow: over
-                  ? const [
-                      BoxShadow(color: AnsiColors.surface, spreadRadius: 2),
-                    ]
-                  : null,
-            ),
-            child: ClipRRect(
-              borderRadius: radius,
-              child: CustomPaint(
-                painter: FeastPatternPainter(look.pattern, hue.patternOnSolid),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: over ? 5 : 6),
-                  child: _fit(
-                    _WordsOrLetter(
-                      words: content,
-                      letter: _Plate(
-                        look: look,
-                        child: Text(
-                          letter,
-                          maxLines: 1,
-                          softWrap: false,
-                          style: ansiMono(
-                            size: scale.label - 1.5,
-                            weight: FontWeight.w600,
-                            color: hue.onSolid,
+      opacity: marks.opacityOf(task),
+      child: marks.tappable(
+        task,
+        Stack(
+          fit: StackFit.expand,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: hue.solid,
+                borderRadius: radius,
+                boxShadow: over
+                    ? const [
+                        BoxShadow(color: AnsiColors.surface, spreadRadius: 2),
+                      ]
+                    : null,
+              ),
+              child: ClipRRect(
+                borderRadius: radius,
+                child: CustomPaint(
+                  painter: FeastPatternPainter(
+                    look.pattern,
+                    hue.patternOnSolid,
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: over ? 5 : 6),
+                    child: _fit(
+                      _WordsOrLetter(
+                        words: content,
+                        letter: _Plate(
+                          look: look,
+                          child: Text(
+                            letter,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: ansiMono(
+                              size: scale.label - 1.5,
+                              weight: FontWeight.w600,
+                              color: hue.onSolid,
+                            ),
                           ),
                         ),
                       ),
+                      alignment: under
+                          ? Alignment.topLeft
+                          : Alignment.centerLeft,
                     ),
-                    alignment: under ? Alignment.topLeft : Alignment.centerLeft,
                   ),
                 ),
               ),
             ),
-          ),
-          if (marks.clashes.contains(task.id)) _ClashOutline(task: task),
-        ],
+            if (marks.clashes.contains(task.id)) _ClashOutline(task: task),
+          ],
+        ),
       ),
     );
   }
@@ -1293,11 +1350,14 @@ class _PassiveBlock extends StatelessWidget {
     final band = feastWordsBand(height - bottom, covers);
     final across = band.bottom - band.top >= _wordsLeastHeight;
     final room = across ? band.bottom - band.top : height - bottom;
-    final style = ansiSans(
-      size: 10,
-      weight: FontWeight.w600,
-      color: hue.onTint,
-      height: 1.15,
+    final style = marks.struck(
+      task,
+      ansiSans(
+        size: 10,
+        weight: FontWeight.w600,
+        color: hue.onTint,
+        height: 1.15,
+      ),
     );
     final lines = _lines(room, 10);
     final words = place == null || lines == 1
@@ -1315,7 +1375,10 @@ class _PassiveBlock extends StatelessWidget {
               FeastWordSafeText(
                 place!,
                 maxLines: 1,
-                style: ansiSans(size: 9.5, color: hue.onTint, height: 1.15),
+                style: marks.struck(
+                  task,
+                  ansiSans(size: 9.5, color: hue.onTint, height: 1.15),
+                ),
               ),
             ],
           );
@@ -1399,27 +1462,30 @@ class _PassiveBlock extends StatelessWidget {
     );
     return Opacity(
       key: ValueKey('feast-passive-${task.id}'),
-      opacity: marks.isPast(task) ? 0.42 : 1,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: hue.tint,
-              borderRadius: radius,
-              border: timed ? Border.all(color: hue.ink, width: 1.5) : null,
+      opacity: marks.opacityOf(task),
+      child: marks.tappable(
+        task,
+        Stack(
+          fit: StackFit.expand,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: hue.tint,
+                borderRadius: radius,
+                border: timed ? Border.all(color: hue.ink, width: 1.5) : null,
+              ),
+              child: timed
+                  ? body
+                  : DashedBorderBox(
+                      color: hue.ink,
+                      radius: 8,
+                      padding: EdgeInsets.zero,
+                      child: body,
+                    ),
             ),
-            child: timed
-                ? body
-                : DashedBorderBox(
-                    color: hue.ink,
-                    radius: 8,
-                    padding: EdgeInsets.zero,
-                    child: body,
-                  ),
-          ),
-          if (marks.clashes.contains(task.id)) _ClashOutline(task: task),
-        ],
+            if (marks.clashes.contains(task.id)) _ClashOutline(task: task),
+          ],
+        ),
       ),
     );
   }
