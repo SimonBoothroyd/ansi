@@ -29,6 +29,9 @@ import kotlinx.coroutines.launch
  * write-only, nutrition only, one record per meal per member, each carrying
  * its own client record id so a later write replaces it and a delete can name
  * it (`features/health`).
+ *
+ * The `io.ansi.app/push` channel is [PushBridge]'s: the FCM token, and a
+ * pushed notification's tap or button (`features/push`).
  */
 class MainActivity : FlutterFragmentActivity() {
     private val writeNutrition =
@@ -38,6 +41,8 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A pushed notification's tap or button that launched the app.
+        PushBridge.handle(this, intent, launched = true)
         permissionLauncher = registerForActivityResult(
             PermissionController.createRequestPermissionResultContract(),
         ) { granted ->
@@ -50,6 +55,20 @@ class MainActivity : FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "io.ansi.app/health")
             .setMethodCallHandler { call, result -> handle(call, result) }
+        // Push: the FCM token, and the taps on a pushed notification
+        // (PushBridge.kt, features/push).
+        PushBridge.attach(flutterEngine.dartExecutor.binaryMessenger, this)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        PushBridge.detach()
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        PushBridge.handle(this, intent, launched = false)
     }
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {

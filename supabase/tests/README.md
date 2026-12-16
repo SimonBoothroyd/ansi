@@ -112,6 +112,17 @@ assertions in `begin … rollback` so runs leave no residue.
   cannot tick for or untick a partner, and reads the partner's ticks.
 - `plan_entry_instead_of.sql` — what a member had instead (0056, plan 0054):
   a substitute names the meal it replaced, never itself, and goes with it.
+- `push_device.sql` — push (0070, plan 0070 slice 8): a device's row is
+  made only by `push_device_register` (its own home and member; another
+  sign-in's id refused; the same token moving to a new sign-in leaves the
+  old row), its token and keys are never readable by a client, which may
+  update only `rings` on its own rows; `push_devices_of` names only devices
+  that ring of people who live there. A feast's rings end where the plan,
+  its nudges (of the current plan, not those kept), its extra minutes (each
+  *+1 min* counted, an older plan's not) and ticks put them, in
+  the kitchen's zone, with the dish's next job; a re-plan starts clean; the
+  claim takes a ring once (again after 30 s), never once sent; the kick
+  posts through pg_net only with both Vault values set.
 - `recipe_share.sql` — a recipe's share link (0054, plan 0051): the token is
   minted by `share_recipe()` alone (22 url-safe characters, the same one while
   live, a fresh one after `unshare_recipe()`); a member cannot insert or update

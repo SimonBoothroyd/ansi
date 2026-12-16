@@ -429,6 +429,7 @@ supabase functions deploy read-label
 supabase functions deploy ask
 supabase functions deploy feast
 supabase functions deploy set-claude-key
+supabase functions deploy feast-ring --no-verify-jwt   # push (§3e)
 ```
 
 **Each household pays for its own Claude calls.** A member pastes the
@@ -650,6 +651,123 @@ ansi-share → Settings → Domains*), and the host stops answering.
 
 Locally the chain runs without Cloudflare: `cloudflare/share-worker/README.md`.
 
+## 3e. Push — a feast's timers on every device
+
+A feast's timers ring on every device of the home by push (plan
+[0070](./exec-plans/active/0070-feast.md), slice 8): Firebase Cloud Messaging
+to the Android phones, and standard Web Push to the iPad's installed web app.
+Postgres works out when each timer ends and calls the `feast-ring` function
+(pg_cron every ten seconds, through pg_net), which sends through
+`supabase/functions/_shared/push.ts`. Nothing here is committed: the repo is
+public.
+
+Until every step is done nothing breaks: the migration's ten-second job does
+nothing without the two Vault values (step 6), an Android build without
+`GOOGLE_SERVICES_JSON` has no Firebase and skips push, and a web build without
+`VAPID_PUBLIC_KEY` never subscribes.
+
+| Name | Where it lives | What it is |
+|---|---|---|
+| `FCM_SERVICE_ACCOUNT` | function secret | the Firebase service account's JSON key, whole |
+| `VAPID_PUBLIC_KEY` | function secret **and** repository variable | the Web Push key pair's public half (public by design) |
+| `VAPID_PRIVATE_KEY` | function secret | its private half |
+| `VAPID_SUBJECT` | function secret, optional | a `mailto:` or `https:` contact for the push services; `https://getansi.app` when unset |
+| `FEAST_RING_SECRET` | function secret **and** Vault (`feast_ring_secret`) | the shared secret Postgres calls `feast-ring` with |
+| `feast_ring_url` | Vault | `https://<ref>.supabase.co/functions/v1/feast-ring` |
+| `GOOGLE_SERVICES_JSON` | repository secret | the Android app's `google-services.json`, whole |
+
+**1. Make the Firebase project.** <https://console.firebase.google.com> →
+**Create a project** → name it `Ansi` → turn **Google Analytics off** →
+**Create project**. Free; no billing.
+
+**2. Add the Android app.** On the project's page → **Add app** → the
+**Android** icon.
+
+| Field | Value |
+|---|---|
+| Android package name | `io.ansi.app` (exactly: the `applicationId`) |
+| App nickname | `Ansi` |
+| Debug signing certificate SHA-1 | leave empty (push does not need it) |
+
+→ **Register app** → **Download google-services.json** → then **Next**,
+**Next**, **Continue to console**: the build already has what the other steps
+add.
+
+**3. Hand `google-services.json` to CI**, then delete the download:
+
+```bash
+gh secret set GOOGLE_SERVICES_JSON < ~/Downloads/google-services.json
+rm ~/Downloads/google-services.json
+```
+
+For a local build with push, copy it to `app/android/app/google-services.json`
+instead (gitignored). Without it a build is the same app with no push.
+
+**4. The server's Firebase key.** Firebase console → the ⚙ beside *Project
+Overview* → **Project settings** → **Service accounts** tab → **Generate new
+private key** → **Generate key**. A JSON file downloads once; treat it as a
+credential. Then, in your own terminal:
+
+```bash
+supabase secrets set FCM_SERVICE_ACCOUNT="$(cat ~/Downloads/ansi-*-firebase-adminsdk-*.json)" \
+  --remote=<ref>
+rm ~/Downloads/ansi-*-firebase-adminsdk-*.json
+```
+
+Check **Project settings → Cloud Messaging**: *Firebase Cloud Messaging API
+(V1)* reads **Enabled** (it is, on a new project).
+
+**5. The Web Push keys.** In your own terminal (not an agent session), from
+the repo root:
+
+```bash
+make vapid-keys        # prints VAPID_PUBLIC_KEY=… and VAPID_PRIVATE_KEY=…
+supabase secrets set VAPID_PUBLIC_KEY=<public> VAPID_PRIVATE_KEY=<private> \
+  --remote=<ref>
+gh variable set VAPID_PUBLIC_KEY --body '<public>'
+```
+
+The variable is what the web build subscribes with. Keep no other copy of
+the private key; a new pair (run it again, set all three again) only means
+each browser subscribes afresh the next time Ansi is opened there.
+
+**6. The ring's door.** One secret, made inside the command and set in two
+places: the function's secret, and Vault, where Postgres reads it with the
+function's address.
+
+```bash
+secret="$(openssl rand -hex 32)"
+supabase secrets set FEAST_RING_SECRET="$secret" --remote=<ref>
+printf "select vault.create_secret('%s', 'feast_ring_secret');\nselect vault.create_secret('https://<ref>.supabase.co/functions/v1/feast-ring', 'feast_ring_url');\n" "$secret" | pbcopy
+unset secret
+```
+
+Then Supabase → **SQL Editor** → paste → **Run**. To change it later, run
+the same with `vault.update_secret((select id from vault.secrets where name =
+'feast_ring_secret'), '<new>')`.
+
+**7. Deploy, then release.** `deploy-supabase` applies migration 0070 and
+deploys `feast-ring` (no JWT check: the secret is its door, `config.toml`
+says so too). The next release builds Android with Firebase and the web app
+with the VAPID key.
+
+**8. Check it.** Sign in on a phone with the new build, then read the rows
+(no address is ever selected):
+
+```sql
+select platform, form, rings, time_zone, seen_at
+  from push_device where deleted_at is null order by seen_at desc;
+```
+
+On the feast's day, with a timer about to end and Ansi closed on a phone, it
+rings. `supabase functions logs feast-ring` shows each call's counts
+(`{rings, sent, gone, failed}`); `select * from feast_ring order by
+claimed_at desc limit 5;` shows what was claimed and sent. On the iPad, Ansi
+(opened from the Home Screen) rings by push once Safari allows it
+notifications: turn on *Ring on this tablet*, under *Also ringing on* below
+the feast's timers (or at the foot of the Timers sheet in a narrow window),
+and Safari asks from that tap.
+
 ## 4. Point the app at cloud
 
 The app reads three `--dart-define`s (see the `Makefile`). To run against cloud
@@ -687,7 +805,7 @@ project, not because anything in it is secret.
 | 6 | PowerSync JWT audience (same screen) | Includes `authenticated` — without it every token 401s with `PSYNC_S2105` (§3.2). |
 | 7 | Sync Streams — deployed config matches [`docker/powersync-cloud.streams.yaml`](../docker/powersync-cloud.streams.yaml) | Deployed by the **deploy-supabase workflow** (release.md §4); dashboard paste is the fallback. Verify with `powersync pull instance` when in doubt — this is the one row no repo-side check can see, and stale streams starve devices silently (2026-09-01). Any manual dashboard edit is drift. |
 | 8 | **Public sign-up** (Supabase → Authentication → Sign In / Providers → "Allow new users to sign up") | **OFF** (§3c). The anon key is public by design, so an open sign-up lets a stranger provision a household. `cloud_verify.sh` checks this and fails if it's open. Turn it on only for the length of a `smoke_auth.sh` run, then off again. |
-| 9 | **Edge-function secrets** (`supabase secrets list`) | at least one KEK slot (`CLAUDE_KEY_KEK_A`, `CLAUDE_KEY_KEK_B`) present, both only mid-rotation; `ANTHROPIC_API_KEY` and `IMPORT_ALLOWED_HOUSEHOLDS` absent once the owner's household key is set (nothing reads them); the five Claude doors and `set-claude-key` deployed (§3b). Values are never readable — the listing shows names only, which is all this row checks. |
+| 9 | **Edge-function secrets** (`supabase secrets list`) | at least one KEK slot (`CLAUDE_KEY_KEK_A`, `CLAUDE_KEY_KEK_B`) present, both only mid-rotation; `ANTHROPIC_API_KEY` and `IMPORT_ALLOWED_HOUSEHOLDS` absent once the owner's household key is set (nothing reads them); the five Claude doors and `set-claude-key` deployed (§3b); once push is on, `FCM_SERVICE_ACCOUNT`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `FEAST_RING_SECRET` present and `feast-ring` deployed (§3e). Values are never readable — the listing shows names only, which is all this row checks. |
 
 ## Verify it — `scripts/cloud_verify.sh` + `scripts/smoke_auth.sh`
 

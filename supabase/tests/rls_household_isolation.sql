@@ -10,11 +10,11 @@
 -- `supabase test db`.
 
 begin;
--- 30 tables x (select isolation + cross-household insert rejection)
+-- 34 tables x (select isolation + cross-household insert rejection)
 -- + current_household_id + 4 recipe.favorite checks + 2 usda_food checks
 -- + 2 household column-grant checks + 4 usda_search_* denials
 -- + 9 two-homes checks.
-select plan(82);
+select plan(86);
 
 -- Two households, one member each, and one row per household in every
 -- household-scoped table (A-side ids aaaaaaaa-…, B-side bbbbbbbb-…).
@@ -99,6 +99,12 @@ insert into feast_run (id, household_id, feast_id, fingerprint, inputs) values
 insert into feast_run_dish (id, household_id, run_id, idx, dish, title, payload) values
  ('aaaaaaaa-0000-0000-0000-000000000022','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','aaaaaaaa-0000-0000-0000-000000000021',0,'bread','Bread A','{}'),
  ('bbbbbbbb-0000-0000-0000-000000000022','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-000000000021',0,'bread','Bread B','{}');
+insert into feast_extension (id, household_id, feast_id, task_id, plan_planned_at, minutes, extended_at) values
+ ('aaaaaaaa-0000-0000-0000-000000000022','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','aaaaaaaa-0000-0000-0000-00000000001d','peel','2026-01-05T09:00:00Z',1,'2026-01-05T12:00:00Z'),
+ ('bbbbbbbb-0000-0000-0000-000000000022','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-00000000001d','peel','2026-01-05T09:00:00Z',1,'2026-01-05T12:00:00Z');
+insert into push_device (id, household_id, member_id, auth_user_id, platform, form, token) values
+ ('aaaaaaaa-0000-0000-0000-000000000021','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','aaaaaaaa-0000-0000-0000-000000000016','11111111-1111-1111-1111-111111111111','android','phone','fcm-a'),
+ ('bbbbbbbb-0000-0000-0000-000000000021','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-000000000016','22222222-2222-2222-2222-222222222222','android','phone','fcm-b');
 insert into shopping_list_entry (id, household_id, ingredient_id) values
  ('aaaaaaaa-0000-0000-0000-000000000009','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','aaaaaaaa-0000-0000-0000-000000000001'),
  ('bbbbbbbb-0000-0000-0000-000000000009','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-000000000001');
@@ -241,7 +247,16 @@ insert into iso_case values
  (30, 'feast_run_dish',
       $$ insert into feast_run_dish (household_id, run_id, idx, dish, title, payload)
          values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-000000000021',1,'x','X','{}') $$,
-      'new row violates row-level security policy for table "feast_run_dish"');
+      'new row violates row-level security policy for table "feast_run_dish"'),
+ -- No client write path at all (0070): a device registers by push_device_register().
+ (31, 'push_device',
+      $$ insert into push_device (id, household_id, member_id, auth_user_id, platform, form, token)
+         values (gen_random_uuid(),'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-000000000016','22222222-2222-2222-2222-222222222222','android','phone','x') $$,
+      'permission denied for table push_device'),
+ (32, 'feast_extension',
+      $$ insert into feast_extension (household_id, feast_id, task_id, plan_planned_at, minutes, extended_at)
+         values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-00000000001d','peel',now(),1,now()) $$,
+      'new row violates row-level security policy for table "feast_extension"');
 grant select on iso_case to authenticated;
 
 -- Row-count helper. Invoker rights, so when called as `authenticated` the

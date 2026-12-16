@@ -24,6 +24,9 @@ import 'package:ansi/features/feast/presentation/feast_timeline_view.dart';
 import 'package:ansi/features/feast/presentation/feast_view_models.dart';
 import 'package:ansi/features/planning/domain/planning.dart';
 import 'package:ansi/features/planning/presentation/week_view_models.dart';
+import 'package:ansi/features/push/data/push_providers.dart';
+import 'package:ansi/features/push/domain/push.dart';
+import 'package:ansi/features/push/presentation/push_runner.dart';
 import 'package:ansi/features/timers/data/timer_providers.dart';
 import 'package:ansi/features/timers/domain/cook_timer.dart';
 import 'package:ansi/shared/ansi_chip.dart';
@@ -251,6 +254,21 @@ class _Writes implements FeastRepository {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// How often the tablet's switch asked the browser to notify.
+var _asked = 0;
+
+/// A browser tablet, signed in and not yet asked for notifications.
+class _TabletRunner extends PushRunner {
+  @override
+  PushHere build() => const PushHere(available: true, form: PushForm.tablet);
+
+  @override
+  Future<bool> enable() async {
+    _asked++;
+    return false;
+  }
 }
 
 /// Christmas at 13:23 with every job before it ticked off at its end.
@@ -659,6 +677,57 @@ void main() {
           findsOneWidget,
         );
       }
+      await _done(tester);
+    });
+
+    testWidgets('the side column offers Ring on this tablet under Also '
+        'ringing on, asking the browser from the tap', (tester) async {
+      _asked = 0;
+      await _pump(
+        tester,
+        _tablet,
+        overrides: [
+          ..._overrides(),
+          pushRunnerProvider.overrideWith(_TabletRunner.new),
+          pushDevicesProvider.overrideWith(
+            (ref) => Stream.value(const [
+              PushDeviceRow(
+                id: 'ada-phone',
+                memberId: 'ada',
+                memberName: 'Ada',
+                form: PushForm.phone,
+                rings: true,
+              ),
+            ]),
+          ),
+        ],
+      );
+      await tester.pump();
+      // The foot of the side column, past the dish key and the timers.
+      await tester.scrollUntilVisible(
+        _key('ring-here'),
+        200,
+        scrollable: find
+            .ancestor(
+              of: find.text('DISHES'),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pump();
+      final also = find.textContaining('Also ringing on Ada’s phone');
+      final ring = find.text('Ring on this tablet');
+      expect(also, findsOneWidget);
+      expect(ring, findsOneWidget);
+      expect(
+        tester.getTopLeft(ring).dy,
+        greaterThan(tester.getTopLeft(also).dy),
+      );
+      await tester.tap(
+        find.descendant(of: _key('ring-here'), matching: find.byType(FSwitch)),
+      );
+      await tester.pump();
+      expect(_asked, 1);
       await _done(tester);
     });
 

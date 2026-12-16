@@ -25,7 +25,8 @@ name: deploy-supabase
 #     button on 2026-09-03 behind the `reseed_template` input: the template is
 #     member-less, no device writes to it, and 0020 made the seed re-runnable.
 #   * Function secrets — the KEK slots CLAUDE_KEY_KEK_A and CLAUDE_KEY_KEK_B
-#     are managed with `supabase secrets set` (cloud-setup §3b), never from
+#     (cloud-setup §3b) and push's (§3e; its two Vault values set once in
+#     SQL) are managed with `supabase secrets set`, never from
 #     here.
 #     Values live only in the Supabase project; CI has no business holding them.
 #   * Dashboard-only settings (auth hook, JWT audience, public sign-up) — see
@@ -144,6 +145,9 @@ jobs:
           supabase functions deploy share-recipe --no-verify-jwt --yes
           # No JWT: the database calls it, with the Vault's shared secret.
           supabase functions deploy feast-plan --no-verify-jwt --yes
+          # No JWT: Postgres calls it with a shared secret (plan 0070): a
+          # feast's timers rung on every device of the home.
+          supabase functions deploy feast-ring --no-verify-jwt --yes
 
       # The Worker that puts the share page on the share host, with the
       # privacy policy at /privacy (PRIVACY.md, bundled from this checkout).

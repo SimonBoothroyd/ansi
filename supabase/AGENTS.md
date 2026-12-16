@@ -38,6 +38,13 @@ Overrides/extends the root `AGENTS.md` for `supabase/`.
   on: no function names `ANTHROPIC_API_KEY` or `IMPORT_ALLOWED_HOUSEHOLDS`
   (`_shared/no_operator_key.test.ts`). All six are deployed BY NAME in
   `deploy-supabase.yml`.
+- `functions/_shared/push.ts` — **push**, the one way the server reaches a
+  home's devices (plan 0070, slice 8): `sendToHousehold`, FCM HTTP v1 to
+  Android (`push_fcm.ts`) and Web Push to a browser (`push_web.ts`); its
+  header is the contract, `push_fake.ts` the fakes. `functions/feast-ring/`
+  rings a feast's timers through it as they end: called by Postgres (pg_cron
+  → pg_net, migration 0070) with a shared secret, deployed with no JWT check
+  ([README](./functions/feast-ring/README.md)).
 - `functions/share-recipe/` — a recipe's **public** share page (plan 0051),
   the one function deployed with no JWT check. It answers GET and HEAD on
   `r/<token>` and `r/share.js`, reads one share's rows by token as service

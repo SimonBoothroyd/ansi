@@ -31,6 +31,9 @@ app/android/.gradle/
 app/android/app/debug/
 app/android/app/profile/
 app/android/app/release/
+# Push (plan 0070): the owner's Firebase config, written by the release
+# workflow from a secret, never committed (the repo is public).
+app/android/app/google-services.json
 app/ios/Pods/
 app/ios/.symlinks/
 app/web/.dart_tool/

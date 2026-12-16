@@ -17,6 +17,7 @@ import '../../../core/theme/ansi_tokens.dart';
 import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_sheet_shell.dart';
 import '../../planning/presentation/week_view_models.dart';
+import '../../push/presentation/ring_here.dart';
 import '../domain/feast_clock.dart';
 import '../domain/feast_plan.dart';
 import '../domain/feast_timeline.dart';
@@ -274,6 +275,9 @@ Future<void> showFeastTimersSheet(
       // The phone has no side column: its colours and its rails' letters are
       // named here.
       FeastDishKey(timeline: timeline),
+      const SizedBox(height: 16),
+      // Whether this device rings with Ansi closed (slice 8's push).
+      const RingHereRow(),
     ],
   ),
 );

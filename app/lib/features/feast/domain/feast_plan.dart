@@ -206,6 +206,21 @@ class FeastTask {
   bool get rings =>
       timer != null || (kind == FeastTaskKind.passive && station == null);
 
+  /// This task [extra] minutes longer, its start unmoved: *+1 min*.
+  FeastTask lengthenedBy(int extra) => FeastTask(
+    id: id,
+    dish: dish,
+    label: label,
+    kind: kind,
+    start: start,
+    minutes: minutes + extra < 0 ? 0 : minutes + extra,
+    station: station,
+    after: after,
+    holdsMinutes: holdsMinutes,
+    sources: sources,
+    timer: timer,
+  );
+
   FeastTask movedTo(int newStart) => FeastTask(
     id: id,
     dish: dish,
@@ -274,6 +289,19 @@ class FeastPlan {
           task.movedTo(task.start + minutes),
     ],
   );
+
+  /// Each task in [extra] made that many minutes longer.
+  FeastPlan extended(Map<String, int> extra) => extra.isEmpty
+      ? this
+      : FeastPlan(
+          tasks: [
+            for (final task in tasks)
+              if (extra[task.id] case final m? when m != 0)
+                task.lengthenedBy(m)
+              else
+                task,
+          ],
+        );
 
   Map<String, Object?> toJson() => {
     'tasks': [for (final t in tasks) t.toJson()],

@@ -358,8 +358,9 @@ class SqliteFeastRepository implements FeastRepository {
         // new plan re-fires it.
         'SELECT t.id FROM feast_tick t WHERE t.feast_id = ? '
         'UNION ALL SELECT n.id FROM feast_nudge n WHERE n.feast_id = ? '
+        'UNION ALL SELECT e.id FROM feast_extension e WHERE e.feast_id = ? '
         'UNION ALL SELECT p.updated_at FROM feast_plan p WHERE p.id = ?',
-        parameters: [feastId, feastId, feastPlanRowId(feastId)],
+        parameters: [feastId, feastId, feastId, feastPlanRowId(feastId)],
       )
       .asyncMap((_) => _loadLive(feastId));
 
@@ -382,7 +383,19 @@ class SqliteFeastRepository implements FeastRepository {
       'WHERE feast_id = ? AND deleted_at IS NULL',
       [feastId],
     );
+    final extensions = await _db.getAll(
+      'SELECT task_id, plan_planned_at, minutes FROM feast_extension '
+      'WHERE feast_id = ? AND deleted_at IS NULL',
+      [feastId],
+    );
+    final extended = <String, int>{};
+    for (final r in extensions) {
+      if (!onThisPlan(r)) continue;
+      final task = r['task_id'] as String;
+      extended[task] = (extended[task] ?? 0) + ((r['minutes'] as int?) ?? 0);
+    }
     return FeastLive(
+      extended: extended,
       ticks: {
         for (final r in ticks)
           if (onThisPlan(r))
@@ -466,6 +479,32 @@ class SqliteFeastRepository implements FeastRepository {
         await _plannedAt(tx, feastId),
         minutes,
         jsonEncode(kept.toList()..sort()),
+        at.toUtc().toIso8601String(),
+        now,
+        now,
+      ],
+    );
+  });
+
+  @override
+  Future<void> extend(
+    String feastId,
+    String taskId, {
+    required int minutes,
+    required DateTime at,
+  }) => _db.writeTransaction((tx) async {
+    final now = _now();
+    await tx.execute(
+      'INSERT INTO feast_extension (id, household_id, feast_id, task_id, '
+      'plan_planned_at, minutes, extended_at, created_at, updated_at) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        _uuid.v4(),
+        _householdId,
+        feastId,
+        taskId,
+        await _plannedAt(tx, feastId),
+        minutes.clamp(-240, 240),
         at.toUtc().toIso8601String(),
         now,
         now,

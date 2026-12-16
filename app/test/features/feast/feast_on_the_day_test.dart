@@ -118,6 +118,17 @@ class _Feasts implements FeastRepository {
     required DateTime at,
   }) async => ticks.add('$feastId:$taskId:$done');
 
+  /// The minutes given to timers, as each press wrote them.
+  final extended = <String>[];
+
+  @override
+  Future<void> extend(
+    String feastId,
+    String taskId, {
+    required int minutes,
+    required DateTime at,
+  }) async => extended.add('$feastId:$taskId:$minutes');
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -260,4 +271,35 @@ void main() {
     await tester.pump(kFeastOnTheDayEvery);
     expect(k.platform.prompted, isEmpty);
   });
+  _onTheDay(
+    'a held timer follows its plan when +1 min is pressed anywhere',
+    DateTime(2026, 12, 25, 12, 40),
+    (tester, k) async {
+      k.live(const FeastLive(extended: {'in': 2}));
+      await tester.pump();
+      final roast = _held(k.container)[feastTimerId('f-1', 'in')]!;
+      expect(roast.endsAt, DateTime(2026, 12, 25, 13, 32));
+      expect(k.feasts.extended, isEmpty, reason: 'following is not pressing');
+    },
+  );
+
+  _onTheDay(
+    '+1 min on a timer held here is a minute for everyone',
+    DateTime(2026, 12, 25, 12, 40),
+    (tester, k) async {
+      k.container
+          .read(cookTimersProvider.notifier)
+          .adjust(feastTimerId('f-1', 'in'), kTimerNudge);
+      await tester.pump();
+      expect(k.feasts.extended, ['f-1:in:1']);
+      // The plan hears of it, and the timer stays at its new end.
+      k.live(const FeastLive(extended: {'in': 1}));
+      await tester.pump(kFeastOnTheDayEvery);
+      expect(
+        _held(k.container)[feastTimerId('f-1', 'in')]!.endsAt,
+        DateTime(2026, 12, 25, 13, 31),
+      );
+      expect(k.feasts.extended, hasLength(1));
+    },
+  );
 }

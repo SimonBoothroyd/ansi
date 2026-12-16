@@ -163,6 +163,24 @@ Hobby scale, but the basics are non-negotiable.
   than trusting what the gateway rewrote. The function's URL is a deploy-time
   variable, not committed. Cloudflare's API token lives only in GitHub
   secrets.
+- **Push** (`push_device`, migration 0070, plan
+  [0070](./exec-plans/active/0070-feast.md) slice 8). A device's address (an
+  FCM token, or a Web Push endpoint and its keys) is written only through
+  `push_device_register` (`SECURITY DEFINER`, the caller's own home and
+  member; an id another sign-in owns is refused) and is never readable by a
+  client: `authenticated` is granted a column list without `token` or
+  `keys`, and the streams leave them out. A client may update only `rings`,
+  on its own person's rows. Only `service_role` reads addresses
+  (`push_devices_of`), and only for people who live in the home. The
+  sender's keys (`FCM_SERVICE_ACCOUNT`, `VAPID_PRIVATE_KEY`) live only in
+  the function secrets; the VAPID public key is public by design (a web
+  build's define). `google-services.json` is not committed: the release
+  workflow writes it from a GitHub secret. **`feast-ring` has no JWT
+  check**: Postgres calls it with `FEAST_RING_SECRET`, compared in constant
+  time, held in the function secrets and in Vault (`feast_ring_secret`, read
+  only by `feast_rings_kick()`, `service_role`); without it every call is a
+  401. A push carries a timer's words and the feast's name and ids, nothing
+  else; nothing logs an address or a key (`_shared/no_secret_logs.test.ts`).
 - **Standing up a real cloud project** (Supabase Cloud + PowerSync Cloud + Google
   OAuth), and the gotchas that bite — see [`cloud-setup.md`](./cloud-setup.md).
 

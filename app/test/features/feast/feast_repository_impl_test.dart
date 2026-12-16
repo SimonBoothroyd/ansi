@@ -248,15 +248,26 @@ void main() {
       expect(jsonDecode(kept['kept'] as String), ['a', 'b']);
     });
 
+    test('each +1 min adds to its timer, two phones at once both', () async {
+      final id = await planned();
+      await repo.extend(id, 'roast', minutes: 1, at: at);
+      await repo.extend(id, 'roast', minutes: 1, at: at);
+      await repo.extend(id, 'yorks', minutes: -1, at: at);
+      final live = await repo.watchLive(id).first;
+      expect(live.extended, {'roast': 2, 'yorks': -1});
+    });
+
     test('a plan made again starts with no ticks and no nudges', () async {
       final id = await planned();
       await repo.setTick(id, 'peel', done: true, at: at);
       await repo.nudge(id, minutes: 5, kept: const {}, at: at);
+      await repo.extend(id, 'peel', minutes: 1, at: at);
       expect((await repo.watchLive(id).first).ticks, isNotEmpty);
       await _savePlan(db, id, fingerprint: 'e' * 64, spentUsd: 0.6);
       final live = await repo.watchLive(id).first;
       expect(live.ticks, isEmpty);
       expect(live.nudges, isEmpty);
+      expect(live.extended, isEmpty);
     });
 
     test('a tick or a nudge the server sent back still reads', () async {

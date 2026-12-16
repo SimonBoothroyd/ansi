@@ -18,6 +18,31 @@ void main() {
   // The fixture's jobs for hands: y1 11:45–11:55, r1 12:00–12:05, r3
   // 13:30–13:45. Its one timer is y2, 13:10–13:30.
 
+  group('+1 min', () {
+    test('lengthens its timer everywhere, the start unmoved', () {
+      final live = FeastLive(
+        nudges: [
+          FeastNudge(id: 'a', minutes: 10, kept: const {}, at: DateTime(1)),
+        ],
+        extended: const {'y2': 2},
+      );
+      final y2 = live.apply(fx.plan()).taskById('y2')!;
+      expect(y2.start, at('13:20'), reason: 'the nudge moved it');
+      expect(y2.end, at('13:42'), reason: 'and the minutes lengthened it');
+    });
+
+    test('is one minute, or a whole minute from now once over', () {
+      final end = DateTime(2026, 12, 25, 13, 30);
+      expect(feastExtraMinutes(end: end, now: DateTime(2026, 12, 25, 13)), 1);
+      expect(feastExtraMinutes(end: end, now: end), 1);
+      expect(
+        feastExtraMinutes(end: end, now: DateTime(2026, 12, 25, 13, 31, 20)),
+        3,
+        reason: '13:31:20 + 1 min, rounded out: 13:33',
+      );
+    });
+  });
+
   group('the nudges, replayed', () {
     test('each moves what it did not keep, in order', () {
       final live = FeastLive(

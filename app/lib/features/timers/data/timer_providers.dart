@@ -218,6 +218,10 @@ class CookTimers extends _$CookTimers {
   void adjust(String id, Duration delta) =>
       _update(id, (t, now) => t.adjust(delta, now));
 
+  /// Moves a held timer's end to [end]: a feast timer following its plan.
+  void retime(String id, DateTime end) =>
+      _update(id, (t, _) => t.endingAt(end));
+
   void stop(String id) {
     if (!state.byId.containsKey(id)) return;
     _commit({...state.byId}..remove(id));

@@ -1,6 +1,6 @@
 # Exec plan: Feast — several recipes, one kitchen, one timeline
 
-- **Status:** active — slices 1–7 shipped as `v0.45.0`: the domain and the checker; prompts, tools, cases, scorer and subscription runs; the `feast` function (Opus 5.5 at high, 15 turns) and the paid-check runner; the breakdown and its synced cache; the feast, its form and Week row, the home's kitchen and planning to a saved plan; the timeline (a lane per dish on a tablet, one column on a phone), with cooks a count, never names; and live cooking (ticks, *Nudge*, the plan's timers starting themselves, *start by* prompts, the Now card and *After that*). Migrations 0064–0068 and the streams deployed with it. Slice 9 built: the planning loop runs on the server (`feast-plan`, migration 0069, the streams), the phone asks and reads; not yet deployed. Slice 8 (push) is being built beside it for the same release
+- **Status:** active — slices 1–7 shipped as `v0.45.0`: the domain and the checker; prompts, tools, cases, scorer and subscription runs; the `feast` function (Opus 5.5 at high, 15 turns) and the paid-check runner; the breakdown and its synced cache; the feast, its form and Week row, the home's kitchen and planning to a saved plan; the timeline (a lane per dish on a tablet, one column on a phone), with cooks a count, never names; and live cooking (ticks, *Nudge*, the plan's timers starting themselves, *start by* prompts, the Now card and *After that*). Migrations 0064–0068 and the streams deployed with it. Slices 8 and 9 built for one release, not yet deployed: the planning loop runs on the server (`feast-plan`, migration 0069) and the phone asks and reads; a feast's timers, its question and its outcome reach every device of the home by push (`feast-ring` and `_shared/push.ts`, migration 0070), with the owner's steps in `docs/cloud-setup.md` §3e
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask)
 - **Created:** 2026-12-13
@@ -839,7 +839,7 @@ before then.
     the running fill and the pattern. A patterned job's words sit on a plate
     of the solid. No test re-runs the colour-blind simulation; the hues
     themselves have not changed since the board measured them.
-  - *Left for slice 8.* *Also ringing on* and *Ring on this phone*.
+  - *Also ringing on* and *Ring on this phone* are slice 8's (below).
   - *Tests.* `feast_timeline_test.dart` (the layout: lanes, slots, free
     lanes, places, ovens) and `feast_timeline_view_test.dart` (both forms at
     their sizes, a lane per dish and only dishes, place words, the strip and
@@ -915,6 +915,98 @@ before then.
     `feast_nudge` row keeping both). Its shots: `timeline-day-start`,
     `timeline-ticked-early`, `timeline-nudged`. Passes on the iPhone
     simulator; not yet run on the iPad.
+- **Slice 8 — built: push** (on `feast-s8`; migration 0070, not deployed).
+  - *The table.* `push_device` (0070): one row per phone or browser,
+    against its person (`member_id`) in the home they live in; `platform`
+    (`android`, `web`), `form` (`phone`, `tablet`, `computer`), the
+    address (`token`, and a browser's `keys`), the device's IANA
+    `time_zone`, `rings` (*Ring on this phone*, on by default) and
+    `seen_at`. A device makes and refreshes its row through
+    `push_device_register` and leaves it through `push_device_forget`
+    (signing out); a client can update only `rings` on its own rows, and
+    can never read a token or keys. It syncs to the home without them (both
+    sync configs), so a device can say which others ring.
+  - *When a timer rings.* The server works out every feast timer's end from
+    the saved plan, the nudges, the extra minutes and the ticks
+    (`feast_rings_between`), in
+    the kitchen's own zone: the zone of the home's most recently seen
+    device, else UTC (no other zone is stored anywhere). pg_cron runs
+    `feast_rings_kick()` every ten seconds; when a timer has just ended (up
+    to five minutes late) and no push has rung it, it posts through pg_net
+    to `feast-ring`, which claims it in `feast_ring`, sends it, and marks it
+    sent. A nudge, a *+1 min* or a tick moves or cancels the ring, since
+    each pass reads them afresh; a re-plan starts clean. So the push is sent
+    as the timer ends, at most about ten seconds late, never at its start:
+    a browser cannot hold a pushed ring for later.
+  - *The sender.* `supabase/functions/_shared/push.ts`:
+    `sendToHousehold({householdId, kind, title, body, data, collapseKey,
+    ttlSeconds})` reaches every device that rings in that home, through FCM
+    HTTP v1 (a data message, high priority) to Android and Web Push
+    (aes128gcm, VAPID, `push_web.ts`, checked against RFC 8291's own
+    vector) to a browser. A device the push service says is gone is
+    forgotten. Its header is the contract slice 9 sends through;
+    `push_fake.ts` holds the fakes.
+  - *What it says,* as the frame draws it. The title is the timer or its
+    dish in plain words: *Nut roast is done* when the job is named for its
+    dish (*Nut roast in the oven*), else the job (*Tins heating is done*),
+    `doneTitle` in `feast-ring`. The line is what to do, the dish's next job
+    not yet ticked (*Nut roast rests*), else the dish; the feast's name
+    heads it on Android. The ring a device holds itself keeps the timers'
+    own *Time’s up: <task>*. One push per timer: a later one replaces it
+    (its tag is the timer's id, the same id as the local ring's).
+  - *On Android* (`AnsiPushService.kt`, `PushBridge.kt`; no Flutter
+    Firebase plugin). The service shows the push itself, on the timers'
+    alarm channel, insistent for a minute, with *+1 min* and *Stop*. It
+    shows nothing when this phone holds that timer (the feast is open here
+    and rings it locally) or nobody is signed in. Firebase is in a build
+    only when `android/app/google-services.json` is: the Gradle plugin is
+    applied only then, the release workflow writes the file from the
+    `GOOGLE_SERVICES_JSON` secret when set, and without it the phone skips
+    push quietly.
+  - *In a browser* (`web/push/sw.js`). Ansi's own worker, registered with
+    its own folder as scope, so Flutter's loader (which replaces any worker
+    on the page's scope with one that unregisters itself) never touches it.
+    It shows every push, with the two buttons where the browser draws them
+    (Safari draws none; a tap opens the feast). A browser subscribes only
+    once its *Ring on this tablet* (or *computer*) is turned on there, as
+    Safari asks for notifications only from a tap; the web build needs
+    `--dart-define=VAPID_PUBLIC_KEY` (the `VAPID_PUBLIC_KEY` repository
+    variable).
+  - *The buttons.* *Stop* ticks the job (unless already ticked), so it stops
+    on every device. *+1 min* makes the job's timer a minute longer
+    everywhere: a `feast_extension` row (one per press, never edited, read
+    for the current `planned_at` like a nudge) whose minutes every device
+    adds to that task's length, its start unmoved (`FeastLive.extended`),
+    and the server adds to its ring. On a timer already over it is a whole
+    minute from now, rounded out to the plan's whole minutes. The device
+    that pressed it is one of the others: a timer it holds follows the
+    plan's new end (`FeastOnTheDay` retimes held timers), and the server
+    pushes the new end to every device. The same goes for *+1 min* (and the
+    sheet's −1 min) on a feast timer held in the app: the runner writes the
+    change as an extension.
+  - *The app* (`features/push`). `PushRunner` registers the device as a
+    session settles, on resume (hourly at most) and on a new token; signing
+    out forgets it first (`forgetPushDevice`) and the device id
+    (`ansi.push.device`) is swept with the other device prefs. *Ring on
+    this phone* (*this tablet*, *this computer*) is one flag on the
+    device's row, shown only where push can reach: at the foot of the
+    phone's Timers sheet, and on a wide screen under *Also ringing on Ada’s
+    and Jun’s phones*, below the side column's timers. In a browser not yet
+    subscribed it starts off, and turning it on asks for notifications
+    from that tap.
+  - *Tests.* pgTAP `push_device.sql` (51: the grants, registering and
+    re-registering, a token moving to a new sign-in, forgetting, the rings'
+    ends in a zone, nudges, extra minutes and ticks moving them, a re-plan,
+    the claim and the ledger, the kick through Vault) and the isolation
+    file's two cases;
+    Deno `_shared/push*.test.ts` and `feast-ring/index.test.ts`; Flutter
+    `test/features/push/` (the words, the repository on the real schema,
+    the buttons, the two widgets); `feast_live_test.dart`,
+    `feast_repository_impl_test.dart` and `feast_on_the_day_test.dart` for
+    the extra minutes; the timeline's side column for the tablet's switch.
+  - *Not verified here.* No real FCM or Web Push send, no Android or web
+    run of the native service or the worker; the owner steps (§3e) come
+    first.
 - **Slice 5, the server half — built** (on `feast-slice5-ts`).
   - *The prompt.* The collation's first turn carries the setup whole
     (`serve_at`, `kitchen`, `cooks`, `dishes`, `required_sources`, the
@@ -1012,21 +1104,24 @@ before then.
 
 ## Push (slice 8)
 
-Timers today are device-only (`features/timers`). A feast's timers reach
-the phones by push, so they ring with Ansi closed:
+Timers are device-only (`features/timers`). A feast's timers also reach
+every device of the home by push, so they ring with Ansi closed:
 
-- **The function.** A Supabase edge function sends the push whenever a
-  timer starts, or a tick or nudge moves when one ends. It sends through
-  Firebase Cloud Messaging to the Android phones, and through standard Web
-  Push (VAPID keys, no account) to the iPad's installed web app.
-- **Device tokens per member.** Each phone or browser registers its push
-  token against its member, in a small table of its own; *Ring on this
-  phone* is a flag on that row.
-- **The FCM key.** The owner makes one free Firebase project and sets its
-  service-account key, and the VAPID key pair, as function secrets. There
-  is no third service.
-- A notification carries *+1 min* and *Stop*; either is a tick, so it
-  changes the timer everywhere.
+- **When.** The server sends a timer's push as it ends, read from the plan,
+  the nudges and the ticks every ten seconds (pg_cron, `feast-ring`). A
+  timer starting, or a tick or a nudge, is what sets or moves that end.
+- **Where.** Firebase Cloud Messaging to the Android phones, and standard
+  Web Push (VAPID keys, no account) to the iPad's installed web app.
+- **Device tokens per member.** Each phone or browser registers its address
+  against its person, in `push_device`; *Ring on this phone* is a flag on
+  that row.
+- **The keys.** The owner makes one free Firebase project and sets its
+  service-account key, and a VAPID key pair, as function secrets
+  (`docs/cloud-setup.md` §3e). There is no third service.
+- A notification carries *+1 min* and *Stop*, and each changes the timer
+  everywhere: *Stop* is a tick, *+1 min* an extra minute on that job.
+- **The sender** (`supabase/functions/_shared/push.ts`) is one call any
+  server door can make; slice 9's pushes go through it.
 
 ## Slice 9 — the server plans
 
@@ -1442,6 +1537,30 @@ the two planning pushes on the lock screen are slice 8's.
   replies are plain inserts, applied in order, and the first that fits the
   run is the one kept. **The cap** is checked before each paid call, so a run passes it by
   at most one call. **The relay** stays one release for v0.45.0 phones.
+- 2026-12-16 — Slice 8's choices. **+1 min is everywhere** (the owner's
+  ruling) and is kept as its own synced table, `feast_extension`: one row
+  per press holding the minutes added to one task, summed by every device
+  (`FeastLive.extended`, applied after the nudges) and by
+  `feast_rings_between`. Not a one-task nudge: a nudge moves a task's
+  start, would tell the Now card the plan *moved* a minute, and the
+  previous release would replay it as a slide of the whole plan. Rows, not
+  one edited total, so two phones pressing at once both count; a press on
+  an overdue timer writes enough minutes for a whole minute from now. A
+  held timer follows the plan's end, so the pressing device behaves like
+  the others. **The push is sent at each timer's end,** found every ten
+  seconds by pg_cron, never scheduled ahead: a browser cannot hold a push
+  for later, and a nudge, extra minute or tick in the meantime is read
+  afresh. **The kitchen's time zone** is that of the home's most recently
+  seen device (else UTC), as no zone is stored elsewhere. **Ring on this
+  tablet** sits under *Also ringing on* in the wide side column (the
+  owner's ruling); on Android it is the same flag as the phone sheet's. **The
+  words** are the frame's (the owner's ruling): the timer or dish *is
+  done*, then the dish's next job. Smaller ones: the switch's noun follows
+  the device (*phone*, *tablet*, *computer*); a browser's switch is off
+  until tapped, since Safari asks only from a tap; Safari draws no buttons,
+  so there a tap opens the feast; the iOS app has no push (no Apple
+  program, so the iPad is the installed web app); the feast's name is the
+  Android notification's subtext.
 
 ## Step-done checklist
 

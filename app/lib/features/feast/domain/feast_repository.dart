@@ -102,6 +102,16 @@ abstract interface class FeastRepository {
     required Set<String> kept,
     required DateTime at,
   });
+
+  /// Makes [taskId]'s timer [minutes] longer (shorter when negative) on the
+  /// current plan, everywhere: *+1 min*. One row per press, so two phones
+  /// pressing at once both count.
+  Future<void> extend(
+    String feastId,
+    String taskId, {
+    required int minutes,
+    required DateTime at,
+  });
 }
 
 abstract interface class HomeKitchenRepository {

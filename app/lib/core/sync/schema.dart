@@ -269,6 +269,29 @@ const schema = Schema([
     Column.text('nudged_at'),
     ..._audit,
   ]),
+  // One feast timer made longer or shorter (0070): one row per +1 min, its
+  // minutes added to that task by every device and by the server's ring.
+  Table('feast_extension', [
+    Column.text('household_id'),
+    Column.text('feast_id'),
+    Column.text('task_id'), // the plan task's id
+    Column.text('plan_planned_at'), // feast_plan.planned_at it changed
+    Column.integer('minutes'), // longer when positive
+    Column.text('extended_at'),
+    ..._audit,
+  ]),
+  // A phone or browser a push reaches (0070): made by the
+  // `push_device_register` RPC, never inserted here. Synced without its token;
+  // the device itself changes only `rings` (*Ring on this phone*).
+  Table('push_device', [
+    Column.text('household_id'),
+    Column.text('member_id'), // → household_member.id
+    Column.text('platform'), // android | web
+    Column.text('form'), // phone | tablet | computer
+    Column.integer('rings'), // 0/1
+    Column.text('seen_at'),
+    ..._audit,
+  ]),
   // A member saying they ate a planned meal (0055). Written only for the
   // member signed in on this phone; an untick sets `deleted_at`. Duplicates
   // merge on read, oldest canonical, so an offline double tick never fails
