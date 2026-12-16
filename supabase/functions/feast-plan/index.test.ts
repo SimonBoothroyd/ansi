@@ -67,3 +67,23 @@ Deno.test("secrets compare whole", () => {
   assertEquals(sameSecret("abc", "abd"), false);
   assertEquals(sameSecret("abc", "abcd"), false);
 });
+
+Deno.test("no door awaits its live.ts at the top level, which never boots", async () => {
+  // live.ts imports back from index.ts, so a top-level `await import` of it
+  // deadlocks module evaluation: the worker fails every request.
+  const root = new URL("../", import.meta.url);
+  const stuck: string[] = [];
+  for await (const dir of Deno.readDir(root)) {
+    if (!dir.isDirectory) continue;
+    let text: string;
+    try {
+      text = await Deno.readTextFile(new URL(`${dir.name}/index.ts`, root));
+    } catch {
+      continue;
+    }
+    if (/await\s+import\(\s*["']\.\/live\.ts["']\s*\)/.test(text)) {
+      stuck.push(dir.name);
+    }
+  }
+  assertEquals(stuck, []);
+});

@@ -82,6 +82,7 @@ export function makeHandler(door: FeastPlanDoor) {
 }
 
 if (import.meta.main) {
-  const { serveFeastPlan } = await import("./live.ts");
-  serveFeastPlan();
+  // Not a top-level await: `live.ts` imports back from this module, so awaiting
+  // here deadlocks module evaluation and the worker never boots.
+  import("./live.ts").then((m) => m.serveFeastPlan());
 }
