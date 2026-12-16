@@ -1,6 +1,6 @@
 # Exec plan: the welcome tour, and what's new
 
-- **Status:** built, not yet shipped (ships with homes as `v0.44.0`)
+- **Status:** shipped as `v0.44.0`; the 0.45 note (Feast) ships as `v0.45.0`
 - **Owner:** agent
 - **Roadmap step:** — (owner's ask)
 - **Created:** 2026-12-11

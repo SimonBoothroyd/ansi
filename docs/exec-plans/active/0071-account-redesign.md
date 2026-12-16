@@ -1,7 +1,7 @@
 # Exec plan: Account, redesigned
 
-- **Status:** built, not yet shipped; not yet seen on a phone or a desk. The
-  simulator smokes (`feast_test`, `week_test`) are updated but not run
+- **Status:** shipped as `v0.45.0` (migration 0066); not yet seen on a phone
+  or a desk
 - **Owner:** agent
 - **Roadmap step:** — (owner's ask)
 - **Created:** 2026-12-15

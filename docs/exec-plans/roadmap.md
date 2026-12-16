@@ -58,7 +58,8 @@ The detail is in the plan; the landing dates are in the
 
 12. [Plan 0070](./active/0070-feast.md), *Feast*: several recipes on one
     Week meal become one plan for the day, written by an agent, checked by
-    the app and cooked from a timeline. Drafted, and aimed at Christmas Day.
+    the app and cooked from a timeline. Slices 1–7 shipped as `v0.45.0`;
+    slice 8 is drawn.
 
 The web app is served from GitHub Pages ([release.md §6.1](../release.md#61-the-host));
 one browser sign-in on it is still to be walked.
@@ -167,6 +168,9 @@ rows below, in that order.)
 | — | A European receipt's date reads day-first — a slashed date whose numbers allow one reading takes it, a dotted one is day-first, any other follows the household's currency (month-first in USD and CAD); month names in six European languages. No migrations | `v0.43.1` | [0066](./active/0066-households.md) |
 | — | Homes — one household, many homes: each home its own weeks, Shop, prices and currency, recipes and ingredients shared; homes on Account (add, invite, say which home you are in, other phones follow); each household's own Claude key, sealed on the server. Migration `0063` | `v0.44.0` | [0068](./active/0068-households-and-homes.md) |
 | — | The welcome tour and what's new — a spotlight tour of Library, Week, Cook and Shop (and the home you are in, with two) once per phone; after an update, the newest release note as a sheet whose tour walks only its new things; Replay on Account. No migrations | `v0.44.0` | [0069](./active/0069-tour-and-whats-new.md) |
+| — | Feast — several recipes on one Week meal become one plan for the day: Claude (Opus 5.5) breaks each recipe down and lays every job on the clock around the home's ovens, shelves and hob rings, asks only about clashes, and a pure-Dart checker refuses a plan that does not fit; cooked from a timeline (a lane per dish on a tablet, one column on a phone) with ticks, Nudge, a Now card and timers that start themselves. Migrations `0064`, `0065`, `0067`, `0068` | `v0.45.0` | [0070](./active/0070-feast.md) |
+| — | Account redesign — each home a card with its week, money and kitchen; usual portions go up in quarters or as typed (migration `0066`); the Kitchen its own page | `v0.45.0` | [0071](./active/0071-account-redesign.md) |
+| — | The 0.45 note — What's new names Feast, with three stops on doors every phone has | `v0.45.0` | [0069](./active/0069-tour-and-whats-new.md) |
 
 ## Stretch
 
