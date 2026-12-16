@@ -40,22 +40,39 @@ final class FeastBreakdownReady extends FeastBreakdownResult {
   const FeastBreakdownReady(
     super.recipe,
     this.breakdown, {
+    required this.json,
     required this.cached,
+    this.usage = const {},
   });
 
   final FeastBreakdown breakdown;
 
+  /// The breakdown as the model wrote it, which is what the collation is
+  /// sent.
+  final Map<String, Object?> json;
+
   /// Read from the household's cache, with no model call.
   final bool cached;
+
+  /// What the call cost; empty when it was cached.
+  final Map<String, Object?> usage;
 }
 
 /// No breakdown: the model declined, its answer failed the checks, or the
 /// call failed. [error] is what the call threw, if it threw.
 final class FeastBreakdownMissing extends FeastBreakdownResult {
-  const FeastBreakdownMissing(super.recipe, this.reason, {this.error});
+  const FeastBreakdownMissing(
+    super.recipe,
+    this.reason, {
+    this.error,
+    this.usage = const {},
+  });
 
   final String reason;
   final Object? error;
+
+  /// What the call cost, when it was made and answered.
+  final Map<String, Object?> usage;
 }
 
 class FeastBreakdowns {
@@ -73,13 +90,26 @@ class FeastBreakdowns {
 
   /// Every recipe of [recipes] broken down, in their order. A recipe the
   /// meal holds twice at the same servings is asked about once.
-  Future<List<FeastBreakdownResult>> forMeal(
-    List<FeastMealRecipe> recipes,
-  ) async {
-    final payloads = [
-      for (final r in recipes)
-        feastRecipePayload(r.recipe, servings: r.servings),
-    ];
+  Future<List<FeastBreakdownResult>> forMeal(List<FeastMealRecipe> recipes) =>
+      forPayloads([
+        for (final r in recipes)
+          feastRecipePayload(r.recipe, servings: r.servings),
+      ]);
+
+  /// [forMeal] over payloads already built (the recipes as the week cooks
+  /// them). [onResult] hears each one as it is settled, by its index in
+  /// [payloads], the cached ones first, so a screen can tick them off.
+  Future<List<FeastBreakdownResult>> forPayloads(
+    List<FeastRecipePayload> payloads, {
+    void Function(int index, FeastBreakdownResult result)? onResult,
+  }) async {
+    void tell(String key, FeastBreakdownResult result) {
+      if (onResult == null) return;
+      for (final (i, p) in payloads.indexed) {
+        if (feastBreakdownKey(p) == key) onResult(i, result);
+      }
+    }
+
     final byKey = <String, FeastRecipePayload>{
       for (final p in payloads) feastBreakdownKey(p): p,
     };
@@ -92,7 +122,15 @@ class FeastBreakdowns {
       if (cached == null) {
         misses.add(key);
       } else {
-        results[key] = FeastBreakdownReady(payload, cached, cached: true);
+        tell(
+          key,
+          results[key] = FeastBreakdownReady(
+            payload,
+            cached,
+            json: stored!,
+            cached: true,
+          ),
+        );
       }
     }
 
@@ -100,7 +138,7 @@ class FeastBreakdowns {
     Future<void> worker() async {
       while (next < misses.length) {
         final key = misses[next++];
-        results[key] = await _fetch(key, byKey[key]!);
+        tell(key, results[key] = await _fetch(key, byKey[key]!));
       }
     }
 
@@ -126,6 +164,7 @@ class FeastBreakdowns {
       return FeastBreakdownMissing(
         payload,
         'Claude declined to break down $title.',
+        usage: reply.usage,
       );
     }
     final FeastBreakdown breakdown;
@@ -135,6 +174,7 @@ class FeastBreakdowns {
       return FeastBreakdownMissing(
         payload,
         'The breakdown of $title could not be read: ${e.message}',
+        usage: reply.usage,
       );
     }
     final problems = feastBreakdownProblems(
@@ -146,6 +186,7 @@ class FeastBreakdowns {
       return FeastBreakdownMissing(
         payload,
         'The breakdown of $title missed the recipe. ${problems.first}',
+        usage: reply.usage,
       );
     }
     await _cache.store((
@@ -156,7 +197,13 @@ class FeastBreakdowns {
       model: feastModelPin,
       breakdown: json,
     ));
-    return FeastBreakdownReady(payload, breakdown, cached: false);
+    return FeastBreakdownReady(
+      payload,
+      breakdown,
+      json: json,
+      cached: false,
+      usage: reply.usage,
+    );
   }
 
   /// A cached breakdown read and checked again, or null when it no longer

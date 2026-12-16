@@ -46,6 +46,9 @@ const _readVerbs = {
   'lastTopUp',
   'lastWeekFor',
   'household',
+  'loadFeast',
+  'loadPlan',
+  'loadKitchen',
 };
 
 /// Deliberate exceptions, keyed `<path>:<method>`, each with its reason.

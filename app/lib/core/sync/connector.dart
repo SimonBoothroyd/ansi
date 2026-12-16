@@ -36,6 +36,9 @@ const Map<String, Set<String>> jsonbColumnsByTable = {
   'plan_entry': {'eaters', 'macros'},
   'ingredient': {'macros', 'allowed_units'},
   'feast_breakdown': {'breakdown'},
+  'feast': {'eaters', 'cooks'},
+  'feast_plan': {'plan', 'setup', 'clashes'},
+  'household': {'kitchen'},
 };
 
 /// Returns [data] with any [jsonbColumnsByTable] columns of [table] decoded

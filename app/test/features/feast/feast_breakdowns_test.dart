@@ -51,6 +51,12 @@ class _FakeRelay implements FeastRelay {
       _inFlight--;
     }
   }
+
+  @override
+  Future<FeastCollateReply> collate(
+    List<Map<String, Object?>> messages, {
+    required int round,
+  }) => throw UnimplementedError();
 }
 
 /// A breakdown that covers all [recipe]'s work in one task.
@@ -75,6 +81,7 @@ FeastBreakdownReply _good(Map<String, Object?> recipe) => (
     ],
   },
   stopReason: 'end_turn',
+  usage: const <String, Object?>{},
 );
 
 Recipe _recipe(String title, {String note = 'chopped'}) => Recipe(
@@ -144,7 +151,13 @@ void main() {
 
   test('a refusal is not cached, and the next try asks again', () async {
     final cache = _MemoryCache();
-    final relay = _FakeRelay((_) => (breakdown: null, stopReason: 'refusal'));
+    final relay = _FakeRelay(
+      (_) => (
+        breakdown: null,
+        stopReason: 'refusal',
+        usage: const <String, Object?>{},
+      ),
+    );
     final service = FeastBreakdowns(cache: cache, relay: relay);
     final result = await service.forMeal([_at(_recipe('Gravy'))]);
     expect(
@@ -162,7 +175,11 @@ void main() {
       final good = _good(recipe).breakdown!;
       final task = (good['tasks']! as List).single as Map<String, Object?>;
       task['sources'] = ['step:gravy.1'];
-      return (breakdown: good, stopReason: 'end_turn');
+      return (
+        breakdown: good,
+        stopReason: 'end_turn',
+        usage: const <String, Object?>{},
+      );
     });
     final service = FeastBreakdowns(cache: cache, relay: relay);
     final result = await service.forMeal([_at(_recipe('Gravy'))]);
@@ -176,7 +193,11 @@ void main() {
   test('an answer that cannot be read is not cached', () async {
     final cache = _MemoryCache();
     final relay = _FakeRelay(
-      (_) => (breakdown: {'dish': 'gravy'}, stopReason: 'end_turn'),
+      (_) => (
+        breakdown: {'dish': 'gravy'},
+        stopReason: 'end_turn',
+        usage: const <String, Object?>{},
+      ),
     );
     final result = await FeastBreakdowns(
       cache: cache,

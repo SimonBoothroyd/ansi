@@ -1,0 +1,101 @@
+/// What the Week, the form and Account read of feasts and the home's
+/// kitchen, live.
+library;
+
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../planning/data/planning_providers.dart';
+import '../../recipes/domain/line_override.dart';
+import '../../recipes/domain/recipe.dart';
+import '../../recipes/presentation/recipe_view_models.dart';
+import '../data/feast_providers.dart';
+import '../domain/feast.dart';
+import '../domain/feast_inputs.dart';
+import '../domain/feast_repository.dart';
+import '../domain/home_kitchen.dart';
+
+part 'feast_view_models.g.dart';
+
+/// The feasts of the week beginning [weekStart].
+@riverpod
+Stream<List<Feast>> weekFeasts(Ref ref, DateTime weekStart) =>
+    ref.watch(feastRepositoryProvider).watchWeekFeasts(weekStart);
+
+/// One feast; null once it is gone.
+@riverpod
+Stream<Feast?> feastById(Ref ref, String feastId) =>
+    ref.watch(feastRepositoryProvider).watchFeast(feastId);
+
+/// A feast's saved plan and its under-way marker.
+@riverpod
+Stream<FeastPlanRecord?> feastPlanRecord(Ref ref, String feastId) =>
+    ref.watch(feastRepositoryProvider).watchPlan(feastId);
+
+/// This home's kitchen; null until it is set.
+@riverpod
+Stream<HomeKitchen?> homeKitchen(Ref ref) =>
+    ref.watch(homeKitchenRepositoryProvider).watchKitchen();
+
+/// This home's name (`Oak Road`).
+@riverpod
+Stream<String?> homeName(Ref ref) =>
+    ref.watch(homeKitchenRepositoryProvider).watchHomeName();
+
+/// The line changes of the week beginning [weekStart], by recipe id.
+@riverpod
+Stream<Map<String, List<LineOverride>>> feastWeekOverrides(
+  Ref ref,
+  DateTime weekStart,
+) => ref.watch(weekVariantRepositoryProvider).watchWeekOverrides(weekStart);
+
+/// Where a feast's row stands.
+enum FeastStanding {
+  /// Nothing saved yet.
+  unplanned,
+
+  /// A saved plan made from what the feast is now.
+  planned,
+
+  /// A saved plan, made before something changed outside the form: a dish
+  /// changed for this week, a recipe edited, or the kitchen. The row says
+  /// *plan again*.
+  changedElsewhere,
+
+  /// A saved plan, being made again from the form's change.
+  replanning,
+}
+
+/// A feast's standing from its plan record and what it is planned from now;
+/// null while any of those is still loading.
+@riverpod
+FeastStanding? feastStanding(Ref ref, String feastId) {
+  final feast = ref.watch(feastByIdProvider(feastId)).asData?.value;
+  final record = ref.watch(feastPlanRecordProvider(feastId));
+  if (feast == null || !record.hasValue) return null;
+  final saved = record.value;
+  if (saved == null || !saved.hasPlan) return FeastStanding.unplanned;
+  final kitchen = ref.watch(homeKitchenProvider).asData?.value;
+  final overrides = ref
+      .watch(feastWeekOverridesProvider(feast.weekStart))
+      .asData
+      ?.value;
+  if (kitchen == null || overrides == null) return null;
+  final recipes = <String, Recipe>{};
+  for (final dish in feast.dishes) {
+    final recipe = ref.watch(recipeByIdProvider(dish.recipeId));
+    if (!recipe.hasValue) return null;
+    if (recipe.value case final r?) recipes[dish.recipeId] = r;
+  }
+  final now = feastFingerprintFor(
+    feast: feast,
+    kitchen: kitchen,
+    recipes: recipes,
+    overrides: overrides,
+  );
+  if (now == saved.fingerprint) return FeastStanding.planned;
+  // Planning again under way somewhere: the form's own button began it, so
+  // the row does not ask for it twice.
+  return saved.underWay == null
+      ? FeastStanding.changedElsewhere
+      : FeastStanding.replanning;
+}

@@ -154,6 +154,42 @@ const schema = Schema([
     // until its group's first tick or pick; `leftover_of` and
     // `from_leftover` above are read-only, kept for one release.
     Column.text('cooking'),
+    // → feast.id: the feast this meal is a dish of. Null on an ordinary meal.
+    Column.text('feast_id'),
+    ..._audit,
+  ]),
+  // Several dishes cooked as one meal from one plan. Its dishes are
+  // `plan_entry` rows naming it, at its day, slot, eaters and portions.
+  Table('feast', [
+    Column.text('household_id'),
+    Column.text('week_plan_id'),
+    Column.integer('day_of_week'),
+    Column.text('meal_slot'),
+    Column.text('name'),
+    Column.text('eat_at'), // "HH:MM"
+    Column.text('eaters'), // JSON array of household_member ids
+    Column.integer('guests'),
+    // JSON: [{"member_id": id} | {"name": "Mum"}], in order, every one named.
+    Column.text('cooks'),
+    // → recipe.id; null makes every dish for everyone eating.
+    Column.text('scale_to_recipe_id'),
+    ..._audit,
+  ]),
+  // A feast's current plan, one row per feast under an id derived from it,
+  // and the marker that planning is under way on some phone.
+  Table('feast_plan', [
+    Column.text('household_id'),
+    Column.text('feast_id'),
+    Column.text('plan'), // JSON: {tasks}
+    Column.text('setup'), // JSON: what it was made and checked against
+    Column.text('fingerprint'), // sha-256 hex of what it depends on
+    Column.text('clashes'), // JSON: kept violations, or null
+    Column.real('spent_usd'),
+    Column.text('planned_at'),
+    Column.text('planned_by'), // → household_member.id
+    Column.text('planning_member_id'), // → household_member.id
+    Column.text('planning_device'), // PowerSync client id
+    Column.text('planning_started_at'),
     ..._audit,
   ]),
   // A member saying they ate a planned meal (0055). Written only for the
@@ -423,6 +459,8 @@ const schema = Schema([
     // The household whose recipes, books and ingredients this one uses
     // (0062): itself, or the one it shares. Null reads as itself.
     Column.text('cookbook_id'),
+    // JSON: this home's kitchen, for planning a feast here. Null until set.
+    Column.text('kitchen'),
     ..._audit,
   ]),
 
@@ -440,5 +478,14 @@ const schema = Schema([
     Column.text('store'),
     Column.text('set_at'),
     ..._audit,
+  ]),
+
+  // This phone's conversation with the feast planner, kept so leaving
+  // mid-plan carries on where it stopped. Never synced: a turn is paid for
+  // once, on the phone that asked for it.
+  Table.localOnly('feast_conversation', [
+    Column.text('feast_id'),
+    Column.text('state'), // JSON: FeastConversation
+    Column.text('updated_at'),
   ]),
 ]);

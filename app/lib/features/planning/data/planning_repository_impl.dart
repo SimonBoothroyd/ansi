@@ -91,7 +91,7 @@ class SqlitePlanningRepository implements PlanningRepository {
       // `pe.macros` is aliased: it is per portion as stated, while the vocab
       // row's `macros` below is per 100 of a basis.
       'pe.label, pe.macros AS stated_macros, pe.instead_of, pe.cooking, '
-      'pe.created_at, '
+      'pe.created_at, pe.feast_id, '
       'r.title AS recipe_title, i.canonical_name AS ingredient_name, '
       'i.macros, i.density_g_per_ml, i.piece_basis_amount, '
       'im.label AS measure_label, im.basis_amount AS measure_amount, '
@@ -219,6 +219,7 @@ class SqlitePlanningRepository implements PlanningRepository {
         .cast<String>(),
     portions: e['portions'] as int?,
     cooking: e['cooking'] as String?,
+    feastId: e['feast_id'] as String?,
     createdAt: DateTime.tryParse(e['created_at'] as String? ?? '')?.toLocal(),
   );
 

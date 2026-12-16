@@ -151,7 +151,10 @@ void main() {
         expect(error, isNull);
         expect(result, isNull);
         async.elapse(feastSilenceTimeout);
-        expect(error, _feastError(contains('stopped answering')));
+        expect(
+          error,
+          _feastError(contains('stopped answering'), code: feastTooLong),
+        );
         unawaited(controller.close());
       });
     });
@@ -276,12 +279,22 @@ void main() {
           functions: functions,
         ).breakdown({'dish': 'gravy'}).catchError((Object e) {
           error = e;
-          return (breakdown: null, stopReason: '');
+          return (
+            breakdown: null,
+            stopReason: '',
+            usage: const <String, Object?>{},
+          );
         });
         async.elapse(feastTotalTimeout - const Duration(seconds: 1));
         expect(error, isNull);
         async.elapse(const Duration(seconds: 2));
-        expect(error, _feastError(contains('still working after 6 minutes')));
+        expect(
+          error,
+          _feastError(
+            contains('still working after 6 minutes'),
+            code: feastTooLong,
+          ),
+        );
         functions.dispose();
       });
     });

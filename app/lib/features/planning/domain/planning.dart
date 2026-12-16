@@ -201,6 +201,10 @@ abstract class PlanEntry with _$PlanEntry {
     /// stands as written. Derived on read, never stored.
     @Default(false) bool boughtNowhere,
 
+    /// The feast this dish is one of. Week shows a feast's dishes as the
+    /// feast's one row, never as meals of their own.
+    String? feastId,
+
     /// When the row was written. A substitute without a time of its own in
     /// [eatenAt] was eaten when it was said ([hadAt]).
     DateTime? createdAt,

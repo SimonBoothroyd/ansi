@@ -61,6 +61,7 @@ Future<Map<String, Object?>> readFeastStream(
           FeastException(
             'The feast planner stopped answering (nothing for '
             '${silence.inSeconds} seconds). Try again',
+            code: feastTooLong,
           ),
         ),
       ),
@@ -162,7 +163,36 @@ class EdgeFeastRelay implements FeastRelay {
     return (
       breakdown: breakdown is Map ? Map<String, Object?>.from(breakdown) : null,
       stopReason: stop is String ? stop : 'end_turn',
+      usage: _usageOf(result),
     );
+  }
+
+  @override
+  Future<FeastCollateReply> collate(
+    List<Map<String, Object?>> messages, {
+    required int round,
+  }) async {
+    final result = await _call({
+      'mode': 'collate',
+      'messages': messages,
+      'round': round,
+    });
+    final content = result['content'];
+    final stop = result['stop_reason'];
+    if (content is! List) throw const FeastException(_unreadable);
+    return (
+      content: [
+        for (final block in content)
+          if (block is Map) Map<String, Object?>.from(block),
+      ],
+      stopReason: stop is String ? stop : 'end_turn',
+      usage: _usageOf(result),
+    );
+  }
+
+  Map<String, Object?> _usageOf(Map<String, Object?> result) {
+    final usage = result['usage'];
+    return usage is Map ? Map<String, Object?>.from(usage) : const {};
   }
 
   /// One call, its `result` event's data. Every failure is a
@@ -174,6 +204,7 @@ class EdgeFeastRelay implements FeastRelay {
       throw FeastException(
         'The feast planner was still working after '
         '${_total.inMinutes} minutes. Try again',
+        code: feastTooLong,
       );
     }
   }
