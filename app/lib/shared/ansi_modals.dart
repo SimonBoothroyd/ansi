@@ -18,6 +18,10 @@ import 'ansi_layout.dart';
 /// The widest a sheet-turned-dialog is drawn; narrower than the measure.
 const double kAnsiDialogWidth = 560;
 
+/// The widest a one-field prompt is drawn from [AnsiLayout.medium] up: about
+/// a phone's width, because it holds one line and two buttons.
+const double kAnsiPromptWidth = 400;
+
 /// The tallest a sheet-turned-dialog is drawn, and the fixed height of the
 /// search-driven ones, so a long list scrolls inside the dialog.
 const double kAnsiDialogHeight = 640;

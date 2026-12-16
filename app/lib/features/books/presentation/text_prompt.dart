@@ -1,5 +1,7 @@
-/// A small single-field prompt dialog used across the Library (name a book,
-/// add or rename a section). Resolves to the entered text, or null if closed.
+/// The app's one-field prompt: name a book, add or rename a section, a
+/// feast's guest cook, a meal slot, a receipt line. Resolves to the entered
+/// text, or null if closed. From [AnsiLayout.medium] up it is drawn at
+/// [kAnsiPromptWidth], not stretched to the dialog's full width.
 library;
 
 import 'package:flutter/widgets.dart';
@@ -7,6 +9,7 @@ import 'package:forui/forui.dart';
 
 import '../../../core/text/name_clean.dart';
 import '../../../core/theme/ansi_theme.dart';
+import '../../../shared/ansi_layout.dart';
 import '../../../shared/ansi_modals.dart';
 
 /// Prompts for one line of text.
@@ -65,8 +68,12 @@ class _TextPromptDialogState extends State<_TextPromptDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final compact = AnsiLayout.of(context) == AnsiLayout.compact;
     return FDialog(
       animation: widget.animation,
+      constraints: compact
+          ? const BoxConstraints(minWidth: 280, maxWidth: 560)
+          : const BoxConstraints(minWidth: 280, maxWidth: kAnsiPromptWidth),
       title: Text(widget.title, style: ansiSerif(size: AnsiType.heading)),
       body: Padding(
         padding: const EdgeInsets.only(top: 8),
