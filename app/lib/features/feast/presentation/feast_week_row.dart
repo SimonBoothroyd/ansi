@@ -27,7 +27,7 @@ import 'feast_form_sheet.dart';
 import 'feast_planning_controller.dart';
 import 'feast_view_models.dart';
 
-/// The plan's page: the timeline in time, a plain list for now.
+/// The plan's page: the timeline.
 String feastPlanRoute(String feastId) => '/feasts/$feastId';
 
 /// The planning screen.

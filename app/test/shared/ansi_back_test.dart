@@ -59,7 +59,7 @@ const pushedPages = <Pushed>[
     path: '/feasts/:id',
     open: '/feasts/f7',
     home: '/week',
-    view: 'feast_plan_view.dart',
+    view: 'feast_timeline_view.dart',
   ),
   (
     path: '/feasts/:id/planning',
