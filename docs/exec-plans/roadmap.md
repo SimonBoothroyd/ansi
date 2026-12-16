@@ -59,7 +59,8 @@ The detail is in the plan; the landing dates are in the
 12. [Plan 0070](./active/0070-feast.md), *Feast*: several recipes on one
     Week meal become one plan for the day, written by an agent, checked by
     the app and cooked from a timeline. Slices 1–7 shipped as `v0.45.0`;
-    slice 8 is drawn.
+    slice 8 is drawn; slice 9 (planning on the server, so a locked phone
+    loses nothing) is designed and waits on Simon's answers.
 
 The web app is served from GitHub Pages ([release.md §6.1](../release.md#61-the-host));
 one browser sign-in on it is still to be walked.

@@ -15,7 +15,7 @@
 <header class="view-head">
     <p class="kicker"><a href="./index.html">Ansi &middot; the board</a></p>
     <h1 class="view-title">Feast</h1>
-    <p class="view-status">planning: built &middot; matches code 2026-12-15 &middot; not yet seen on a phone &middot; differs: a feast being planned on another phone shows <i>Being planned on Ada&rsquo;s phone</i> with <i>Start over here</i>, which no frame draws &middot; the timeline (frames C and A, the Timers, the dish colours): built &middot; differs 2026-12-16: no <i>Also ringing on</i> or <i>Ring on this phone</i> yet, as each frame&rsquo;s differs line says &middot; not yet seen on a tablet or a phone &middot; cooks as a number: built &middot; matches code 2026-12-16: the feast says only how many are cooking, which caps how many hands-on jobs run at once; nobody is named, the tablet has a lane per dish and the phone the whole plan &middot; the tablet in dish lanes only: built &middot; matches code 2026-12-16 &middot; ticking, the Now cards, <i>Nudge</i>, and the plan&rsquo;s timers and prompts on this device: built &middot; differs 2026-12-16: <i>Nudge</i> is not drawn, and the over card&rsquo;s words, as the frames&rsquo; differs lines say &middot; the timers ringing on every device: <span class="prop">proposed</span> (slice 8) &middot; <code>features/feast</code> &middot; <a href="../../exec-plans/active/0070-feast.md">plan 0070</a>, slices 5 to 8 &middot; <a href="../../decisions/0020-one-household-many-homes.md">ADR-0020</a> &middot; the feast&rsquo;s row and its form (<i>New feast</i>, <i>Edit</i>) are drawn on <a href="./week.html">the Week</a>; the home&rsquo;s kitchen on <a href="./account.html">Account</a> &middot; wide: planning and the questions are the phone&rsquo;s, the sheets as a dialog from 640; the timeline is frame A, full screen, matches code 2026-12-16: a lane per dish and only dishes, each holding everything that dish needs; from 640 to 1023 the phone&rsquo;s frame C, centred at 640</p>
+    <p class="view-status">planning: built &middot; matches code 2026-12-15 &middot; not yet seen on a phone &middot; differs: a feast being planned on another phone shows <i>Being planned on Ada&rsquo;s phone</i> with <i>Start over here</i>, which no frame draws &middot; the timeline (frames C and A, the Timers, the dish colours): built &middot; differs 2026-12-16: no <i>Also ringing on</i> or <i>Ring on this phone</i> yet, as each frame&rsquo;s differs line says &middot; not yet seen on a tablet or a phone &middot; cooks as a number: built &middot; matches code 2026-12-16: the feast says only how many are cooking, which caps how many hands-on jobs run at once; nobody is named, the tablet has a lane per dish and the phone the whole plan &middot; the tablet in dish lanes only: built &middot; matches code 2026-12-16 &middot; ticking, the Now cards, <i>Nudge</i>, and the plan&rsquo;s timers and prompts on this device: built &middot; differs 2026-12-16: <i>Nudge</i> is not drawn, and the over card&rsquo;s words, as the frames&rsquo; differs lines say &middot; the timers ringing on every device: <span class="prop">proposed</span> (slice 8) &middot; planning on the server, so a locked phone loses nothing, and the question on every phone: <span class="prop">proposed</span> (slice 9) &middot; <code>features/feast</code> &middot; <a href="../../exec-plans/active/0070-feast.md">plan 0070</a>, slices 5 to 9 &middot; <a href="../../decisions/0020-one-household-many-homes.md">ADR-0020</a> &middot; the feast&rsquo;s row and its form (<i>New feast</i>, <i>Edit</i>) are drawn on <a href="./week.html">the Week</a>; the home&rsquo;s kitchen on <a href="./account.html">Account</a> &middot; wide: planning and the questions are the phone&rsquo;s, the sheets as a dialog from 640; the timeline is frame A, full screen, matches code 2026-12-16: a lane per dish and only dishes, each holding everything that dish needs; from 640 to 1023 the phone&rsquo;s frame C, centred at 640</p>
     <p class="view-blurb">A feast is made on <a href="./week.html">the Week</a> with one form: a name, the dishes, when you eat and how many are cooking. Its button goes straight into planning: Claude works out the timings for the whole meal, asking you only about real clashes. The app checks the plan, and everyone cooks from the same plan, the whole of it, mostly on the tablet on the counter, ticking things off as they go, while the timers ring on every device of everyone signed in to the home. Nobody is named and nobody has a lane of their own: whoever is free picks up the next job, and the number of cooks only caps how many jobs run at once. <b>Planning, the timeline, ticking, the Now cards and <i>Nudge</i> are built</b>, and the plan&rsquo;s timers start themselves on the device that has it open; ringing on every device is not. The Christmas frames use the dishes and times of a real saved plan, at Oak Road; it was planned for two cooks, so a few of its jobs overlap.</p>
 </header>
 
@@ -176,6 +176,91 @@
             </div>
         </div></div>
         <p class="conv-note" style="margin:10px 4px 0"><b>No key</b> never gets this far: <i>Plan the feast</i> opens <a href="./account.html">Claude needs a key</a>, as every Claude door does. The key sentences are shared by every Claude door, word for word. Every failure keeps your answers, so <b>Try again</b> asks nothing twice.</p>
+    </div>
+
+</div>
+
+<h2 class="wide-rule">Planned on the server &middot; proposed (slice 9)</h2>
+<div class="board">
+
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Working out the timings, the phone put away</b> &middot; the same wait, on every phone in the home; nothing waits on this one</p>
+        <div class="phone"><div class="notch"></div><div class="screen">
+            <div class="fx-phead"><span class="back"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">Christmas dinner</span><span style="width:16px"></span></div>
+            <p class="fx-kick" style="margin:6px 20px 4px">Planning</p>
+            <div class="fx-stages">
+                <div class="ir-stage"><span class="mk"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="lb">5 recipes</span><span class="el">0:31</span></div>
+            </div>
+            <div class="fx-calm">
+                <div class="ring"></div>
+                <div class="h">Working out the timings</div>
+                <div class="s">Five dishes, one oven, two cooks. This takes 2 to 5 minutes.</div>
+                <div class="el">2:14</div>
+            </div>
+            <div class="fx-said">
+                <div class="r"><span>Eat at</span>14:00</div>
+                <div class="r"><span>Cooks</span>2</div>
+                <div class="r"><span>Kitchen</span>1 oven, 2 shelves, 5 rings</div>
+                <div class="r"><span>Started</span>On Ada&rsquo;s phone, 11:02</div>
+            </div>
+            <div class="fx-safe"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Fine to lock the phone. Claude carries on, and every phone here shows it.</span></div>
+            <span style="display:block;text-align:center;margin:14px 20px 0;font-size:12.5px;color:var(--muted)">Stop planning</span>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0"><b>The plan is worked out on the server</b>, so locking the phone, leaving Ansi or switching it off loses nothing, and no bit of Claude&rsquo;s work is paid for twice. Every phone and the tablet show this same screen and the same clock, so there is no <i>Being planned on Ada&rsquo;s phone</i> any more: the <i>Started</i> row says who asked. <b>Stop planning</b> is open question 4 in <a href="../../exec-plans/active/0070-feast.md">plan 0070</a>, drawn as recommended.</p>
+    </div>
+
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>A clash answered on another phone</b> &middot; Ben opens the feast after Ada has tapped an answer: the first answer is the one kept</p>
+        <div class="phone"><div class="notch"></div><div class="screen">
+            <div class="fx-phead"><span class="back"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">Christmas dinner</span><span style="width:16px"></span></div>
+            <p class="fx-kick" style="margin:6px 20px 4px">Planning</p>
+            <div class="fx-stages">
+                <div class="ir-stage"><span class="mk"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="lb">5 recipes</span><span class="el">0:31</span></div>
+            </div>
+            <div class="fx-calm">
+                <div class="ring"></div>
+                <div class="h">Working out the timings</div>
+                <div class="s">Claude has Ada&rsquo;s answer and is carrying on.</div>
+                <div class="el">3:40</div>
+            </div>
+            <div class="fx-said">
+                <div class="r"><span>Eat at</span>14:00</div>
+                <div class="r"><span>Cooks</span>2</div>
+                <div class="r"><span>Kitchen</span>1 oven, 2 shelves, 5 rings</div>
+                <div class="r"><span>Oven</span>All at 200° <i style="color:var(--muted)">&middot; Ada chose</i></div>
+            </div>
+            <div class="fx-safe"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Fine to lock the phone. Claude carries on, and every phone here shows it.</span></div>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0"><b>Claude&rsquo;s question shows on every phone in the home</b>, as the clash sheet above, and whoever answers first is the answer. A phone whose sheet was open when Ada answered closes it and shows this; if Ben tapped too, his answer is not sent, and the row says who chose. A question nobody answers waits, costing nothing; how long, and whether anyone is reminded, is open question 1.</p>
+    </div>
+
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The $5 reached</b> &middot; Claude stops before spending more on this feast; nothing more is spent without a tap</p>
+        <div class="phone"><div class="notch"></div><div class="screen">
+            <div class="fx-phead"><span class="back"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">Christmas dinner</span><span style="width:16px"></span></div>
+            <p class="fx-kick" style="margin:6px 20px 4px;color:#7A5A16">Not quite there</p>
+            <p style="margin:6px 20px 12px;font-size:13.5px;line-height:1.45">Claude has spent $5.00 on this feast, which is as far as it goes on its own. Here&rsquo;s its best go. One thing still clashes:</p>
+            <div class="fx-clash"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span>The stuffing&rsquo;s done at 13:25 and would sit 35 minutes before you eat. It&rsquo;s only good for 15.</span></div>
+            <p style="margin:12px 20px 0;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted)">Spent so far: $5.08 on your Claude key</p>
+            <div class="fx-opt" style="margin-top:10px"><span class="ow"><b>Allow another $5</b><small>Claude carries on from here, up to $10 for this feast.</small></span><span class="go"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></div>
+            <div class="fx-opt"><span class="ow"><b>Use it as it is</b><small>Keeps this plan, with the clash marked on the timeline.</small></span><span class="go"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></div>
+            <span style="display:block;text-align:center;margin:8px 20px 0;font-size:12.5px;color:var(--muted)">Start over</span>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0"><b>The cap is the server&rsquo;s</b>: it checks before every call to Claude, so a feast passes $5 by at most one call, which is why it reads $5.08. What the $5 counts and what this screen offers are open questions 2 and 3, drawn as recommended. With no best go, the clash list and <i>Use it as it is</i> are left out.</p>
+    </div>
+
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Told on the lock screen</b> &middot; the question, and the plan ready, on every phone in the home (with slice 8&rsquo;s push)</p>
+        <div class="phone"><div class="notch"></div><div class="screen" style="padding:0">
+            <div class="fx-lock">
+                <div class="day">Sunday 20 December</div>
+                <div class="clk">11:09</div>
+                <div style="height:40px"></div>
+                <div class="fx-notif"><span class="ap">A.</span><span class="bd"><span class="tp"><span>Ansi &middot; Christmas dinner</span><span>now</span></span><b>Planned</b>For Friday: start prepping at 11:20, eat at 14:00.</span></div>
+                <div class="fx-notif" style="opacity:.75"><span class="ap">A.</span><span class="bd"><span class="tp"><span>Ansi &middot; Christmas dinner</span><span>4 min ago</span></span><b>Claude has a question</b>The oven: the recipes want four temperatures.</span></div>
+            </div>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0">Each opens the planning screen: the question&rsquo;s at its sheet, the plan&rsquo;s at <i>Ready</i>. They go to every device of everyone in the home that rings, through slice 8&rsquo;s push, and the same two arrive for <i>Not quite there</i> and a stop. Without the push, the question and the outcome show on any phone that opens Ansi.</p>
     </div>
 
 </div>

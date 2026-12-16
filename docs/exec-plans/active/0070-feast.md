@@ -1,6 +1,6 @@
 # Exec plan: Feast — several recipes, one kitchen, one timeline
 
-- **Status:** active — slices 1–7 shipped as `v0.45.0`: the domain and the checker; prompts, tools, cases, scorer and subscription runs; the `feast` function (Opus 5.5 at high, 15 turns) and the paid-check runner; the breakdown and its synced cache; the feast, its form and Week row, the home's kitchen and planning to a saved plan; the timeline (a lane per dish on a tablet, one column on a phone), with cooks a count, never names; and live cooking (ticks, *Nudge*, the plan's timers starting themselves, *start by* prompts, the Now card and *After that*). Migrations 0064–0068 and the streams deployed with it. Slice 8 drawn on the board (`feast.html`, proposed)
+- **Status:** active — slices 1–7 shipped as `v0.45.0`: the domain and the checker; prompts, tools, cases, scorer and subscription runs; the `feast` function (Opus 5.5 at high, 15 turns) and the paid-check runner; the breakdown and its synced cache; the feast, its form and Week row, the home's kitchen and planning to a saved plan; the timeline (a lane per dish on a tablet, one column on a phone), with cooks a count, never names; and live cooking (ticks, *Nudge*, the plan's timers starting themselves, *start by* prompts, the Now card and *After that*). Migrations 0064–0068 and the streams deployed with it. Slice 8 drawn on the board (`feast.html`, proposed). Slice 9, the planning loop on the server, designed and spiked; four frames proposed
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask)
 - **Created:** 2026-12-13
@@ -471,11 +471,17 @@ The cost and quality questions are answered before the in-app UI is built.
 8. **On several devices.** The plan, ticks and nudges sync, every phone
    shows the whole plan, and the timers ring on every device in the home.
    Push (below).
-9. **The tour and a release note** (golden rule), and the simulator
-   gate.
+9. **The server plans** (see *Slice 9*). The loop moves to a
+   `feast-plan` function driven step by step through Postgres (pg_net
+   kicks, a pg_cron watchdog), with the app's checker compiled to JS; the
+   phone asks and reads. Migration 0069; the `feast` relay kept for one
+   release.
+10. **The tour and a release note** (golden rule), and the simulator
+    gate.
 
 **Cut order if Christmas gets tight:** slice 8 first (one shared device), then the phone layout (tablet only), then the *start by*
-prompts. Slices 1–7 on the tablet is the smallest feast worth cooking from.
+prompts. Slice 9 is not in the cut order: without it a locked phone loses
+paid answers. Slices 1–7 on the tablet is the smallest feast worth cooking from.
 
 **The calendar.** A release has to reach both phones before 25 December.
 Leave room for the simulator gate and the Play internal track (`/ship`)
@@ -943,6 +949,15 @@ before then.
     Christmas case's second cook is still named *Second cook*, a stand-in.
   - *Owed.* A Christmas re-run on the new prompt, to check the questions
     still cover every clash (paid, the owner's call).
+- **Slice 9 — designed; not built** (see *Slice 9*).
+  - *The spike.* The app's checker, the breakdown key and checks, and the
+    setup and first turn, compiled to JS with `dart compile js` and run in
+    Deno: no Flutter or Riverpod reached; 125–131 KB (40–42 KB gzipped);
+    3,267 checks of saved and mutated plans byte-identical to the Dart VM;
+    0.3 ms a check warm, 21 ms for a 205-task plan cold, against 2 s of CPU.
+    The spike's code and corpus are local, not committed.
+  - *Owed before building.* Simon's answers to the open questions, and the
+    board's four proposed frames signed off.
 
 ## Acceptance criteria
 
@@ -994,6 +1009,328 @@ the phones by push, so they ring with Ansi closed:
 - A notification carries *+1 min* and *Stop*; either is a tick, so it
   changes the timer everywhere.
 
+## Slice 9 — the server plans
+
+Today the whole planning loop runs on the phone: `FeastBreakdowns` fans out
+the breakdowns, `FeastPlanner` and `FeastCollation` run the rounds, the Dart
+checker answers `check_plan` and `submit_plan`, and the conversation is kept
+in the local-only `feast_conversation` table. The `feast` function only
+relays each model call over SSE. A plan takes minutes, and when the phone
+locks or Ansi goes to the background both SSE streams close: the function
+logs `connection closed before message completed`, and an answer already
+paid for is lost. Slice 9 moves the loop to the server. The phone asks for a
+plan and then only reads how it is going, so it can be locked, put away or
+switched off.
+
+```
+app ──Plan the feast: feast_run + feast_run_dish rows (PowerSync upload)──▶ Postgres
+                                                                              │ trigger
+          pg_net ◀────────────────────────────────────────────────────────────┘
+            │  {run_id}
+            ▼
+   feast-plan (edge function): claim a lease → ONE step → commit its result
+            │   a recipe's breakdown (cache first), or the first turn, or one
+            │   collation turn with its tools run (the checker, compiled from
+            │   the app's Dart), or an answer, Keep planning or Use it as it is
+            ▼
+   Postgres: the step's answer and its spend, in one transaction ──trigger──▶ pg_net ──▶ next step
+   pg_cron, every minute: a runnable run with no live lease is kicked again
+every device ◀──PowerSync── feast_run, feast_run_dish: progress, the question, the outcome
+```
+
+### The shape
+
+- **The app asks; the server plans.** *Plan the feast* (and *Plan again*,
+  the row's *plan again*, *Start over*) inserts one `feast_run` and one
+  `feast_run_dish` per dish. The app still builds what is planned from, with
+  the Dart it has now: each dish's payload (`feastRecipePayload`, the week's
+  line edits applied), the home's kitchen, the time to eat, the cooks, the
+  servings and the fingerprint. The recipes and the week's edits are on the
+  phone already, and the server would otherwise need a second reader of
+  recipe rows. The household's own key pays, as it does today, so a request
+  the app shapes is no new trust; the server still caps sizes and checks the
+  run's home against the feast's.
+- **One step is one edge invocation, and at most one model call.** The new
+  function `feast-plan` takes `{run_id}`, claims a lease, answers `202` at
+  once, and does the step inside `EdgeRuntime.waitUntil`, so the platform's
+  150 s idle timeout never applies (it bounds the response, which is sent).
+  What binds is the worker's 400 s wall clock and its 2 s of CPU. A step is
+  one of:
+  - **a recipe**: the cache looked up by key, a breakdown on a miss (its 240 s
+    deadline), the answer checked, cached and its spend added. Three recipes
+    are leased at once, as on the phone today, each its own model call in the
+    same worker or in another kick; each dish finished kicks the run again,
+    which leases the next one waiting;
+  - **the start** (no model call): the setup and the first turn, from the
+    breakdowns, by the compiled Dart (`feastSetupFor`, `feastCollateTurn`);
+  - **a turn**: one collation call (its 300 s deadline), then its tools run
+    in the same step: `check_plan` and `submit_plan` by the compiled checker
+    (well under a millisecond, see *The checker on the server*), `ask_cook`
+    by pausing the run with its question;
+  - **a reply**: an answer, *Keep planning*, *Use it as it is* or *Stop*,
+    applied (no model call), and the next turn kicked.
+- **Steps chain through the database.** Each step commits its result, and an
+  `after` trigger on the row it changed calls `feast_kick(run_id)`, which is
+  `net.http_post` to `feast-plan`. pg_net sends a request only once its
+  transaction commits, so a step is kicked exactly when the state that wants
+  it is saved, and never for a step that rolled back. A device's reply kicks
+  the same way, from the trigger on `feast_run_reply`. The URL and the
+  worker's secret live in Vault (`feast_plan_url`, `feast_plan_secret`), set
+  once per stack; the request's 2 s pg_net timeout is all the `202` needs.
+  `feast-plan` is deployed with `verify_jwt = false` and refuses any call
+  without that secret. A local stack needs `[edge_runtime] policy =
+  "per_worker"` in `config.toml`, or the CLI ends each worker with its
+  request and the step with it.
+- **A watchdog restarts a stuck step.** `pg_cron` runs `feast_run_watch()`
+  every minute: a run (or a dish) in a runnable state whose lease has lapsed,
+  or that was kicked over a minute ago and never claimed, is kicked again. A
+  lease is 420 s, longer than any worker can live, so a live step is never
+  doubled. A worker's 400 s covers everything it serves, so a step that
+  lands on a worker already busy for a while can be cut short; the
+  worker's `beforeunload` (the platform's shutdown event) ends its leases
+  early, so such a step is retried within the minute. A step tried three times without moving stops the run with
+  *Couldn't reach Claude*; *Try again* resets the count.
+- **Retried steps never pay twice for an answer that was stored.** Every
+  paid answer is written before anything acts on it, in the same transaction
+  as its spend: a breakdown into `feast_breakdown` (its id the v5 of the
+  household and key the app already uses, insert-once), a turn into
+  `feast_run_message` at its sequence number (primary key `run_id, seq`). A
+  step first looks for its answer, and only calls the model when it is not
+  there. The one way left to pay twice is a worker killed between the
+  model's last byte and that commit; it costs that one call, once, and the
+  spend cap bounds it.
+- **Each step re-reads the run** before paying: a run that was stopped,
+  replaced by a newer run of the same feast, or whose feast was deleted or
+  is past, ends without a call.
+
+Weighed and not chosen: **self-invocation** (each step `fetch`es the next
+inside `waitUntil`) loses the chain whenever the worker dies between its
+commit and the fetch, needs the function to know its own URL, and still
+needs a watchdog; **pg_cron alone** as the driver adds up to a minute
+between every step, and a plan has ten to twenty; **one long invocation**
+cannot hold two waves of breakdowns or several turns inside 400 s.
+
+### The tables (migration `0069_feast_runs.sql`)
+
+Household-scoped (the home, `my_home_ids()`), soft-deleted, no unique index
+beyond the id (0011's doctrine), pgTAP in `supabase/tests/feast_run.sql` and
+rows in `rls_household_isolation.sql`; proved on an isolated stack.
+
+- **`feast_run`**, one per go at planning a feast, synced. The app inserts
+  `id`, `household_id`, `feast_id`, `fingerprint`, `inputs` (the payloads,
+  kitchen, time, cooks, servings, title and day), `requested_by` and
+  `requested_device`; the column grants allow nothing else, and nothing to
+  update. The server writes the rest: `status` (`queued`, `recipes`,
+  `planning`, `asking`, `ready`, `not_quite`, `kept`, `capped`, `stopped`,
+  `replaced`), `round`, `turns`, `spent_usd`, `carried_usd` (what earlier
+  runs of this feast and fingerprint cost: *Start over* keeps the spend),
+  `cap_usd`, `setup`, `question` (`{tool_use_id, topic, question,
+  options}`), `answers` (`[{topic, answer, member_id}]`), `best_plan`,
+  `best_violations`, `error` (`{message, code}`), `started_at`,
+  `planning_started_at`, `finished_at`, and the server-only `lease_until`,
+  `lease_id` and `attempts`. The streams select it with an explicit column
+  list that leaves out `inputs` and the lease, as `household_member` does.
+- **`feast_run_dish`**, one per dish of a run, synced: the app inserts `id`
+  (a v5 of the run and the dish's place), `run_id`, `idx`, `dish`, `title`,
+  `recipe_id` and `payload`; the server writes `breakdown_key` (computed
+  again by the compiled Dart, never taken from the app), `status`
+  (`waiting`, `going`, `done`, `done_before`, `failed`), `took_ms`,
+  `spent_usd`, `error`, and its lease. The planning screen's recipe rows
+  read it. `payload` stays out of the streams.
+- **`feast_run_message`**, the conversation, server-only: `run_id`, `seq`,
+  `role`, `content` (jsonb, verbatim, thinking signatures included),
+  `usage`, `created_at`, primary key `(run_id, seq)`. RLS on, no grant to
+  any client role, never synced (it is megabytes, and no device reads it).
+  It replaces the phone's `feast_conversation`.
+- **`feast_run_reply`**, what a cook says to a run: `id`, `household_id`,
+  `run_id`, `kind` (`answer`, `keep_planning`, `use_as_is`, `stop`),
+  `tool_use_id`, `round`, `answer`, `member_id`, `device`, `created_at`.
+  Insert-only on the device (PowerSync `insertOnly`, never synced down) and
+  in the connector's `insertOnceTables`. Its id is a v5 of the run and what
+  it answers (the `tool_use_id`, or `keep:<round>`, `use`, `stop`), so the
+  first reply up wins and a second device's insert of the same id is a
+  no-op. An insert-only RLS policy (`my_home_ids()`), `select` to the
+  service role only.
+- **`feast_plan`** is unchanged. The server writes it (its id the v5 of the
+  feast, as now), sets `planned_by` to whoever asked, and sets the
+  under-way marker (`planning_member_id`, `planning_device`) while a run is
+  going, for the old builds' sake (see *Old builds*).
+- `pg_net` and `pg_cron` are created in the migration (`create extension if
+  not exists`); `feast_kick` and `feast_run_watch` are `security definer`
+  with a pinned `search_path`, granted to no client role.
+
+### The checker on the server
+
+ONE checker: the app's Dart, compiled to JS with `dart compile js`, as the
+share page already is (`scripts/share_bundle.sh`).
+
+- **Pure.** `feast_check.dart` imports only `dart:convert`, `package:meta`
+  and three files of its own folder (`feast_clock`, `feast_plan`,
+  `feast_setup`, which bring `feast_json`). The wider bundle the server needs (the key,
+  the breakdown's checks, the setup and the first turn) adds `package:crypto`,
+  `freezed_annotation`, `core/units` and `recipes/domain`: no Flutter, no
+  Riverpod. dart2js refuses `dart:ui`, so compiling is the purity check.
+- **Size.** The checker alone is 99 KB of JS (32 KB gzipped) at `-O4`; the
+  whole bundle 125 KB at `-O4` and 131 KB at `-O2` (40–42 KB gzipped).
+  Loading it in Deno takes about 3 ms.
+- **Same answers.** The spike ran the bundle in Deno 2.9.5 and the Dart VM on
+  3,267 checks, every saved plan of the local eval runs (121, each against
+  its case's setup and its own breakdowns' holds) and 26 mutants of each
+  (shifted starts, stretched and zero tasks, dropped tasks, duplicate ids,
+  unknown waits, circles, unknown dishes and ovens, no sources, loosened
+  holds, every task hands-on, one oven temperature each, one ring, one cook,
+  an early serving time, and unreadable clocks, minutes, kinds, labels and
+  kitchens). All 3,267 answers were byte-identical, at `-O2` and `-O4`,
+  every rule but `beforeTheDay` firing (a plan read from JSON cannot start
+  before the day; only a nudge can). The breakdown key (11 recipes), the
+  breakdown's checks (298) and the setup and first turn (37 runs) matched
+  byte for byte too.
+- **CPU.** A check of the largest real plan (41 tasks) takes 0.3 ms warm and
+  about 10 ms on its first call; a 205-task plan (that plan five times over)
+  21 ms cold and 5 ms warm. The edge runtime allows 2 s of CPU a worker.
+- **How it ships.** The entry is `app/lib/features/feast/server/
+  feast_server_main.dart` (`dart:js_interop`, beside the share page's), and
+  exports four functions on `globalThis`: `ansiFeastCheck`,
+  `ansiFeastBreakdownProblems`, `ansiFeastBreakdownKey` and
+  `ansiFeastBegin`, each JSON in and JSON out. `scripts/feast_bundle.sh`
+  (`make feast-bundle`) compiles it at `-O2` (the small size cost buys the
+  VM's type checks) to `supabase/functions/feast-plan/feast_domain.js`,
+  committed and excluded from `deno fmt` and `lint`, then runs a smoke in
+  Deno over the committed fixtures (`feast_example.json`,
+  `feast_recipe_turn.json`) against answers the VM wrote. **CI keeps it
+  fresh** as it does the share page: `app.yml` rebuilds the bundle with the
+  pinned Flutter's Dart and fails on `git diff --exit-code`, so a checker
+  change that is not recompiled cannot land. The parity corpus itself is the
+  owner's household, so it stays local; a synthetic corpus of the fixture's
+  mutants, with the VM's answers, is committed beside the smoke.
+
+### `ask_cook` across devices
+
+- The run pauses at `asking` with its `question` on the row, and every
+  device of the home shows the clash sheet: PowerSync brings it, and slice
+  8's push says *Claude has a question about Christmas dinner* to every
+  device that rings.
+- **The first answer wins.** Each device writes its answer as a
+  `feast_run_reply` whose id is fixed by the run and the question, so only
+  one can be stored. The step that applies it checks the `tool_use_id` is the
+  one waiting, adds the `tool_result` and the answer (with who gave it) to
+  `answers`, and kicks the next turn. A device that answered second sees the
+  question go and the winning answer in the list (*Ada: All at 200°*).
+- **Nobody answers.** A waiting run costs nothing, and holds its place:
+  any device opening the feast shows the question. When the feast's day has
+  passed, the watchdog stops it (a past feast has no planning). A run picked
+  up after more than five minutes pays again to rewrite the prompt cache
+  (about $0.10–0.40 for a Christmas conversation), and the spend shows it.
+  How long it waits, and whether anyone is reminded, is Simon's (*Open
+  questions*).
+
+### The key and the spend cap
+
+- **The key.** The worker never sees a caller's token. It reads the run's
+  home, takes the household as `household.cookbook_id`, and opens its key
+  with `openFamilyKey` and the same key doors and KEKs as every Claude door,
+  wrapping the adapter with the same watch, so a refusal or an empty balance
+  marks the household's key state as it does today. A key failure stops the
+  run with the shared words (`no_key`, `key_refused`, `no_credit`,
+  `key_unreadable`); `busy` is retried after a minute by the watchdog, and
+  stops the run after three tries.
+- **The cap.** `cap_usd` is set by the server ($5.00), never by the app.
+  Before every paid call the worker checks `carried_usd + spent_usd`
+  against it and refuses to start a call at or past it, so a run can pass
+  the cap by at most one call (the largest measured was about $0.26). The
+  run then stops at `capped`, with its best go if it made one. The spend is
+  priced on the server, at the rates the README gives, from each call's
+  billed usage, and the app only reads it.
+- **The cache.** Breakdowns are read from and written to `feast_breakdown`
+  by the worker, as the service role, with the key the compiled Dart
+  computes. A recipe broken down on any device or by any run is never paid
+  for again, and two runs that miss one recipe at once write one row.
+
+### What leaves the phone
+
+- **Deleted:** `FeastBreakdowns` (`feast_breakdowns.dart`), the loop and the
+  conversation in `feast_collation.dart` (the question's parsing moves to the
+  worker), `feast_relay.dart`, `remote_feast_relay.dart`,
+  `feast_conversation_store_impl.dart`, the local-only `feast_conversation`
+  table, and the pricing in `feast_spend.dart` (its `formatFeastSpend`
+  stays). Their tests go with them; the scripted relay becomes a scripted
+  run.
+- **Stays:** the payload, the inputs and the fingerprint
+  (`feast_recipe_payload.dart`, `feast_inputs.dart`, `feast_breakdown_key.dart`),
+  the checker (the timeline re-checks a nudged plan with it), and the
+  breakdown's model and checks, now compiled for the server as well.
+- **Thin:** `FeastPlanner` becomes `FeastRuns`, a repository with `start`,
+  `answer`, `keepPlanning`, `startOver`, `useAsItIs` and `stop`, each one
+  insert. The controller watches the feast's newest run and its dishes (one
+  query selecting a column of every joined table), and maps it to the states
+  the screen has now: *Going through the recipes* from the dish rows,
+  *Working out the timings* while it plans, the clash sheet while it asks,
+  then *Ready*, *Not quite there* or the failure screen.
+- **What the screen says.** *Fine to leave* becomes *Fine to lock the phone.
+  Claude carries on, and every phone here shows it.* The clocks count from
+  the run's own times, so every device shows the same. *That took too long*
+  (the app's six-minute wait) goes: nothing on the phone waits on Claude any
+  more; a run the watchdog gives up on says *Couldn't reach Claude*.
+  *Being planned on Ada's phone* and *Start over here* go: it is the home's
+  run, the same on every device, and it says who started it. A new ending,
+  the cap, is drawn (see *Board*).
+
+### Old builds
+
+v0.45.0 phones run the loop on the phone, through the `feast` relay. The new
+build neither calls the relay nor reads `feast_conversation`, and the old
+one never reads `feast_run`. The plan the server writes is the `feast_plan`
+row the old build already reads, so there is no reader to ship ahead of a
+writer, and one order: deploy-supabase (migration 0069, the streams,
+`feast-plan`, the Vault values) first, then the release.
+
+- **The relay keeps working for one release.** `feast` stays deployed,
+  unchanged, until both phones are on the new build; its deletion (the
+  function, its deploy line, `FEAST_APP_*` and their rows in
+  `timeouts.test.ts`) is the release after.
+- **They meet on `feast_plan`.** A server run sets the under-way marker with
+  the requesting device, so an old phone opening that feast shows *Being
+  planned on Ada's phone* and stays out unless told *Start over here*. If it
+  does, the last plan saved wins, as two old phones do today. The release
+  note says to update both phones before planning.
+
+### How it meets slice 8
+
+Slice 8's sender and its device-token table carry two more kinds of push,
+nothing else changing: *Claude has a question* when a run reaches `asking`,
+and *Christmas dinner is planned* (or *not quite there*, *stopped*) when it
+ends. Both go to every device of everyone in the home with *Ring on this
+phone* on, and open the planning screen. The worker calls the sender after
+its commit, as a timer start does. Slice 9 works without slice 8: the
+progress, the question and the outcome sync to any device that opens Ansi.
+
+### Board
+
+`feast.html` gains four frames, `proposed`: the timings with the phone
+locked away; a clash answered on another phone; the cap reached; and the
+two planning pushes on the lock screen.
+
+### Tests
+
+- Deno: `feast-plan`'s step machine over fakes (a fake model, a fake
+  database seam, a fake clock): each step's idempotency (a stored answer is
+  never paid for again; a retried turn reads its stored reply), leases, the
+  cap, a reply applied once, a stale `tool_use_id` refused, a stopped or
+  replaced run paying nothing, and the turn cap per round. `timeouts.test.ts`
+  gains the worker's rows: each step's deadline plus overhead under the
+  wall clock, the lease over it, the pg_net timeout under the `202`.
+- The bundle's smoke (`make feast-bundle`) and its freshness in `app.yml`.
+- pgTAP: the four tables' grants and RLS (a client cannot write a status, a
+  lease or a message, or read `feast_run_message`), insert-once replies,
+  `feast_kick` queuing one `net.http_request_queue` row per committed step,
+  and `feast_run_watch` kicking exactly the lapsed runs.
+- Dart: `FeastRuns` on a real PowerSync schema, the controller's states from
+  run rows, and the connector's jsonb and insert-once lists.
+- Simulator: `feast_test.dart` plans the Christmas fixture with the app put
+  in the background between the recipes and the timings, on a local stack
+  whose `feast-plan` runs a scripted model (the replay switch the import
+  door has), and reads *Ready* on return.
+
 ## Open questions
 
 - **Where the plan lives — answered.** In a table of its own, `feast_plan`,
@@ -1005,6 +1342,39 @@ the phones by push, so they ring with Ansi closed:
 - **The board's open choices — answered.** The owner answered the whole
   *Open on the board* list in his second review; each answer is a ruling
   above.
+
+Slice 9's, for Simon. Each has a recommendation; none is decided.
+
+1. **How long a question waits.** (a) Until the feast's day has passed,
+   with no reminder. (b) The same, and one push reminder an hour after it
+   was asked (slice 8). (c) A day, then the run stops and *Try again* asks
+   it afresh. *Recommended: (b).* Waiting costs nothing, and the reminder is
+   the only thing that brings a forgotten question back.
+2. **What the $5 counts.** (a) Everything this feast's plan has cost,
+   recipes and *Start over* included, until it is planned. (b) Each go
+   apart, so *Start over* starts at $0. (c) A household amount, set on
+   Account, used for every feast. *Recommended: (a).* It is the figure the
+   screen already shows as *Spent so far*.
+3. **When the cap is reached.** (a) The run stops; *Not quite there* says
+   it reached $5 and offers *Use it as it is* (when there is a best go),
+   *Start over* (which also stops at once) and **Allow another $5**, which
+   raises this feast's cap and carries on. (b) It stops; only *Use it as it
+   is* and *Start over*; the cap is not raised in the app. (c) It stops,
+   and the cap is changed on Account. *Recommended: (a).* Nothing more is
+   spent without a tap, and nothing is stranded.
+4. **A way to stop.** The run now goes on without the phone. (a) *Stop
+   planning* on the wait screen and the question sheet; what was spent
+   stays spent. (b) No stop: leaving never stops it, and the cap bounds it.
+   *Recommended: (a).*
+5. **The Week row while it plans.** (a) Where a meal row shows its cook
+   marker, the feast row says *planning* in grey, and *a question* in amber
+   while Claude waits on one. (b) No mark: the push and the planning
+   screen say it. *Recommended: (a).* A question on a phone left in a
+   drawer is found from the Week.
+6. **Which slice comes first.** (a) Slice 9, then slice 8 (the push); 9
+   alone works, the question and the outcome show when Ansi is opened. (b)
+   Slice 8 first. (c) Both in one release. *Recommended: (a).* Slice 9 stops
+   paid answers being lost; slice 8 is first in the cut order.
 
 ## Decision log
 
@@ -1032,6 +1402,24 @@ the phones by push, so they ring with Ansi closed:
   checker; run 1's two missed facts were a scorer fault (fixed) and three
   uncited breakdown tasks (now refused). The owner chose **Opus 5.5 at high
   effort, 15 turns**.
+
+- 2026-12-16 — Slice 9's engineering choices (the product ones are *Open
+  questions*). **Chaining:** each step commits, and a trigger kicks the next
+  through pg_net (sent only on commit), with a pg_cron watchdog every
+  minute and 420 s leases; the step runs in `EdgeRuntime.waitUntil` behind
+  a `202`. Self-invocation was refused (a kick lost between commit and
+  fetch), pg_cron alone (a minute between steps), one long invocation (400 s
+  holds neither two waves of breakdowns nor several turns). **Idempotency:**
+  every paid answer is stored with its spend in one transaction before it
+  is acted on, and a step looks for its answer before it calls. **The app
+  builds the inputs** (payloads, fingerprint) with the Dart it has; the
+  server recomputes each breakdown key. **One checker:** the app's Dart
+  compiled to JS at `-O2`, committed beside `feast-plan`, kept fresh by CI
+  as the share page is; the spike found it identical to the VM on 3,267
+  checks. **The conversation** lives server-only in `feast_run_message`;
+  replies are insert-once rows whose id fixes the first answer as the one
+  kept. **The cap** is checked before each paid call, so a run passes it by
+  at most one call. **The relay** stays one release for v0.45.0 phones.
 
 ## Step-done checklist
 
