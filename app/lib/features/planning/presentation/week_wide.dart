@@ -12,6 +12,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:forui/forui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/theme/ansi_theme.dart';
@@ -24,6 +25,7 @@ import '../../../shared/guarded_navigation.dart';
 import '../../account/data/household_providers.dart';
 import '../../cook_plan/domain/cook_plan.dart';
 import '../../feast/presentation/feast_form_sheet.dart';
+import '../../feast/presentation/feast_view_models.dart';
 import '../../feast/presentation/feast_week_row.dart';
 import '../../ingredients/presentation/macro_line_text.dart';
 import '../../recipes/domain/line_override.dart';
@@ -63,13 +65,21 @@ String? eaterMark(PlanEntry entry, List<Member> roster) {
 
 /// A day's meals as one line: every name whole, a faint `·` between them, an
 /// [eaterMark] where there is one, and a hollow dot before a meal eaten out.
+///
+/// A feast is one meal here, as it is one row on the Week: its name from
+/// [feastNames], once, after the amber utensils, where its first dish sits.
+/// Until its name has loaded its dishes print as ordinary meals.
 List<InlineSpan> mealRunSpans(
   List<PlanEntry> entries, {
   required List<Member> roster,
   required String? lens,
+  Map<String, String> feastNames = const {},
 }) {
   final spans = <InlineSpan>[];
+  final feastsNamed = <String>{};
   for (final entry in entries) {
+    final feastName = feastNames[entry.feastId];
+    if (feastName != null && !feastsNamed.add(entry.feastId!)) continue;
     if (spans.isNotEmpty) {
       spans.add(
         TextSpan(
@@ -91,7 +101,18 @@ List<InlineSpan> mealRunSpans(
         ..add(macroUnitSpan(kMealOutIcon, label: 'eaten out', style: name))
         ..add(TextSpan(text: ' ', style: name));
     }
-    spans.add(TextSpan(text: mealTitleText(entry), style: name));
+    if (feastName != null) {
+      spans
+        ..add(
+          macroUnitSpan(
+            FLucideIcons.utensils,
+            label: 'feast',
+            style: name.copyWith(color: dimmed ? _runDimmed : AnsiColors.aging),
+          ),
+        )
+        ..add(TextSpan(text: ' ', style: name));
+    }
+    spans.add(TextSpan(text: feastName ?? mealTitleText(entry), style: name));
     final mark = eaterMark(entry, roster);
     if (mark != null) {
       spans.add(
@@ -694,6 +715,14 @@ class _AgendaDay extends ConsumerWidget {
     final shape = ref.watch(weekShapeProvider);
     final macros = ref.watch(dayMacrosProvider(dayOfWeek, lens));
     final empty = entries.isEmpty;
+    final feastNames = <String, String>{
+      for (final id in {
+        for (final e in entries)
+          if (e.feastId case final id?) id,
+      })
+        if (ref.watch(feastByIdProvider(id)).asData?.value case final feast?)
+          id: feast.name,
+    };
     return AnsiTap(
       // The whole day is the target; the open day has nowhere to go.
       onTap: selected ? null : onSelect,
@@ -780,6 +809,7 @@ class _AgendaDay extends ConsumerWidget {
                           entries,
                           roster: roster,
                           lens: lens,
+                          feastNames: feastNames,
                         ),
                       ),
                       style: const TextStyle(height: 1.55),

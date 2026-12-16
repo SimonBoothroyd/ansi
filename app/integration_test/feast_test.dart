@@ -283,6 +283,18 @@ void main() {
 
     final title = find.byKey(ValueKey('feast-title-$feastId'));
     await showOnWeek(tester, day, title);
+    if (isWide(tester)) {
+      // The agenda names the feast once, as the pane and the phone do, and
+      // none of its dishes.
+      expect(
+        find.textContaining('Christmas dinner', findRichText: true),
+        findsWidgets,
+      );
+      expect(
+        find.textContaining(dishes.first.title, findRichText: true),
+        findsNothing,
+      );
+    }
     await shoot(tester, 'week-feast-unplanned');
 
     // ------------------------------------------------------------------

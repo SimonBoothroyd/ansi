@@ -297,6 +297,44 @@ void main() {
     });
   });
 
+  group('a feast in the run', () {
+    const roster = [
+      Member(id: 'm1', displayName: 'Ada'),
+      Member(id: 'm2', displayName: 'Jun'),
+    ];
+    PlanEntry dish(String id, String title) =>
+        _meal(id, 0, 'Dinner', title: title).copyWith(feastId: 'f1');
+    final entries = [
+      _meal('b', 0, 'Breakfast', title: 'Buttermilk Pancakes'),
+      dish('d1', 'Nut Roast'),
+      dish('d2', 'Rosemary Roasties'),
+      dish('d3', 'Onion Gravy'),
+    ];
+    String run(Map<String, String> names) => TextSpan(
+      children: mealRunSpans(
+        entries,
+        roster: roster,
+        lens: null,
+        feastNames: names,
+      ),
+    ).toPlainText();
+
+    test('is its name, once, not its dishes', () {
+      expect(
+        run({'f1': 'Christmas dinner'}),
+        // The placeholder is the amber utensils, as on the phone's row.
+        'Buttermilk Pancakes · \uFFFC Christmas dinner',
+      );
+    });
+
+    test('prints its dishes until its name has loaded', () {
+      expect(
+        run(const {}),
+        'Buttermilk Pancakes · Nut Roast · Rosemary Roasties · Onion Gravy',
+      );
+    });
+  });
+
   testWidgets('the agenda is the left pane, at 340, with the day beside it', (
     tester,
   ) async {
