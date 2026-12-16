@@ -25,12 +25,10 @@ import '../../../shared/ansi_tap.dart';
 import '../../../shared/claude_how_to.dart';
 import '../../../shared/guarded_navigation.dart';
 import '../../../shared/write.dart';
-import '../../books/presentation/text_prompt.dart';
 import '../../planning/domain/planning.dart';
 import '../../planning/presentation/meal_fields.dart';
 import '../../planning/presentation/recipe_picker_sheet.dart';
 import '../../planning/presentation/week_view_models.dart';
-import '../../planning/presentation/week_widgets.dart';
 import '../data/feast_providers.dart';
 import '../domain/feast.dart';
 import 'feast_planning_controller.dart';
@@ -54,7 +52,7 @@ Future<void> showNewFeastSheet(
       eatAt: kFeastDefaultEatAt,
       eaterIds: const [],
       guests: 0,
-      cooks: const [],
+      cooks: kFeastFewestCooks,
       dishes: const [],
     ),
   ),
@@ -195,21 +193,6 @@ class FeastFormSheet extends HookConsumerWidget {
       );
     }
 
-    Future<void> someoneElse() async {
-      final who = await promptForText(
-        context,
-        title: 'Someone else',
-        hint: 'Their name',
-        confirm: 'Add',
-      );
-      final name = who?.trim() ?? '';
-      if (name.isEmpty || !context.mounted) return;
-      final now = draft.value;
-      final cook = FeastGuestCook(name);
-      if (now.cooks.contains(cook)) return;
-      draft.value = now.copyWith(cooks: [...now.cooks, cook]);
-    }
-
     return AnsiSheetShell(
       dismiss: AnsiSheetDismiss.none,
       centerTitle: false,
@@ -279,82 +262,24 @@ class FeastFormSheet extends HookConsumerWidget {
           },
         ),
         const SizedBox(height: 12),
-        const AnsiMicroLabel('Guests'),
-        Row(
-          children: [
-            FButton.icon(
-              key: const ValueKey('feast-guests-less'),
-              variant: FButtonVariant.ghost,
-              onPress: d.guests > 0
-                  ? () => set(draft.value.copyWith(guests: d.guests - 1))
-                  : null,
-              child: const Icon(FLucideIcons.minus, size: 16),
-            ),
-            SizedBox(
-              width: 40,
-              child: Text(
-                '${d.guests}',
-                textAlign: TextAlign.center,
-                style: ansiMono(size: 15, weight: FontWeight.w600),
-              ),
-            ),
-            FButton.icon(
-              key: const ValueKey('feast-guests-more'),
-              variant: FButtonVariant.ghost,
-              onPress: d.guests < 99
-                  ? () => set(draft.value.copyWith(guests: d.guests + 1))
-                  : null,
-              child: const Icon(FLucideIcons.plus, size: 16),
-            ),
-          ],
+        _Count(
+          label: 'Guests',
+          keyName: 'guests',
+          value: d.guests,
+          min: 0,
+          max: 99,
+          onChanged: (n) => set(draft.value.copyWith(guests: n)),
         ),
-        const SizedBox(height: 12),
-        const AnsiMicroLabel('Who’s cooking'),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final (i, m) in members.indexed)
-              AnsiChip(
-                key: ValueKey('feast-cook-${m.id}'),
-                label: m.displayName,
-                icon: EaterAvatar(member: m, color: memberColor(i)),
-                selected: d.cooks.contains(FeastMemberCook(m.id)),
-                onTap: () {
-                  final now = draft.value;
-                  final cook = FeastMemberCook(m.id);
-                  set(
-                    now.copyWith(
-                      cooks: now.cooks.contains(cook)
-                          ? [
-                              for (final c in now.cooks)
-                                if (c != cook) c,
-                            ]
-                          : [...now.cooks, cook],
-                    ),
-                  );
-                },
-              ),
-            for (final c in d.cooks.whereType<FeastGuestCook>())
-              AnsiChip(
-                label: c.name,
-                selected: true,
-                onTap: () => set(
-                  draft.value.copyWith(
-                    cooks: [
-                      for (final x in draft.value.cooks)
-                        if (x != c) x,
-                    ],
-                  ),
-                ),
-              ),
-            AnsiChip(
-              key: const ValueKey('feast-someone-else'),
-              label: 'Someone else…',
-              selected: false,
-              onTap: () => unawaited(someoneElse()),
-            ),
-          ],
+        const SizedBox(height: 8),
+        // A count, nobody named: its one use is the cap on hands-on jobs at
+        // once, and whoever is free takes the next one.
+        _Count(
+          label: 'Cooks',
+          keyName: 'cooks',
+          value: d.cooks,
+          min: kFeastFewestCooks,
+          max: kFeastMostCooks,
+          onChanged: (n) => set(draft.value.copyWith(cooks: n)),
         ),
         const SizedBox(height: 12),
         const AnsiMicroLabel('Dishes'),
@@ -469,6 +394,56 @@ class FeastFormSheet extends HookConsumerWidget {
       ],
     );
   }
+}
+
+/// A count the form asks for, `Guests  −  2  +`: its name on the left, the
+/// stepper on the right, as the kitchen's counts are.
+class _Count extends StatelessWidget {
+  const _Count({
+    required this.label,
+    required this.keyName,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+  });
+
+  final String label;
+
+  /// Names the keys: `feast-<keyName>`, `-less` and `-more`.
+  final String keyName;
+  final int value;
+  final int min;
+  final int max;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(child: Text(label, style: ansiSans(size: 15))),
+      FButton.icon(
+        key: ValueKey('feast-$keyName-less'),
+        variant: FButtonVariant.ghost,
+        onPress: value > min ? () => onChanged(value - 1) : null,
+        child: const Icon(FLucideIcons.minus, size: 16),
+      ),
+      SizedBox(
+        width: 40,
+        child: Text(
+          '$value',
+          key: ValueKey('feast-$keyName'),
+          textAlign: TextAlign.center,
+          style: ansiMono(size: 15, weight: FontWeight.w600),
+        ),
+      ),
+      FButton.icon(
+        key: ValueKey('feast-$keyName-more'),
+        variant: FButtonVariant.ghost,
+        onPress: value < max ? () => onChanged(value + 1) : null,
+        child: const Icon(FLucideIcons.plus, size: 16),
+      ),
+    ],
+  );
 }
 
 /// `Friday 25 December`.

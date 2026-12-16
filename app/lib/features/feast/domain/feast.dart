@@ -1,5 +1,5 @@
 /// A feast as the Week holds it: a name, a day and slot, when to eat, who's
-/// eating, who's cooking, and the dishes. Pure Dart.
+/// eating, how many are cooking, and the dishes. Pure Dart.
 ///
 /// Each dish is an ordinary meal pointing at the feast, so shopping and Cook
 /// read it as any meal. Every dish is made for the same number
@@ -7,62 +7,34 @@
 /// servings, so the leftovers come in whole portions.
 library;
 
+import 'dart:convert';
+
 import 'package:meta/meta.dart';
 
 import 'feast_clock.dart';
+import 'feast_setup.dart'
+    show feastCooksClamped, kFeastFewestCooks, kFeastMostCooks;
 
-/// One pair of hands, always named: a household member, or anyone else by
-/// the name they were given.
-@immutable
-sealed class FeastCookRef {
-  const FeastCookRef();
+export 'feast_setup.dart'
+    show feastCooksClamped, kFeastFewestCooks, kFeastMostCooks;
 
-  /// `{"member_id": id}` or `{"name": "Mum"}`, as `feast.cooks` stores it. A
-  /// row naming neither is skipped rather than read as an unnamed helper.
-  static FeastCookRef? fromJson(Object? json) {
-    if (json is! Map) return null;
-    final member = json['member_id'];
-    if (member is String && member.isNotEmpty) return FeastMemberCook(member);
-    final name = json['name'];
-    if (name is String && name.trim().isNotEmpty) {
-      return FeastGuestCook(name.trim());
+/// `feast.cooks` as stored, read as a count held to
+/// [kFeastFewestCooks]..[kFeastMostCooks]. A row that still holds a list of
+/// cooks (`[{"member_id": …}]`, as JSON text) reads as that many; anything
+/// else unreadable reads as one.
+int feastCooksFromRow(Object? stored) {
+  if (stored is num) return feastCooksClamped(stored.toInt());
+  if (stored is String) {
+    final n = int.tryParse(stored.trim());
+    if (n != null) return feastCooksClamped(n);
+    try {
+      final list = jsonDecode(stored);
+      if (list is List) return feastCooksClamped(list.length);
+    } on FormatException {
+      return kFeastFewestCooks;
     }
-    return null;
   }
-
-  Map<String, Object?> toJson();
-}
-
-final class FeastMemberCook extends FeastCookRef {
-  const FeastMemberCook(this.memberId);
-
-  final String memberId;
-
-  @override
-  Map<String, Object?> toJson() => {'member_id': memberId};
-
-  @override
-  bool operator ==(Object other) =>
-      other is FeastMemberCook && other.memberId == memberId;
-
-  @override
-  int get hashCode => memberId.hashCode;
-}
-
-final class FeastGuestCook extends FeastCookRef {
-  const FeastGuestCook(this.name);
-
-  final String name;
-
-  @override
-  Map<String, Object?> toJson() => {'name': name};
-
-  @override
-  bool operator ==(Object other) =>
-      other is FeastGuestCook && other.name == name;
-
-  @override
-  int get hashCode => name.hashCode;
+  return kFeastFewestCooks;
 }
 
 /// One dish of a feast: the meal it is on the Week, and its recipe.
@@ -115,7 +87,9 @@ class Feast {
   final int eatAt;
   final List<String> eaterIds;
   final int guests;
-  final List<FeastCookRef> cooks;
+
+  /// How many are cooking: a count, nobody named.
+  final int cooks;
 
   /// In the order they were added.
   final List<FeastMeal> dishes;
@@ -190,7 +164,9 @@ class FeastDraft {
   final int eatAt;
   final List<String> eaterIds;
   final int guests;
-  final List<FeastCookRef> cooks;
+
+  /// How many are cooking, from [kFeastFewestCooks] to [kFeastMostCooks].
+  final int cooks;
   final List<FeastDishPick> dishes;
   final String? scaleToRecipeId;
 
@@ -213,13 +189,10 @@ class FeastDraft {
     return dish.servingsBase.ceil();
   }
 
-  /// The form's button wakes once there's a name, two dishes, someone to
-  /// cook and someone to eat.
+  /// The form's button wakes once there's a name, two dishes and someone to
+  /// eat. There is always someone to cook: the count starts at one.
   bool get canPlan =>
-      name.trim().isNotEmpty &&
-      dishes.length >= 2 &&
-      cooks.isNotEmpty &&
-      eating > 0;
+      name.trim().isNotEmpty && dishes.length >= 2 && eating > 0;
 
   /// [name] trimmed, and the rest as is.
   FeastDraft copyWith({
@@ -228,7 +201,7 @@ class FeastDraft {
     int? eatAt,
     List<String>? eaterIds,
     int? guests,
-    List<FeastCookRef>? cooks,
+    int? cooks,
     List<FeastDishPick>? dishes,
     String? Function()? scaleToRecipeId,
   }) => FeastDraft(
@@ -246,7 +219,8 @@ class FeastDraft {
 }
 
 /// Whether [after] changes anything the plan depends on, against [before]:
-/// the dishes, who's eating, the guests, Scale to, the time or the cooks.
+/// the dishes, who's eating, the guests, Scale to, the time or how many
+/// cook.
 /// The name and the slot do not.
 bool feastPlanAffected(FeastDraft before, FeastDraft after) =>
     !_sameList(before.dishes.map((d) => d.recipeId).toList(), [
@@ -257,9 +231,9 @@ bool feastPlanAffected(FeastDraft before, FeastDraft after) =>
     before.scaleToDish?.recipeId != after.scaleToDish?.recipeId ||
     before.servings != after.servings ||
     before.eatAt != after.eatAt ||
-    !_sameList(before.cooks, after.cooks);
+    before.cooks != after.cooks;
 
-bool _sameList<T>(List<T> a, List<T> b) {
+bool _sameList(List<String> a, List<String> b) {
   if (a.length != b.length) return false;
   for (var i = 0; i < a.length; i++) {
     if (a[i] != b[i]) return false;

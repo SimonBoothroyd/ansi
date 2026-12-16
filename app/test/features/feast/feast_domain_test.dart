@@ -5,6 +5,7 @@ library;
 import 'package:ansi/core/units/units.dart';
 import 'package:ansi/features/feast/domain/feast.dart';
 import 'package:ansi/features/feast/domain/feast_inputs.dart';
+import 'package:ansi/features/feast/domain/feast_setup.dart';
 import 'package:ansi/features/feast/domain/feast_spend.dart';
 import 'package:ansi/features/feast/domain/home_kitchen.dart';
 import 'package:ansi/features/feast/presentation/feast_form_sheet.dart';
@@ -29,7 +30,7 @@ const _draft = FeastDraft(
   eatAt: 14 * 60,
   eaterIds: ['m-ada', 'm-jun'],
   guests: 2,
-  cooks: [FeastMemberCook('m-ada'), FeastGuestCook('Mum')],
+  cooks: 2,
   dishes: [_roast, _gravy],
 );
 
@@ -58,7 +59,7 @@ Feast _feast({
   String name = 'Christmas dinner',
   String slot = 'Dinner',
   int guests = 2,
-  List<FeastCookRef> cooks = const [FeastMemberCook('m-ada')],
+  int cooks = 1,
   String? scaleTo,
 }) => Feast(
   id: 'f-1',
@@ -110,7 +111,7 @@ void main() {
       expect(_draft.canPlan, isTrue);
       expect(_draft.copyWith(name: '  ').canPlan, isFalse);
       expect(_draft.copyWith(dishes: [_roast]).canPlan, isFalse);
-      expect(_draft.copyWith(cooks: const []).canPlan, isFalse);
+      expect(_draft.copyWith(cooks: 1).canPlan, isTrue);
     });
 
     test('Plan again for a change the plan depends on; Done for the rest', () {
@@ -128,7 +129,7 @@ void main() {
         _draft.copyWith(guests: 3),
         _draft.copyWith(eaterIds: ['m-ada']),
         _draft.copyWith(eatAt: 13 * 60),
-        _draft.copyWith(cooks: const [FeastMemberCook('m-ada')]),
+        _draft.copyWith(cooks: 1),
         _draft.copyWith(dishes: [_gravy, _roast]),
       ]) {
         expect(action(changed), FeastFormAction.planAgain);
@@ -148,15 +149,39 @@ void main() {
       );
     });
 
-    test('cooks round-trip, members by id and guests by name', () {
-      for (final c in _draft.cooks) {
-        expect(FeastCookRef.fromJson(c.toJson()), c);
-      }
-      final named = feastCooksFor(_draft.cooks, {'m-ada': 'Ada'});
-      expect(named.map((c) => (c.id, c.name)), [
-        ('m-ada', 'Ada'),
-        ('guest-1', 'Mum'),
-      ]);
+    test('cooks are a count from 1 to 4, however the row holds them', () {
+      expect(feastCooksFromRow(2), 2);
+      expect(feastCooksFromRow(0), 1);
+      expect(feastCooksFromRow(9), 4);
+      expect(feastCooksFromRow(null), 1);
+      expect(feastCooksFromRow('3'), 3);
+      expect(feastCooksFromRow('[{"member_id": "m-ada"}, {"name": "Mum"}]'), 2);
+      expect(feastCooksFromRow('[]'), 1);
+      expect(feastCooksFromRow('not json'), 1);
+    });
+
+    test('a setup reads its cooks as a count, or a list as its length', () {
+      Map<String, Object?> setup(Object? cooks) => {
+        'serve_at': '14:00',
+        'kitchen': {'ovens': <Object?>[], 'hob_rings': 2},
+        'cooks': cooks,
+        'dishes': <Object?>[],
+      };
+      expect(FeastSetup.fromJson(setup(3)).cooks, 3);
+      expect(FeastSetup.fromJson(setup(3)).toJson()['cooks'], 3);
+      expect(
+        FeastSetup.fromJson(
+          setup([
+            {'id': 'a', 'name': 'Ada'},
+            {'id': 'b', 'name': 'Mum'},
+          ]),
+        ).cooks,
+        2,
+      );
+      expect(FeastSetup.fromJson(setup(<Object?>[])).cooks, 1);
+      expect(() => FeastSetup.fromJson(setup(0)), throwsFormatException);
+      expect(() => FeastSetup.fromJson(setup(5)), throwsFormatException);
+      expect(() => FeastSetup.fromJson(setup('two')), throwsFormatException);
     });
   });
 
@@ -223,7 +248,7 @@ void main() {
 
     test('the time, the cooks, the servings and the kitchen move it', () {
       expect(fp(_feast(eatAt: 13 * 60)), isNot(base));
-      expect(fp(_feast(cooks: const [FeastGuestCook('Mum')])), isNot(base));
+      expect(fp(_feast(cooks: 2)), isNot(base));
       expect(fp(_feast(guests: 3)), isNot(base));
       expect(fp(_feast(), k: kitchen.copyWith(large: 3)), isNot(base));
     });

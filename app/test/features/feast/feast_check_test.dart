@@ -60,19 +60,9 @@ void main() {
       expect(v.message, startsWith('Sprouts has no tasks'));
     });
 
-    test('a hands-on task names one of the cooks', () {
-      expect(
-        only(FeastRule.unknownCook, (t) => t['y1']!.remove('cook')).message,
-        contains('names no cook'),
-      );
-      expect(
-        only(FeastRule.unknownCook, (t) => t['y1']!['cook'] = 'mum').message,
-        contains('"mum", who is not one of the cooks'),
-      );
-    });
-
-    test('a passive task needs no cook', () {
-      expect(check((t) => t['g1']!.remove('cook')), isEmpty);
+    test('no task names a cook, and a stray one is ignored', () {
+      expect(check((t) => t['y1']!['cook'] = 'mum'), isEmpty);
+      expect(plan().tasks.first.toJson().containsKey('cook'), isFalse);
     });
 
     test('a task waits only on tasks in the plan, never on itself', () {
@@ -350,7 +340,6 @@ void main() {
       required String start,
       int minutes = 10,
       String dish = 'gravy',
-      String cook = 'ana',
       List<String>? sources,
       List<String> after = const [],
     }) => {
@@ -360,7 +349,6 @@ void main() {
       'kind': 'hands',
       'start': start,
       'minutes': minutes,
-      'cook': cook,
       'sources': sources ?? ['step:$id'],
       'after': after,
     };
@@ -475,7 +463,6 @@ void main() {
         t['o2'] = task(
           'o2',
           'Peel 2 carrots',
-          cook: 'simon',
           start: '11:40',
           sources: ['line:o2'],
         );
@@ -500,7 +487,6 @@ void main() {
             'r4',
             'Slice the roast',
             dish: 'roast',
-            cook: 'simon',
             start: '13:45',
             minutes: 5,
             after: ['r3'],
@@ -519,7 +505,6 @@ void main() {
           'c1',
           'Slice the cucumber',
           dish: 'roast',
-          cook: 'simon',
           start: '11:40',
           minutes: 5,
           sources: ['line:c1'],
@@ -715,30 +700,58 @@ void main() {
       expect(v.message, contains('both need hob ring 1 at 13:30'));
     });
 
-    test('a cook has one pair of hands', () {
-      final v = only(FeastRule.cookDoubleBooked, (t) {
-        t['r1']!['cook'] = 'ana';
+    test('as many hands-on jobs at once as there are cooks', () {
+      // Two cooks: the roast goes in while the batter is whisked.
+      expect(check((t) => t['r1']!['start'] = '11:50'), isEmpty);
+    });
+
+    test('never more hands-on jobs at once than cooks', () {
+      final v = only(
+        FeastRule.tooManyHands,
+        (t) => t['r1']!['start'] = '11:50',
+        (s) => s['cooks'] = 1,
+      );
+      expect(
+        v.message,
+        '"Roast in" (Vegan roast) and "Whisk the batter" (Yorkshires) both '
+        'need hands at 11:50, but there is 1 cook.',
+      );
+      expect(v.taskIds, ['r1', 'y1']);
+    });
+
+    test('three at once with two cooks names all three', () {
+      final v = only(FeastRule.tooManyHands, (t) {
         t['r1']!['start'] = '11:50';
+        t['g2'] = {
+          'id': 'g2',
+          'dish': 'gravy',
+          'label': 'Whisk the gravy',
+          'kind': 'hands',
+          'start': '11:45',
+          'minutes': 10,
+          'sources': ['line:g1'],
+        };
       });
       expect(
         v.message,
-        'Ana has "Roast in" (Vegan roast) and "Whisk the batter" '
-        '(Yorkshires) at once, from 11:50.',
+        '"Roast in" (Vegan roast), "Whisk the batter" (Yorkshires) and '
+        '"Whisk the gravy" (Gravy) all need hands at 11:50, but there are 2 '
+        'cooks.',
       );
     });
 
     test('back-to-back is not at once', () {
       expect(
-        check((t) {
-          t['r1']!['cook'] = 'ana';
-          t['r1']!['start'] = '11:55';
-        }),
+        check((t) => t['r1']!['start'] = '11:55', (s) => s['cooks'] = 1),
         isEmpty,
       );
     });
 
-    test('a passive task leaves the cook free', () {
-      expect(check((t) => t['r2']!['cook'] = 'simon'), isEmpty);
+    test('a passive task takes no hands', () {
+      expect(
+        check((t) => t['r2']!['kind'] = 'passive', (s) => s['cooks'] = 1),
+        isEmpty,
+      );
     });
   });
 
@@ -822,13 +835,13 @@ void main() {
   test('violations come in rule order, then plan order', () {
     final found = check((t) {
       t['g1']!['minutes'] = 65;
-      t['r3']!['cook'] = 'mum';
-      t['y1']!['cook'] = 'mum';
-    });
+      t['r1']!['start'] = '11:50';
+      t['y2']!['dish'] = 'trifle';
+    }, (s) => s['cooks'] = 1);
     expect(found.map((v) => (v.rule, v.taskIds.join(','))), [
-      (FeastRule.unknownCook, 'r3'),
-      (FeastRule.unknownCook, 'y1'),
+      (FeastRule.unknownDish, 'y2'),
       (FeastRule.notReadyByServing, 'g1'),
+      (FeastRule.tooManyHands, 'r1,y1'),
     ]);
   });
 
@@ -840,28 +853,58 @@ void main() {
     test('a failing plan prints one rule per line, exit 1', () {
       final tasks = taskJson();
       tasks['g1']!['minutes'] = 65;
-      tasks['y1']!['cook'] = 'mum';
+      tasks['r1']!['start'] = '11:50';
       final report = feastCheckReport(
         input(planOverride: {'tasks': tasks.values.toList()}),
       );
       expect(report.exitCode, 1);
-      expect(report.output.split('\n'), hasLength(2));
+      expect(report.output.split('\n'), hasLength(1));
+    });
+
+    test('reads the cooks as a count, or a list of cooks as its length', () {
+      final tasks = taskJson();
+      tasks['r1']!['start'] = '11:50';
+      final plan = {'tasks': tasks.values.toList()};
+      String run(Object? cooks) => feastCheckReport(
+        input(
+          setupOverride: {...setupJson(), 'cooks': cooks},
+          planOverride: plan,
+        ),
+      ).output;
+      expect(run(2), 'ok');
+      expect(run(1), contains('there is 1 cook'));
+      expect(
+        run([
+          {'id': 'a', 'name': 'A'},
+          {'id': 'b', 'name': 'B'},
+        ]),
+        'ok',
+      );
+      expect(
+        feastCheckReport(
+          input(setupOverride: {...setupJson(), 'cooks': 5}),
+        ).exitCode,
+        2,
+      );
     });
 
     test('as JSON, the rule, the sentence and the tasks', () {
       final tasks = taskJson();
-      tasks['y1']!['cook'] = 'mum';
+      tasks['r1']!['start'] = '11:50';
       final report = feastCheckReport(
-        input(planOverride: {'tasks': tasks.values.toList()}),
+        input(
+          setupOverride: {...setupJson(), 'cooks': 1},
+          planOverride: {'tasks': tasks.values.toList()},
+        ),
         asJson: true,
       );
       expect(jsonDecode(report.output), [
         {
-          'rule': 'unknownCook',
+          'rule': 'tooManyHands',
           'message':
-              '"Whisk the batter" (Yorkshires) is given to "mum", who is not '
-              'one of the cooks.',
-          'tasks': ['y1'],
+              '"Roast in" (Vegan roast) and "Whisk the batter" (Yorkshires) '
+              'both need hands at 11:50, but there is 1 cook.',
+          'tasks': ['r1', 'y1'],
         },
       ]);
     });

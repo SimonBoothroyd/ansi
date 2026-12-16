@@ -2,10 +2,11 @@
 /// Pure Dart.
 ///
 /// The model writes the plan; [checkFeast] holds it to the kitchen and the
-/// cooks. A task is either **hands-on** (it takes a cook for its whole
-/// length) or **passive** (it cooks or waits on its own, usually under a
-/// timer). Either may hold a station — an oven shelf at a temperature, or a
-/// hob ring — for its whole length.
+/// number of cooks. A task is either **hands-on** (it takes a pair of hands
+/// for its whole length, whoever's they are) or **passive** (it cooks or
+/// waits on its own, usually under a timer). Either may hold a station — an
+/// oven shelf at a temperature, or a hob ring — for its whole length. No
+/// task names a cook: a `cook` in a plan is ignored.
 library;
 
 import 'package:meta/meta.dart';
@@ -18,7 +19,7 @@ import 'feast_setup.dart' show FeastTimer;
 export 'feast_setup.dart' show FeastTimer;
 
 enum FeastTaskKind {
-  /// Takes a cook's hands for its whole length.
+  /// Takes a pair of hands for its whole length.
   hands,
 
   /// Cooks or waits by itself; nobody's hands are on it.
@@ -108,7 +109,6 @@ class FeastTask {
     required this.kind,
     required this.start,
     required this.minutes,
-    this.cook,
     this.station,
     this.after = const [],
     this.holdsMinutes,
@@ -133,7 +133,6 @@ class FeastTask {
       kind: kind,
       start: readClock(map, 'start', path),
       minutes: readNonNegativeInt(map, 'minutes', path),
-      cook: readOptionalString(map, 'cook', path),
       station: map['station'] == null
           ? null
           : FeastStation.fromJson(map['station'], '$path.station'),
@@ -165,8 +164,6 @@ class FeastTask {
   final int start;
   final int minutes;
 
-  /// The cook whose hands it takes; set on every hands-on task.
-  final String? cook;
   final FeastStation? station;
 
   /// The tasks that must have finished before this one starts.
@@ -210,7 +207,6 @@ class FeastTask {
     kind: kind,
     start: newStart,
     minutes: minutes,
-    cook: cook,
     station: station,
     after: after,
     holdsMinutes: holdsMinutes,
@@ -225,7 +221,6 @@ class FeastTask {
     'kind': kind.name,
     'start': formatClock(start),
     'minutes': minutes,
-    if (cook != null) 'cook': cook,
     if (station != null) 'station': station!.toJson(),
     if (after.isNotEmpty) 'after': after,
     if (holdsMinutes != null) 'holds_minutes': holdsMinutes,

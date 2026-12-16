@@ -2,10 +2,11 @@
 ///
 /// On a wide screen (frame A) it fills the window: the app's rail steps
 /// aside, *‹ Week* is the way back, the feast and the Timers sit on the
-/// left, and a lane for each oven place, hob ring and cook the plan uses
-/// runs down the rest. On a phone (frame C) it is one cook's lane, whoever
-/// is signed in when they cook, with a switch to follow another cook's, the
-/// kitchen's timers as thin bars beside it, and the next timer at the foot.
+/// left, and a lane for each oven place and hob ring the plan uses, then a
+/// lane per dish for its hands-on jobs, runs down the rest. On a phone
+/// (frame C) it is the whole plan in one column, the same on every phone,
+/// with the kitchen's timers as thin bars beside it and the next timer at
+/// the foot. Nobody is named: whoever is free takes the next job.
 ///
 /// Read-only: it draws the saved plan against the clock. A plan kept with
 /// its clashes shows them in amber; a plan the feast has moved on from
@@ -19,23 +20,19 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:forui/forui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import '../../../core/sync/session.dart';
 import '../../../core/text/curl_quotes.dart';
 import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
 import '../../../core/words.dart';
 import '../../../shared/ansi_back.dart';
 import '../../../shared/ansi_callout.dart';
-import '../../../shared/ansi_chip.dart';
 import '../../../shared/ansi_layout.dart';
 import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_sheet_shell.dart';
 import '../../../shared/ansi_tap.dart';
-import '../../../shared/dashed_border_box.dart';
 import '../../../shared/guarded_navigation.dart';
 import '../../account/data/household_providers.dart';
 import '../../planning/presentation/week_view_models.dart';
-import '../../planning/presentation/week_widgets.dart';
 import '../domain/feast.dart';
 import '../domain/feast_clock.dart';
 import '../domain/feast_plan.dart';
@@ -241,53 +238,6 @@ class _PhoneClashes extends StatelessWidget {
   }
 }
 
-/// A cook's face: a member in their roster colour, anyone else a dashed
-/// ring, each with their initial.
-class _CookFace extends ConsumerWidget {
-  const _CookFace({required this.cook, this.size = 22});
-
-  final FeastCook cook;
-  final double size;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final roster = ref.watch(membersProvider).asData?.value ?? const [];
-    final rank = roster.indexWhere((m) => m.id == cook.id);
-    final name = cook.name.trim();
-    final initial = name.isEmpty ? '?' : name.substring(0, 1).toUpperCase();
-    final text = Text(
-      initial,
-      style: ansiMono(
-        size: size * 0.45,
-        weight: FontWeight.w600,
-        color: rank < 0 ? AnsiColors.ink : AnsiColors.surface,
-      ),
-    );
-    if (rank < 0) {
-      return SizedBox(
-        width: size,
-        height: size,
-        child: DashedBorderBox(
-          color: AnsiColors.muted,
-          radius: size / 2,
-          padding: EdgeInsets.zero,
-          child: Center(child: text),
-        ),
-      );
-    }
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: memberColor(rank),
-        shape: BoxShape.circle,
-      ),
-      child: text,
-    );
-  }
-}
-
 /// The page with no timeline: a feast not planned yet, or a plan this
 /// build cannot read.
 class _Bare extends StatelessWidget {
@@ -367,7 +317,7 @@ class _WideTimeline extends HookConsumerWidget {
     final shape = ref.watch(weekShapeProvider);
     final kitchen = ref.watch(homeKitchenProvider).asData?.value;
     final dishes = timeline.setup.dishes.length;
-    final cooks = timeline.setup.cooks.length;
+    final cooks = timeline.setup.cooks;
     final meta = ansiSans(size: 12.5, color: AnsiColors.muted);
 
     final side = ListView(
@@ -477,10 +427,6 @@ class _WideTimeline extends HookConsumerWidget {
                     FeastWideHeads(
                       timeline: timeline,
                       ovenNotes: _ovenNotes(timeline, kitchen),
-                      faces: {
-                        for (final c in timeline.cooks)
-                          c.id: _CookFace(cook: c),
-                      },
                     ),
                     const SizedBox(height: 8),
                     Expanded(
@@ -533,7 +479,8 @@ class _WideTimeline extends HookConsumerWidget {
   }
 }
 
-/// Frame C: one cook's lane, the switch to another's, and the next timer.
+/// Frame C: every job in one column, the kitchen's timers, and the next
+/// timer.
 class _PhoneTimeline extends HookConsumerWidget {
   const _PhoneTimeline({required this.page});
 
@@ -550,14 +497,6 @@ class _PhoneTimeline extends HookConsumerWidget {
     );
     final nowKey = useMemoized(GlobalKey.new);
     _useOpenOnNow(nowKey, today: now != null);
-    final me = ref.watch(currentMemberIdProvider);
-    final picked = useState<String?>(null);
-    final cooks = timeline.cooks;
-    final cookId = switch (picked.value) {
-      final id? when cooks.any((c) => c.id == id) => id,
-      _ when cooks.any((c) => c.id == me) => me,
-      _ => cooks.isEmpty ? null : cooks.first.id,
-    };
 
     return FScaffold(
       childPad: false,
@@ -578,25 +517,6 @@ class _PhoneTimeline extends HookConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (cooks.length > 1)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
-              child: Row(
-                children: [
-                  for (final (i, c) in cooks.indexed) ...[
-                    if (i > 0) const SizedBox(width: 6),
-                    AnsiChip(
-                      key: ValueKey('feast-cook-${c.id}'),
-                      label: c.name,
-                      selected: c.id == cookId,
-                      icon: _CookFace(cook: c, size: 18),
-                      onTap: () => picked.value = c.id,
-                    ),
-                  ],
-                ],
-              ),
-            ),
           if (page.read.clashes.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
@@ -627,7 +547,6 @@ class _PhoneTimeline extends HookConsumerWidget {
               child: FeastPhoneCanvas(
                 key: const ValueKey('feast-timeline'),
                 timeline: timeline,
-                cookId: cookId,
                 marks: FeastTimelineMarks(
                   now: now,
                   clashes: page.read.clashTasks,

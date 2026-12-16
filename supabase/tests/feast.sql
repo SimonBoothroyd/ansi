@@ -1,15 +1,16 @@
--- pgTAP: a feast, its plan and the home's kitchen (0065, exec plan 0070).
+-- pgTAP: a feast, its plan and the home's kitchen (0065, 0067, exec plan
+-- 0070).
 --
 -- A feast is a home's row, as the Week's meals are: any home of the household
 -- reads and writes it, another household neither. Its dishes are plan_entry
--- rows pointing at it. A plan's row is written by its derived id, so a second
+-- rows pointing at it, and its cooks are a count, 1 to 4. A plan's row is written by its derived id, so a second
 -- upload of one id is an update, never a second row. The kitchen is a column
 -- on the home that a member may set and nothing else beside it. Cross-household
 -- isolation is also in `rls_household_isolation.sql`. Run by
 -- `supabase test db`.
 
 begin;
-select plan(35);
+select plan(37);
 
 insert into auth.users (instance_id, id, aud, role, email) values
  ('00000000-0000-0000-0000-000000000000','fe111111-1111-1111-1111-111111111111','authenticated','authenticated','fa@x.com'),
@@ -36,7 +37,8 @@ insert into week_plan (id, household_id, week_start_date) values
 select has_table('feast');
 select has_table('feast_plan');
 select col_type_is('feast', 'eaters', 'jsonb', 'eaters are jsonb');
-select col_type_is('feast', 'cooks', 'jsonb', 'cooks are jsonb');
+select col_type_is('feast', 'cooks', 'smallint', 'cooks are a count');
+select col_default_is('feast', 'cooks', '1', 'one cook unless the feast says more');
 select col_type_is('plan_entry', 'feast_id', 'uuid', 'a meal names its feast');
 select fk_ok('plan_entry', 'feast_id', 'feast', 'id', 'a dish points at its feast');
 select fk_ok('feast_plan', 'feast_id', 'feast', 'id', 'a plan belongs to a feast');
@@ -52,7 +54,7 @@ select lives_ok(
      values ('feaaaaaa-0000-0000-0000-0000000000f1','feaaaaaa-0000-0000-0000-000000000001',
              'feaaaaaa-0000-0000-0000-0000000000b1',4,'Dinner','Christmas dinner','14:00',
              '["feaaaaaa-0000-0000-0000-0000000000e1"]',2,
-             '[{"member_id":"feaaaaaa-0000-0000-0000-0000000000e1"},{"name":"Mum"}]',
+             2,
              'feaaaaaa-0000-0000-0000-0000000000c1') $$,
   'a feast with its cooks, guests and Scale to');
 select lives_ok(
@@ -75,8 +77,12 @@ select throws_ok(
   '23514', null, 'a day past the week is refused');
 select throws_ok(
   $$ insert into feast (household_id, week_plan_id, day_of_week, meal_slot, name, eat_at, cooks)
-     values ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000b1',4,'Dinner','x','14:00','{}') $$,
-  '23514', null, 'cooks that are not a list are refused');
+     values ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000b1',4,'Dinner','x','14:00',0) $$,
+  '23514', null, 'no cooks is refused');
+select throws_ok(
+  $$ insert into feast (household_id, week_plan_id, day_of_week, meal_slot, name, eat_at, cooks)
+     values ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000b1',4,'Dinner','x','14:00',5) $$,
+  '23514', null, 'more than four cooks is refused');
 select throws_ok(
   $$ insert into feast (household_id, week_plan_id, day_of_week, meal_slot, name, eat_at, guests)
      values ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000b1',4,'Dinner','x','14:00',-1) $$,

@@ -1,5 +1,5 @@
-/// What a feast is planned against: the kitchen, the cooks, the dishes, the
-/// serving time and the work the recipes ask for. Pure Dart.
+/// What a feast is planned against: the kitchen, how many are cooking, the
+/// dishes, the serving time and the work the recipes ask for. Pure Dart.
 ///
 /// The setup comes from the app and the cook, never from the model: a plan
 /// is checked against the kitchen the cook described, so a model that
@@ -65,24 +65,17 @@ class FeastKitchen {
   };
 }
 
-/// A pair of hands: a household member, or a guest who is only a name.
-@immutable
-class FeastCook {
-  const FeastCook({required this.id, required this.name});
+/// The fewest and most cooks a feast plans for: a count, never names. Its
+/// one use is the cap on hands-on jobs at once.
+const kFeastFewestCooks = 1;
+const kFeastMostCooks = 4;
 
-  factory FeastCook.fromJson(Object? json, String path) {
-    final map = readMap(json, path);
-    return FeastCook(
-      id: readString(map, 'id', path),
-      name: readString(map, 'name', path),
-    );
-  }
-
-  final String id;
-  final String name;
-
-  Map<String, Object?> toJson() => {'id': id, 'name': name};
-}
+/// [n] held to [kFeastFewestCooks]..[kFeastMostCooks].
+int feastCooksClamped(int n) => n < kFeastFewestCooks
+    ? kFeastFewestCooks
+    : n > kFeastMostCooks
+    ? kFeastMostCooks
+    : n;
 
 /// A recipe's own timer, in its own words' range: the setup's, by key, and a
 /// task's, behind it.
@@ -198,10 +191,7 @@ class FeastSetup {
     return FeastSetup(
       serveAt: readClock(map, 'serve_at', path),
       kitchen: FeastKitchen.fromJson(map['kitchen'], '$path.kitchen'),
-      cooks: [
-        for (final (i, c) in readList(map, 'cooks', path).indexed)
-          FeastCook.fromJson(c, '$path.cooks[$i]'),
-      ],
+      cooks: _readCooks(map, path),
       dishes: [
         for (final (i, d) in readList(map, 'dishes', path).indexed)
           FeastDish.fromJson(d, '$path.dishes[$i]'),
@@ -233,7 +223,10 @@ class FeastSetup {
   /// When everything is on the table, in minutes since midnight.
   final int serveAt;
   final FeastKitchen kitchen;
-  final List<FeastCook> cooks;
+
+  /// How many are cooking, from [kFeastFewestCooks] to [kFeastMostCooks]:
+  /// the most hands-on jobs the plan may run at once.
+  final int cooks;
   final List<FeastDish> dishes;
 
   /// The work the recipes ask for, as source refs (`step:<key>`,
@@ -255,13 +248,6 @@ class FeastSetup {
   /// go by, and only its line-note tasks as prep.
   final Map<String, FeastHold> holds;
 
-  FeastCook? cookById(String id) {
-    for (final cook in cooks) {
-      if (cook.id == id) return cook;
-    }
-    return null;
-  }
-
   FeastDish? dishById(String id) {
     for (final dish in dishes) {
       if (dish.id == id) return dish;
@@ -272,7 +258,7 @@ class FeastSetup {
   Map<String, Object?> toJson() => {
     'serve_at': formatClock(serveAt),
     'kitchen': kitchen.toJson(),
-    'cooks': [for (final c in cooks) c.toJson()],
+    'cooks': cooks,
     'dishes': [for (final d in dishes) d.toJson()],
     if (requiredSources.isNotEmpty)
       'required_sources': requiredSources.toList()..sort(),
@@ -287,4 +273,19 @@ class FeastSetup {
           key: holds[key]!.toJson(),
       },
   };
+}
+
+/// `cooks` as a count. A setup that lists its cooks (`[{id, name}]`) reads
+/// as that many, held to the range.
+int _readCooks(Map<String, Object?> map, String path) {
+  if (map['cooks'] is List) {
+    return feastCooksClamped(readList(map, 'cooks', path).length);
+  }
+  final n = readInt(map, 'cooks', path);
+  if (n < kFeastFewestCooks || n > kFeastMostCooks) {
+    throw FormatException(
+      '$path.cooks: expected $kFeastFewestCooks to $kFeastMostCooks, got $n',
+    );
+  }
+  return n;
 }

@@ -32,7 +32,7 @@ FeastDraft _draft({
   eatAt: 14 * 60,
   eaterIds: eaters,
   guests: guests,
-  cooks: const [FeastMemberCook('m-ada'), FeastGuestCook('Mum')],
+  cooks: 2,
   dishes: [
     for (final id in dishes)
       FeastDishPick(
@@ -92,10 +92,7 @@ void main() {
     expect(feast.name, 'Christmas dinner');
     expect(feast.dayOfWeek, 4);
     expect(feast.eatAt, 14 * 60);
-    expect(feast.cooks, const [
-      FeastMemberCook('m-ada'),
-      FeastGuestCook('Mum'),
-    ]);
+    expect(feast.cooks, 2);
     expect(feast.dishes.map((d) => d.title), ['Nut Roast', 'Gravy']);
     final rows = await dishRows(id);
     expect(rows.map((r) => r['recipe_id']), ['r-roast', 'r-gravy']);

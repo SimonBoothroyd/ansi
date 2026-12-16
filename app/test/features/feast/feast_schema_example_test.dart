@@ -4,7 +4,7 @@
 /// `__fixtures__/feast_example.json` to the plan schema the model writes
 /// under. This reads the same file with the app's own readers, so a schema
 /// that drifts from `FeastPlan.fromJson` fails one side or the other. The
-/// example's strict-shaped nulls (`"cook": null`, `"station": null`) are
+/// example's strict-shaped nulls (`"station": null`, `"timer": null`) are
 /// the case the model sends and the hand-written fixtures do not.
 library;
 
@@ -37,7 +37,6 @@ void main() {
     expect(prep.timer, isNull);
     expect(prep.sources, {'line:l-carrot', 'line:l-onion'});
     final heat = plan.taskById('rv-1')!;
-    expect(heat.cook, isNull);
     expect(
       heat.station,
       const OvenStation(ovenId: 'oven', shelf: 1, tempC: 200),

@@ -27,11 +27,6 @@ String readString(Map<String, Object?> map, String key, String path) {
   throw FormatException('$path.$key: expected a non-empty string');
 }
 
-String? readOptionalString(Map<String, Object?> map, String key, String path) {
-  if (map[key] == null) return null;
-  return readString(map, key, path);
-}
-
 int readInt(Map<String, Object?> map, String key, String path) {
   final value = map[key];
   if (value is int) return value;

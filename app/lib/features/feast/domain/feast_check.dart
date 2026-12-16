@@ -1,8 +1,8 @@
 /// The rules every feast plan keeps. Pure Dart.
 ///
 /// The model plans; this checks. A plan the model submits is held to the
-/// kitchen and the cooks the cook described, and every rule it breaks comes
-/// back as a short message the model can act on. The same rules run after a
+/// kitchen and to how many are cooking, and every rule it breaks comes back
+/// as a short message the model can act on. The same rules run after a
 /// nudge, which can break them; the timeline shows those in amber.
 library;
 
@@ -23,9 +23,6 @@ enum FeastRule {
 
   /// A dish has no task at all.
   dishWithoutTasks,
-
-  /// A hands-on task names no cook, or one the setup does not have.
-  unknownCook,
 
   /// A task waits on a task the plan does not have, or on itself.
   unknownDependency,
@@ -60,8 +57,8 @@ enum FeastRule {
   /// Two tasks hold the same shelf or ring at once.
   stationDoubleBooked,
 
-  /// A cook has two hands-on tasks at once.
-  cookDoubleBooked,
+  /// More hands-on tasks at once than the feast has cooks.
+  tooManyHands,
 
   /// A task cites no recipe work: no step, timer or line.
   taskUnsourced,
@@ -144,27 +141,6 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
           FeastRule.dishWithoutTasks,
           '${d.title} has no tasks. Every dish on the menu needs a way to '
           'the table.',
-        ),
-      );
-    }
-  }
-  for (final t in tasks) {
-    if (t.kind != FeastTaskKind.hands) continue;
-    final cook = t.cook;
-    if (cook == null) {
-      out.add(
-        FeastViolation(
-          FeastRule.unknownCook,
-          '${name(t)} is hands-on but names no cook.',
-          taskIds: [t.id],
-        ),
-      );
-    } else if (setup.cookById(cook) == null) {
-      out.add(
-        FeastViolation(
-          FeastRule.unknownCook,
-          '${name(t)} is given to "$cook", who is not one of the cooks.',
-          taskIds: [t.id],
         ),
       );
     }
@@ -416,23 +392,32 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
       }
     }
   }
-  for (var i = 0; i < tasks.length; i++) {
-    final a = tasks[i];
-    if (a.kind != FeastTaskKind.hands || a.cook == null) continue;
-    for (var j = i + 1; j < tasks.length; j++) {
-      final b = tasks[j];
-      if (b.kind != FeastTaskKind.hands || b.cook != a.cook) continue;
-      if (!a.overlaps(b)) continue;
-      final cook = setup.cookById(a.cook!)?.name ?? a.cook!;
-      final from = at(a.start > b.start ? a.start : b.start);
-      out.add(
-        FeastViolation(
-          FeastRule.cookDoubleBooked,
-          '$cook has ${name(a)} and ${name(b)} at once, from $from.',
-          taskIds: [a.id, b.id],
-        ),
-      );
-    }
+  // Nobody's hands are named: whoever is free takes the next job, so the only
+  // limit is how many jobs need hands at once. Crowding can only begin when
+  // a job starts, so each start is a moment to count.
+  final hands = [
+    for (final t in tasks)
+      if (t.kind == FeastTaskKind.hands && t.minutes > 0) t,
+  ];
+  final starts = {for (final t in hands) t.start}.toList()..sort();
+  for (final s in starts) {
+    final busy = [
+      for (final t in hands)
+        if (t.start <= s && s < t.end) t,
+    ];
+    if (busy.length <= setup.cooks) continue;
+    final cooks = setup.cooks == 1
+        ? 'there is 1 cook'
+        : 'there are ${setup.cooks} cooks';
+    out.add(
+      FeastViolation(
+        FeastRule.tooManyHands,
+        '${_list([for (final t in busy) name(t)])} '
+        '${busy.length == 2 ? 'both' : 'all'} need hands at ${at(s)}, but '
+        '$cooks.',
+        taskIds: [for (final t in busy) t.id],
+      ),
+    );
   }
 
   // The recipes' work. Every task cites what it came from: an uncited one
@@ -618,16 +603,17 @@ String _length(int seconds) =>
 
 /// `"Whisk" and "Bake" (Yorkshires)`: the tasks' words, then their dishes.
 String _names(List<FeastTask> tasks, FeastSetup setup) {
-  final labels = [for (final t in tasks) '"${t.label}"'];
-  final words = labels.length == 1
-      ? labels.single
-      : '${labels.sublist(0, labels.length - 1).join(', ')} and '
-            '${labels.last}';
+  final words = _list([for (final t in tasks) '"${t.label}"']);
   final dishes = {
     for (final t in tasks) setup.dishById(t.dish)?.title ?? t.dish,
   };
   return '$words (${dishes.join(', ')})';
 }
+
+/// `a`, `a and b`, `a, b and c`.
+String _list(List<String> items) => items.length == 1
+    ? items.single
+    : '${items.sublist(0, items.length - 1).join(', ')} and ${items.last}';
 
 String _capitalised(String words) =>
     words.isEmpty ? words : '${words[0].toUpperCase()}${words.substring(1)}';

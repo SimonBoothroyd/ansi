@@ -36,7 +36,7 @@ const Map<String, Set<String>> jsonbColumnsByTable = {
   'plan_entry': {'eaters', 'macros'},
   'ingredient': {'macros', 'allowed_units'},
   'feast_breakdown': {'breakdown'},
-  'feast': {'eaters', 'cooks'},
+  'feast': {'eaters'},
   'feast_plan': {'plan', 'setup', 'clashes'},
   'household': {'kitchen'},
 };

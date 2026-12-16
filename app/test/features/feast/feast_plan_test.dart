@@ -21,7 +21,6 @@ void main() {
       expect(bake.sources, {'timer:y1'});
       expect(bake.timer, const FeastTimer(lowSeconds: 1200, highSeconds: 1500));
       expect(p.taskById('g1')!.station, const HobStation(ring: 1));
-      expect(p.taskById('r1')!.cook, 'simon');
     });
 
     test('writes back what it read', () {
@@ -185,7 +184,6 @@ void main() {
       kind: kind,
       start: 600,
       minutes: 15,
-      cook: kind == FeastTaskKind.hands ? 'simon' : null,
       station: const OvenStation(ovenId: 'main', shelf: 1, tempC: 200),
       after: after,
       sources: sources,

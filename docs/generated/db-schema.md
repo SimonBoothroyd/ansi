@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — do not edit. Regenerate with `make docs` (scripts/gen_docs.sh). -->
 # Database schema (generated)
 
-Parsed from `supabase/migrations/*.sql` (67 migrations, 37 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
+Parsed from `supabase/migrations/*.sql` (68 migrations, 37 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
 
 **Limitations (honest 90% parse):** indexes, RLS policy bodies, grants,
 functions, triggers, and seed data are not listed — read the migration for
@@ -42,7 +42,7 @@ introduced in `0001_household.sql` · RLS enabled · in the `powersync` publicat
 | `updated_at` | `timestamptz` | no | not null default now() |
 | `deleted_at` | `timestamptz` | yes |  |
 | `sort_order` | `int` | no | not null default 0 *(added in `0007_sync.sql`)* |
-| `portion_factor` | `numeric(4,2)` | no | not null default 1 constraint household_member_portion_factor_range check (portion_factor >= 0.25 and portion_factor <= 3) *(added in `0026_portion_factor.sql`)* |
+| `portion_factor` | `numeric` | no | not null default 1 constraint household_member_portion_factor_range check (portion_factor >= 0.25 and portion_factor <= 3) *(type since `0066_portion_factor_as_typed.sql`)* *(added in `0026_portion_factor.sql`)* |
 | `owns` | `boolean` | no | not null default false *(added in `0062_households.sql`)* |
 | `chosen_at` | `timestamptz` | yes | *(added in `0062_households.sql`)* |
 | `here` | `boolean` | no | not null default true *(added in `0062_households.sql`)* |
@@ -662,11 +662,13 @@ introduced in `0065_feasts.sql` · RLS enabled · in the `powersync` publication
 | `eat_at` | `text` | no | not null constraint feast_eat_at_clock check (eat_at ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$') |
 | `eaters` | `jsonb` | no | not null default '[]' constraint feast_eaters_is_array check (jsonb_typeof(eaters) = 'array') |
 | `guests` | `smallint` | no | not null default 0 constraint feast_guests_range check (guests between 0 and 99) |
-| `cooks` | `jsonb` | no | not null default '[]' constraint feast_cooks_is_array check (jsonb_typeof(cooks) = 'array') |
+| `cooks` | `smallint` | no | not null default 1 *(type since `0067_feast_cook_count.sql`)* |
 | `scale_to_recipe_id` | `uuid` | yes | references recipe(id) on delete set null |
 | `created_at` | `timestamptz` | no | not null default now() |
 | `updated_at` | `timestamptz` | no | not null default now() |
 | `deleted_at` | `timestamptz` | yes |  |
+
+Table constraints: `constraint feast_cooks_range check (cooks between 1 and 4)`
 
 ## `feast_plan`
 

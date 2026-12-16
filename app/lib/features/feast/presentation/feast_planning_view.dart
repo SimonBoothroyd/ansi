@@ -213,13 +213,6 @@ String feastCount(int n, String one, String many, {bool capital = false}) {
   return capital ? '${said[0].toUpperCase()}${said.substring(1)}' : said;
 }
 
-/// `Ada and Mum`, `Ada, Jun and Mum`.
-String feastNames(List<String> names) => switch (names.length) {
-  0 => 'nobody',
-  1 => names.single,
-  _ => '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}',
-};
-
 /// The words a topic heads its question and its answer with.
 String feastTopicLabel(String topic) => switch (topic) {
   'oven' => 'The oven',
@@ -389,7 +382,7 @@ class _TimingsBody extends StatelessWidget {
     final inputs = state.inputs;
     final dishes = inputs.payloads.length;
     final ovens = inputs.kitchen.ovens.length;
-    final cooks = inputs.cooks.length;
+    final cooks = inputs.feast.cooks;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -420,7 +413,7 @@ class _TimingsBody extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         _SaidRow('Eat at', feastTimeLabel(inputs.feast.eatAt)),
-        _SaidRow('Cooks', feastNames([for (final c in inputs.cooks) c.name])),
+        _SaidRow('Cooks', '$cooks'),
         _SaidRow('Kitchen', inputs.kitchen.describe()),
         for (final a in state.answers)
           _SaidRow(feastTopicLabel(a.topic), a.answer, note: 'you chose'),
@@ -435,7 +428,7 @@ class _TimingsBody extends StatelessWidget {
 }
 
 /// The plan's day in a few lines: when prepping starts, the first pan, the
-/// oven, each cook's jobs, and when you eat.
+/// oven, how many cooks share how many hands-on jobs, and when you eat.
 List<(String, String)> feastYourDay(
   Map<String, Object?> planJson,
   FeastPlanInputs inputs,
@@ -458,8 +451,10 @@ List<(String, String)> feastYourDay(
         'Oven on, ${(oven.station! as OvenStation).tempC}°',
         feastTimeLabel(oven.start),
       ),
-    for (final c in inputs.cooks)
-      (c.name, _jobs(tasks.where((t) => t.cook == c.id).length)),
+    (
+      '${inputs.feast.cooks} ${inputs.feast.cooks == 1 ? 'cook' : 'cooks'}',
+      _jobs(tasks.where((t) => t.kind == FeastTaskKind.hands).length),
+    ),
     ('Eat', feastTimeLabel(inputs.feast.eatAt)),
   ];
 }

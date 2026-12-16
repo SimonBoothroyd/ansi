@@ -150,7 +150,7 @@ Map<String, Object?> feastCheckIn(List<Map<String, Object?>> messages) {
 /// real plan reads: the dry prep first, grouped across dishes; the nut
 /// roast and the roasties in the first oven at 190°C on timers, the
 /// stuffing in the second at 160°C (the oven question's answer); the gravy
-/// on the hob; and Ada and Mum each in their own lane to the table. The
+/// on the hob; and never more than two jobs needing hands at once. The
 /// timers are the plan's own (the seeded recipes give none for the checker
 /// to hold them to), so the timeline has some to run. The plan reads the
 /// dishes in the order [seedFeastRecipes] writes them.
@@ -160,9 +160,7 @@ Map<String, Object?> feastPassingPlan(
 }) {
   final setup = turn['setup']! as Map<String, Object?>;
   final serve = parseClock(setup['serve_at']! as String);
-  final cooks = [
-    for (final c in setup['cooks']! as List) (c as Map)['id'] as String,
-  ];
+  final cooks = setup['cooks']! as int;
   final kitchen = setup['kitchen']! as Map<String, Object?>;
   final ovens = [
     for (final o in kitchen['ovens']! as List) (o as Map)['id'] as String,
@@ -170,10 +168,9 @@ Map<String, Object?> feastPassingPlan(
   final breakdowns = [
     for (final b in turn['breakdowns']! as List) b as Map<String, Object?>,
   ];
-  if (cooks.length < 2 || ovens.length < 2 || breakdowns.length != 4) {
+  if (cooks != 2 || ovens.length < 2 || breakdowns.length != 4) {
     throw StateError('the smoke plans four dishes, two cooks, two ovens');
   }
-  final (ada, mum) = (cooks[0], cooks[1]);
 
   // Each dish's id, and the recipe work its one breakdown task covers.
   final dish = [for (final b in breakdowns) b['dish']! as String];
@@ -207,7 +204,7 @@ Map<String, Object?> feastPassingPlan(
     required int before,
     required int minutes,
     required List<String> sources,
-    String? cook,
+    bool hands = false,
     Map<String, Object?>? station,
     List<String> after = const [],
     int? timerMinutes,
@@ -215,10 +212,9 @@ Map<String, Object?> feastPassingPlan(
     'id': id,
     'dish': dish[of],
     'label': label,
-    'kind': cook == null ? 'passive' : 'hands',
+    'kind': hands ? 'hands' : 'passive',
     'start': at(before),
     'minutes': minutes,
-    'cook': ?cook,
     'station': ?station,
     if (after.isNotEmpty) 'after': after,
     'holds_minutes': holdsMinutes,
@@ -233,7 +229,7 @@ Map<String, Object?> feastPassingPlan(
     'Chop the almonds and onion for the nut roast',
     before: 105,
     minutes: 15,
-    cook: ada,
+    hands: true,
     sources: lines[nut],
   );
   job(
@@ -242,7 +238,7 @@ Map<String, Object?> feastPassingPlan(
     'Slice the onions for the stuffing and the gravy, bash the garlic',
     before: 105,
     minutes: 15,
-    cook: mum,
+    hands: true,
     sources: [...lines[stuffing], ...lines[gravy], ...lines[roasties]],
   );
   // The nut roast.
@@ -252,7 +248,7 @@ Map<String, Object?> feastPassingPlan(
     'Soften the onion, press the nut roast into its tin',
     before: 90,
     minutes: 15,
-    cook: ada,
+    hands: true,
     station: {'hob': 1},
     after: ['nut-chop'],
     sources: [steps[nut].first],
@@ -274,7 +270,7 @@ Map<String, Object?> feastPassingPlan(
     'Turn out the nut roast and slice it',
     before: 15,
     minutes: 10,
-    cook: ada,
+    hands: true,
     after: ['nut-roast'],
     sources: [steps[nut].last],
   );
@@ -285,7 +281,7 @@ Map<String, Object?> feastPassingPlan(
     'Cook the onion for the stuffing until soft',
     before: 75,
     minutes: 15,
-    cook: mum,
+    hands: true,
     station: {'hob': 2},
     after: ['onions-prep'],
     sources: [steps[stuffing].first],
@@ -296,7 +292,7 @@ Map<String, Object?> feastPassingPlan(
     'Mix the stuffing and roll it into balls',
     before: 60,
     minutes: 10,
-    cook: mum,
+    hands: true,
     after: ['stuffing-onion'],
     sources: [steps[stuffing].last],
   );
@@ -318,7 +314,7 @@ Map<String, Object?> feastPassingPlan(
     'Par-boil the potatoes and rough them up',
     before: 60,
     minutes: 15,
-    cook: ada,
+    hands: true,
     station: {'hob': 1},
     sources: [steps[roasties].first],
   );
@@ -340,7 +336,7 @@ Map<String, Object?> feastPassingPlan(
     'Brown the onions for the gravy, slowly',
     before: 50,
     minutes: 25,
-    cook: mum,
+    hands: true,
     station: {'hob': 2},
     after: ['onions-prep'],
     sources: [steps[gravy].first],
@@ -351,7 +347,7 @@ Map<String, Object?> feastPassingPlan(
     'Add the stock and simmer the gravy',
     before: 25,
     minutes: 20,
-    cook: mum,
+    hands: true,
     station: {'hob': 2},
     after: ['gravy-onions'],
     sources: [steps[gravy].last],
@@ -360,8 +356,8 @@ Map<String, Object?> feastPassingPlan(
 }
 
 /// [feastPassingPlan] broken twice over: the nut roast comes out two and a
-/// half hours before anyone eats, and Ada's par-boiling starts with her
-/// chopping.
+/// half hours before anyone eats, and the par-boiling starts with both
+/// lots of chopping, three jobs for two cooks.
 Map<String, Object?> feastClashingPlan(
   Map<String, Object?> turn, {
   required int holdsMinutes,

@@ -136,6 +136,39 @@ for path in MIGRATIONS:
                                 + f"*({'nullable' if drop else 'not null'} "
                                   f"since `{path.name}`)*")
                     continue
+                # `alter column x type T` and its default: a column can change
+                # what it holds (0066 widens household_member.portion_factor,
+                # 0067 turns feast.cooks from a list into a count). The doc
+                # prints the live type, the live default, and when it changed.
+                c = re.match(
+                    r"alter column (\w+) (?:set data )?type (.+?)(?: using .*)?$",
+                    clause, re.I)
+                if c:
+                    for col in t["columns"]:
+                        if col["name"] == c.group(1):
+                            col["type"] = c.group(2).strip()
+                            col["detail"] = (
+                                (col["detail"] + " " if col["detail"] else "")
+                                + f"*(type since `{path.name}`)*")
+                    continue
+                c = re.match(
+                    r"alter column (\w+) (?:drop default|set default (.+))$",
+                    clause, re.I)
+                if c:
+                    for col in t["columns"]:
+                        if col["name"] != c.group(1):
+                            continue
+                        detail = re.sub(
+                            r"\s*default (?:'[^']*'|\S+)", "", col["detail"],
+                            count=1, flags=re.I).strip()
+                        if c.group(2):
+                            detail = re.sub(
+                                r"^(not null)?", lambda m: (
+                                    (m.group(1) + " " if m.group(1) else "")
+                                    + f"default {c.group(2).strip()}"),
+                                detail, count=1).strip()
+                        col["detail"] = detail
+                    continue
                 # A table-level rule can arrive, or be RESTATED, in a later
                 # migration (0048 widens week_recipe_line_override's amount
                 # pair, so a line said in a recipe's own word may carry no

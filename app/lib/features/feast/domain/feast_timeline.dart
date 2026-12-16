@@ -1,9 +1,10 @@
 /// What the timeline draws of a saved plan: the lanes it uses, what runs in
-/// each, the free time between a cook's jobs, the oven's temperature, and
-/// the kitchen's timers. Pure Dart.
+/// each, which hands-on jobs sit side by side, the free time when no job
+/// needs hands, the oven's temperature, and the kitchen's timers. Pure Dart.
 ///
+/// Nobody is named: the hands-on jobs are laid out by dish, never by cook.
 /// The timeline uses only what the plan uses: an oven's sheet place, a hob
-/// ring or a cook with nothing in the plan gets no lane. A task with no
+/// ring or a dish with nothing in the plan gets no lane. A task with no
 /// station that cooks or waits by itself (cooling, resting, standing) gets no
 /// lane either; it is one of the [FeastTimeline.timers], with an hourglass.
 library;
@@ -87,7 +88,7 @@ class FeastOvenUse {
   final List<FeastOvenSpan> spans;
 }
 
-/// A cook's time with nothing in their hands.
+/// A stretch with no hands-on job anywhere in the kitchen.
 @immutable
 class FeastGap {
   const FeastGap(this.start, this.end);
@@ -108,22 +109,63 @@ class FeastGap {
   String toString() => 'FeastGap($start, $end)';
 }
 
-/// The shortest stretch drawn as free time. Shorter ones are the cook
+/// The shortest stretch drawn as free time. Shorter ones are the cooks
 /// walking from one job to the next.
 const kFeastShortestGap = 2;
 
+/// Where a hands-on job sits among jobs at the same time: column `column`
+/// of `of`, counted from 0, left to right.
+typedef FeastSide = ({int column, int of});
+
+/// Each of [sorted] (in start order) placed beside the jobs it overlaps.
+///
+/// Jobs that overlap, directly or through one another, form a run that
+/// takes as many columns as the most jobs at once within it; each job takes
+/// the leftmost column free at its start. A plan the checker passed never has
+/// more hands-on jobs at once than its cooks, so it never takes more columns
+/// than that; a clash kept may.
+Map<FeastTask, FeastSide> feastSideBySide(List<FeastTask> sorted) {
+  final out = Map<FeastTask, FeastSide>.identity();
+  final run = <(FeastTask, int)>[];
+  final ends = <int>[];
+  var runEnd = -1;
+  void close() {
+    for (final (t, column) in run) {
+      out[t] = (column: column, of: ends.length);
+    }
+    run.clear();
+    ends.clear();
+  }
+
+  for (final t in sorted) {
+    if (run.isNotEmpty && t.start >= runEnd) close();
+    var column = ends.indexWhere((end) => end <= t.start);
+    if (column < 0) {
+      column = ends.length;
+      ends.add(t.end);
+    } else {
+      ends[column] = t.end;
+    }
+    run.add((t, column));
+    runEnd = run.length == 1 || t.end > runEnd ? t.end : runEnd;
+  }
+  close();
+  return out;
+}
+
 @immutable
 class FeastTimeline {
-  const FeastTimeline._({
+  FeastTimeline._({
     required this.setup,
     required this.start,
     required this.end,
     required this.ovens,
     required this.rings,
-    required this.cooks,
+    required this.handDishes,
+    required this.hands,
     required Map<String, List<FeastTask>> ovenTasks,
     required Map<int, List<FeastTask>> ringTasks,
-    required Map<String, List<FeastTask>> cookTasks,
+    required Map<String, List<FeastTask>> dishHands,
     required this.timers,
     required this.railDishes,
     required Map<String, List<FeastTask>> rails,
@@ -131,16 +173,21 @@ class FeastTimeline {
     required Map<String, String> letters,
   }) : _ovenTasks = ovenTasks,
        _ringTasks = ringTasks,
-       _cookTasks = cookTasks,
+       _dishHands = dishHands,
        _rails = rails,
-       _letters = letters;
+       _letters = letters,
+       _dishSides = {
+         for (final jobs in dishHands.values) ...feastSideBySide(jobs),
+       },
+       _handSides = feastSideBySide(hands);
 
   /// Lays [plan] out against the [setup] it was checked against.
   factory FeastTimeline.of(FeastSetup setup, FeastPlan plan) {
     final tasks = [...plan.tasks]..sort(_byStart);
     final ovenTasks = <String, List<FeastTask>>{};
     final ringTasks = <int, List<FeastTask>>{};
-    final cookTasks = <String, List<FeastTask>>{};
+    final dishHands = <String, List<FeastTask>>{};
+    final hands = <FeastTask>[];
     final timers = <FeastTask>[];
     final rails = <String, List<FeastTask>>{};
     int? firstHeat;
@@ -153,9 +200,9 @@ class FeastTimeline {
         case null:
           break;
       }
-      final cook = t.cook;
-      if (t.kind == FeastTaskKind.hands && cook != null) {
-        (cookTasks[cook] ??= []).add(t);
+      if (t.kind == FeastTaskKind.hands) {
+        hands.add(t);
+        (dishHands[t.dish] ??= []).add(t);
       }
       final cooksAlone = t.kind == FeastTaskKind.passive;
       if (t.timer != null || (cooksAlone && t.station == null)) timers.add(t);
@@ -180,9 +227,12 @@ class FeastTimeline {
           ),
     ];
     final rings = ringTasks.keys.toList()..sort();
-    final cooks = [
-      for (final c in setup.cooks)
-        if (cookTasks.containsKey(c.id)) c,
+    // The feast's order, then any dish the setup does not name.
+    final handDishes = [
+      for (final d in setup.dishes)
+        if (dishHands.containsKey(d.id)) d.id,
+      for (final id in dishHands.keys)
+        if (setup.dishById(id) == null) id,
     ];
 
     var first = setup.serveAt;
@@ -198,10 +248,11 @@ class FeastTimeline {
       end: last % 10 == 0 ? last : last - last % 10 + 10,
       ovens: ovens,
       rings: rings,
-      cooks: cooks,
+      handDishes: handDishes,
+      hands: hands,
       ovenTasks: ovenTasks,
       ringTasks: ringTasks,
-      cookTasks: cookTasks,
+      dishHands: dishHands,
       timers: timers,
       railDishes: [
         for (final d in setup.dishes)
@@ -228,8 +279,12 @@ class FeastTimeline {
   /// The hob rings the plan uses, lowest first.
   final List<int> rings;
 
-  /// The cooks with something in their hands, in the feast's order.
-  final List<FeastCook> cooks;
+  /// The dishes with a hands-on job, in the feast's order: a lane each on
+  /// the wide screen.
+  final List<String> handDishes;
+
+  /// Every hands-on job, in start order: the phone's one column.
+  final List<FeastTask> hands;
 
   /// What goes in the Timers list, in start order: every task on a recipe
   /// timer, and every task that cooks or waits alone with no station.
@@ -246,7 +301,9 @@ class FeastTimeline {
 
   final Map<String, List<FeastTask>> _ovenTasks;
   final Map<int, List<FeastTask>> _ringTasks;
-  final Map<String, List<FeastTask>> _cookTasks;
+  final Map<String, List<FeastTask>> _dishHands;
+  final Map<FeastTask, FeastSide> _dishSides;
+  final Map<FeastTask, FeastSide> _handSides;
   final Map<String, List<FeastTask>> _rails;
   final Map<String, String> _letters;
 
@@ -259,8 +316,16 @@ class FeastTimeline {
   /// What is on [ring], in start order.
   List<FeastTask> ringTasks(int ring) => _ringTasks[ring] ?? const [];
 
-  /// [cookId]'s hands-on jobs, in start order.
-  List<FeastTask> cookTasks(String cookId) => _cookTasks[cookId] ?? const [];
+  /// [dishId]'s hands-on jobs, in start order.
+  List<FeastTask> dishHands(String dishId) => _dishHands[dishId] ?? const [];
+
+  /// Where hands-on job [t] sits in its dish's lane, beside that dish's
+  /// other jobs at the same time.
+  FeastSide sideInDish(FeastTask t) => _dishSides[t] ?? (column: 0, of: 1);
+
+  /// Where hands-on job [t] sits in the phone's one column, beside every
+  /// other job at the same time.
+  FeastSide sideInAll(FeastTask t) => _handSides[t] ?? (column: 0, of: 1);
 
   /// What cooks or is timed for [dishId], in start order.
   List<FeastTask> rails(String dishId) => _rails[dishId] ?? const [];
@@ -281,13 +346,13 @@ class FeastTimeline {
   /// when another dish starts with the same one.
   String letterOf(String dishId) => _letters[dishId] ?? '?';
 
-  /// [cookId]'s free stretches from the top of the timeline to the serving
-  /// time, each at least [kFeastShortestGap] minutes. Overlapping jobs (a
-  /// clash kept) count once.
-  List<FeastGap> freeTime(String cookId) {
+  /// The stretches with no hands-on job anywhere, from the top of the
+  /// timeline to the serving time, each at least [kFeastShortestGap]
+  /// minutes. Jobs at the same time count once.
+  List<FeastGap> freeTime() {
     final gaps = <FeastGap>[];
     var at = start;
-    for (final t in cookTasks(cookId)) {
+    for (final t in hands) {
       if (t.start - at >= kFeastShortestGap) gaps.add(FeastGap(at, t.start));
       if (t.end > at) at = t.end;
     }

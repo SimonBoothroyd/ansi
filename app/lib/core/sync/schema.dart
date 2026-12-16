@@ -169,8 +169,7 @@ const schema = Schema([
     Column.text('eat_at'), // "HH:MM"
     Column.text('eaters'), // JSON array of household_member ids
     Column.integer('guests'),
-    // JSON: [{"member_id": id} | {"name": "Mum"}], in order, every one named.
-    Column.text('cooks'),
+    Column.integer('cooks'), // how many are cooking, 1–4; nobody is named
     // → recipe.id; null makes every dish for everyone eating.
     Column.text('scale_to_recipe_id'),
     ..._audit,

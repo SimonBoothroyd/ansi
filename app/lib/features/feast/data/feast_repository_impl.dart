@@ -128,7 +128,7 @@ class SqliteFeastRepository implements FeastRepository {
       eatAt: eatAt,
       eaterIds: _strings(r['eaters']),
       guests: (r['guests'] as int?) ?? 0,
-      cooks: [for (final c in _list(r['cooks'])) ?FeastCookRef.fromJson(c)],
+      cooks: feastCooksFromRow(r['cooks']),
       dishes: dishes,
       scaleToRecipeId: r['scale_to_recipe_id'] as String?,
     );
@@ -185,7 +185,7 @@ class SqliteFeastRepository implements FeastRepository {
     formatClock(draft.eatAt),
     jsonEncode(draft.eaterIds),
     draft.guests,
-    jsonEncode([for (final c in draft.cooks) c.toJson()]),
+    feastCooksClamped(draft.cooks),
     draft.scaleToDish?.recipeId,
   ];
 

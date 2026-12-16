@@ -1,6 +1,7 @@
-/// The timeline's layout of a plan: the lanes it uses and hides, a cook's
-/// free time, the oven's temperature, the kitchen's timers, and each dish's
-/// look under the palette rule.
+/// The timeline's layout of a plan: the lanes it uses and hides, the
+/// hands-on jobs by dish and side by side, the free time when no job needs
+/// hands, the oven's temperature, the kitchen's timers, and each dish's look
+/// under the palette rule.
 library;
 
 import 'package:ansi/features/feast/domain/feast_clock.dart';
@@ -55,16 +56,18 @@ void main() {
       expect(t.ovens.single.oven.id, 'main');
       expect(t.ovens.single.places, [1]);
       expect(t.rings, [1]);
-      expect(t.cooks.map((c) => c.id), ['simon', 'ana']);
+      // The gravy only simmers: no hands, no lane of its own.
+      expect(t.handDishes, ['roast', 'yorks']);
     });
 
-    test('a cook with nothing in their hands gets no lane', () {
+    test('a lane per dish, in the feast order, whoever cooks', () {
       final t = FeastTimeline.of(
-        setup((s) => (s['cooks']! as List).add({'id': 'mum', 'name': 'Mum'})),
-        plan(),
+        setup((s) => s['cooks'] = 4),
+        plan((tasks) => tasks['y1']!['dish'] = 'gravy'),
       );
-      expect(t.cooks.map((c) => c.id), ['simon', 'ana']);
-      expect(t.cookTasks('mum'), isEmpty);
+      expect(t.handDishes, ['roast', 'gravy']);
+      expect(t.dishHands('gravy').map((x) => x.id), ['y1']);
+      expect(t.dishHands('yorks'), isEmpty);
     });
 
     test('an oven nothing goes in gets no lane', () {
@@ -85,23 +88,25 @@ void main() {
       final t = FeastTimeline.of(setup(), plan());
       expect(t.ovenTasks('main', 1).map((x) => x.id), ['r2', 'y2']);
       expect(t.ringTasks(1).map((x) => x.id), ['g1']);
-      expect(t.cookTasks('simon').map((x) => x.id), ['r1', 'r3']);
-      expect(t.cookTasks('ana').map((x) => x.id), ['y1']);
+      expect(t.dishHands('roast').map((x) => x.id), ['r1', 'r3']);
+      expect(t.dishHands('yorks').map((x) => x.id), ['y1']);
+      expect(t.hands.map((x) => x.id), ['y1', 'r1', 'r3']);
       expect(t.ovenTasks('main', 2), isEmpty);
     });
 
-    test('free time runs from the top to the serving time between jobs', () {
+    test('free time runs from the top to the serving time, when no job '
+        'anywhere needs hands', () {
       final t = FeastTimeline.of(setup(), plan());
       String said(FeastGap g) =>
           '${formatClock(g.start)}-${formatClock(g.end)}';
-      // Simon: 12:00–12:05 and 13:30–13:45.
-      expect(t.freeTime('simon').map(said), [
-        '11:40-12:00',
+      // The batter 11:45–11:55, the roast in 12:00–12:05, carving
+      // 13:30–13:45.
+      expect(t.freeTime().map(said), [
+        '11:40-11:45',
+        '11:55-12:00',
         '12:05-13:30',
         '13:45-14:00',
       ]);
-      // Ana: only the batter, 11:45–11:55.
-      expect(t.freeTime('ana').map(said), ['11:40-11:45', '11:55-14:00']);
     });
 
     test('a gap shorter than two minutes is not free time, and overlapping '
@@ -119,11 +124,69 @@ void main() {
           };
         }),
       );
-      final gaps = t.freeTime('simon');
+      final gaps = t.freeTime();
       expect(gaps.map((g) => '${formatClock(g.start)}-${formatClock(g.end)}'), [
-        '11:40-12:00',
+        '11:40-11:45',
+        '11:55-12:00',
         '12:16-14:00',
       ]);
+    });
+
+    test('jobs at the same time sit side by side, one run at a time', () {
+      final t = FeastTimeline.of(
+        setup(),
+        plan((tasks) {
+          // The roast goes in while the batter is whisked, and is carved
+          // while another roast job runs beside it.
+          tasks['r1']!['start'] = '11:50';
+          tasks['r4'] = {
+            ...tasks['r3']!,
+            'id': 'r4',
+            'label': 'Make the sauce',
+            'start': '13:35',
+            'minutes': 5,
+            'after': <String>[],
+          };
+        }),
+      );
+      FeastSide all(String id) =>
+          t.sideInAll(t.hands.firstWhere((x) => x.id == id));
+      FeastSide dish(String id) =>
+          t.sideInDish(t.hands.firstWhere((x) => x.id == id));
+      expect(all('y1'), (column: 0, of: 2));
+      expect(all('r1'), (column: 1, of: 2));
+      expect(all('r3'), (column: 0, of: 2));
+      expect(all('r4'), (column: 1, of: 2));
+      // In the dishes' own lanes, the batter and the roast are apart.
+      expect(dish('y1'), (column: 0, of: 1));
+      expect(dish('r1'), (column: 0, of: 1));
+      expect(dish('r4'), (column: 1, of: 2));
+    });
+
+    test('a job takes the leftmost column free at its start', () {
+      FeastSide side(String id, Map<String, (int, int)> jobs) {
+        final t = FeastTimeline.of(
+          setup((s) => s['cooks'] = 3),
+          plan((tasks) {
+            for (final MapEntry(:key, :value) in jobs.entries) {
+              tasks[key] = {
+                ...tasks['y1']!,
+                'id': key,
+                'start': formatClock(value.$1),
+                'minutes': value.$2,
+              };
+            }
+          }),
+        );
+        return t.sideInAll(t.hands.firstWhere((x) => x.id == id));
+      }
+
+      // b 11:00–11:10 ends first, so it is laid first; a 11:00–11:30 goes
+      // beside it, and c 11:10–11:20 takes the column b leaves.
+      final jobs = {'a': (660, 30), 'b': (660, 10), 'c': (670, 10)};
+      expect(side('b', jobs), (column: 0, of: 2));
+      expect(side('a', jobs), (column: 1, of: 2));
+      expect(side('c', jobs), (column: 0, of: 2));
     });
 
     test("the oven's temperature: one span per figure, with the change", () {

@@ -812,7 +812,9 @@ class SqlitePlanningRepository implements PlanningRepository {
     required String now,
   }) async {
     final rows = await tx.getAll(
-      'SELECT id, day_of_week, meal_slot, name, eat_at, eaters, guests, cooks, '
+      'SELECT id, day_of_week, meal_slot, name, eat_at, eaters, guests, '
+      // A count from 1 to 4, as the server holds it.
+      'MIN(4, MAX(1, IFNULL(cooks, 1))) AS cooks, '
       'scale_to_recipe_id FROM feast '
       'WHERE week_plan_id = ? AND deleted_at IS NULL',
       [sourceWeekId],

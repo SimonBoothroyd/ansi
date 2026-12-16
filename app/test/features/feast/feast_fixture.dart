@@ -15,10 +15,7 @@ Map<String, Object?> setupJson() => {
     ],
     'hob_rings': 4,
   },
-  'cooks': [
-    {'id': 'simon', 'name': 'Simon'},
-    {'id': 'ana', 'name': 'Ana'},
-  ],
+  'cooks': 2,
   'dishes': [
     {'id': 'roast', 'title': 'Vegan roast'},
     {'id': 'yorks', 'title': 'Yorkshires'},
@@ -40,7 +37,6 @@ Map<String, Map<String, Object?>> taskJson() => {
     'kind': 'hands',
     'start': '12:00',
     'minutes': 5,
-    'cook': 'simon',
     'sources': ['step:r1'],
   },
   'r2': {
@@ -62,7 +58,6 @@ Map<String, Map<String, Object?>> taskJson() => {
     'kind': 'hands',
     'start': '13:30',
     'minutes': 15,
-    'cook': 'simon',
     'after': ['r2'],
     'holds_minutes': 20,
     'sources': ['step:r1'],
@@ -74,7 +69,6 @@ Map<String, Map<String, Object?>> taskJson() => {
     'kind': 'hands',
     'start': '11:45',
     'minutes': 10,
-    'cook': 'ana',
     'sources': ['step:y1'],
   },
   'y2': {

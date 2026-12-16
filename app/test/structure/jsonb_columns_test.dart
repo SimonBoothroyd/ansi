@@ -14,7 +14,9 @@
 /// declared `jsonb` inside a `create table` block and for an `alter table …
 /// add column … jsonb` — including the multi-clause form, where one `alter
 /// table` adds several columns separated by commas, because that is how a
-/// migration that adds a pair of columns is naturally written. Tables that
+/// migration that adds a pair of columns is naturally written — and for an
+/// `alter column … type`, which makes a column jsonb or takes it out of
+/// jsonb, read in migration order so the last word stands. Tables that
 /// never sync to a device (`usda_food`, ADR-0005) are excluded by name — the
 /// exclusion list is the only thing here that is not derived, and it must stay
 /// short.
@@ -48,7 +50,15 @@ Map<String, Set<String>> jsonbColumnsInMigrations(Iterable<File> files) {
     r'add\s+column\s+(?:if\s+not\s+exists\s+)?(\w+)\s+jsonb\b',
     caseSensitive: false,
   );
-  for (final file in files) {
+  final retype = RegExp(
+    r'alter\s+column\s+(\w+)\s+(?:set\s+data\s+)?type\s+(\w+)',
+    caseSensitive: false,
+  );
+  final inOrder = files.toList()
+    ..sort(
+      (a, b) => a.uri.pathSegments.last.compareTo(b.uri.pathSegments.last),
+    );
+  for (final file in inOrder) {
     final source = file.readAsStringSync();
     for (final t in createTable.allMatches(source)) {
       for (final c in column.allMatches(t.group(2)!)) {
@@ -59,10 +69,20 @@ Map<String, Set<String>> jsonbColumnsInMigrations(Iterable<File> files) {
       for (final c in addColumn.allMatches(a.group(2)!)) {
         found.putIfAbsent(a.group(1)!, () => {}).add(c.group(1)!);
       }
+      for (final c in retype.allMatches(a.group(2)!)) {
+        final columns = found.putIfAbsent(a.group(1)!, () => {});
+        final column = c.group(1)!;
+        if (c.group(2)!.toLowerCase() == 'jsonb') {
+          columns.add(column);
+        } else {
+          columns.remove(column);
+        }
+      }
     }
   }
-  found.removeWhere((table, _) => _serverOnly.contains(table));
-  return found;
+  return found
+    ..removeWhere((_, columns) => columns.isEmpty)
+    ..removeWhere((table, _) => _serverOnly.contains(table));
 }
 
 void main() {
@@ -82,6 +102,8 @@ void main() {
     );
     expect(declared['recipe'], contains('steps'));
     expect(declared['plan_entry'], contains('eaters'));
+    // And a column taken out of jsonb leaves it.
+    expect(declared['feast'], isNot(contains('cooks')));
 
     expect(
       jsonbColumnsByTable,

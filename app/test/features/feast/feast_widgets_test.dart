@@ -38,7 +38,7 @@ Feast _feast({int day = 4}) => Feast(
   eatAt: 14 * 60,
   eaterIds: const ['m-ada', 'm-jun'],
   guests: 2,
-  cooks: const [FeastMemberCook('m-ada')],
+  cooks: 1,
   dishes: const [
     FeastMeal(
       entryId: 'e-1',
@@ -238,6 +238,37 @@ void main() {
       expect(button(tester), 'Plan again');
       expect(find.text('Every dish is made for 5.'), findsOneWidget);
       expect(find.text('Delete the feast'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('Cooks is a count from 1 to 4, and a change plans again', (
+      tester,
+    ) async {
+      tall(tester);
+      await pumpEdit(tester, planned: true);
+      String cooks() =>
+          tester.widget<Text>(find.byKey(const ValueKey('feast-cooks'))).data!;
+      bool enabled(String key) =>
+          tester.widget<FButton>(find.byKey(ValueKey(key))).onPress != null;
+      expect(find.text('Cooks'), findsOneWidget);
+      expect(find.text('Who’s cooking'), findsNothing);
+      expect(find.text('Someone else…'), findsNothing);
+      expect(cooks(), '1');
+      expect(enabled('feast-cooks-less'), isFalse);
+      expect(button(tester), 'Done');
+      for (var i = 0; i < 5; i++) {
+        await tester.tap(find.byKey(const ValueKey('feast-cooks-more')));
+        await tester.pump();
+      }
+      expect(cooks(), '4');
+      expect(enabled('feast-cooks-more'), isFalse);
+      expect(button(tester), 'Plan again');
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.byKey(const ValueKey('feast-cooks-less')));
+        await tester.pump();
+      }
+      expect(cooks(), '1');
+      expect(button(tester), 'Done');
       await tester.pump(const Duration(seconds: 1));
     });
 

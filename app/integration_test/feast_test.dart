@@ -15,13 +15,14 @@
 /// (`support/feast.dart`), so the one saved passes the checker for real.
 ///
 /// The flow, in order: Account's kitchen not set; *new feast* on the week's
-/// last day, the form empty and filled (a guest cook, four dishes through
+/// last day, the form empty and filled (two cooks, four dishes through
 /// the meal picker, Scale to); *Plan the feast* meets the first-time kitchen
 /// sheet, and *Later*; the kitchen set in Account (two ovens, shelves,
 /// sheets, rings by size); planning from the row's title — the recipes part
 /// way, the timings, a clash answered by tap and one by typing, a failed
-/// check, a passing submit, Ready; the plan's timeline (a phone's lane, its
-/// cook switch, its Timers and the serving line; a tablet's every lane), and
+/// check, a passing submit, Ready; the plan's timeline (a phone's one column
+/// of every job, its Timers and the serving line; a tablet's oven, ring and
+/// dish lanes), and
 /// the same page on the day mid-cook with the clock set; Edit's *Plan again*
 /// and *Done*; a week line edit, the timeline out of date and the row's *plan
 /// again*; the limit (*Keep planning* sends the next round, *Start over*,
@@ -210,25 +211,16 @@ void main() {
     );
     await _tapInForm(tester, find.byKey(const ValueKey('feast-guests-more')));
     await _tapInForm(tester, find.byKey(const ValueKey('feast-guests-more')));
-    await _tapInForm(tester, find.byKey(ValueKey('feast-cook-$adaId')));
-    await _tapInForm(tester, find.byKey(const ValueKey('feast-someone-else')));
-    await pumpUntilFound(tester, find.text('Someone else'));
-    // On a wide screen the form is itself a dialog, so the field is found
-    // inside the one that asks.
-    await tester.enterText(
+    // One cook unless the feast says more; nobody is named.
+    await _tapInForm(tester, find.byKey(const ValueKey('feast-cooks-more')));
+    expect(
       find.descendant(
-        of: find.ancestor(
-          of: find.text('Someone else'),
-          matching: find.byType(FDialog),
-        ),
-        matching: find.byType(EditableText),
+        of: find.byKey(const ValueKey('feast-cooks')),
+        matching: find.text('2'),
       ),
-      'Mum',
+      findsOneWidget,
     );
-    await settleBriefly(tester);
-    await shoot(tester, 'feast-form-guest-cook');
-    await tester.tap(find.widgetWithText(FButton, 'Add'));
-    await settleBriefly(tester);
+    await shoot(tester, 'feast-form-cooks');
 
     for (final (i, dish) in dishes.indexed) {
       await _tapInForm(tester, find.byKey(const ValueKey('feast-add-dish')));
@@ -280,10 +272,7 @@ void main() {
     expect(feast['guests'], 2);
     expect(feast['eat_at'], '14:00');
     expect(feast['scale_to_recipe_id'], dishes.first.id);
-    expect(jsonDecode(feast['cooks']! as String), [
-      {'member_id': adaId},
-      {'name': 'Mum'},
-    ]);
+    expect(feast['cooks'], 2);
     expect((jsonDecode(feast['eaters']! as String) as List).toSet(), {
       adaId,
       junId,
@@ -505,17 +494,21 @@ void main() {
     // The plan's timeline: a lane only for what the plan uses.
     // ------------------------------------------------------------------
     await openFeastTimeline(tester);
-    final guest = find.byKey(const ValueKey('feast-cook-guest-1'));
     if (isWide(tester)) {
-      // Frame A: a lane for each cook, the three oven places and two rings
-      // the plan uses (two in the first oven, one in the second), and none
-      // for the kitchen's other five places and three rings.
-      expect(find.byKey(ValueKey('feast-lane-cook-$adaId')), findsOneWidget);
-      expect(find.byKey(const ValueKey('feast-lane-cook-guest-1')), findsOne);
-      expect(keyedCount('feast-lane-cook-'), 2);
+      // Frame A: the three oven places and two rings the plan uses (two in
+      // the first oven, one in the second), none for the kitchen's other
+      // five places and three rings, then a lane for each dish with work
+      // for hands: all four. Nobody is named.
       expect(keyedCount('feast-lane-oven-'), 3);
       expect(find.byKey(const ValueKey('feast-lane-ring-1')), findsOneWidget);
       expect(keyedCount('feast-lane-ring-'), 2);
+      expect(keyedCount('feast-lane-dish-'), dishes.length);
+      expect(keyedCount('feast-head-dish-'), dishes.length);
+      expect(keyedCount('feast-lane-cook-'), 0);
+      expect(
+        find.text('4 dishes · 2 cooks · eat at 14:00', findRichText: true),
+        findsOneWidget,
+      );
       // The side column keys each dish's colour.
       expect(keyedCount('feast-key-'), dishes.length);
       expect(find.byKey(const ValueKey('feast-serve-rule')), findsOneWidget);
@@ -526,23 +519,22 @@ void main() {
       );
       await shoot(tester, 'timeline-tablet');
     } else {
-      // Frame C: the signed-in cook's lane, a chip per cook to follow
-      // another's, and a thin bar for each of the three dishes in an oven.
-      expect(find.byKey(ValueKey('feast-cook-$adaId')), findsOneWidget);
-      expect(guest, findsOneWidget);
+      // Frame C: every job in one column, two at once side by side, no
+      // cook to switch to, and a thin bar for each of the three dishes in
+      // an oven.
+      expect(find.byKey(const ValueKey('feast-lane-hands')), findsOneWidget);
       expect(keyedCount('feast-lane-'), 1);
-      expect(find.byKey(ValueKey('feast-lane-cook-$adaId')), findsOneWidget);
+      expect(keyedCount('feast-cook-'), 0);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('feast-lane-hands')),
+          matching: find.byKey(const ValueKey('feast-task-onions-prep')),
+        ),
+        findsOneWidget,
+        reason: 'the job beside the nut roast’s chopping',
+      );
       expect(keyedCount('feast-rail-'), 3);
       await shoot(tester, 'timeline-phone');
-
-      await tester.tap(guest);
-      await pumpUntilFound(
-        tester,
-        find.byKey(const ValueKey('feast-lane-cook-guest-1')),
-      );
-      expect(find.byKey(ValueKey('feast-lane-cook-$adaId')), findsNothing);
-      await settleBriefly(tester);
-      await shoot(tester, 'timeline-phone-other-cook');
 
       await tester.tap(find.byKey(const ValueKey('feast-timeline-foot')));
       await pumpUntilFound(tester, find.text('Timers'));
@@ -792,7 +784,7 @@ void main() {
         eatAt: 13 * 60,
         eaterIds: [adaId, junId],
         guests: 0,
-        cooks: [FeastMemberCook(adaId)],
+        cooks: 1,
         dishes: [
           for (final d in dishes.take(2))
             FeastDishPick(recipeId: d.id, title: d.title, servingsBase: 4),

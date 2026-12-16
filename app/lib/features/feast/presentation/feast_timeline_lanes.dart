@@ -1,17 +1,19 @@
-/// The timeline's drawing: time down the page, a lane per oven place, hob
-/// ring and cook on the wide screen ([FeastWideCanvas]), one cook's lane
-/// with the kitchen's timers as thin bars beside it on the phone
-/// ([FeastPhoneCanvas]).
+/// The timeline's drawing: time down the page, a lane per oven place and hob
+/// ring and then a lane per dish on the wide screen ([FeastWideCanvas]), the
+/// whole plan in one column with the kitchen's timers as thin bars beside it
+/// on the phone ([FeastPhoneCanvas]). Nobody is named and no lane is a cook's:
+/// whoever is free takes the next job.
 ///
-/// Hands-on jobs are solid blocks in the dish's colour. Something on a
-/// recipe timer is a tinted bar that fills up to now and ends in a bell and
-/// its time; something warming with no timer is dashed. Free time is
-/// hatched and says how long it is. A dashed line with a pill marks a change
-/// of oven temperature, a gold rule the serving time, a green one now: drawn
-/// under the blocks, so it never runs through their words. A hob ring's lane
-/// is too narrow for words, so its blocks carry the dish's letter alone; the
-/// words read in full in the cook's lane. No word is ever broken across two
-/// lines ([FeastWordSafeText]).
+/// Hands-on jobs are solid blocks in the dish's colour; two at once sit side
+/// by side. Something on a recipe timer is a tinted bar that fills up to now
+/// and ends in a bell and its time; something warming with no timer is
+/// dashed. Time when no job needs hands is hatched, across every dish's lane,
+/// and says how long it is. A dashed line with a pill marks a change of oven
+/// temperature, a gold rule the serving time, a green one now: drawn under
+/// the blocks, so it never runs through their words. A block too narrow for
+/// words carries the dish's letter alone ([_WordsOrLetter]); the words read
+/// in the Timers and on the phone. No word is ever broken across two lines
+/// ([FeastWordSafeText]).
 /// Everything is a positioned box in one [Stack] per lane, so a plan of
 /// sixty tasks is sixty boxes and no layout pass over the rest.
 library;
@@ -74,13 +76,18 @@ enum FeastTimelineScale {
 }
 
 /// Lane weights on the wide screen, as the board draws them.
-const _ovenLane = 62;
+const _ovenLane = 48;
 
 /// The least an oven's places take together, so its head and the pill at a
 /// change of temperature read in full beside a single sheet place.
 const _ovenLeast = 150;
-const _ringLane = 50;
-const _cookLane = 126;
+const _ringLane = 34;
+const _dishLane = 80;
+
+/// The least width, inside a block's padding, that its words are drawn in;
+/// a narrower block shows the dish's letter. A dish lane narrows to it at
+/// about eight dishes, an oven place once the dishes take the room.
+const _wordsLeast = 54.0;
 const _laneGap = 4.0;
 const _groupGap = 14.0;
 const _strip = 14.0;
@@ -118,7 +125,7 @@ class FeastTimelineMarks {
 }
 
 /// One column of lanes on the wide screen: an oven's places, the hob's
-/// rings, or the cooks.
+/// rings, or the dishes' hands-on jobs.
 sealed class _Group {
   const _Group();
 
@@ -148,13 +155,13 @@ final class _HobGroup extends _Group {
   int get flex => _ringLane * rings.length;
 }
 
-final class _CookGroup extends _Group {
-  const _CookGroup(this.cooks);
+final class _DishGroup extends _Group {
+  const _DishGroup(this.dishes);
 
-  final List<String> cooks;
+  final List<String> dishes;
 
   @override
-  int get flex => _cookLane * cooks.length;
+  int get flex => _dishLane * dishes.length;
 }
 
 List<_Group> _groups(FeastTimeline timeline) {
@@ -171,8 +178,7 @@ List<_Group> _groups(FeastTimeline timeline) {
             : null,
       ),
     if (timeline.rings.isNotEmpty) _HobGroup(timeline.rings),
-    if (timeline.cooks.isNotEmpty)
-      _CookGroup([for (final c in timeline.cooks) c.id]),
+    if (timeline.handDishes.isNotEmpty) _DishGroup(timeline.handDishes),
   ];
 }
 
@@ -204,12 +210,11 @@ Widget _acrossLanes<T>(List<T> lanes, Widget Function(T lane) build) => Row(
 );
 
 /// The heads over the wide screen's lanes: OVEN and what it holds, HOB and
-/// the rings used, and each cook's face and name.
+/// the rings used, and each dish's letter and name.
 class FeastWideHeads extends StatelessWidget {
   const FeastWideHeads({
     required this.timeline,
     required this.ovenNotes,
-    required this.faces,
     super.key,
   });
 
@@ -217,9 +222,6 @@ class FeastWideHeads extends StatelessWidget {
 
   /// What each oven holds, by its id (`2 shelves, 2 sheets each`).
   final Map<String, String> ovenNotes;
-
-  /// Each cook's avatar, by the cook's id.
-  final Map<String, Widget> faces;
 
   @override
   Widget build(BuildContext context) {
@@ -246,24 +248,23 @@ class FeastWideHeads extends StatelessWidget {
             note:
                 '${rings.length == 1 ? 'ring' : 'rings'} ${rings.join(' · ')}',
           ),
-          _CookGroup(:final cooks) => _acrossLanes(
-            cooks,
-            (id) => Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+          _DishGroup(:final dishes) => _acrossLanes(
+            dishes,
+            (id) => Column(
+              key: ValueKey('feast-head-dish-$id'),
               children: [
-                ?faces[id],
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    (timeline.setup.cookById(id)?.name ?? id).toUpperCase(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: ansiMono(
-                      size: 10,
-                      weight: FontWeight.w500,
-                      letterSpacing: 1.4,
-                    ),
-                  ),
+                _LetterBadge(
+                  letter: timeline.letterOf(id),
+                  hue: feastHueOf(timeline.lookOf(id)),
+                  size: 18,
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  timeline.dishTitle(id),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: ansiSans(size: 10, weight: FontWeight.w600),
                 ),
               ],
             ),
@@ -362,31 +363,91 @@ class FeastWideCanvas extends StatelessWidget {
               now: marks.now,
               children: [
                 for (final t in timeline.ringTasks(ring))
-                  _placed(timeline, _scale, t, _station(t, letterOnly: true)),
+                  _placed(
+                    timeline,
+                    _scale,
+                    t,
+                    _StationBlock(
+                      task: t,
+                      look: timeline.lookOf(t.dish),
+                      letter: timeline.letterOf(t.dish),
+                      scale: _scale,
+                      marks: marks,
+                    ),
+                  ),
               ],
             ),
           ),
-          _CookGroup(:final cooks) => _acrossLanes(
-            cooks,
-            (id) => _Lane(
-              key: ValueKey('feast-lane-cook-$id'),
-              timeline: timeline,
-              scale: _scale,
-              now: marks.now,
-              children: _cookBlocks(timeline, _scale, id, marks),
-            ),
+          _DishGroup(:final dishes) => _DishLanes(
+            timeline: timeline,
+            dishes: dishes,
+            marks: marks,
           ),
         },
       ),
     );
   }
+}
 
-  Widget _station(FeastTask t, {bool letterOnly = false}) => _StationBlock(
-    task: t,
-    look: timeline.lookOf(t.dish),
-    scale: _scale,
-    marks: marks,
-    letter: letterOnly ? timeline.letterOf(t.dish) : null,
+/// A lane per dish for its hands-on jobs, in the dish's colour, two of one
+/// dish at once side by side; and across them all, the hatched time when no
+/// dish needs hands.
+class _DishLanes extends StatelessWidget {
+  const _DishLanes({
+    required this.timeline,
+    required this.dishes,
+    required this.marks,
+  });
+
+  final FeastTimeline timeline;
+  final List<String> dishes;
+  final FeastTimelineMarks marks;
+
+  static const _scale = FeastTimelineScale.wide;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      Positioned.fill(
+        child: _acrossLanes(
+          dishes,
+          (_) => _Lane(
+            timeline: timeline,
+            scale: _scale,
+            now: marks.now,
+            children: const [],
+          ),
+        ),
+      ),
+      ..._freeBands(timeline, _scale, marks),
+      Positioned.fill(
+        child: _acrossLanes(
+          dishes,
+          (id) => Stack(
+            key: ValueKey('feast-lane-dish-$id'),
+            clipBehavior: Clip.none,
+            children: [
+              for (final t in timeline.dishHands(id))
+                _placed(
+                  timeline,
+                  _scale,
+                  t,
+                  _HandsBlock(
+                    task: t,
+                    look: timeline.lookOf(t.dish),
+                    letter: timeline.letterOf(t.dish),
+                    scale: _scale,
+                    marks: marks,
+                    timeUnder: true,
+                  ),
+                  side: timeline.sideInDish(t),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ],
   );
 }
 
@@ -428,6 +489,7 @@ class _OvenColumn extends StatelessWidget {
                     _StationBlock(
                       task: t,
                       look: timeline.lookOf(t.dish),
+                      letter: timeline.letterOf(t.dish),
                       scale: _scale,
                       marks: marks,
                     ),
@@ -530,21 +592,18 @@ class _TempStrip extends StatelessWidget {
   }
 }
 
-/// Frame C's drawing: one cook's lane, with every dish's cooking and timers
-/// as thin bars beside it.
+/// Frame C's drawing: every hands-on job in the plan in one column, those at
+/// the same time side by side, with every dish's cooking and timers as thin
+/// bars beside it.
 class FeastPhoneCanvas extends StatelessWidget {
   const FeastPhoneCanvas({
     required this.timeline,
-    required this.cookId,
     required this.marks,
     this.nowKey,
     super.key,
   });
 
   final FeastTimeline timeline;
-
-  /// Whose lane, or null when nobody has a hands-on job.
-  final String? cookId;
   final FeastTimelineMarks marks;
   final Key? nowKey;
 
@@ -565,11 +624,27 @@ class FeastPhoneCanvas extends StatelessWidget {
           const SizedBox(width: 6),
           Expanded(
             child: Stack(
-              key: ValueKey('feast-lane-cook-${cookId ?? 'none'}'),
+              key: const ValueKey('feast-lane-hands'),
               clipBehavior: Clip.none,
-              children: cookId == null
-                  ? const []
-                  : _cookBlocks(timeline, _scale, cookId!, marks),
+              children: [
+                ..._freeBands(timeline, _scale, marks),
+                for (final t in timeline.hands)
+                  if (timeline.sideInAll(t) case final side)
+                    _placed(
+                      timeline,
+                      _scale,
+                      t,
+                      _HandsBlock(
+                        task: t,
+                        look: timeline.lookOf(t.dish),
+                        letter: timeline.letterOf(t.dish),
+                        scale: _scale,
+                        marks: marks,
+                        showTime: side.of == 1,
+                      ),
+                      side: side,
+                    ),
+              ],
             ),
           ),
           for (final dish in timeline.railDishes) ...[
@@ -863,28 +938,44 @@ class _Lane extends StatelessWidget {
   );
 }
 
+/// [block] at [t]'s time, in column `side.column` of `side.of` across its
+/// lane.
 Widget _placed(
   FeastTimeline timeline,
   FeastTimelineScale scale,
   FeastTask t,
-  Widget block,
-) => Positioned(
+  Widget block, {
+  FeastSide side = (column: 0, of: 1),
+}) => Positioned(
   left: 3,
   right: 3,
   top: scale.y(timeline, t.start) + 1,
   height: scale.blockHeight(t.minutes),
-  child: block,
+  child: side.of == 1
+      ? block
+      : Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < side.of; i++) ...[
+              if (i > 0) const SizedBox(width: 2),
+              Expanded(
+                child: i == side.column ? block : const SizedBox.shrink(),
+              ),
+            ],
+          ],
+        ),
 );
 
-/// A cook's lane: the free time, then the jobs over it.
-List<Widget> _cookBlocks(
+/// The time no job needs hands, hatched, saying how long: one band across
+/// whatever lanes the caller's [Stack] spans.
+List<Widget> _freeBands(
   FeastTimeline timeline,
   FeastTimelineScale scale,
-  String cookId,
   FeastTimelineMarks marks,
 ) => [
-  for (final gap in timeline.freeTime(cookId))
+  for (final gap in timeline.freeTime())
     Positioned(
+      key: ValueKey('feast-free-${gap.start}'),
       left: 3,
       right: 3,
       top: scale.y(timeline, gap.start) + 1,
@@ -892,18 +983,6 @@ List<Widget> _cookBlocks(
       child: Opacity(
         opacity: marks.now != null && gap.end <= marks.now! ? 0.42 : 1,
         child: _FreeBlock(minutes: gap.minutes),
-      ),
-    ),
-  for (final t in timeline.cookTasks(cookId))
-    _placed(
-      timeline,
-      scale,
-      t,
-      _HandsBlock(
-        task: t,
-        look: timeline.lookOf(t.dish),
-        scale: scale,
-        marks: marks,
       ),
     ),
 ];
@@ -926,24 +1005,85 @@ int _lines(double height, double size) {
 }
 
 /// A hands-on job: solid in the dish's colour, its words and its start.
+///
+/// Beside its words when there is room across ([showTime]); under them in a
+/// narrow dish lane ([timeUnder]), once the block is tall enough for both.
+/// Too narrow for words, it shows the dish's [letter].
 class _HandsBlock extends StatelessWidget {
   const _HandsBlock({
     required this.task,
     required this.look,
+    required this.letter,
     required this.scale,
     required this.marks,
+    this.timeUnder = false,
+    this.showTime = true,
   });
 
   final FeastTask task;
   final FeastDishLook look;
+  final String letter;
   final FeastTimelineScale scale;
   final FeastTimelineMarks marks;
+  final bool timeUnder;
+  final bool showTime;
+
+  /// The least height that holds a line of words and the time under it.
+  static const _underLeast = 30.0;
 
   @override
   Widget build(BuildContext context) {
     final hue = feastHueOf(look);
     final height = scale.blockHeight(task.minutes);
     final radius = BorderRadius.circular(8);
+    final under = timeUnder && showTime && height >= _underLeast;
+    Widget words(double room) => _Plate(
+      look: look,
+      child: FeastWordSafeText(
+        task.label,
+        maxLines: _lines(room, scale.label),
+        style: ansiSans(
+          size: scale.label,
+          weight: FontWeight.w600,
+          color: hue.onSolid,
+          height: 1.2,
+        ),
+      ),
+    );
+    final time = _Plate(
+      look: look,
+      child: Text(
+        formatClock(task.start),
+        maxLines: 1,
+        softWrap: false,
+        style: ansiMono(
+          size: scale.label - 1.5,
+          weight: FontWeight.w500,
+          color: hue.onSolid,
+        ),
+      ),
+    );
+    final Widget content;
+    if (under) {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [words(height - 14), const SizedBox(height: 2), time],
+      );
+    } else if (timeUnder || !showTime || height < 18) {
+      content = words(height);
+    } else {
+      content = Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Align(alignment: Alignment.topLeft, child: words(height)),
+          ),
+          const SizedBox(width: 4),
+          time,
+        ],
+      );
+    }
     return Opacity(
       key: ValueKey('feast-task-${task.id}'),
       opacity: marks.isPast(task) ? 0.42 : 1,
@@ -959,43 +1099,23 @@ class _HandsBlock extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: _fit(
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.topLeft,
-                            child: _Plate(
-                              look: look,
-                              child: FeastWordSafeText(
-                                task.label,
-                                maxLines: _lines(height, scale.label),
-                                style: ansiSans(
-                                  size: scale.label,
-                                  weight: FontWeight.w600,
-                                  color: hue.onSolid,
-                                  height: 1.2,
-                                ),
-                              ),
-                            ),
+                    _WordsOrLetter(
+                      words: content,
+                      letter: _Plate(
+                        look: look,
+                        child: Text(
+                          letter,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: ansiMono(
+                            size: scale.label - 1.5,
+                            weight: FontWeight.w600,
+                            color: hue.onSolid,
                           ),
                         ),
-                        if (height >= 18) ...[
-                          const SizedBox(width: 4),
-                          _Plate(
-                            look: look,
-                            child: Text(
-                              formatClock(task.start),
-                              style: ansiMono(
-                                size: scale.label - 1.5,
-                                weight: FontWeight.w500,
-                                color: hue.onSolid,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
+                      ),
                     ),
+                    alignment: under ? Alignment.topLeft : Alignment.centerLeft,
                   ),
                 ),
               ),
@@ -1036,9 +1156,9 @@ class _StationBlock extends StatelessWidget {
   const _StationBlock({
     required this.task,
     required this.look,
+    required this.letter,
     required this.scale,
     required this.marks,
-    this.letter,
   });
 
   final FeastTask task;
@@ -1046,9 +1166,10 @@ class _StationBlock extends StatelessWidget {
   final FeastTimelineScale scale;
   final FeastTimelineMarks marks;
 
-  /// The dish's letter, drawn in a badge in place of the words: a hob ring's
-  /// lane is too narrow to say them.
-  final String? letter;
+  /// The dish's letter, drawn in a badge in place of the words when the
+  /// place's lane is too narrow to say them: a hob ring's always, an oven
+  /// place's once the dishes take the room.
+  final String letter;
 
   @override
   Widget build(BuildContext context) {
@@ -1082,18 +1203,19 @@ class _StationBlock extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(5, 3, 4, 0),
               child: _fit(
-                letter == null
-                    ? FeastWordSafeText(
-                        task.label,
-                        maxLines: _lines(height - (bell ? 16 : 0), 10),
-                        style: ansiSans(
-                          size: 10,
-                          weight: FontWeight.w600,
-                          color: hue.onTint,
-                          height: 1.15,
-                        ),
-                      )
-                    : _LetterBadge(letter: letter!, hue: hue),
+                _WordsOrLetter(
+                  words: FeastWordSafeText(
+                    task.label,
+                    maxLines: _lines(height - (bell ? 16 : 0), 10),
+                    style: ansiSans(
+                      size: 10,
+                      weight: FontWeight.w600,
+                      color: hue.onTint,
+                      height: 1.15,
+                    ),
+                  ),
+                  letter: _LetterBadge(letter: letter, hue: hue),
+                ),
                 alignment: Alignment.topLeft,
               ),
             ),
@@ -1176,7 +1298,7 @@ class _ClashOutline extends StatelessWidget {
   );
 }
 
-/// A cook's free time: hatched, saying how long.
+/// Time no job needs hands: hatched, saying how long.
 class _FreeBlock extends StatelessWidget {
   const _FreeBlock({required this.minutes});
 
@@ -1346,29 +1468,95 @@ const kFeastNowPillClear = 16.0;
 
 /// A dish's letter in a small badge, in its solid colour.
 class _LetterBadge extends StatelessWidget {
-  const _LetterBadge({required this.letter, required this.hue});
+  const _LetterBadge({required this.letter, required this.hue, this.size = 16});
 
   final String letter;
   final FeastHue hue;
+  final double size;
 
   @override
   Widget build(BuildContext context) => Container(
     key: const ValueKey('feast-letter-badge'),
-    constraints: const BoxConstraints(minWidth: 16),
-    height: 16,
-    padding: const EdgeInsets.symmetric(horizontal: 3),
+    constraints: BoxConstraints(minWidth: size),
+    height: size,
+    padding: EdgeInsets.symmetric(horizontal: size / 5),
     alignment: Alignment.center,
     decoration: BoxDecoration(
       color: hue.solid,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(size / 2),
     ),
     child: Text(
       letter,
       maxLines: 1,
       softWrap: false,
-      style: ansiMono(size: 9.5, weight: FontWeight.w600, color: hue.onSolid),
+      style: ansiMono(
+        size: size * 0.59,
+        weight: FontWeight.w600,
+        color: hue.onSolid,
+      ),
     ),
   );
+}
+
+/// A block's words, or the dish's letter when the block is narrower than
+/// [_wordsLeast]: in a narrow lane a word cut to `S…` says less than the
+/// letter. Only the one shown is laid out, painted and found.
+class _WordsOrLetter extends MultiChildRenderObjectWidget {
+  _WordsOrLetter({required Widget words, required Widget letter})
+    : super(children: [words, letter]);
+
+  @override
+  _RenderWordsOrLetter createRenderObject(BuildContext context) =>
+      _RenderWordsOrLetter();
+}
+
+class _RenderWordsOrLetter extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _WordSafeParent>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _WordSafeParent> {
+  RenderBox? _shown;
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _WordSafeParent) {
+      child.parentData = _WordSafeParent();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final words = firstChild;
+    final letter = words == null ? null : childAfter(words);
+    if (words == null || letter == null) {
+      _shown = null;
+      size = constraints.smallest;
+      return;
+    }
+    final roomy =
+        !constraints.hasBoundedWidth || constraints.maxWidth >= _wordsLeast;
+    final shown = (roomy ? words : letter)
+      ..layout(constraints.loosen(), parentUsesSize: true);
+    _shown = shown;
+    size = constraints.constrain(shown.size);
+  }
+
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) =>
+      _shown?.getDistanceToActualBaseline(baseline);
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (_shown case final shown?) context.paintChild(shown, offset);
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      _shown?.hitTest(result, position: position) ?? false;
+
+  @override
+  void visitChildrenForSemantics(RenderObjectVisitor visitor) {
+    if (_shown case final shown?) visitor(shown);
+  }
 }
 
 /// Words that wrap only between words. When a single word is wider than the

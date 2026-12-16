@@ -15,7 +15,6 @@ import 'feast_inputs.dart';
 import 'feast_recipe_payload.dart';
 import 'feast_relay.dart';
 import 'feast_repository.dart';
-import 'feast_setup.dart';
 import 'feast_spend.dart';
 import 'home_kitchen.dart';
 
@@ -52,7 +51,6 @@ class FeastPlanInputs {
     required this.feast,
     required this.kitchen,
     required this.payloads,
-    required this.cooks,
     required this.servings,
     required this.fingerprint,
     this.missing = const [],
@@ -64,8 +62,6 @@ class FeastPlanInputs {
   /// Each dish as the breakdown reads it, in the feast's order.
   final List<FeastRecipePayload> payloads;
 
-  /// Every cook, named.
-  final List<FeastCook> cooks;
   final int servings;
   final String fingerprint;
 
@@ -202,7 +198,6 @@ class FeastPlanner {
       }
     }
     final overrides = await _sources.overrides(feast.weekStart);
-    final names = await _sources.memberNames();
     final servings = feast.toDraft().servings;
     return FeastPlanInputs(
       feast: feast,
@@ -213,7 +208,6 @@ class FeastPlanner {
         recipes: recipes,
         overrides: overrides,
       ),
-      cooks: feastCooksFor(feast.cooks, names),
       servings: servings,
       fingerprint: feastFingerprintFor(
         feast: feast,
@@ -249,7 +243,7 @@ class FeastPlanner {
     final setup = feastSetupFor(
       eatAt: inputs.feast.eatAt,
       kitchen: inputs.kitchen,
-      cooks: inputs.cooks,
+      cooks: inputs.feast.cooks,
       recipes: inputs.payloads,
       breakdowns: json,
     );

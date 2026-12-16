@@ -36,7 +36,7 @@ final _feast = Feast(
   eatAt: 14 * 60,
   eaterIds: const ['m-ada'],
   guests: 3,
-  cooks: const [FeastMemberCook('m-ada')],
+  cooks: 1,
   dishes: const [
     FeastMeal(
       entryId: 'e-1',
@@ -227,7 +227,6 @@ Map<String, Object?> _goodPlan(ScriptedFeastRelay relay) {
         'kind': 'hands',
         'start': '13:40',
         'minutes': 10,
-        'cook': 'm-ada',
         'holds_minutes': 30,
         'sources': [...of('nut-roast'), 'line:l-r-roast'],
       },
@@ -238,7 +237,6 @@ Map<String, Object?> _goodPlan(ScriptedFeastRelay relay) {
         'kind': 'hands',
         'start': '13:50',
         'minutes': 10,
-        'cook': 'm-ada',
         'holds_minutes': 30,
         'sources': [...of('gravy'), 'line:l-r-gravy'],
       },
@@ -246,7 +244,7 @@ Map<String, Object?> _goodPlan(ScriptedFeastRelay relay) {
   };
 }
 
-/// A plan that reads but clashes: both jobs at once for one cook.
+/// A plan that reads but clashes: both jobs at once, and one cook.
 Map<String, Object?> _clashing(ScriptedFeastRelay relay) {
   final plan = _goodPlan(relay);
   final tasks = (plan['tasks']! as List).cast<Map<String, Object?>>();
@@ -367,9 +365,7 @@ void main() {
     expect(turn['day'], '2026-12-25');
     expect(turn['servings'], 4);
     final setup = turn['setup']! as Map<String, Object?>;
-    expect(setup['cooks'], [
-      {'id': 'm-ada', 'name': 'Ada'},
-    ]);
+    expect(setup['cooks'], 1);
     expect(setup['kitchen'], {
       'ovens': [
         {'id': 'oven', 'name': 'the oven, 2 shelves', 'shelves': 2},

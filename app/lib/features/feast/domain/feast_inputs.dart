@@ -5,7 +5,7 @@
 ///   so the breakdown reads the meal as the Week has it, and a changed line
 ///   is a different payload (and misses the breakdown cache).
 /// - [feastSetupFor]: the whole setup, sent up front: the kitchen from the
-///   home, the cooks (every one named) and the time to eat from the feast,
+///   home, how many are cooking and the time to eat from the feast,
 ///   the dishes, and the work the recipes ask for with its timers and holds.
 /// - [feastCollateTurn]: the collation's first user turn.
 /// - [feastFingerprint]: a hash of everything the plan depends on, so a
@@ -69,29 +69,6 @@ Recipe feastRecipeAsThisWeek(Recipe recipe, List<LineOverride> overrides) {
   return recipe.copyWith(groups: groups);
 }
 
-/// The setup's cooks, in the feast's order: a member by their id and name,
-/// anyone else as `guest-1`, `guest-2`… by name. A member no longer in the
-/// roster keeps their id and reads as "someone".
-List<FeastCook> feastCooksFor(
-  List<FeastCookRef> cooks,
-  Map<String, String> memberNames,
-) {
-  var guests = 0;
-  return [
-    for (final c in cooks)
-      switch (c) {
-        FeastMemberCook(:final memberId) => FeastCook(
-          id: memberId,
-          name: memberNames[memberId] ?? 'someone',
-        ),
-        FeastGuestCook(:final name) => FeastCook(
-          id: 'guest-${++guests}',
-          name: name,
-        ),
-      },
-  ];
-}
-
 /// The whole setup a plan is made and checked against.
 ///
 /// [recipes] are the payloads the breakdowns were read from and
@@ -100,7 +77,7 @@ List<FeastCook> feastCooksFor(
 FeastSetup feastSetupFor({
   required int eatAt,
   required HomeKitchen kitchen,
-  required List<FeastCook> cooks,
+  required int cooks,
   required List<FeastRecipePayload> recipes,
   required List<Map<String, Object?>> breakdowns,
 }) {
@@ -148,7 +125,7 @@ FeastSetup feastSetupFor({
 /// The collation's first user turn, keys in the function's order: `{title,
 /// day, servings, setup, breakdowns}`. The setup is whole and none of it is
 /// null: `serve_at`, the `kitchen` (ring sizes summed into `hob_rings`), the
-/// `cooks`, every one named, the `dishes` and the `required_sources`. The
+/// `cooks` as a count, the `dishes` and the `required_sources`. The
 /// timers and holds stay out: they are the checker's, not the agent's.
 String feastCollateTurn({
   required String title,
@@ -163,7 +140,7 @@ String feastCollateTurn({
   'setup': {
     'serve_at': formatClock(setup.serveAt),
     'kitchen': setup.kitchen.toJson(),
-    'cooks': [for (final c in setup.cooks) c.toJson()],
+    'cooks': setup.cooks,
     'dishes': [for (final d in setup.dishes) d.toJson()],
     'required_sources': setup.requiredSources.toList(),
   },
@@ -173,13 +150,12 @@ String feastCollateTurn({
 /// What a plan depends on, as a lower-case hex sha-256: each dish's
 /// breakdown key (the recipe as the week cooks it, at its servings, so a
 /// recipe edit, a week line edit, the servings and Scale to all move it),
-/// the time to eat, who cooks (by member id, or a guest's name, so renaming
-/// a member moves nothing) and the kitchen. The feast's name and slot are
-/// not in it.
+/// the time to eat, how many cook and the kitchen. The feast's name and
+/// slot are not in it.
 String feastFingerprint({
   required List<String> breakdownKeys,
   required int eatAt,
-  required List<FeastCookRef> cooks,
+  required int cooks,
   required HomeKitchen kitchen,
 }) => sha256
     .convert(
@@ -187,7 +163,7 @@ String feastFingerprint({
         feastCanonicalJson({
           'breakdowns': breakdownKeys,
           'serve_at': formatClock(eatAt),
-          'cooks': [for (final c in cooks) c.toJson()],
+          'cooks': cooks,
           'kitchen': kitchen.toJson(),
         }),
       ),
