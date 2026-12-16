@@ -22,6 +22,12 @@ void main() {
         ['nav.library', 'week.add', 'nav.cook', 'nav.shop'],
       );
       expect(tour[1].kicker, '1 of 4 · Library');
+      expect(tour[2].title, 'Put a meal on a day');
+      expect(
+        tour[2].line,
+        'A recipe, a food or a meal out, and who’s eating. Each day adds up '
+        'its kcal. For a big meal, there’s ‘new feast’.',
+      );
       expect(tour.last.kicker, '4 of 4 · Shop');
       expect(
         tour.last.line,

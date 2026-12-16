@@ -44,7 +44,7 @@ void main() {
   group('a note', () {
     test('kicker is the minor version', () {
       expect(_new.kicker, 'New in 0.41');
-      expect(releaseNotes.first.kicker, 'New in 0.44');
+      expect(releaseNotes.first.kicker, 'New in 0.45');
     });
 
     test('a bullet without an anchor has no stop', () {
@@ -67,11 +67,94 @@ void main() {
     });
   });
 
-  group('the homes note', () {
-    final homes = releaseNotes.first;
+  group('the feast note', () {
+    final feast = releaseNotes.first;
 
-    test('is the newest note, and ships in v0.44.0', () {
-      expect(homes.id, 'v0.44.0');
+    test('is the newest note, and ships in v0.45.0', () {
+      expect(feast.id, 'v0.45.0');
+      expect(feast.kicker, 'New in 0.45');
+      expect(feast.title, 'Feast');
+    });
+
+    test('says five things, as signed off', () {
+      expect(
+        [for (final b in feast.bullets) (b.title, b.line, b.mark)],
+        [
+          (
+            'Make a feast',
+            'Start one from ‘new feast’ on any day. Add the dishes, when you '
+                'eat and how many are cooking.',
+            NoteMark.utensils,
+          ),
+          (
+            'Claude works out the timings',
+            'Prep first, then every step on the clock. It asks you only about '
+                'clashes, like one oven at two temperatures.',
+            NoteMark.sparkles,
+          ),
+          (
+            'Cook from the plan',
+            'A feast’s name on the Week opens it. Tick off each job as you go. '
+                'The card at the top says what’s next.',
+            NoteMark.listChecks,
+          ),
+          (
+            'Your kitchen, on Account',
+            'Ovens, shelves and hob rings, set once for each home. Claude '
+                'plans around them.',
+            NoteMark.chefHat,
+          ),
+          (
+            'Account, a card per home',
+            'The home you live in holds its week, money and kitchen. Usual '
+                'portions step by a quarter, or type your own.',
+            NoteMark.house,
+          ),
+        ],
+      );
+    });
+
+    test('walks three stops, none of them needing a feast planned', () {
+      expect(feast.tourButton, 'Take the tour · 3 stops');
+      final tour = feast.tour;
+      expect(tour.map((c) => c.title), [
+        'Make a feast',
+        'Cook from the plan',
+        'Your kitchen, on Account',
+      ]);
+      expect(tour.map((c) => c.kicker), [
+        'New in 0.45 · 1 of 3',
+        'New in 0.45 · 2 of 3',
+        'New in 0.45 · 3 of 3',
+      ]);
+      // The plan has no page a note can name, so it is told on the door.
+      expect(tour.map((c) => c.anchor), [
+        'week.feast',
+        'week.feast',
+        'account.kitchen',
+      ]);
+      expect(tour.map((c) => c.route), ['/week', '/week', '/account']);
+      for (final c in tour) {
+        expect(c.route, isNot(contains('/feasts')), reason: c.title);
+      }
+      expect(tour.map((c) => c.next), ['Next', 'Next', 'Done']);
+    });
+
+    test('the timings and Account are read on the sheet only', () {
+      expect(
+        [
+          for (final b in feast.bullets)
+            if (!b.onTheTour) b.title,
+        ],
+        ['Claude works out the timings', 'Account, a card per home'],
+      );
+    });
+  });
+
+  group('the homes note', () {
+    final homes = releaseNotes.firstWhere((n) => n.id == 'v0.44.0');
+
+    test('ships in v0.44.0', () {
       expect(homes.title, 'Homes');
     });
 

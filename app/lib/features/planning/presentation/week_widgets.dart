@@ -539,10 +539,11 @@ class AddMealLine extends StatelessWidget {
   /// wide agenda, where rules only separate days.
   final bool divider;
 
-  /// Whether this line is the tour's `week.add` stop. The phone Week draws an
-  /// add line on each of its seven cards, so it passes true to one of them
-  /// (today's, or the first day's in another week); the wide day pane's one
-  /// add line always carries it.
+  /// Whether this line is the tour's `week.add` stop, and its *new feast*
+  /// the `week.feast` stop. The phone Week draws an add line on each of its
+  /// seven cards, so it passes true to one of them (today's, or the first
+  /// day's in another week); the wide day pane's one add line always carries
+  /// them.
   final bool anchor;
 
   @override
@@ -580,26 +581,27 @@ class AddMealLine extends StatelessWidget {
     );
     final feast = onFeast;
     if (feast == null) return add;
+    final door = AnsiTap(
+      key: const ValueKey('week-new-feast'),
+      onTap: feast,
+      radius: 0,
+      padding: EdgeInsets.fromLTRB(
+        12,
+        padding.top,
+        padding.right,
+        padding.bottom,
+      ),
+      child: Text(
+        'new feast',
+        style: ansiMono(size: 11, color: AnsiColors.herb),
+      ),
+    );
     return Container(
       decoration: _rule(),
       child: Row(
         children: [
           Expanded(child: add),
-          AnsiTap(
-            key: const ValueKey('week-new-feast'),
-            onTap: feast,
-            radius: 0,
-            padding: EdgeInsets.fromLTRB(
-              12,
-              padding.top,
-              padding.right,
-              padding.bottom,
-            ),
-            child: Text(
-              'new feast',
-              style: ansiMono(size: 11, color: AnsiColors.herb),
-            ),
-          ),
+          if (anchor) TourAnchor(id: 'week.feast', child: door) else door,
         ],
       ),
     );

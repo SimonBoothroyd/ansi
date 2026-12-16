@@ -52,8 +52,10 @@ AnsiWideShell(…)))`, so the dim covers the sidebar as well as the page.
 |---|---|
 | `nav.library` · `nav.week` · `nav.cook` · `nav.shop` | the bottom bar and the side nav (`kNavAnchorIds`) |
 | `week.add` | `AddMealLine(anchor: true)`: on the phone Week, today's card (the first day's in another week); on wide, the day pane's add door |
+| `week.feast` | the same `AddMealLine(anchor: true)`'s *new feast*, alone, inside `week.add`: on every phone, feast or none |
 | `library.account` | the Library header's Account door (phone only: on wide the sidebar carries Account) |
-| `account.homes` | the home rows of Account's household section, in every state |
+| `account.homes` | the home cards of Account's household section, in every state |
+| `account.kitchen` | `HomeKitchenRow`, the open home card's *Kitchen* row, in every state (offline too) |
 
 Anchors go on chrome and the first rows a screen builds, never deep in a lazy
 list. `test/structure/tour_anchors_exist_test.dart` fails when a tour names an

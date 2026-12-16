@@ -2433,5 +2433,32 @@ void main() {
       await pumpPhone(tester, monday.add(const Duration(days: 7)));
       expectOn(tester, 'Monday', 'Tuesday');
     });
+
+    testWidgets("today's new feast is the tour's week.feast, with no feast "
+        'planned', (tester) async {
+      await pumpPhone(tester, monday);
+      final feast = find.byWidgetPredicate(
+        (w) => w is TourAnchor && w.id == 'week.feast',
+      );
+
+      expect(feast, findsOneWidget);
+      expect(
+        find.descendant(of: feast, matching: find.text('new feast')),
+        findsOneWidget,
+      );
+      // Inside the one week.add: the same line, today's card.
+      expect(find.descendant(of: anchors, matching: feast), findsOneWidget);
+      // An empty week: the line reads `nothing planned`, and the door is
+      // still there.
+      expect(
+        find.descendant(of: anchors, matching: find.text('nothing planned')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: feast, matching: find.text('nothing planned')),
+        findsNothing,
+        reason: 'the hole is the door alone, not the whole line',
+      );
+    });
   });
 }

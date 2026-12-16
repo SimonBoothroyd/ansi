@@ -154,12 +154,11 @@ header's ⋯ (*Add a home*, *Invite someone*, *Start a new household*, *Join
 another household*), and the Claude key. The writer release's first-sign-in
 screen and *Delete a home* get their own note when they ship.
 
-## The Feast note (0.45), proposed
+## The Feast note (0.45)
 
-Drawn on the board (`navigation.html`, *What's new in 0.45*), for the
-owner's sign-off. Not built, and not yet read by a fresh editor. Kicker
-*New in 0.45*; sheet title **Feast**. It ships with Feast
-([plan 0070](./0070-feast.md)) and the Account redesign
+Signed off by the owner on the board (`navigation.html`, *What's new in
+0.45*) and built. Kicker *New in 0.45*; sheet title **Feast**. It ships with
+Feast ([plan 0070](./0070-feast.md)) and the Account redesign
 ([plan 0071](./0071-account-redesign.md)).
 
 | Bullet (title · line) | Mark | Stop (anchor · route) |
@@ -175,19 +174,17 @@ Buttons: *Take the tour · 3 stops* / *Got it*.
 - **The tour points only at what every phone draws.** A plan's page is
   `/feasts/<id>`, which a note cannot name, and the tour never opens the
   form (a sheet). So no stop waits on a feast being planned.
-- **Two new anchors.** `week.feast` wraps the *new feast* tap inside
+- **Two anchors.** `week.feast` wraps the *new feast* tap inside
   `AddMealLine`, under the `anchor` flag that already picks the one
   `week.add` (today's card, or the first day's; the wide day pane's).
   `account.kitchen` wraps `HomeKitchenRow`, which the open home card draws
   in every state, offline too. Both nest inside an existing anchor.
-- **Four new `NoteMark`s**: `utensils`, `sparkles`, `listChecks`,
-  `chefHat`.
+- **The welcome tour's Week stop names it too.** Its line reads *A recipe,
+  a food or a meal out, and who’s eating. Each day adds up its kcal. For a
+  big meal, there’s ‘new feast’.* The hole, `week.add`, already holds the
+  door.
 - *Cook from the plan* leans on slice 7 (ticks and the Now card). If Nudge
   ships with a control of its own, it may want a sentence once it is drawn.
-- Open for the owner (the board's *Open on the board · the 0.45 note*): the
-  plan's stop with no feast to point at, whether Account gets a stop,
-  whether the timings get a card, and whether the welcome tour mentions
-  *new feast*.
 
 ## Ship order
 
@@ -199,6 +196,11 @@ reader gates and ship the two together.
 
 ## Decision log
 
+- 2026-12-16 — **The Feast note is signed off as drawn, with one change**
+  (owner, on the board's *Open on the board · the 0.45 note*). The plan's
+  stop is a second card on the *new feast* hole; Account and Claude's
+  timings are sheet bullets with no stop; and the welcome tour's Week stop
+  names *new feast* too, which the drawing had left alone.
 - 2026-12-12 — **The At home? stop folds into Shop's line** (owner:
   *"'Count what's in the cupboard' is so unclear, esp in the initial tour
   where no tabs show up"*). A fresh editor drafted the options, and the owner

@@ -17,7 +17,16 @@ import 'tour.dart';
 
 /// The mark a bullet's row wears. Named here and drawn by the sheet, which
 /// maps each to its Lucide glyph.
-enum NoteMark { users, house, mapPin, key }
+enum NoteMark {
+  users,
+  house,
+  mapPin,
+  key,
+  utensils,
+  sparkles,
+  listChecks,
+  chefHat,
+}
 
 /// One thing a release changed, as the sheet prints it.
 class NoteBullet {
@@ -111,6 +120,56 @@ const kNoteOnTheTour = 'on the tour';
 /// Every release note, newest first. The first entry is the one a phone that
 /// has not seen it shows.
 const releaseNotes = <ReleaseNote>[
+  ReleaseNote(
+    id: 'v0.45.0',
+    title: 'Feast',
+    bullets: [
+      NoteBullet(
+        title: 'Make a feast',
+        line:
+            'Start one from ‘new feast’ on any day. Add the dishes, when you '
+            'eat and how many are cooking.',
+        mark: NoteMark.utensils,
+        anchor: 'week.feast',
+        route: kWeekRoute,
+      ),
+      NoteBullet(
+        title: 'Claude works out the timings',
+        line:
+            'Prep first, then every step on the clock. It asks you only about '
+            'clashes, like one oven at two temperatures.',
+        mark: NoteMark.sparkles,
+      ),
+      // A plan's page needs a feast's id, which a note cannot hold, so the
+      // plan is told on the door it is made from: the same hole, a second
+      // card.
+      NoteBullet(
+        title: 'Cook from the plan',
+        line:
+            'A feast’s name on the Week opens it. Tick off each job as you go. '
+            'The card at the top says what’s next.',
+        mark: NoteMark.listChecks,
+        anchor: 'week.feast',
+        route: kWeekRoute,
+      ),
+      NoteBullet(
+        title: 'Your kitchen, on Account',
+        line:
+            'Ovens, shelves and hob rings, set once for each home. Claude '
+            'plans around them.',
+        mark: NoteMark.chefHat,
+        anchor: 'account.kitchen',
+        route: kAccountTourRoute,
+      ),
+      NoteBullet(
+        title: 'Account, a card per home',
+        line:
+            'The home you live in holds its week, money and kitchen. Usual '
+            'portions step by a quarter, or type your own.',
+        mark: NoteMark.house,
+      ),
+    ],
+  ),
   ReleaseNote(
     id: 'v0.44.0',
     title: 'Homes',

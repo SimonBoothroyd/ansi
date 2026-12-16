@@ -97,7 +97,7 @@ List<TourCard> welcomeTour({
           title: 'Put a meal on a day',
           line:
               'A recipe, a food or a meal out, and who’s eating. Each day adds '
-              'up its kcal.',
+              'up its kcal. For a big meal, there’s ‘new feast’.',
           anchor: 'week.add',
           route: kWeekRoute,
         ),
