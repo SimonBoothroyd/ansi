@@ -1,0 +1,715 @@
+/// The plan's timeline: frame A on a tablet, frame C on a phone with its
+/// cook switch, the lanes it hides, a plan kept with its clashes, one the
+/// feast has moved on from, a long plan, and the dish palette.
+library;
+
+import 'dart:math' as math;
+
+import 'package:ansi/core/sync/session.dart';
+import 'package:ansi/core/week_shape.dart';
+import 'package:ansi/features/account/data/household_providers.dart';
+import 'package:ansi/features/feast/domain/feast.dart';
+import 'package:ansi/features/feast/domain/feast_repository.dart';
+import 'package:ansi/features/feast/domain/feast_timeline.dart';
+import 'package:ansi/features/feast/domain/home_kitchen.dart';
+import 'package:ansi/features/feast/presentation/feast_dish_palette.dart';
+import 'package:ansi/features/feast/presentation/feast_timeline_view.dart';
+import 'package:ansi/features/feast/presentation/feast_view_models.dart';
+import 'package:ansi/features/planning/domain/planning.dart';
+import 'package:ansi/features/planning/presentation/week_view_models.dart';
+import 'package:ansi/shared/ansi_layout.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:forui/forui.dart';
+// Riverpod 3 keeps `Override` in the misc barrel.
+import 'package:hooks_riverpod/misc.dart' show Override;
+
+import '../../helpers/pump_app.dart';
+
+const _tablet = Size(1180, 820);
+const _phone = Size(390, 844);
+
+const _members = [
+  Member(id: 'm-ada', displayName: 'Ada'),
+  Member(id: 'm-jun', displayName: 'Jun'),
+];
+
+final _feast = Feast(
+  id: 'f-1',
+  weekStart: DateTime(2026, 12, 21),
+  dayOfWeek: 4,
+  mealSlot: 'Dinner',
+  name: 'Christmas dinner',
+  eatAt: 14 * 60,
+  eaterIds: const ['m-ada', 'm-jun'],
+  guests: 1,
+  cooks: const [FeastMemberCook('m-ada'), FeastGuestCook('Mum')],
+  dishes: const [],
+);
+
+/// Christmas, as a saved plan has it: one oven of two shelves with two
+/// sheets each (four places), five rings, and Ada, Mum and Jun cooking,
+/// though Jun has nothing to do.
+Map<String, Object?> _setup({int dishes = 5}) => {
+  'serve_at': '14:00',
+  'kitchen': {
+    'ovens': [
+      {'id': 'oven', 'name': 'the oven', 'shelves': 4},
+    ],
+    'hob_rings': 5,
+  },
+  'cooks': [
+    {'id': 'm-ada', 'name': 'Ada'},
+    {'id': 'guest-1', 'name': 'Mum'},
+    {'id': 'm-jun', 'name': 'Jun'},
+  ],
+  'dishes': [
+    {'id': 'nut', 'title': 'Nut Roast'},
+    {'id': 'york', 'title': 'Yorkshire Puddings'},
+    {'id': 'stuff', 'title': 'Sage & Onion Stuffing'},
+    {'id': 'roast', 'title': 'Roasties'},
+    {'id': 'gravy', 'title': 'Easy Vegan Gravy'},
+    for (var i = 6; i <= dishes; i++) {'id': 'd$i', 'title': 'Dish $i'},
+  ],
+};
+
+Map<String, Object?> _task(
+  String id,
+  String dish,
+  String label,
+  String start,
+  int minutes, {
+  String? cook,
+  Map<String, Object?>? station,
+  bool timer = false,
+}) => {
+  'id': id,
+  'dish': dish,
+  'label': label,
+  'kind': cook == null ? 'passive' : 'hands',
+  'start': start,
+  'minutes': minutes,
+  'cook': ?cook,
+  'station': ?station,
+  'sources': ['step:$id'],
+  if (timer)
+    'timer': {'low_seconds': minutes * 60, 'high_seconds': minutes * 60},
+};
+
+Map<String, Object?> _oven(int place) => {
+  'oven': 'oven',
+  'shelf': place,
+  'temp_c': 200,
+};
+
+List<Map<String, Object?>> _tasks() => [
+  _task('pre', 'nut', 'Oven heats', '12:25', 15, station: _oven(3)),
+  _task('n1', 'nut', 'Mix the nut roast', '12:33', 7, cook: 'm-ada'),
+  _task('n2', 'nut', 'Nut roast', '12:47', 60, station: _oven(1), timer: true),
+  _task('n3', 'nut', 'Nut roast rests', '13:47', 10, timer: true),
+  _task('n4', 'nut', 'Turn out the nut roast', '13:57', 3, cook: 'm-ada'),
+  _task('r1', 'roast', 'Oil heats', '12:40', 13, station: _oven(2)),
+  _task('r2', 'roast', 'Roasties', '12:53', 62, station: _oven(2), timer: true),
+  _task(
+    's1',
+    'stuff',
+    'Fry the onion',
+    '12:20',
+    3,
+    cook: 'guest-1',
+    station: {'hob': 2},
+  ),
+  _task('s2', 'stuff', 'Roll 18 stuffing balls', '12:48', 12, cook: 'guest-1'),
+  _task('s3', 'stuff', 'Stuffing', '13:25', 30, station: _oven(3), timer: true),
+  _task('y1', 'york', 'Finish the batter', '13:15', 5, cook: 'm-ada'),
+  _task(
+    'y2',
+    'york',
+    'Tins heating',
+    '13:20',
+    7,
+    station: _oven(4),
+    timer: true,
+  ),
+  _task(
+    'y3',
+    'york',
+    'Yorkshires',
+    '13:27',
+    20,
+    station: _oven(4),
+    timer: true,
+  ),
+  _task('y4', 'york', 'Pour the batter', '13:27', 2, cook: 'm-ada'),
+  _task(
+    'g1',
+    'gravy',
+    'Whisk the gravy',
+    '13:40',
+    3,
+    cook: 'guest-1',
+    station: {'hob': 1},
+  ),
+  _task('g2', 'gravy', 'Gravy thickens', '13:43', 10, station: {'hob': 1}),
+];
+
+FeastPlanRecord _record({
+  List<Map<String, Object?>>? tasks,
+  Map<String, Object?>? setup,
+  List<Map<String, Object?>>? clashes,
+}) => FeastPlanRecord(
+  feastId: 'f-1',
+  plan: {'tasks': tasks ?? _tasks()},
+  setup: setup ?? _setup(),
+  fingerprint: 'fp',
+  clashes: clashes,
+);
+
+List<Override> _overrides({
+  FeastPlanRecord? record,
+  FeastStanding standing = FeastStanding.planned,
+  DateTime? now,
+  String? me = 'm-ada',
+}) {
+  final at = now ?? DateTime(2026, 12, 25, 13, 23);
+  return [
+    feastByIdProvider('f-1').overrideWith((ref) => Stream.value(_feast)),
+    feastPlanRecordProvider(
+      'f-1',
+    ).overrideWith((ref) => Stream.value(record ?? _record())),
+    feastStandingProvider('f-1').overrideWith((ref) => standing),
+    todayProvider.overrideWithBuild(
+      (ref, notifier) => DateTime(at.year, at.month, at.day),
+    ),
+    clockProvider.overrideWithValue(() => at),
+    currentMemberIdProvider.overrideWithValue(me),
+    membersProvider.overrideWith((ref) => Stream.value(_members)),
+    weekShapeProvider.overrideWithValue(WeekShape.monday),
+    homeKitchenProvider.overrideWith(
+      (ref) => Stream.value(
+        const HomeKitchen(ovens: [HomeOven(sheets: 2)], medium: 5),
+      ),
+    ),
+  ];
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  Size window, {
+  List<Override>? overrides,
+}) async {
+  tester.view.physicalSize = window;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpAnsiApp(
+    const FeastTimelineView(feastId: 'f-1'),
+    overrides: overrides ?? _overrides(),
+  );
+  await tester.pump();
+  await tester.pump();
+}
+
+/// Unmounts the page, so its clocks stop before the test ends.
+Future<void> _done(WidgetTester tester) =>
+    tester.pumpWidget(const SizedBox.shrink());
+
+Finder _key(String k) => find.byKey(ValueKey(k));
+
+void main() {
+  group('on a tablet (frame A)', () {
+    testWidgets('fills the screen: the feast and its Timers on the left, a '
+        'lane per oven place, ring and cook on the right', (tester) async {
+      await _pump(tester, _tablet);
+      expect(
+        AnsiLayout.of(tester.element(_key('feast-timeline'))),
+        AnsiLayout.expanded,
+      );
+      expect(tester.takeException(), isNull);
+
+      expect(_key('feast-timeline-back'), findsOneWidget);
+      expect(find.text('Week'), findsOneWidget);
+      expect(find.text('FRIDAY 25 DEC · DINNER'), findsOneWidget);
+      expect(find.text('Christmas dinner'), findsOneWidget);
+      expect(
+        find.text('5 dishes · 3 cooks · eat at 14:00', findRichText: true),
+        findsOneWidget,
+      );
+
+      // The heads, in the cook's words.
+      expect(find.text('OVEN'), findsOneWidget);
+      expect(find.text('2 shelves, 2 sheets each'), findsOneWidget);
+      expect(find.text('HOB'), findsOneWidget);
+      expect(find.text('rings 1 · 2'), findsOneWidget);
+      expect(find.text('ADA'), findsOneWidget);
+      expect(find.text('MUM'), findsOneWidget);
+
+      for (final place in [1, 2, 3, 4]) {
+        expect(_key('feast-lane-oven-oven-$place'), findsOneWidget);
+      }
+      // Hands-on jobs in their cook's lane, solid; a hands-on job at the hob
+      // shows in the ring's lane too.
+      expect(
+        find.descendant(
+          of: _key('feast-lane-cook-m-ada'),
+          matching: _key('feast-task-n1'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: _key('feast-lane-ring-2'),
+          matching: _key('feast-station-s1'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('13 min free'), findsOneWidget);
+      expect(find.text('7 min'), findsOneWidget);
+      expect(find.text('12:25 · oven on, 200°C'), findsOneWidget);
+      expect(find.text('On the table · 14:00'), findsOneWidget);
+      // Now, on the feast's day.
+      expect(find.text('13:23'), findsOneWidget);
+
+      // The Timers: three running, and the rest to come.
+      expect(find.text('TIMERS · 3'), findsOneWidget);
+      expect(_key('feast-timer-y2'), findsOneWidget);
+      expect(find.text('4:00'), findsOneWidget, reason: 'tins till 13:27');
+      expect(find.text('till 13:27'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: _key('feast-timer-n3'),
+          matching: find.byIcon(FLucideIcons.hourglass),
+        ),
+        findsOneWidget,
+        reason: 'a rest has no station: an hourglass, and no lane',
+      );
+      expect(_key('feast-station-n3'), findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets('a lane only for what the plan uses', (tester) async {
+      await _pump(tester, _tablet);
+      expect(_key('feast-lane-ring-1'), findsOneWidget);
+      expect(_key('feast-lane-ring-2'), findsOneWidget);
+      for (final ring in [3, 4, 5]) {
+        expect(_key('feast-lane-ring-$ring'), findsNothing);
+      }
+      expect(_key('feast-lane-cook-m-ada'), findsOneWidget);
+      expect(_key('feast-lane-cook-guest-1'), findsOneWidget);
+      expect(_key('feast-lane-cook-m-jun'), findsNothing);
+      expect(find.text('JUN'), findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets('a plan kept with its clashes shows them in amber', (
+      tester,
+    ) async {
+      const said =
+          'At 13:29 the nut roast wants 180° and the Yorkshires 220°. '
+          'The oven can’t do both.';
+      await _pump(
+        tester,
+        _tablet,
+        overrides: _overrides(
+          record: _record(
+            clashes: [
+              {
+                'rule': 'ovenTemp',
+                'message': said,
+                'tasks': ['n2', 'y3'],
+              },
+            ],
+          ),
+        ),
+      );
+      expect(find.text(said), findsOneWidget);
+      expect(_key('feast-clash-n2'), findsOneWidget);
+      expect(_key('feast-clash-y3'), findsOneWidget);
+      expect(_key('feast-clash-n1'), findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets('a plan that passed shows no clash', (tester) async {
+      await _pump(tester, _tablet);
+      expect(_key('feast-timeline-clashes'), findsNothing);
+      expect(find.byKey(const ValueKey('feast-clash-n2')), findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets('on another day nothing runs, fades or fills', (tester) async {
+      await _pump(
+        tester,
+        _tablet,
+        overrides: _overrides(now: DateTime(2026, 12, 20, 9)),
+      );
+      expect(find.text('TIMERS'), findsOneWidget);
+      expect(find.textContaining('till '), findsNothing);
+      final faded = tester
+          .widgetList<Opacity>(
+            find.descendant(
+              of: _key('feast-timeline'),
+              matching: find.byType(Opacity),
+            ),
+          )
+          .where((o) => o.opacity < 1);
+      expect(faded, isEmpty);
+      await _done(tester);
+    });
+  });
+
+  group('on a phone (frame C)', () {
+    testWidgets("opens on the signed-in cook's lane, with the kitchen's "
+        'timers beside it', (tester) async {
+      await _pump(tester, _phone);
+      expect(tester.takeException(), isNull);
+      expect(
+        AnsiLayout.of(tester.element(_key('feast-timeline'))),
+        AnsiLayout.compact,
+      );
+      expect(find.text('Christmas dinner'), findsOneWidget);
+      expect(find.text('14:00'), findsWidgets, reason: 'the serving pill');
+      expect(find.text('COMING UP'), findsOneWidget);
+
+      expect(_key('feast-lane-cook-m-ada'), findsOneWidget);
+      expect(_key('feast-task-n1'), findsOneWidget);
+      expect(_key('feast-task-s2'), findsNothing, reason: "Mum's job");
+      // A thin bar per dish with something cooking, lettered at its head.
+      for (final dish in ['nut', 'york', 'stuff', 'roast', 'gravy']) {
+        expect(_key('feast-rail-$dish'), findsOneWidget);
+      }
+      expect(find.text('N'), findsOneWidget);
+      expect(find.text('E'), findsOneWidget, reason: 'Easy Vegan Gravy');
+      // The foot: the next timer to go off, and how many more run.
+      expect(_key('feast-timeline-foot'), findsOneWidget);
+      expect(
+        find.textContaining('Tins heating', findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.text('+2'), findsOneWidget);
+      await _done(tester);
+    });
+
+    testWidgets("the cook switch follows another cook's lane, and back", (
+      tester,
+    ) async {
+      await _pump(tester, _phone);
+      expect(_key('feast-cook-m-ada'), findsOneWidget);
+      expect(_key('feast-cook-guest-1'), findsOneWidget);
+      expect(
+        _key('feast-cook-m-jun'),
+        findsNothing,
+        reason: 'nothing for Jun to do',
+      );
+
+      await tester.tap(_key('feast-cook-guest-1'));
+      await tester.pump();
+      expect(_key('feast-lane-cook-guest-1'), findsOneWidget);
+      expect(_key('feast-task-s2'), findsOneWidget);
+      expect(_key('feast-task-n1'), findsNothing);
+
+      await tester.tap(_key('feast-cook-m-ada'));
+      await tester.pump();
+      expect(_key('feast-lane-cook-m-ada'), findsOneWidget);
+      expect(_key('feast-task-n1'), findsOneWidget);
+      await _done(tester);
+    });
+
+    testWidgets("someone who isn't cooking sees the first cook's lane", (
+      tester,
+    ) async {
+      await _pump(tester, _phone, overrides: _overrides(me: 'm-jun'));
+      expect(_key('feast-lane-cook-m-ada'), findsOneWidget);
+      await _done(tester);
+    });
+
+    testWidgets('the foot opens the Timers', (tester) async {
+      await _pump(tester, _phone);
+      await tester.tap(_key('feast-timeline-foot'));
+      await tester.pumpAndSettle();
+      expect(find.text('Timers'), findsOneWidget);
+      expect(find.text('Close'), findsOneWidget);
+      expect(_key('feast-timer-n2'), findsOneWidget);
+      await _done(tester);
+    });
+
+    testWidgets('before the day the foot says when the first pan goes on', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _phone,
+        overrides: _overrides(now: DateTime(2026, 12, 24, 18)),
+      );
+      expect(
+        find.text('Nothing cooking yet. First pan on at 12:20.'),
+        findsOneWidget,
+      );
+      expect(find.text('12:20 · first pan on'), findsOneWidget);
+      await _done(tester);
+    });
+
+    testWidgets('a plan kept with its clashes shows them in amber', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _phone,
+        overrides: _overrides(
+          record: _record(
+            clashes: [
+              {
+                'rule': 'handsBusy',
+                'message': 'Ada has two jobs at 13:27.',
+                'tasks': ['y4'],
+              },
+            ],
+          ),
+        ),
+      );
+      expect(find.text('Ada has two jobs at 13:27.'), findsOneWidget);
+      expect(_key('feast-clash-y4'), findsOneWidget);
+      await _done(tester);
+    });
+  });
+
+  group('out of date', () {
+    for (final (name, size) in [('tablet', _tablet), ('phone', _phone)]) {
+      testWidgets('on a $name, a feast changed elsewhere offers plan again, '
+          'which plans again', (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          routedHost(
+            initial: '/feasts/f-1',
+            overrides: _overrides(standing: FeastStanding.changedElsewhere),
+            routes: {
+              '/feasts/f-1': (context, state) =>
+                  const FeastTimelineView(feastId: 'f-1'),
+              '/feasts/f-1/planning': (context, state) =>
+                  const Text('planning'),
+            },
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('plan again'), findsOneWidget);
+
+        await tester.tap(_key('feast-timeline-plan-again'));
+        await tester.pumpAndSettle();
+        expect(find.text('planning'), findsOneWidget);
+        await _done(tester);
+      });
+    }
+
+    testWidgets('a plan made from what the feast is now has no mark', (
+      tester,
+    ) async {
+      await _pump(tester, _tablet);
+      expect(find.text('plan again'), findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets('a feast on a day gone by only opens', (tester) async {
+      await _pump(
+        tester,
+        _phone,
+        overrides: _overrides(
+          standing: FeastStanding.changedElsewhere,
+          now: DateTime(2026, 12, 27, 10),
+        ),
+      );
+      expect(find.text('plan again'), findsNothing);
+      await _done(tester);
+    });
+  });
+
+  group('a long plan', () {
+    /// Sixty tasks over seven dishes, three cooks, two oven places and
+    /// three rings, every label too long for its block, most of them short.
+    List<Map<String, Object?>> long() {
+      final dishes = ['nut', 'york', 'stuff', 'roast', 'gravy', 'd6', 'd7'];
+      final cooks = ['m-ada', 'guest-1', 'm-jun'];
+      final rnd = math.Random(7);
+      final at = <String, int>{};
+      return [
+        for (var i = 0; i < 60; i++)
+          () {
+            final hands = i.isEven;
+            final lane = hands
+                ? cooks[i % 3]
+                : (i % 5 < 2 ? 'oven${i % 5 + 1}' : 'ring${i % 3 + 1}');
+            final start = at[lane] ?? 9 * 60;
+            final minutes = 1 + rnd.nextInt(hands ? 4 : 30);
+            at[lane] = start + minutes + rnd.nextInt(6);
+            String clock(int m) =>
+                '${(m ~/ 60).toString().padLeft(2, '0')}:'
+                '${(m % 60).toString().padLeft(2, '0')}';
+            return _task(
+              't$i',
+              dishes[i % dishes.length],
+              'Peel, top and tail the parsnips and cut them into long '
+                  'even batons for roasting, step $i',
+              clock(start),
+              minutes,
+              cook: hands ? lane : null,
+              station: hands
+                  ? null
+                  : lane.startsWith('oven')
+                  ? _oven(int.parse(lane.substring(4)))
+                  : {'hob': int.parse(lane.substring(4))},
+              timer: !hands && i % 3 == 0,
+            );
+          }(),
+      ];
+    }
+
+    for (final (name, size) in [('tablet', _tablet), ('phone', _phone)]) {
+      testWidgets('draws on a $name without overflowing, and scrolls', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          size,
+          overrides: _overrides(
+            record: _record(tasks: long(), setup: _setup(dishes: 7)),
+            now: DateTime(2026, 12, 25, 10, 30),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        final scroll = _key('feast-timeline-scroll');
+        await tester.drag(scroll, const Offset(0, -2000));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        await tester.drag(scroll, const Offset(0, 4000));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        await _done(tester);
+      });
+    }
+
+    testWidgets('every task is drawn once in its lane on the tablet', (
+      tester,
+    ) async {
+      final tasks = long();
+      await _pump(
+        tester,
+        _tablet,
+        overrides: _overrides(
+          record: _record(tasks: tasks, setup: _setup(dishes: 7)),
+        ),
+      );
+      for (final t in tasks) {
+        final hands = t['kind'] == 'hands';
+        expect(
+          _key('feast-${hands ? 'task' : 'station'}-${t['id']}'),
+          findsOneWidget,
+          reason: '${t['id']}',
+        );
+      }
+      await _done(tester);
+    });
+  });
+
+  group('dish colours', () {
+    testWidgets('each dish takes its hue in dish order, the sixth striped', (
+      tester,
+    ) async {
+      final tasks = [
+        ..._tasks(),
+        _task('six', 'd6', 'Sixth dish job', '12:00', 10, cook: 'm-ada'),
+        _task('seven', 'd7', 'Seventh dish job', '12:10', 10, cook: 'm-ada'),
+      ];
+      await _pump(
+        tester,
+        _tablet,
+        overrides: _overrides(
+          record: _record(tasks: tasks, setup: _setup(dishes: 7)),
+        ),
+      );
+      Color fillOf(String id) =>
+          (tester
+                      .widget<DecoratedBox>(
+                        find
+                            .descendant(
+                              of: _key('feast-task-$id'),
+                              matching: find.byType(DecoratedBox),
+                            )
+                            .first,
+                      )
+                      .decoration
+                  as BoxDecoration)
+              .color!;
+      FeastDishPattern patternOf(String id) => tester
+          .widgetList<CustomPaint>(
+            find.descendant(
+              of: _key('feast-task-$id'),
+              matching: find.byType(CustomPaint),
+            ),
+          )
+          .map((p) => p.painter)
+          .whereType<FeastPatternPainter>()
+          .single
+          .pattern;
+
+      expect(fillOf('n1'), kFeastHues[0].solid, reason: 'nut roast, dish 1');
+      expect(fillOf('y4'), kFeastHues[1].solid, reason: 'Yorkshires, dish 2');
+      expect(fillOf('s2'), kFeastHues[2].solid, reason: 'stuffing, dish 3');
+      expect(fillOf('g1'), kFeastHues[4].solid, reason: 'gravy, dish 5');
+      expect(patternOf('n1'), FeastDishPattern.solid);
+      expect(fillOf('six'), kFeastHues[0].solid, reason: 'dish 6, hue 1');
+      expect(patternOf('six'), FeastDishPattern.striped);
+      expect(fillOf('seven'), kFeastHues[1].solid);
+      expect(patternOf('seven'), FeastDishPattern.striped);
+      await _done(tester);
+    });
+
+    test('the five hues are the Okabe–Ito picks the board signed off', () {
+      expect(
+        [for (final h in kFeastHues) h.solid],
+        const [
+          Color(0xFF0072B2),
+          Color(0xFFC25400),
+          Color(0xFF7FD1B9),
+          Color(0xFFF0E442),
+          Color(0xFF3A3A3A),
+        ],
+      );
+      expect(kFeastHues, hasLength(kFeastDishHues));
+    });
+
+    test('three dark hues with white words, two light with dark: lightness '
+        'separates them as well as hue', () {
+      final light = [
+        for (final h in kFeastHues) h.solid.computeLuminance() > 0.3,
+      ];
+      expect(light, [false, false, true, true, false]);
+      for (final (i, h) in kFeastHues.indexed) {
+        expect(
+          h.onSolid,
+          light[i] ? const Color(0xFF18211C) : const Color(0xFFFFFFFF),
+        );
+      }
+    });
+
+    test('the words stay readable: 4.5 to 1 on a solid, 3 to 1 on a tint', () {
+      double contrast(Color a, Color b) {
+        final la = a.computeLuminance();
+        final lb = b.computeLuminance();
+        return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+      }
+
+      for (final (i, h) in kFeastHues.indexed) {
+        expect(
+          contrast(h.solid, h.onSolid),
+          greaterThanOrEqualTo(4.5),
+          reason: 'hue ${i + 1}',
+        );
+        expect(
+          contrast(h.tint, h.ink),
+          greaterThanOrEqualTo(3),
+          reason: 'hue ${i + 1}',
+        );
+      }
+    });
+  });
+}

@@ -117,8 +117,10 @@ the Week a fixed 340 agenda with the day pane taking whatever is left.
 **A pushed page opts out the same way**, through `_page`'s `fullWidth`:
 `/books/:id`, where a book is a ~200 px section index beside its recipes, which
 does not fit 640; `/ingredients` and `/ingredients/:id`, the manager's two
-panes; and `/import`, whose review is the page beside the lines beside one
-line's form. Below the band each is centred like every other page. One flag over both
+panes; `/import`, whose review is the page beside the lines beside one
+line's form; and `/feasts/:id`, a feast's timeline, whose lanes take the
+window (the outer shell drops its rail for it). Below the band each is
+centred like every other page. One flag over both
 helpers, so the measure still has exactly two appliers and a screen still never
 wraps itself — opting out is a route's stated decision, readable in one place,
 not a widget quietly escaping its parent.

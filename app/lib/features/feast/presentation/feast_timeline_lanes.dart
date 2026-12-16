@@ -1,0 +1,1228 @@
+/// The timeline's drawing: time down the page, a lane per oven place, hob
+/// ring and cook on the wide screen ([FeastWideCanvas]), one cook's lane
+/// with the kitchen's timers as thin bars beside it on the phone
+/// ([FeastPhoneCanvas]).
+///
+/// Hands-on jobs are solid blocks in the dish's colour. Something on a
+/// recipe timer is a tinted bar that fills up to now and ends in a bell and
+/// its time; something warming with no timer is dashed. Free time is
+/// hatched and says how long it is. A dashed line with a pill marks a change
+/// of oven temperature, a gold rule the serving time, a green one now.
+/// Everything is a positioned box in one [Stack] per lane, so a plan of
+/// sixty tasks is sixty boxes and no layout pass over the rest.
+library;
+
+import 'package:flutter/widgets.dart';
+import 'package:forui/forui.dart';
+
+import '../../../core/theme/ansi_theme.dart';
+import '../../../core/theme/ansi_tokens.dart';
+import '../../../shared/dashed_border_box.dart';
+import '../domain/feast_clock.dart';
+import '../domain/feast_plan.dart';
+import '../domain/feast_timeline.dart';
+import 'feast_dish_palette.dart';
+
+/// How a form of the timeline maps minutes to pixels and sizes its words.
+enum FeastTimelineScale {
+  /// The tablet's: ten minutes to 64 px.
+  wide(perMinute: 6.4, ticks: 42, top: 26, shortest: 11, label: 11),
+
+  /// The phone's: ten minutes to 90 px.
+  phone(perMinute: 9, ticks: 38, top: 12, shortest: 15, label: 12.5);
+
+  const FeastTimelineScale({
+    required this.perMinute,
+    required this.ticks,
+    required this.top,
+    required this.shortest,
+    required this.label,
+  });
+
+  final double perMinute;
+
+  /// The width of the clock column on the left.
+  final double ticks;
+
+  /// Room above the first ten-minute line for its label and the oven's pill.
+  final double top;
+
+  /// The least height a block is drawn at, so a two-minute job still reads.
+  final double shortest;
+
+  /// A block's label size.
+  final double label;
+
+  static const _bottom = 18.0;
+
+  double y(FeastTimeline timeline, int minute) =>
+      top + (minute - timeline.start) * perMinute;
+
+  double height(FeastTimeline timeline) => y(timeline, timeline.end) + _bottom;
+
+  double blockHeight(int minutes) {
+    final h = minutes * perMinute - 2;
+    return h < shortest ? shortest : h;
+  }
+}
+
+/// Lane weights on the wide screen, as the board draws them.
+const _ovenLane = 62;
+const _ringLane = 50;
+const _cookLane = 126;
+const _laneGap = 4.0;
+const _groupGap = 14.0;
+const _strip = 14.0;
+const _stripGap = 6.0;
+
+const _stripAmber = Color(0xFFE9B04A);
+const _stripInk = Color(0xFF3D2A00);
+const _heatLine = Color(0xFFC98A1C);
+const _serveInk = Color(0xFFB8860B);
+const _hatchDark = AnsiColors.herbSoft;
+const _hatchLight = Color(0xFFF5F9F4);
+
+/// What the drawing needs besides the plan: the clock and the clashes.
+@immutable
+class FeastTimelineMarks {
+  const FeastTimelineMarks({this.now, this.clashes = const {}});
+
+  /// Minutes since the feast day's midnight, or null when the feast is not
+  /// today: then nothing is faded and no timer fills.
+  final int? now;
+
+  /// The tasks a kept clash names, outlined in amber.
+  final Set<String> clashes;
+
+  bool isPast(FeastTask t) => now != null && t.end <= now!;
+
+  /// How far a running task is through, or null when it is not running.
+  double? progress(FeastTask t) {
+    final at = now;
+    if (at == null || t.minutes == 0 || at < t.start || at >= t.end) {
+      return null;
+    }
+    return (at - t.start) / t.minutes;
+  }
+}
+
+/// One column of lanes on the wide screen: an oven's places, the hob's
+/// rings, or the cooks.
+sealed class _Group {
+  const _Group();
+
+  int get flex;
+}
+
+final class _OvenGroup extends _Group {
+  const _OvenGroup(this.use, this.number);
+
+  final FeastOvenUse use;
+
+  /// Counted from 1 when the kitchen has more than one oven, else null.
+  final int? number;
+
+  @override
+  int get flex => _ovenLane * use.places.length + (_strip + _stripGap).round();
+}
+
+final class _HobGroup extends _Group {
+  const _HobGroup(this.rings);
+
+  final List<int> rings;
+
+  @override
+  int get flex => _ringLane * rings.length;
+}
+
+final class _CookGroup extends _Group {
+  const _CookGroup(this.cooks);
+
+  final List<String> cooks;
+
+  @override
+  int get flex => _cookLane * cooks.length;
+}
+
+List<_Group> _groups(FeastTimeline timeline) {
+  final several = timeline.setup.kitchen.ovens.length > 1;
+  return [
+    for (final use in timeline.ovens)
+      _OvenGroup(
+        use,
+        several
+            ? timeline.setup.kitchen.ovens.indexWhere(
+                    (o) => o.id == use.oven.id,
+                  ) +
+                  1
+            : null,
+      ),
+    if (timeline.rings.isNotEmpty) _HobGroup(timeline.rings),
+    if (timeline.cooks.isNotEmpty)
+      _CookGroup([for (final c in timeline.cooks) c.id]),
+  ];
+}
+
+/// Lays [groups] out across the width, after the clock column.
+Widget _acrossGroups(
+  double ticks,
+  List<_Group> groups,
+  Widget Function(_Group group) build,
+) => Row(
+  crossAxisAlignment: CrossAxisAlignment.stretch,
+  children: [
+    SizedBox(width: ticks),
+    for (final (i, g) in groups.indexed) ...[
+      if (i > 0) const SizedBox(width: _groupGap),
+      Expanded(flex: g.flex, child: build(g)),
+    ],
+  ],
+);
+
+/// Lays one group's lanes out side by side, [_laneGap] apart.
+Widget _acrossLanes<T>(List<T> lanes, Widget Function(T lane) build) => Row(
+  crossAxisAlignment: CrossAxisAlignment.stretch,
+  children: [
+    for (final (i, lane) in lanes.indexed) ...[
+      if (i > 0) const SizedBox(width: _laneGap),
+      Expanded(child: build(lane)),
+    ],
+  ],
+);
+
+/// The heads over the wide screen's lanes: OVEN and what it holds, HOB and
+/// the rings used, and each cook's face and name.
+class FeastWideHeads extends StatelessWidget {
+  const FeastWideHeads({
+    required this.timeline,
+    required this.ovenNotes,
+    required this.faces,
+    super.key,
+  });
+
+  final FeastTimeline timeline;
+
+  /// What each oven holds, by its id (`2 shelves, 2 sheets each`).
+  final Map<String, String> ovenNotes;
+
+  /// Each cook's avatar, by the cook's id.
+  final Map<String, Widget> faces;
+
+  @override
+  Widget build(BuildContext context) {
+    final groups = _groups(timeline);
+    return SizedBox(
+      height: 40,
+      child: _acrossGroups(
+        FeastTimelineScale.wide.ticks,
+        groups,
+        (g) => switch (g) {
+          _OvenGroup(:final use, :final number) => Row(
+            children: [
+              const SizedBox(width: _strip + _stripGap),
+              Expanded(
+                child: _Head(
+                  title: number == null ? 'OVEN' : 'OVEN $number',
+                  note: ovenNotes[use.oven.id],
+                ),
+              ),
+            ],
+          ),
+          _HobGroup(:final rings) => _Head(
+            title: 'HOB',
+            note:
+                '${rings.length == 1 ? 'ring' : 'rings'} ${rings.join(' · ')}',
+          ),
+          _CookGroup(:final cooks) => _acrossLanes(
+            cooks,
+            (id) => Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                ?faces[id],
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    (timeline.setup.cookById(id)?.name ?? id).toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ansiMono(
+                      size: 10,
+                      weight: FontWeight.w500,
+                      letterSpacing: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        },
+      ),
+    );
+  }
+}
+
+class _Head extends StatelessWidget {
+  const _Head({required this.title, this.note});
+
+  final String title;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      Text(
+        title,
+        maxLines: 1,
+        style: ansiMono(size: 10, weight: FontWeight.w500, letterSpacing: 1.4),
+      ),
+      if (note case final n?)
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text(
+            n,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ansiSans(size: 10, color: AnsiColors.muted),
+          ),
+        ),
+    ],
+  );
+}
+
+/// Frame A's drawing: every lane the plan uses, side by side.
+class FeastWideCanvas extends StatelessWidget {
+  const FeastWideCanvas({
+    required this.timeline,
+    required this.marks,
+    this.nowKey,
+    super.key,
+  });
+
+  final FeastTimeline timeline;
+  final FeastTimelineMarks marks;
+
+  /// Put on the now line, for the page to scroll it into view.
+  final Key? nowKey;
+
+  static const _scale = FeastTimelineScale.wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final groups = _groups(timeline);
+    return _Canvas(
+      timeline: timeline,
+      marks: marks,
+      scale: _scale,
+      nowKey: nowKey,
+      lanes: _acrossGroups(
+        0,
+        groups,
+        (g) => switch (g) {
+          _OvenGroup(:final use) => _OvenColumn(
+            timeline: timeline,
+            use: use,
+            marks: marks,
+          ),
+          _HobGroup(:final rings) => _acrossLanes(
+            rings,
+            (ring) => _Lane(
+              key: ValueKey('feast-lane-ring-$ring'),
+              timeline: timeline,
+              scale: _scale,
+              children: [
+                for (final t in timeline.ringTasks(ring))
+                  _placed(timeline, _scale, t, _station(t)),
+              ],
+            ),
+          ),
+          _CookGroup(:final cooks) => _acrossLanes(
+            cooks,
+            (id) => _Lane(
+              key: ValueKey('feast-lane-cook-$id'),
+              timeline: timeline,
+              scale: _scale,
+              children: _cookBlocks(timeline, _scale, id, marks),
+            ),
+          ),
+        },
+      ),
+    );
+  }
+
+  Widget _station(FeastTask t) => _StationBlock(
+    task: t,
+    look: timeline.lookOf(t.dish),
+    scale: _scale,
+    marks: marks,
+  );
+}
+
+/// An oven's places, its temperature strip beside them, and its changes.
+class _OvenColumn extends StatelessWidget {
+  const _OvenColumn({
+    required this.timeline,
+    required this.use,
+    required this.marks,
+  });
+
+  final FeastTimeline timeline;
+  final FeastOvenUse use;
+  final FeastTimelineMarks marks;
+
+  static const _scale = FeastTimelineScale.wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final oven = use.oven.id;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          left: _strip + _stripGap,
+          child: _acrossLanes(
+            use.places,
+            (place) => _Lane(
+              key: ValueKey('feast-lane-oven-$oven-$place'),
+              timeline: timeline,
+              scale: _scale,
+              children: [
+                for (final t in timeline.ovenTasks(oven, place))
+                  _placed(
+                    timeline,
+                    _scale,
+                    t,
+                    _StationBlock(
+                      task: t,
+                      look: timeline.lookOf(t.dish),
+                      scale: _scale,
+                      marks: marks,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        for (final span in use.spans) ...[
+          Positioned(
+            left: 0,
+            width: _strip,
+            top: _scale.y(timeline, span.start),
+            height: (span.end - span.start) * _scale.perMinute,
+            child: _TempStrip(span: span),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: _scale.y(timeline, span.start) - 1,
+            height: 2,
+            child: const CustomPaint(painter: _DashPainter(_heatLine, 2)),
+          ),
+          Positioned(
+            left: _strip + 4,
+            top: _scale.y(timeline, span.start) - 21,
+            child: _Pill(
+              text: '${formatClock(span.start)} · ${_change(span)}',
+              fill: _stripAmber,
+              ink: _stripInk,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  static String _change(FeastOvenSpan span) => switch (span.fromC) {
+    null => 'oven on, ${span.tempC}°C',
+    final from when from < span.tempC => 'up to ${span.tempC}°C',
+    _ => 'down to ${span.tempC}°C',
+  };
+}
+
+/// The oven's figure as a strip that turns from amber to red as it goes up.
+class _TempStrip extends StatelessWidget {
+  const _TempStrip({required this.span});
+
+  final FeastOvenSpan span;
+
+  /// Amber at or below the low figure, red at or above the high one.
+  static const _low = 180;
+  static const _high = 240;
+
+  @override
+  Widget build(BuildContext context) {
+    final heat = ((span.tempC - _low) / (_high - _low)).clamp(0.0, 1.0);
+    final fill = Color.lerp(_stripAmber, AnsiColors.gone, heat)!;
+    return Container(
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: RotatedBox(
+        quarterTurns: 1,
+        child: Text(
+          '${span.tempC}°C',
+          maxLines: 1,
+          overflow: TextOverflow.clip,
+          softWrap: false,
+          style: ansiMono(
+            size: 10,
+            weight: FontWeight.w500,
+            color: heat > 0.5 ? AnsiColors.surface : _stripInk,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Frame C's drawing: one cook's lane, with every dish's cooking and timers
+/// as thin bars beside it.
+class FeastPhoneCanvas extends StatelessWidget {
+  const FeastPhoneCanvas({
+    required this.timeline,
+    required this.cookId,
+    required this.marks,
+    this.nowKey,
+    super.key,
+  });
+
+  final FeastTimeline timeline;
+
+  /// Whose lane, or null when nobody has a hands-on job.
+  final String? cookId;
+  final FeastTimelineMarks marks;
+  final Key? nowKey;
+
+  static const _scale = FeastTimelineScale.phone;
+
+  @override
+  Widget build(BuildContext context) {
+    final rail = feastRailWidth(timeline.railDishes.length);
+    final heat = timeline.firstHeat;
+    return _Canvas(
+      timeline: timeline,
+      marks: marks,
+      scale: _scale,
+      nowKey: nowKey,
+      lanes: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(width: 6),
+          Expanded(
+            child: Stack(
+              key: ValueKey('feast-lane-cook-${cookId ?? 'none'}'),
+              clipBehavior: Clip.none,
+              children: cookId == null
+                  ? const []
+                  : _cookBlocks(timeline, _scale, cookId!, marks),
+            ),
+          ),
+          for (final dish in timeline.railDishes) ...[
+            SizedBox(width: rail.gap),
+            SizedBox(
+              width: rail.width,
+              child: Stack(
+                key: ValueKey('feast-rail-$dish'),
+                clipBehavior: Clip.none,
+                children: [
+                  for (final t in timeline.rails(dish))
+                    ..._railOf(t, rail.width),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+      overlays: [
+        if (heat != null) ...[
+          Positioned(
+            left: _scale.ticks + 6,
+            right: 0,
+            top: _scale.y(timeline, heat) - 1,
+            height: 2,
+            child: const CustomPaint(painter: _DashPainter(_heatLine, 2)),
+          ),
+          Positioned(
+            left: _scale.ticks + 60,
+            top: _scale.y(timeline, heat) - 9,
+            child: _Pill(
+              text: '${formatClock(heat)} · first pan on',
+              fill: _stripAmber,
+              ink: _stripInk,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  List<Widget> _railOf(FeastTask t, double width) {
+    final hue = feastHueOf(timeline.lookOf(t.dish));
+    final look = timeline.lookOf(t.dish);
+    final top = _scale.y(timeline, t.start);
+    final height = _scale.blockHeight(t.minutes);
+    final progress = marks.progress(t);
+    return [
+      Positioned(
+        top: top,
+        height: height,
+        left: 0,
+        right: 0,
+        child: Opacity(
+          opacity: marks.isPast(t) ? 0.42 : 1,
+          child: Container(
+            decoration: BoxDecoration(
+              color: hue.tint,
+              border: Border.all(color: hue.ink, width: 1.5),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(5),
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: FeastPatternPainter(
+                        look.pattern,
+                        hue.patternOnTint,
+                      ),
+                    ),
+                  ),
+                  if (progress != null)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 0,
+                      height: height * progress,
+                      child: ColoredBox(
+                        color: hue.solid.withValues(alpha: 0.55),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      Positioned(
+        top: top + height - 9,
+        left: (width - 17) / 2,
+        child: Opacity(
+          opacity: marks.isPast(t) ? 0.42 : 1,
+          child: Container(
+            width: 17,
+            height: 17,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: hue.solid, shape: BoxShape.circle),
+            child: Icon(FLucideIcons.bell, size: 9, color: hue.onSolid),
+          ),
+        ),
+      ),
+    ];
+  }
+}
+
+/// How wide each of the phone's thin bars is, and the gap before it: the
+/// board's eleven pixels, narrower once there are more dishes than fit.
+({double width, double gap}) feastRailWidth(int dishes) =>
+    dishes <= 8 ? (width: 11, gap: 4) : (width: 7, gap: 2);
+
+/// The letters over the phone's thin bars, one per dish, in the bars' order.
+class FeastRailHeads extends StatelessWidget {
+  const FeastRailHeads({required this.timeline, super.key});
+
+  final FeastTimeline timeline;
+
+  @override
+  Widget build(BuildContext context) {
+    final rail = feastRailWidth(timeline.railDishes.length);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final dish in timeline.railDishes) ...[
+          SizedBox(width: rail.gap),
+          SizedBox(
+            width: rail.width,
+            height: 12,
+            child: OverflowBox(
+              maxWidth: 24,
+              child: Text(
+                timeline.letterOf(dish),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                style: ansiMono(
+                  size: 9,
+                  weight: FontWeight.w600,
+                  color: feastHueOf(timeline.lookOf(dish)).ink,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The ground every form shares: the clock down the left, the ten-minute
+/// lines, the lanes, the serving rule and the now line.
+class _Canvas extends StatelessWidget {
+  const _Canvas({
+    required this.timeline,
+    required this.marks,
+    required this.scale,
+    required this.lanes,
+    this.overlays = const [],
+    this.nowKey,
+  });
+
+  final FeastTimeline timeline;
+  final FeastTimelineMarks marks;
+  final FeastTimelineScale scale;
+  final Widget lanes;
+  final List<Widget> overlays;
+  final Key? nowKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = marks.now;
+    final showNow = now != null && now >= timeline.start && now <= timeline.end;
+    final serve = scale.y(timeline, timeline.serveAt);
+    return RepaintBoundary(
+      child: SizedBox(
+        height: scale.height(timeline),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(
+              child: CustomPaint(painter: _GridPainter(timeline, scale)),
+            ),
+            for (var m = timeline.start; m <= timeline.end; m += 10)
+              // The serving rule says its own time.
+              if (m != timeline.serveAt)
+                Positioned(
+                  left: 0,
+                  width: scale.ticks - 6,
+                  top: scale.y(timeline, m) - 7,
+                  child: Text(
+                    formatClock(m),
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    style: ansiMono(size: 10, color: AnsiColors.muted),
+                  ),
+                ),
+            Positioned(
+              left: scale.ticks,
+              right: 0,
+              top: 0,
+              bottom: 0,
+              child: lanes,
+            ),
+            ...overlays,
+            Positioned(
+              left: 0,
+              right: 0,
+              top: serve - 10,
+              height: 20,
+              child: _ServeRule(serveAt: timeline.serveAt),
+            ),
+            if (showNow) ...[
+              Positioned(
+                left: scale.ticks - 4,
+                right: 0,
+                top: scale.y(timeline, now) - 1.25,
+                height: 2.5,
+                child: ColoredBox(key: nowKey, color: AnsiColors.herb),
+              ),
+              Positioned(
+                left: -4,
+                top: scale.y(timeline, now) - 9,
+                child: _Pill(
+                  text: formatClock(now),
+                  fill: AnsiColors.herb,
+                  ink: AnsiColors.surface,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A lane on the wide screen: a white column from the top line to the last,
+/// with its blocks on it.
+class _Lane extends StatelessWidget {
+  const _Lane({
+    required this.timeline,
+    required this.scale,
+    required this.children,
+    super.key,
+  });
+
+  final FeastTimeline timeline;
+  final FeastTimelineScale scale;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      Positioned(
+        left: 0,
+        right: 0,
+        top: scale.y(timeline, timeline.start),
+        height: (timeline.end - timeline.start) * scale.perMinute,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: AnsiColors.surface,
+            border: Border.all(color: AnsiColors.line),
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      ),
+      ...children,
+    ],
+  );
+}
+
+Widget _placed(
+  FeastTimeline timeline,
+  FeastTimelineScale scale,
+  FeastTask t,
+  Widget block,
+) => Positioned(
+  left: 3,
+  right: 3,
+  top: scale.y(timeline, t.start) + 1,
+  height: scale.blockHeight(t.minutes),
+  child: block,
+);
+
+/// A cook's lane: the free time, then the jobs over it.
+List<Widget> _cookBlocks(
+  FeastTimeline timeline,
+  FeastTimelineScale scale,
+  String cookId,
+  FeastTimelineMarks marks,
+) => [
+  for (final gap in timeline.freeTime(cookId))
+    Positioned(
+      left: 3,
+      right: 3,
+      top: scale.y(timeline, gap.start) + 1,
+      height: gap.minutes * scale.perMinute - 2,
+      child: Opacity(
+        opacity: marks.now != null && gap.end <= marks.now! ? 0.42 : 1,
+        child: _FreeBlock(minutes: gap.minutes),
+      ),
+    ),
+  for (final t in timeline.cookTasks(cookId))
+    _placed(
+      timeline,
+      scale,
+      t,
+      _HandsBlock(
+        task: t,
+        look: timeline.lookOf(t.dish),
+        scale: scale,
+        marks: marks,
+      ),
+    ),
+];
+
+/// Lays [child] out at its own height inside the block, and clips whatever
+/// does not fit, so a short block never overflows.
+Widget _fit(Widget child, {Alignment alignment = Alignment.centerLeft}) =>
+    ClipRect(
+      child: OverflowBox(
+        alignment: alignment,
+        minHeight: 0,
+        maxHeight: double.infinity,
+        child: child,
+      ),
+    );
+
+int _lines(double height, double size) {
+  final n = ((height - 4) / (size * 1.25)).floor();
+  return n < 1 ? 1 : n;
+}
+
+/// A hands-on job: solid in the dish's colour, its words and its start.
+class _HandsBlock extends StatelessWidget {
+  const _HandsBlock({
+    required this.task,
+    required this.look,
+    required this.scale,
+    required this.marks,
+  });
+
+  final FeastTask task;
+  final FeastDishLook look;
+  final FeastTimelineScale scale;
+  final FeastTimelineMarks marks;
+
+  @override
+  Widget build(BuildContext context) {
+    final hue = feastHueOf(look);
+    final height = scale.blockHeight(task.minutes);
+    final radius = BorderRadius.circular(8);
+    return Opacity(
+      key: ValueKey('feast-task-${task.id}'),
+      opacity: marks.isPast(task) ? 0.42 : 1,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(color: hue.solid, borderRadius: radius),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: CustomPaint(
+                painter: FeastPatternPainter(look.pattern, hue.patternOnSolid),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: _fit(
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            task.label,
+                            maxLines: _lines(height, scale.label),
+                            overflow: TextOverflow.ellipsis,
+                            style: ansiSans(
+                              size: scale.label,
+                              weight: FontWeight.w600,
+                              color: hue.onSolid,
+                              height: 1.2,
+                            ),
+                          ),
+                        ),
+                        if (height >= 18) ...[
+                          const SizedBox(width: 4),
+                          Text(
+                            formatClock(task.start),
+                            style: ansiMono(
+                              size: scale.label - 1.5,
+                              color: hue.onSolid.withValues(alpha: 0.85),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (marks.clashes.contains(task.id)) _ClashOutline(task: task),
+        ],
+      ),
+    );
+  }
+}
+
+/// Something on an oven place or a hob ring: a tinted bar, solid-edged and
+/// ending in a bell when it is on a recipe timer, dashed when it is only
+/// warming. It fills up to now while it runs.
+class _StationBlock extends StatelessWidget {
+  const _StationBlock({
+    required this.task,
+    required this.look,
+    required this.scale,
+    required this.marks,
+  });
+
+  final FeastTask task;
+  final FeastDishLook look;
+  final FeastTimelineScale scale;
+  final FeastTimelineMarks marks;
+
+  @override
+  Widget build(BuildContext context) {
+    final hue = feastHueOf(look);
+    final timed = task.timer != null;
+    final height = scale.blockHeight(task.minutes);
+    final progress = marks.progress(task);
+    final bell = timed && height >= 34;
+    final radius = BorderRadius.circular(8);
+    final body = ClipRRect(
+      borderRadius: radius,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: CustomPaint(
+              painter: FeastPatternPainter(look.pattern, hue.patternOnTint),
+            ),
+          ),
+          if (progress != null)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: height * progress,
+              child: ColoredBox(color: hue.solid.withValues(alpha: 0.26)),
+            ),
+          Positioned.fill(
+            bottom: bell ? 16 : 0,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(5, 3, 4, 0),
+              child: _fit(
+                Text(
+                  task.label,
+                  maxLines: _lines(height - (bell ? 16 : 0), 10),
+                  overflow: TextOverflow.ellipsis,
+                  style: ansiSans(
+                    size: 10,
+                    weight: FontWeight.w600,
+                    color: hue.ink,
+                    height: 1.15,
+                  ),
+                ),
+                alignment: Alignment.topLeft,
+              ),
+            ),
+          ),
+          if (bell)
+            Positioned(
+              left: 5,
+              right: 4,
+              bottom: 3,
+              // Shrunk rather than cut in a narrow ring's lane: the end time
+              // is the point of the bell.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(FLucideIcons.bell, size: 10, color: hue.ink),
+                    const SizedBox(width: 3),
+                    Text(
+                      formatClock(task.end),
+                      maxLines: 1,
+                      softWrap: false,
+                      style: ansiMono(
+                        size: 9.5,
+                        weight: FontWeight.w500,
+                        color: hue.ink,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    return Opacity(
+      key: ValueKey('feast-station-${task.id}'),
+      opacity: marks.isPast(task) ? 0.42 : 1,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: hue.tint,
+              borderRadius: radius,
+              border: timed ? Border.all(color: hue.ink, width: 1.5) : null,
+            ),
+            child: timed
+                ? body
+                : DashedBorderBox(
+                    color: hue.ink,
+                    radius: 8,
+                    padding: EdgeInsets.zero,
+                    child: body,
+                  ),
+          ),
+          if (marks.clashes.contains(task.id)) _ClashOutline(task: task),
+        ],
+      ),
+    );
+  }
+}
+
+/// The amber edge on a task a kept clash names.
+class _ClashOutline extends StatelessWidget {
+  const _ClashOutline({required this.task});
+
+  final FeastTask task;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: DecoratedBox(
+      key: ValueKey('feast-clash-${task.id}'),
+      decoration: BoxDecoration(
+        border: Border.all(color: AnsiColors.aging, width: 2.5),
+        borderRadius: BorderRadius.circular(8),
+      ),
+    ),
+  );
+}
+
+/// A cook's free time: hatched, saying how long.
+class _FreeBlock extends StatelessWidget {
+  const _FreeBlock({required this.minutes});
+
+  final int minutes;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(8),
+    child: CustomPaint(
+      painter: const _HatchPainter(),
+      child: _fit(
+        Center(
+          child: Text(
+            minutes >= 10 ? '$minutes min free' : '$minutes min',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ansiSerif(
+              size: AnsiType.small,
+              color: AnsiColors.herbDeep,
+              weight: FontWeight.w400,
+            ).copyWith(fontStyle: FontStyle.italic),
+          ),
+        ),
+        alignment: Alignment.center,
+      ),
+    ),
+  );
+}
+
+/// The gold rule at the serving time.
+class _ServeRule extends StatelessWidget {
+  const _ServeRule({required this.serveAt});
+
+  final int serveAt;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    key: const ValueKey('feast-serve-rule'),
+    children: [
+      const Expanded(
+        child: SizedBox(height: 2, child: ColoredBox(color: AnsiColors.aging)),
+      ),
+      const SizedBox(width: 7),
+      const Icon(FLucideIcons.utensils, size: 15, color: _serveInk),
+      const SizedBox(width: 7),
+      // Capped rather than flexible, so the two rules share what is left.
+      ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 200),
+        child: Text(
+          'On the table · ${formatClock(serveAt)}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: ansiSerif(size: AnsiType.small),
+        ),
+      ),
+      const SizedBox(width: 7),
+      const Icon(FLucideIcons.utensils, size: 15, color: _serveInk),
+      const SizedBox(width: 7),
+      const Expanded(
+        child: SizedBox(height: 2, child: ColoredBox(color: AnsiColors.aging)),
+      ),
+    ],
+  );
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill({required this.text, required this.fill, required this.ink});
+
+  final String text;
+  final Color fill;
+  final Color ink;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+    decoration: BoxDecoration(
+      color: fill,
+      borderRadius: BorderRadius.circular(AnsiRadii.pill),
+    ),
+    child: Text(
+      text,
+      maxLines: 1,
+      softWrap: false,
+      style: ansiMono(size: 10, weight: FontWeight.w500, color: ink),
+    ),
+  );
+}
+
+/// The faint dashed ten-minute lines, across everything right of the clock.
+class _GridPainter extends CustomPainter {
+  const _GridPainter(this.timeline, this.scale);
+
+  final FeastTimeline timeline;
+  final FeastTimelineScale scale;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AnsiColors.ink.withValues(alpha: 0.09)
+      ..strokeWidth = 1;
+    for (var m = timeline.start; m <= timeline.end; m += 10) {
+      final y = scale.y(timeline, m);
+      for (var x = scale.ticks; x < size.width; x += 7) {
+        canvas.drawLine(Offset(x, y), Offset(x + 4, y), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GridPainter old) =>
+      old.timeline != timeline || old.scale != scale;
+}
+
+/// A horizontal dashed line through the middle of its box.
+class _DashPainter extends CustomPainter {
+  const _DashPainter(this.color, this.width);
+
+  final Color color;
+  final double width;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = width;
+    final y = size.height / 2;
+    for (var x = 0.0; x < size.width; x += 9) {
+      canvas.drawLine(Offset(x, y), Offset(x + 5, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashPainter old) =>
+      old.color != color || old.width != width;
+}
+
+/// Free time's diagonal hatching.
+class _HatchPainter extends CustomPainter {
+  const _HatchPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = _hatchLight);
+    final paint = Paint()
+      ..color = _hatchDark
+      ..strokeWidth = 6;
+    canvas
+      ..save()
+      ..clipRect(Offset.zero & size);
+    for (var x = -size.height; x < size.width; x += 17) {
+      canvas.drawLine(
+        Offset(x, 0),
+        Offset(x + size.height, size.height),
+        paint,
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_HatchPainter old) => false;
+}

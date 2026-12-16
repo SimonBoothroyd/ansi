@@ -119,7 +119,8 @@ the router hands the shells, so the shells never import the feature.
   — through `_page` for a pushed page and `_branch` for a tab root — so **a
   screen never wraps or measures itself**. `fullWidth: true` is the one opt-out,
   for a view that takes the whole content pane once the chrome is beside it:
-  `/import`, `/books/:id`, `/ingredients`, `/ingredients/:id` and all four tab
+  `/import`, `/books/:id`, `/ingredients`, `/ingredients/:id`, `/feasts/:id`
+  (whose rail also steps aside, `ansiFullScreenLocation`) and all four tab
   roots (`/`, `/week`, `/cook`, `/shop`) today. A page that stays one wrap but
   needs a wider cap passes `measure: ansiWideMeasureWidth` instead —
   `/recipes/new` and `/recipes/:id` — or `measureOf` where the cap depends on

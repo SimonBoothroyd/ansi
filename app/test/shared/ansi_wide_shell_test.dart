@@ -75,6 +75,19 @@ GoRouter _router() {
             builder: (_, _) => const FScaffold(child: Text('account screen')),
           ),
           GoRoute(
+            path: '/feasts/:id',
+            builder: (context, state) => FScaffold(
+              child: TextButton(
+                onPressed: () => context.pop(),
+                child: const Text('feast timeline'),
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/feasts/:id/planning',
+            builder: (_, _) => const FScaffold(child: Text('feast planning')),
+          ),
+          GoRoute(
             path: '/ingredients/new',
             builder: (context, state) => FScaffold(
               child: TextButton(
@@ -286,6 +299,41 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('week screen'), findsOneWidget);
       expect(_litLabel(tester), 'Week');
+    });
+
+    testWidgets("a feast's timeline takes the whole window: the chrome "
+        'steps aside, and comes back with the page gone', (tester) async {
+      final router = _router();
+      await _pump(tester, router, _desk);
+      router.go('/week');
+      await tester.pumpAndSettle();
+
+      unawaited(router.push('/feasts/f1'));
+      await tester.pumpAndSettle();
+      expect(find.text('feast timeline'), findsOneWidget);
+      expect(find.byType(AnsiSideNav), findsNothing);
+
+      await tester.tap(find.text('feast timeline'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AnsiSideNav), findsOneWidget);
+      expect(find.text('week screen'), findsOneWidget);
+      expect(_litLabel(tester), 'Week');
+    });
+
+    testWidgets('planning a feast keeps the chrome', (tester) async {
+      final router = _router();
+      await _pump(tester, router, _desk);
+      unawaited(router.push('/feasts/f1/planning'));
+      await tester.pumpAndSettle();
+      expect(find.text('feast planning'), findsOneWidget);
+      expect(find.byType(AnsiSideNav), findsOneWidget);
+    });
+
+    test('only the timeline is full screen', () {
+      expect(ansiFullScreenLocation('/feasts/f1'), isTrue);
+      expect(ansiFullScreenLocation('/feasts/f1/planning'), isFalse);
+      expect(ansiFullScreenLocation('/week'), isFalse);
+      expect(ansiFullScreenLocation('/feasts'), isFalse);
     });
 
     testWidgets('the browser Back does what the control does', (tester) async {
