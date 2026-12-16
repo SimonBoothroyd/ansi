@@ -15,20 +15,21 @@ secret is the whole door.
 ## How a ring is timed (migration 0070)
 
 `feast_rings_between(from, to)` reads every saved plan's ringing tasks (a timer,
-or a rest with no place), moves each by the nudges that did not keep it, drops
-the ticked, and puts its end on the clock in the kitchen's zone. pg_cron runs
-`feast_rings_kick()` every ten seconds: when a ring is due (up to five minutes
-late) and unclaimed, it posts here through pg_net with the URL and secret from
-Vault. `feast_ring_claim()` takes each due ring once (again after 30 s if every
-device failed), and `feast_ring_sent()` closes it.
+or a rest with no place), moves each by the nudges that did not keep it,
+lengthens it by its extra minutes (each _+1 min_, `feast_extension`), drops the
+ticked, and puts its end on the clock in the kitchen's zone. A new end rings
+again. pg_cron runs `feast_rings_kick()` every ten seconds: when a ring is due
+(up to five minutes late) and unclaimed, it posts here through pg_net with the
+URL and secret from Vault. `feast_ring_claim()` takes each due ring once (again
+after 30 s if every device failed), and `feast_ring_sent()` closes it.
 
 ## Files
 
-| File            |                                                                       |
-| --------------- | --------------------------------------------------------------------- |
-| `index.ts`      | the pure handler and `ringMessage` (the words and data of a push)     |
-| `live.ts`       | the Postgres pool (`SUPABASE_DB_URL`) and `_shared/push.ts`'s senders |
-| `index.test.ts` | the handler against fakes                                             |
+| File            |                                                                        |
+| --------------- | ---------------------------------------------------------------------- |
+| `index.ts`      | the pure handler, `ringMessage` and `doneTitle` (a push's words, data) |
+| `live.ts`       | the Postgres pool (`SUPABASE_DB_URL`) and `_shared/push.ts`'s senders  |
+| `index.test.ts` | the handler against fakes                                              |
 
 ## Secrets
 

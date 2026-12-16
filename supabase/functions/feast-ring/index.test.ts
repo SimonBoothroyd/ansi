@@ -1,9 +1,15 @@
 // `feast-ring` over fakes (exec plan 0070, slice 8): only its caller gets in,
-// each ring claimed goes to its feast's home in the app's words and is marked
+// each ring claimed goes to its feast's home in plain words and is marked
 // sent, and a ring no device took is left to be taken again.
 
 import { assertEquals } from "@std/assert";
-import { makeHandler, type Ring, ringMessage, sameSecret } from "./index.ts";
+import {
+  doneTitle,
+  makeHandler,
+  type Ring,
+  ringMessage,
+  sameSecret,
+} from "./index.ts";
 import { RecordingSender } from "../_shared/push_fake.ts";
 import type { PushReport } from "../_shared/push.ts";
 
@@ -46,11 +52,11 @@ function setUp(rings: Ring[], report?: PushReport) {
   return { handler, sender, marked, claims: () => claims };
 }
 
-Deno.test("a timer done says so in the app's words, and what to do now", () => {
+Deno.test("a timer done says so in plain words, and what to do now", () => {
   assertEquals(ringMessage(ROAST), {
     householdId: "home-a",
     kind: "feast_timer",
-    title: "Time’s up: Nut roast in the oven",
+    title: "Nut roast is done",
     body: "Nut roast rests",
     data: {
       timer_id: "feast:f1:roast-in",
@@ -122,4 +128,21 @@ Deno.test("the secret compares whole", () => {
   assertEquals(sameSecret("abc", "abd"), false);
   assertEquals(sameSecret("abc", "abcd"), false);
   assertEquals(sameSecret("", "a"), false);
+});
+
+Deno.test("the title names the dish a job is named for, else the job", () => {
+  assertEquals(
+    doneTitle("Nut roast in the oven", "Nut Roast"),
+    "Nut roast is done",
+  );
+  assertEquals(doneTitle("Roasties in", "Roasties"), "Roasties are done");
+  assertEquals(
+    doneTitle("Yorkshire puddings rise", "Yorkshire Puddings"),
+    "Yorkshire puddings are done",
+  );
+  assertEquals(
+    doneTitle("Tins heating", "Yorkshire Puddings"),
+    "Tins heating is done",
+  );
+  assertEquals(doneTitle("Nutmeg grated", "Nut"), "Nutmeg grated is done");
 });

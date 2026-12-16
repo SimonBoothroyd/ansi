@@ -255,6 +255,17 @@ class CookTimer {
         : _copy(total: total, endsAt: now.add(after), pausedLeft: null);
   }
 
+  /// Ending at [end] instead, [total] moved with it: a feast timer following
+  /// its plan when the plan's end for it moves (*+1 min* on another device).
+  /// A paused timer is left as it is.
+  CookTimer endingAt(DateTime end) {
+    final before = endsAt;
+    if (before == null) return this;
+    var total = this.total + end.difference(before);
+    if (total.isNegative) total = Duration.zero;
+    return _copy(total: total, endsAt: end, pausedLeft: null);
+  }
+
   Map<String, Object?> toJson() => {
     'recipeId': recipeId,
     'recipeTitle': recipeTitle,

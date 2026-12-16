@@ -49,16 +49,43 @@ export function feastTimerId(feastId: string, taskId: string): string {
 }
 
 /**
- * What a timer done says: the app's own words for it (`CookTimer.doneTitle`),
- * then what to do now, the dish's next job, or else the dish; the feast's
- * name heads it (`feast_name`).
+ * A timer done, in plain words, as the board draws it: the dish when the
+ * job is named for it (*Nut roast in the oven* → *Nut roast is done*), else
+ * the job itself (*Tins heating is done*).
+ */
+export function doneTitle(label: string, dishTitle: string): string {
+  const dish = dishTitle.trim();
+  const words = label.trim();
+  const named = dish !== "" &&
+    words.toLowerCase().startsWith(dish.toLowerCase()) &&
+    (words.length === dish.length || /\s/.test(words[dish.length]));
+  const subject = named ? sentence(dish) : sentence(words);
+  return `${subject} ${plural(subject) ? "are" : "is"} done`;
+}
+
+/** First letter up, the rest as a sentence has it. */
+function sentence(text: string): string {
+  const lower = text.toLowerCase();
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
+/** Whether the words name more than one: their last word ends in a lone s. */
+function plural(text: string): boolean {
+  const last = text.split(/\s+/).pop() ?? "";
+  return /[^s]s$/i.test(last) && !/(ing|ss)$/i.test(last);
+}
+
+/**
+ * What a timer done says: the timer or its dish in plain words, then the
+ * dish's next job, what to do now (else the dish); the feast's name heads it
+ * (`feast_name`).
  */
 export function ringMessage(ring: Ring): PushMessage {
   const timerId = feastTimerId(ring.feast_id, ring.task_id);
   return {
     householdId: ring.household_id,
     kind: FEAST_TIMER_KIND,
-    title: `Time’s up: ${ring.label}`,
+    title: doneTitle(ring.label, ring.dish_title),
     body: ring.next_label ?? ring.dish_title,
     data: {
       timer_id: timerId,

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — do not edit. Regenerate with `make docs` (scripts/gen_docs.sh). -->
 # Database schema (generated)
 
-Parsed from `supabase/migrations/*.sql` (70 migrations, 41 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
+Parsed from `supabase/migrations/*.sql` (70 migrations, 42 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
 
 **Limitations (honest 90% parse):** indexes, RLS policy bodies, grants,
 functions, triggers, and seed data are not listed — read the migration for
@@ -750,6 +750,23 @@ introduced in `0070_push_devices.sql` · RLS enabled · in the `powersync` publi
 | `deleted_at` | `timestamptz` | yes |  |
 
 Table constraints: `constraint push_device_web_keys check ( (platform = 'web') = (keys is not null))`
+
+## `feast_extension`
+
+introduced in `0070_push_devices.sql` · RLS enabled · in the `powersync` publication
+
+| Column | Type | Nullable | Details |
+|---|---|---|---|
+| `id` | `uuid` | no | primary key default gen_random_uuid() |
+| `household_id` | `uuid` | no | not null references household(id) |
+| `feast_id` | `uuid` | no | not null references feast(id) |
+| `task_id` | `text` | no | not null constraint feast_extension_task_nonblank check (btrim(task_id) <> '') |
+| `plan_planned_at` | `timestamptz` | no | not null |
+| `minutes` | `smallint` | no | not null constraint feast_extension_minutes_range check (minutes <> 0 and minutes between -240 and 240) |
+| `extended_at` | `timestamptz` | no | not null |
+| `created_at` | `timestamptz` | no | not null default now() |
+| `updated_at` | `timestamptz` | no | not null default now() |
+| `deleted_at` | `timestamptz` | yes |  |
 
 ## `feast_ring`
 

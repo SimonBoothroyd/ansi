@@ -1,8 +1,9 @@
 // A pushed feast timer's buttons: Stop ticks the job (so it stops on every
-// device) and stops the timer this device holds; +1 min adds a minute to the
-// timer held here, or starts a one-minute timer for the job when none is.
+// device) and stops the timer this device holds; +1 min makes the job's
+// timer a minute longer everywhere, a whole minute from now once it is over.
 import 'dart:async';
 
+import 'package:ansi/features/feast/domain/feast.dart';
 import 'package:ansi/features/feast/domain/feast_live.dart';
 import 'package:ansi/features/feast/domain/feast_repository.dart';
 import 'package:ansi/features/push/presentation/push_runner.dart';
@@ -45,6 +46,19 @@ const _record = FeastPlanRecord(
   fingerprint: 'fp',
 );
 
+final _feast = Feast(
+  id: 'f-1',
+  weekStart: DateTime(2026, 12, 21),
+  dayOfWeek: 4,
+  mealSlot: 'Dinner',
+  name: 'Christmas dinner',
+  eatAt: 14 * 60,
+  eaterIds: const [],
+  guests: 0,
+  cooks: 2,
+  dishes: const [],
+);
+
 class _Feasts implements FeastRepository {
   FeastLive live = FeastLive.none;
   final ticks = <String>[];
@@ -54,6 +68,19 @@ class _Feasts implements FeastRepository {
 
   @override
   Future<FeastPlanRecord?> loadPlan(String feastId) async => _record;
+
+  @override
+  Stream<Feast?> watchFeast(String feastId) => Stream.value(_feast);
+
+  final extended = <String>[];
+
+  @override
+  Future<void> extend(
+    String feastId,
+    String taskId, {
+    required int minutes,
+    required DateTime at,
+  }) async => extended.add('$feastId:$taskId:$minutes');
 
   @override
   Future<void> setTick(
@@ -88,12 +115,17 @@ void main() {
   Map<String, CookTimer> held() => container.read(cookTimersProvider).byId;
 
   test('Stop ticks the job and stops the timer held here', () async {
-    await addPushedFeastMinute(
-      timers: timers(),
-      held: container.read(cookTimersProvider),
-      feasts: feasts,
-      feastId: 'f-1',
-      taskId: 'in',
+    timers().startFeast(
+      feast: const CookTimerFeast(
+        feastId: 'f-1',
+        taskId: 'in',
+        label: 'Roasties in',
+        letter: 'R',
+      ),
+      recipeId: 'roast',
+      dishTitle: 'Roasties',
+      total: const Duration(minutes: 60),
+      left: const Duration(minutes: 10),
     );
     expect(held(), contains(feastTimerId('f-1', 'in')));
 
@@ -120,50 +152,48 @@ void main() {
     expect(feasts.ticks, isEmpty);
   });
 
-  test('+1 min with no timer here starts a minute for the job', () async {
-    final started = await addPushedFeastMinute(
-      timers: timers(),
-      held: container.read(cookTimersProvider),
-      feasts: feasts,
-      feastId: 'f-1',
-      taskId: 'in',
-    );
-    expect(started, isTrue);
-    final t = held()[feastTimerId('f-1', 'in')]!;
-    expect(t.feast?.label, 'Roasties in');
-    expect(t.feast?.letter, 'R');
-    expect(t.recipeTitle, 'Roasties');
-    expect(t.left(now), kTimerNudge);
-  });
-
-  test('+1 min on a timer held here adds the minute to it', () async {
+  test('+1 min makes the job’s timer a minute longer, everywhere', () async {
     await addPushedFeastMinute(
-      timers: timers(),
-      held: container.read(cookTimersProvider),
       feasts: feasts,
+      now: DateTime(2026, 12, 25, 13, 10),
       feastId: 'f-1',
       taskId: 'in',
     );
-    final started = await addPushedFeastMinute(
-      timers: timers(),
-      held: container.read(cookTimersProvider),
-      feasts: feasts,
-      feastId: 'f-1',
-      taskId: 'in',
-    );
-    expect(started, isFalse);
-    expect(held()[feastTimerId('f-1', 'in')]!.left(now), kTimerNudge * 2);
+    expect(feasts.extended, ['f-1:in:1']);
+    expect(held(), isEmpty, reason: 'this device behaves like the others');
   });
 
-  test('+1 min for a job the plan no longer has does nothing', () async {
-    final started = await addPushedFeastMinute(
-      timers: timers(),
-      held: container.read(cookTimersProvider),
-      feasts: feasts,
-      feastId: 'f-1',
-      taskId: 'gone',
-    );
-    expect(started, isFalse);
-    expect(held(), isEmpty);
-  });
+  test(
+    '+1 min on a timer already over gives a whole minute from now',
+    () async {
+      // The roast ended at 13:30; pressed at 13:31:20, it ends at 13:33.
+      await addPushedFeastMinute(
+        feasts: feasts,
+        now: DateTime(2026, 12, 25, 13, 31, 20),
+        feastId: 'f-1',
+        taskId: 'in',
+      );
+      expect(feasts.extended, ['f-1:in:3']);
+    },
+  );
+
+  test(
+    '+1 min on a ticked job, or one the plan no longer has, does nothing',
+    () async {
+      await addPushedFeastMinute(
+        feasts: feasts,
+        now: now,
+        feastId: 'f-1',
+        taskId: 'gone',
+      );
+      feasts.live = FeastLive(ticks: {'in': now});
+      await addPushedFeastMinute(
+        feasts: feasts,
+        now: now,
+        feastId: 'f-1',
+        taskId: 'in',
+      );
+      expect(feasts.extended, isEmpty);
+    },
+  );
 }

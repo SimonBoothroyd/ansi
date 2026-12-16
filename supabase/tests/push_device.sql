@@ -12,7 +12,7 @@
 -- `rls_household_isolation.sql`. Run by `supabase test db`.
 
 begin;
-select plan(48);
+select plan(51);
 
 insert into auth.users (instance_id, id, aud, role, email) values
  ('00000000-0000-0000-0000-000000000000','fe111111-1111-1111-1111-111111111111','authenticated','authenticated','pa@x.com'),
@@ -220,6 +220,27 @@ select results_eq(
 select is(
   (select count(*)::int from feast_rings_between('2026-12-25 18:00Z', '2026-12-25 18:13Z')), 1,
   'a window takes what ends after its start and by its end');
+
+-- +1 min twice on the roast (two phones at once both count), and one on an
+-- older plan, which is not read.
+insert into feast_extension (household_id, feast_id, task_id, plan_planned_at, minutes, extended_at) values
+ ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000f1','roast-in','2026-12-24 20:00Z',1,'2026-12-25 18:00Z'),
+ ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000f1','roast-in','2026-12-24 20:00Z',1,'2026-12-25 18:00Z'),
+ ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000f1','roast-in','2026-12-20 20:00Z',9,'2026-12-25 18:00Z');
+select results_eq(
+  $$ select task_id, ends_at from feast_rings_between('2026-12-25 00:00Z', '2026-12-26 00:00Z')
+      order by ends_at, task_id $$,
+  $$ values ('roast-in'::text, '2026-12-25 18:02Z'::timestamptz),
+            ('rest',           '2026-12-25 18:13Z') $$,
+  'each +1 min on a timer moves its end a minute, the others unmoved');
+select is(
+  (select next_label from feast_rings_between('2026-12-25 00:00Z', '2026-12-26 00:00Z') where task_id = 'roast-in'),
+  'Nut roast rests',
+  'the next job is still read from the lengthened end');
+select throws_ok(
+  $$ insert into feast_extension (household_id, feast_id, task_id, plan_planned_at, minutes, extended_at)
+     values ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000f1','roast-in','2026-12-24 20:00Z',0,now()) $$,
+  '23514', null, 'an extension of no minutes is refused');
 
 update feast_tick set deleted_at = now() where task_id = 'tins';
 update feast_plan set planned_at = '2026-12-25 09:00Z';

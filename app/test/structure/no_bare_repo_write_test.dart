@@ -148,6 +148,15 @@ const _allowed = <String, String>{
       'button, often with no screen up, so there is no context to toast on. '
       'A failure is logged; the job stays unticked on the plan for anyone to '
       'tick.',
+  'lib/features/push/presentation/push_runner.dart:extend':
+      '+1 min on a pushed feast timer: written from a notification button, '
+      'often with no screen up, so there is no context to toast on. A failure '
+      'is logged; the timer keeps its end.',
+  'lib/features/feast/presentation/feast_on_the_day.dart:extend':
+      'a feast timer given or taken a minute from the band, the dock, the '
+      'sheet or a notification moves the plan for everyone: written from the '
+      'timer set, not a screen, so there is no context to toast on. A failure '
+      'is noted and logged; the timer follows the plan again.',
   'lib/features/push/presentation/push_runner.dart:register':
       'a device registers itself for push as a session settles and on '
       'resume, with no person asking: a failure is logged and the next '

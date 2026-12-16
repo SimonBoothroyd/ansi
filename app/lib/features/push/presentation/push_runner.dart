@@ -7,10 +7,9 @@
 /// browser only once *Ring on this phone* has been turned on there, as it
 /// must ask for notifications from a tap.
 ///
-/// A feast timer's buttons: **Stop** ticks its job, so it stops on every
-/// device; **+1 min** gives this device one more minute (the timer it holds,
-/// or a fresh one-minute timer when it holds none). A tap opens the feast,
-/// or the push's `route`.
+/// A feast timer's buttons: **Stop** ticks its job and **+1 min** makes its
+/// timer a minute longer, each everywhere. A tap opens the feast, or the
+/// push's `route`.
 library;
 
 import 'dart:async';
@@ -23,11 +22,9 @@ import '../../../core/config/env.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/sync/session.dart';
 import '../../feast/data/feast_providers.dart';
+import '../../feast/domain/feast_live.dart';
 import '../../feast/domain/feast_plan.dart';
 import '../../feast/domain/feast_repository.dart';
-import '../../feast/domain/feast_setup.dart';
-import '../../feast/domain/feast_timeline.dart';
-import '../../feast/presentation/feast_on_the_day.dart';
 import '../../planning/presentation/week_view_models.dart';
 import '../../timers/data/timer_providers.dart';
 import '../../timers/domain/cook_timer.dart';
@@ -48,7 +45,11 @@ class PushHere {
     required this.available,
     this.deviceId,
     this.signedIn = true,
+    this.form = PushForm.phone,
   });
+
+  /// What this device is, for *Ring on this phone / tablet / computer*.
+  final PushForm form;
 
   /// Someone is signed in, so the home's devices can be read.
   final bool signedIn;
@@ -93,7 +94,7 @@ class PushRunner extends _$PushRunner {
     );
     ref.onDispose(lifecycle.dispose);
     scheduleMicrotask(() => unawaited(_register(ask: false, force: true)));
-    return const PushHere(available: true);
+    return PushHere(available: true, form: _form());
   }
 
   /// Turns on *Ring on this phone* where the device is not yet reachable (a
@@ -122,7 +123,9 @@ class PushRunner extends _$PushRunner {
         timeZone: await platform.timeZone(),
       );
       _lastRegistered = now;
-      if (ref.mounted) state = PushHere(available: true, deviceId: id);
+      if (ref.mounted) {
+        state = PushHere(available: true, deviceId: id, form: state.form);
+      }
       return true;
     } on Exception catch (e) {
       // Offline: the next resume tries again.
@@ -169,14 +172,12 @@ class PushRunner extends _$PushRunner {
             taskId: taskId,
           );
         case PushActionKind.addMinute:
-          final started = await addPushedFeastMinute(
-            timers: timers,
-            held: ref.read(cookTimersProvider),
+          await addPushedFeastMinute(
             feasts: feasts,
+            now: ref.read(clockProvider)(),
             feastId: feastId,
             taskId: taskId,
           );
-          if (started && ref.mounted) ref.read(feastOnTheDayProvider(feastId));
       }
     } on Exception catch (e) {
       debugPrint('push: the timer was not changed ($e)');
@@ -206,45 +207,40 @@ Future<void> stopPushedFeastTimer({
   await feasts.setTick(feastId, taskId, done: true, at: now);
 }
 
-/// A pushed timer's **+1 min**: one more minute on this device. The timer it
-/// holds gets the minute; holding none, it starts a one-minute timer for the
-/// job. True when it started one, so the caller arms the feast here and
-/// stopping that timer ticks the job.
-Future<bool> addPushedFeastMinute({
-  required CookTimers timers,
-  required CookTimersState held,
+/// A pushed timer's **+1 min**: the job's timer a minute longer everywhere
+/// (a `feast_extension` row), so its end moves on every device, on the
+/// timeline and in the server's ring. On a timer already over it is a whole
+/// minute from now. This device then behaves like any other: a timer it
+/// holds follows the plan, and the server pushes the new end.
+Future<void> addPushedFeastMinute({
   required FeastRepository feasts,
+  required DateTime now,
   required String feastId,
   required String taskId,
 }) async {
-  final id = feastTimerId(feastId, taskId);
-  if (held[id] != null) {
-    timers.adjust(id, kTimerNudge);
-    return false;
-  }
+  final feast = await feasts.watchFeast(feastId).first;
   final record = await feasts.loadPlan(feastId);
-  if (record == null || !record.hasPlan) return false;
+  if (feast == null || record == null || !record.hasPlan) return;
+  final live = await feasts.watchLive(feastId).first;
+  if (live.isTicked(taskId)) return;
   final FeastPlan plan;
-  final FeastTimeline timeline;
   try {
-    plan = FeastPlan.fromJson(record.plan);
-    timeline = FeastTimeline.of(FeastSetup.fromJson(record.setup), plan);
+    plan = live.apply(FeastPlan.fromJson(record.plan));
   } on FormatException {
-    return false;
+    return;
   }
   final task = plan.tasks.where((t) => t.id == taskId).firstOrNull;
-  if (task == null) return false;
-  timers.startFeast(
-    feast: CookTimerFeast(
-      feastId: feastId,
-      taskId: taskId,
-      label: task.label,
-      letter: timeline.letterOf(task.dish),
-    ),
-    recipeId: task.dish,
-    dishTitle: timeline.dishTitle(task.dish),
-    total: kTimerNudge,
-    left: kTimerNudge,
+  if (task == null) return;
+  final day = feast.day;
+  final end = DateTime(
+    day.year,
+    day.month,
+    day.day,
+  ).add(Duration(minutes: task.end));
+  await feasts.extend(
+    feastId,
+    taskId,
+    minutes: feastExtraMinutes(end: end, now: now),
+    at: now,
   );
-  return true;
 }

@@ -60,6 +60,14 @@ class FeastOnTheDay extends _$FeastOnTheDay {
   /// is written back for them.
   final _stopping = <String>{};
 
+  /// Timers this kitchen moved to the plan's end, by id, with that end: not
+  /// a change the cook made.
+  final _retimed = <String, DateTime>{};
+
+  /// Timers the cook gave or took a minute here, whose extension is on its
+  /// way: left alone until the plan has it.
+  final _extending = <String>{};
+
   /// The feast, its plan and what the kitchen has done to it, as they come
   /// in. Read from the repository straight, as a runner that outlives the
   /// page may not hold the page's own reads.
@@ -74,6 +82,8 @@ class FeastOnTheDay extends _$FeastOnTheDay {
     _prompted.clear();
     _stopped.clear();
     _stopping.clear();
+    _retimed.clear();
+    _extending.clear();
     _feast = null;
     _record = null;
     _live = null;
@@ -81,7 +91,14 @@ class FeastOnTheDay extends _$FeastOnTheDay {
     final subs = [
       repo.watchFeast(feastId).listen((f) => _look(() => _feast = f)),
       repo.watchPlan(feastId).listen((r) => _look(() => _record = r)),
-      repo.watchLive(feastId).listen((l) => _look(() => _live = l)),
+      repo
+          .watchLive(feastId)
+          .listen(
+            (l) => _look(() {
+              _live = l;
+              _extending.clear();
+            }),
+          ),
     ];
     ref.onDispose(() {
       _every?.cancel();
@@ -164,6 +181,22 @@ class FeastOnTheDay extends _$FeastOnTheDay {
     }
 
     final dayStart = DateTime(now.year, now.month, now.day);
+
+    // A held timer follows its plan's end, which *+1 min* anywhere moves.
+    final byId = {for (final t in plan.tasks) t.id: t};
+    for (final t in ref.read(cookTimersProvider).byId.values) {
+      final f = t.feast;
+      final held = t.endsAt;
+      if (f == null || f.feastId != feastId || held == null) continue;
+      if (_extending.contains(t.id)) continue;
+      final task = byId[f.taskId];
+      if (task == null) continue;
+      final end = dayStart.add(Duration(minutes: task.end));
+      if (held.isAtSameMomentAs(end)) continue;
+      _retimed[t.id] = end;
+      timers.retime(t.id, end);
+    }
+
     for (final t in feastTimersDue(plan, now: minute, ticked: ticked)) {
       if (_stopped.contains(t.id)) continue;
       timers.startFeast(
@@ -207,7 +240,10 @@ class FeastOnTheDay extends _$FeastOnTheDay {
     if (before == null) return;
     for (final t in before.byId.values) {
       final f = t.feast;
-      if (f == null || f.feastId != feastId || after.byId.containsKey(t.id)) {
+      if (f == null || f.feastId != feastId) continue;
+      final kept = after.byId[t.id];
+      if (kept != null) {
+        _onMoved(t, kept);
         continue;
       }
       if (_stopping.remove(t.id)) continue;
@@ -225,5 +261,37 @@ class FeastOnTheDay extends _$FeastOnTheDay {
             }),
       );
     }
+  }
+
+  /// A held feast timer whose end the cook moved here (*+1 min*, the sheet's
+  /// ±1 min) moves the plan's end for it everywhere: an extension, rounded
+  /// out to whole minutes, which this timer then follows.
+  void _onMoved(CookTimer was, CookTimer now) {
+    final from = was.endsAt;
+    final to = now.endsAt;
+    if (from == null || to == null || from.isAtSameMomentAs(to)) return;
+    if (_retimed[now.id] case final end? when end.isAtSameMomentAs(to)) {
+      _retimed.remove(now.id);
+      return;
+    }
+    final read = _read();
+    final f = now.feast!;
+    if (read == null || read.live.isTicked(f.taskId)) return;
+    final seconds = to.difference(from).inSeconds;
+    final minutes = seconds > 0
+        ? (seconds + 59) ~/ 60
+        : -((-seconds + 59) ~/ 60);
+    if (minutes == 0) return;
+    _extending.add(now.id);
+    final crashes = ref.read(crashSinkProvider);
+    unawaited(
+      ref
+          .read(feastRepositoryProvider)
+          .extend(feastId, f.taskId, minutes: minutes, at: read.now)
+          .catchError((Object error, StackTrace stack) {
+            debugPrint('feast: a timer’s minute was not kept: $error');
+            crashes.note(error, stack);
+          }),
+    );
   }
 }

@@ -10,8 +10,16 @@
 -- with an explicit column list, never the token, so a tablet can say which
 -- other devices ring; a device may change only its own `rings`.
 --
--- `feast_rings_between` reads, from the saved plan, the ticks and the
--- nudges, when each of a feast's timers ends: the same replay the app runs
+-- `feast_extension` is one row per *+1 min* (or the timer sheet's −1 min) on
+-- one feast timer, never edited: the minutes it added to that one task. It
+-- lengthens the task, start unmoved, on every device (`FeastLive.apply`) and
+-- in the ring below; rows add up, so two phones pressing at once both count.
+-- Like a nudge it names its plan by `planned_at`; a re-plan starts clean.
+-- A table of its own, not a kind of nudge: the previous release reads every
+-- `feast_nudge` row as a slide of the whole plan.
+--
+-- `feast_rings_between` reads, from the saved plan, the ticks, the nudges
+-- and the extensions, when each of a feast's timers ends: the same replay the app runs
 -- (`FeastLive.apply`, `FeastTask.rings`, `feastTimersDue`), in the kitchen's
 -- time zone (the home's devices say theirs). `pg_cron` asks every ten
 -- seconds whether one has just ended that no push has rung, and only then
@@ -201,6 +209,50 @@ comment on function push_devices_of(uuid) is
   'phone on. For the server''s sender only.';
 
 -- ---------------------------------------------------------------------------
+-- One feast timer made longer.
+-- ---------------------------------------------------------------------------
+
+create table feast_extension (
+  id               uuid primary key default gen_random_uuid(),
+  household_id     uuid not null references household(id),
+  feast_id         uuid not null references feast(id),
+  task_id          text not null
+                   constraint feast_extension_task_nonblank check (btrim(task_id) <> ''),
+  plan_planned_at  timestamptz not null,
+  minutes          smallint not null
+                   constraint feast_extension_minutes_range check (minutes <> 0 and minutes between -240 and 240),
+  extended_at      timestamptz not null,
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now(),
+  deleted_at       timestamptz
+);
+
+comment on table feast_extension is
+  'One feast timer made longer or shorter (exec plan 0070): one row per +1 min '
+  'or -1 min, added to that task''s minutes by every device and by the ring. '
+  'Never edited.';
+comment on column feast_extension.plan_planned_at is
+  'The feast_plan.planned_at of the plan it changed; an older plan''s is not '
+  'read.';
+
+create index feast_extension_feast_idx on feast_extension (feast_id);
+
+alter table feast_extension enable row level security;
+
+create policy feast_extension_read on feast_extension
+  for select using (household_id in (select my_home_ids()));
+create policy feast_extension_write on feast_extension
+  for insert with check (household_id in (select my_home_ids()));
+create policy feast_extension_update on feast_extension
+  for update using (household_id in (select my_home_ids()))
+  with check (household_id in (select my_home_ids()));
+
+grant select, insert, update on feast_extension to authenticated;
+grant all on feast_extension to service_role;
+
+alter publication powersync add table feast_extension;
+
+-- ---------------------------------------------------------------------------
 -- A feast's timers, as they end.
 -- ---------------------------------------------------------------------------
 
@@ -266,7 +318,15 @@ as $$
                             and n.deleted_at is null
                             and not (n.kept ? tk.task_id)), 0)
              as start_min,
-           (tk.task ->> 'minutes')::int as minutes,
+           -- Each +1 min (or -1 min) on this task lengthens it, start unmoved.
+           (tk.task ->> 'minutes')::int
+             + coalesce((select sum(e.minutes)::int
+                           from feast_extension e
+                          where e.feast_id = tk.feast_id
+                            and e.task_id = tk.task_id
+                            and e.plan_planned_at = tk.planned_at
+                            and e.deleted_at is null), 0)
+             as minutes,
            exists (select 1 from feast_tick x
                     where x.feast_id = tk.feast_id
                       and x.task_id = tk.task_id

@@ -34,10 +34,15 @@ class FeastNudge {
   final DateTime at;
 }
 
-/// What the kitchen has done to a plan so far: its ticks and its nudges.
+/// What the kitchen has done to a plan so far: its ticks, its nudges and
+/// the minutes its timers were given (*+1 min*).
 @immutable
 class FeastLive {
-  const FeastLive({this.ticks = const {}, this.nudges = const []});
+  const FeastLive({
+    this.ticks = const {},
+    this.nudges = const [],
+    this.extended = const {},
+  });
 
   static const none = FeastLive();
 
@@ -47,20 +52,37 @@ class FeastLive {
   /// In the order they were made.
   final List<FeastNudge> nudges;
 
+  /// The minutes added to each task's timer, by its id: it ends later, and
+  /// starts where it did.
+  final Map<String, int> extended;
+
   bool isTicked(String taskId) => ticks.containsKey(taskId);
 
   /// How far the nudges moved what has not started, in all.
   int get nudgedBy => nudges.fold(0, (sum, n) => sum + n.minutes);
 
-  /// [plan] with every nudge replayed over it, in order.
-  FeastPlan apply(FeastPlan plan) =>
-      nudges.fold(plan, (moved, n) => moved.nudged(n.minutes, started: n.kept));
+  /// [plan] with every nudge replayed over it, in order, and each timer's
+  /// extra minutes added.
+  FeastPlan apply(FeastPlan plan) => nudges
+      .fold(plan, (moved, n) => moved.nudged(n.minutes, started: n.kept))
+      .extended(extended);
 
   /// The ticks as minutes since [day]'s midnight, for [feastNow].
   Map<String, int> ticksOn(DateTime day) => {
     for (final MapEntry(:key, :value) in ticks.entries)
       key: feastMinuteOf(value, day),
   };
+}
+
+/// How many minutes *+1 min* adds to a timer that ends at [end], pressed at
+/// [now]: one, or, on a timer already over, enough that a whole minute is
+/// left from now. The plan keeps whole minutes, so an overdue press may give
+/// a few seconds more.
+int feastExtraMinutes({required DateTime end, required DateTime now}) {
+  final over = now.difference(end);
+  if (over.isNegative) return 1;
+  final seconds = over.inSeconds + 60;
+  return (seconds + 59) ~/ 60;
 }
 
 /// [at] as minutes since [day]'s midnight, in local time: negative before

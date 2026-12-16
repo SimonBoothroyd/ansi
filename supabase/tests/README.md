@@ -118,7 +118,8 @@ assertions in `begin … rollback` so runs leave no residue.
   old row), its token and keys are never readable by a client, which may
   update only `rings` on its own rows; `push_devices_of` names only devices
   that ring of people who live there. A feast's rings end where the plan,
-  its nudges (of the current plan, not those kept) and ticks put them, in
+  its nudges (of the current plan, not those kept), its extra minutes (each
+  *+1 min* counted, an older plan's not) and ticks put them, in
   the kitchen's zone, with the dish's next job; a re-plan starts clean; the
   claim takes a ring once (again after 30 s), never once sent; the kick
   posts through pg_net only with both Vault values set.
