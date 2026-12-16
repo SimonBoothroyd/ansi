@@ -59,8 +59,7 @@ The detail is in the plan; the landing dates are in the
 12. [Plan 0070](./active/0070-feast.md), *Feast*: several recipes on one
     Week meal become one plan for the day, written by an agent, checked by
     the app and cooked from a timeline. Slices 1–7 shipped as `v0.45.0`;
-    slice 8 is drawn; slice 9 (planning on the server, so a locked phone
-    loses nothing) is designed and waits on Simon's answers.
+    slices 8 (timers by push) and 9 (planning on the server) as `v0.46.0`.
 
 The web app is served from GitHub Pages ([release.md §6.1](../release.md#61-the-host));
 one browser sign-in on it is still to be walked.
@@ -172,6 +171,8 @@ rows below, in that order.)
 | — | Feast — several recipes on one Week meal become one plan for the day: Claude (Opus 5.5) breaks each recipe down and lays every job on the clock around the home's ovens, shelves and hob rings, asks only about clashes, and a pure-Dart checker refuses a plan that does not fit; cooked from a timeline (a lane per dish on a tablet, one column on a phone) with ticks, Nudge, a Now card and timers that start themselves. Migrations `0064`, `0065`, `0067`, `0068` | `v0.45.0` | [0070](./active/0070-feast.md) |
 | — | Account redesign — each home a card with its week, money and kitchen; usual portions go up in quarters or as typed (migration `0066`); the Kitchen its own page | `v0.45.0` | [0071](./active/0071-account-redesign.md) |
 | — | The 0.45 note — What's new names Feast, with three stops on doors every phone has | `v0.45.0` | [0069](./active/0069-tour-and-whats-new.md) |
+| — | Feast plans on the server — the planning loop runs as steps in `feast-plan`, kicked by Postgres, so a locked phone loses nothing; every phone sees the same progress and question; a $5 cap per feast with *Allow another $5*; *Stop planning* (migration `0069`) | `v0.46.0` | [0070](./active/0070-feast.md) |
+| — | Feast timers by push — every device of the home rings with Ansi closed (Firebase on Android, Web Push on the iPad), *+1 min* everywhere and *Stop*; the question and the plan pushed too (migration `0070`) | `v0.46.0` | [0070](./active/0070-feast.md) |
 
 ## Stretch
 
