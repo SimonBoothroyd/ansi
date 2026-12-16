@@ -293,8 +293,8 @@ void main() {
         'Make a feast',
         'Claude works out the timings',
         'Cook from the plan',
-        'Your kitchen, on Account',
-        'Account, a card per home',
+        'Your kitchen is on Account',
+        'A card for each home',
       ]) {
         expect(
           find.textContaining(title, findRichText: true),
@@ -379,7 +379,7 @@ void main() {
       await _arrive(tester);
       expect(_router.state.uri.path, '/account');
       expect(find.text('NEW IN 0.45 · 3 OF 3'), findsOneWidget);
-      expect(find.text('Your kitchen, on Account'), findsOneWidget);
+      expect(find.text('Your kitchen is on Account'), findsOneWidget);
       _expectHoleRound(tester, 'Kitchen');
 
       await tester.tap(find.text('Done'));

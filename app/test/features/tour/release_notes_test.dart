@@ -88,26 +88,26 @@ void main() {
           ),
           (
             'Claude works out the timings',
-            'Prep first, then every step on the clock. It asks you only about '
-                'clashes, like one oven at two temperatures.',
+            'Prep first, then every step on the clock. It only asks about '
+                'clashes, like one oven wanted at two temperatures.',
             NoteMark.sparkles,
           ),
           (
             'Cook from the plan',
-            'A feast’s name on the Week opens it. Tick off each job as you go. '
-                'The card at the top says what’s next.',
+            'Once it’s planned, its name on the Week opens the plan. Tick off '
+                'each job as you go. The card at the top says what’s next.',
             NoteMark.listChecks,
           ),
           (
-            'Your kitchen, on Account',
+            'Your kitchen is on Account',
             'Ovens, shelves and hob rings, set once for each home. Claude '
                 'plans around them.',
             NoteMark.chefHat,
           ),
           (
-            'Account, a card per home',
-            'The home you live in holds its week, money and kitchen. Usual '
-                'portions step by a quarter, or type your own.',
+            'A card for each home',
+            'Yours opens with its week, money and kitchen. Usual portions go up '
+                'in quarters, or type your own.',
             NoteMark.house,
           ),
         ],
@@ -120,7 +120,7 @@ void main() {
       expect(tour.map((c) => c.title), [
         'Make a feast',
         'Cook from the plan',
-        'Your kitchen, on Account',
+        'Your kitchen is on Account',
       ]);
       expect(tour.map((c) => c.kicker), [
         'New in 0.45 · 1 of 3',
@@ -146,7 +146,7 @@ void main() {
           for (final b in feast.bullets)
             if (!b.onTheTour) b.title,
         ],
-        ['Claude works out the timings', 'Account, a card per home'],
+        ['Claude works out the timings', 'A card for each home'],
       );
     });
   });

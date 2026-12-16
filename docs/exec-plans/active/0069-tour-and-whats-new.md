@@ -164,10 +164,10 @@ Feast ([plan 0070](./0070-feast.md)) and the Account redesign
 | Bullet (title · line) | Mark | Stop (anchor · route) |
 |---|---|---|
 | **Make a feast** · Start one from ‘new feast’ on any day. Add the dishes, when you eat and how many are cooking. | `utensils` | `week.feast` · `/week` |
-| **Claude works out the timings** · Prep first, then every step on the clock. It asks you only about clashes, like one oven at two temperatures. | `sparkles` | none |
-| **Cook from the plan** · A feast’s name on the Week opens it. Tick off each job as you go. The card at the top says what’s next. | `listChecks` | `week.feast` · `/week` (the same hole, a second card) |
-| **Your kitchen, on Account** · Ovens, shelves and hob rings, set once for each home. Claude plans around them. | `chefHat` | `account.kitchen` · `/account` |
-| **Account, a card per home** · The home you live in holds its week, money and kitchen. Usual portions step by a quarter, or type your own. | `house` | none |
+| **Claude works out the timings** · Prep first, then every step on the clock. It only asks about clashes, like one oven wanted at two temperatures. | `sparkles` | none |
+| **Cook from the plan** · Once it’s planned, its name on the Week opens the plan. Tick off each job as you go. The card at the top says what’s next. | `listChecks` | `week.feast` · `/week` (the same hole, a second card) |
+| **Your kitchen is on Account** · Ovens, shelves and hob rings, set once for each home. Claude plans around them. | `chefHat` | `account.kitchen` · `/account` |
+| **A card for each home** · Yours opens with its week, money and kitchen. Usual portions go up in quarters, or type your own. | `house` | none |
 
 Buttons: *Take the tour · 3 stops* / *Got it*.
 
@@ -200,7 +200,12 @@ reader gates and ship the two together.
   (owner, on the board's *Open on the board · the 0.45 note*). The plan's
   stop is a second card on the *new feast* hole; Account and Claude's
   timings are sheet bullets with no stop; and the welcome tour's Week stop
-  names *new feast* too, which the drawing had left alone.
+  names *new feast* too, which the drawing had left alone. A fresh editor
+  then read every string; the owner took four of its changes: stop 2 says
+  *Once it’s planned, its name on the Week opens the plan* (its hole is the
+  *new feast* door, so the old line pointed at the wrong button), *Your
+  kitchen is on Account*, *A card for each home* without the kitchen twice,
+  and *It only asks about clashes*.
 - 2026-12-12 — **The At home? stop folds into Shop's line** (owner:
   *"'Count what's in the cupboard' is so unclear, esp in the initial tour
   where no tabs show up"*). A fresh editor drafted the options, and the owner

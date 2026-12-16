@@ -136,8 +136,8 @@ const releaseNotes = <ReleaseNote>[
       NoteBullet(
         title: 'Claude works out the timings',
         line:
-            'Prep first, then every step on the clock. It asks you only about '
-            'clashes, like one oven at two temperatures.',
+            'Prep first, then every step on the clock. It only asks about '
+            'clashes, like one oven wanted at two temperatures.',
         mark: NoteMark.sparkles,
       ),
       // A plan's page needs a feast's id, which a note cannot hold, so the
@@ -146,14 +146,14 @@ const releaseNotes = <ReleaseNote>[
       NoteBullet(
         title: 'Cook from the plan',
         line:
-            'A feast’s name on the Week opens it. Tick off each job as you go. '
-            'The card at the top says what’s next.',
+            'Once it’s planned, its name on the Week opens the plan. Tick off '
+            'each job as you go. The card at the top says what’s next.',
         mark: NoteMark.listChecks,
         anchor: 'week.feast',
         route: kWeekRoute,
       ),
       NoteBullet(
-        title: 'Your kitchen, on Account',
+        title: 'Your kitchen is on Account',
         line:
             'Ovens, shelves and hob rings, set once for each home. Claude '
             'plans around them.',
@@ -162,10 +162,10 @@ const releaseNotes = <ReleaseNote>[
         route: kAccountTourRoute,
       ),
       NoteBullet(
-        title: 'Account, a card per home',
+        title: 'A card for each home',
         line:
-            'The home you live in holds its week, money and kitchen. Usual '
-            'portions step by a quarter, or type your own.',
+            'Yours opens with its week, money and kitchen. Usual portions go up '
+            'in quarters, or type your own.',
         mark: NoteMark.house,
       ),
     ],
