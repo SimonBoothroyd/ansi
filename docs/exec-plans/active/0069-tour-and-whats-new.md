@@ -154,6 +154,41 @@ header's ⋯ (*Add a home*, *Invite someone*, *Start a new household*, *Join
 another household*), and the Claude key. The writer release's first-sign-in
 screen and *Delete a home* get their own note when they ship.
 
+## The Feast note (0.45), proposed
+
+Drawn on the board (`navigation.html`, *What's new in 0.45*), for the
+owner's sign-off. Not built, and not yet read by a fresh editor. Kicker
+*New in 0.45*; sheet title **Feast**. It ships with Feast
+([plan 0070](./0070-feast.md)) and the Account redesign
+([plan 0071](./0071-account-redesign.md)).
+
+| Bullet (title · line) | Mark | Stop (anchor · route) |
+|---|---|---|
+| **Make a feast** · Start one from ‘new feast’ on any day. Add the dishes, when you eat and how many are cooking. | `utensils` | `week.feast` · `/week` |
+| **Claude works out the timings** · Prep first, then every step on the clock. It asks you only about clashes, like one oven at two temperatures. | `sparkles` | none |
+| **Cook from the plan** · A feast’s name on the Week opens it. Tick off each job as you go. The card at the top says what’s next. | `listChecks` | `week.feast` · `/week` (the same hole, a second card) |
+| **Your kitchen, on Account** · Ovens, shelves and hob rings, set once for each home. Claude plans around them. | `chefHat` | `account.kitchen` · `/account` |
+| **Account, a card per home** · The home you live in holds its week, money and kitchen. Usual portions step by a quarter, or type your own. | `house` | none |
+
+Buttons: *Take the tour · 3 stops* / *Got it*.
+
+- **The tour points only at what every phone draws.** A plan's page is
+  `/feasts/<id>`, which a note cannot name, and the tour never opens the
+  form (a sheet). So no stop waits on a feast being planned.
+- **Two new anchors.** `week.feast` wraps the *new feast* tap inside
+  `AddMealLine`, under the `anchor` flag that already picks the one
+  `week.add` (today's card, or the first day's; the wide day pane's).
+  `account.kitchen` wraps `HomeKitchenRow`, which the open home card draws
+  in every state, offline too. Both nest inside an existing anchor.
+- **Four new `NoteMark`s**: `utensils`, `sparkles`, `listChecks`,
+  `chefHat`.
+- *Cook from the plan* leans on slice 7 (ticks and the Now card). If Nudge
+  ships with a control of its own, it may want a sentence once it is drawn.
+- Open for the owner (the board's *Open on the board · the 0.45 note*): the
+  plan's stop with no feast to point at, whether Account gets a stop,
+  whether the timings get a card, and whether the welcome tour mentions
+  *new feast*.
+
 ## Ship order
 
 Homes' reader release is **held untagged until this plan is built**, and
