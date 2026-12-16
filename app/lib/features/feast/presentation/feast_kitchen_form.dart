@@ -74,37 +74,60 @@ class HomeKitchenEditor extends StatelessWidget {
           ),
         const SizedBox(height: 22),
         const AnsiMicroLabel('Hob rings', color: AnsiColors.herb),
-        FItemGroup(
-          children: [
-            _countItem(
-              key: const ValueKey('kitchen-small'),
-              label: 'Small',
-              value: kitchen.small,
-              min: 0,
-              max: kMaxRings,
-              onChanged: (n) => onChanged(kitchen.copyWith(small: n)),
+        _KitchenCard(
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: FItemGroup(
+              children: [
+                _countItem(
+                  key: const ValueKey('kitchen-small'),
+                  label: 'Small',
+                  value: kitchen.small,
+                  min: 0,
+                  max: kMaxRings,
+                  onChanged: (n) => onChanged(kitchen.copyWith(small: n)),
+                ),
+                _countItem(
+                  key: const ValueKey('kitchen-medium'),
+                  label: 'Medium',
+                  value: kitchen.medium,
+                  min: 0,
+                  max: kMaxRings,
+                  onChanged: (n) => onChanged(kitchen.copyWith(medium: n)),
+                ),
+                _countItem(
+                  key: const ValueKey('kitchen-large'),
+                  label: 'Large',
+                  value: kitchen.large,
+                  min: 0,
+                  max: kMaxRings,
+                  onChanged: (n) => onChanged(kitchen.copyWith(large: n)),
+                ),
+              ],
             ),
-            _countItem(
-              key: const ValueKey('kitchen-medium'),
-              label: 'Medium',
-              value: kitchen.medium,
-              min: 0,
-              max: kMaxRings,
-              onChanged: (n) => onChanged(kitchen.copyWith(medium: n)),
-            ),
-            _countItem(
-              key: const ValueKey('kitchen-large'),
-              label: 'Large',
-              value: kitchen.large,
-              min: 0,
-              max: kMaxRings,
-              onChanged: (n) => onChanged(kitchen.copyWith(large: n)),
-            ),
-          ],
+          ),
         ),
       ],
     );
   }
+}
+
+/// The bordered card the ovens and the hob rings each sit in, so their counts
+/// line up down the page.
+class _KitchenCard extends StatelessWidget {
+  const _KitchenCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: AnsiColors.surface,
+      border: Border.all(color: AnsiColors.line),
+      borderRadius: BorderRadius.circular(AnsiRadii.card),
+    ),
+    child: child,
+  );
 }
 
 /// One oven: its name and what it holds, its two counts, and, while there is
@@ -126,12 +149,7 @@ class _OvenCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final onRemove = this.onRemove;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AnsiColors.surface,
-        border: Border.all(color: AnsiColors.line),
-        borderRadius: BorderRadius.circular(AnsiRadii.card),
-      ),
+    return _KitchenCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
