@@ -52,6 +52,14 @@ From the planning conversation and the first runs.
   makes sense to."* The time it costs is accepted. Prep that needs
   something cooked or chilled first comes when that is ready, and an empty
   oven warming up is not heat.
+- **What counts as cooking.** An oven job with a timer, or one that covers
+  recipe lines, is cooking. Only a bare oven job with neither is a warm-up
+  or a preheat. A dish that goes straight in on its timer is not an empty
+  oven warming, so the timeline's *first pan on* and the checker's dry prep
+  both start from it. The rule also keeps the old condition that a warm-up
+  waits on nothing, since a job that waits on something is what went in
+  after it (*Roast cooks*, after *Roast in*, with neither a timer nor a
+  line).
 - **The cook comes in through questions with options.** The agent asks one
   question at a time, with 2–4 options and an *Other* field for free text,
   the way Claude Code asks. Tapping an option answers it; *Other* is typed
@@ -169,6 +177,11 @@ From the planning conversation and the first runs.
   of it is in the figures, so a feast with a dish left out reads *0 of 1
   meal* beside its figures and the dish is named on *left out:*, never a
   meal called counted whose figures are partial.
+- **Copying a week copies a feast as a feast.** *Copy last week* brings
+  the feast row (its name, slot, time to eat, eaters, guests, cooks and
+  *Scale to*) and its dishes, pointing at the copy. Its plan stays behind,
+  so the copy needs planning again. *Copied N meals* counts a feast once,
+  and so does Ask's `meals_priced`.
 - **The row's *plan again* is for changes made elsewhere.** A dish changed
   for this week (*edit for this week*) or a recipe edited since the plan
   puts an amber *plan again* mark where a meal row shows its cook marker;
@@ -304,8 +317,9 @@ Week meal ──recipes, scaled lines + notes, method tokens──▶ Feast shee
   rule holds a prep task that is hands-on at no station and waits only on
   other such tasks; one that waits on a heated, resting or chilling task,
   or on a component being made, comes after it. A heated task is any oven
-  or hob task except a preheat, which is a passive oven task that waits on
-  nothing.
+  or hob task except a warm-up: a passive oven task that waits on nothing,
+  has no timer and covers no recipe line (`FeastTask.isWarmUp`, which the
+  timeline's *first pan on* reads too).
 
 `check_plan` returns every violation as a sentence, and the agent fixes it.
 The same rules run again after a nudge, which can break them: the timeline
@@ -340,8 +354,14 @@ the Week are on `week.html`; the home's kitchen is on `account.html`.
   CIEDE2000 difference of 25 or more for protanopia, deuteranopia and
   tritanopia (28 as seen); the board draws the simulated rows. Colour is
   never the only cue: every block names its task, every timer its dish,
-  the phone's rails carry the dish's letter, and the form names each dish
-  beside its dot.
+  the phone's rails carry the dish's letter, the form names each dish
+  beside its dot, and a dish key names each colour (the tablet's side
+  column; the phone's Timers sheet).
+- **Words on a dish's colour read at 4.5 to 1 or better** (WCAG AA for
+  small text). On a solid they are the hue's white or dark ink at full
+  strength, on a plate of the solid where a pattern would run under them.
+  On a tint they are a darker ink of the hue's own, chosen to hold over the
+  running fill and the pattern too.
 - **A Now card per cook**: *8 minutes free*, then what is next, and at what
   time. A ticked task is ruled through and greyed, and the card moves on.
 - Timers start from the plan and use the existing app-wide timers
@@ -674,7 +694,9 @@ before then.
     made for whole portions. *plan again* shows when the saved plan's
     fingerprint (each dish's breakdown key, so the recipe, its week line
     edits and the servings; the time; who cooks; the kitchen) no longer
-    matches and no phone is planning it.
+    matches and no phone is planning it. *Copy last week* copies a feast
+    as a feast, without its plan (`copiedFeastRowId`: an id from the source
+    and the target week, so two phones write one copy), and counts it once.
   - *The kitchen.* On the home: ovens, each with shelves and sheets per
     shelf, and hob rings by size. The agent is sent each oven with
     `shelves` = shelves × sheets (its sheet places, said in the oven's
@@ -700,13 +722,14 @@ before then.
     temperature as spans with their changes, the Timers (every task on a
     recipe timer, and every task that waits alone with no station, which
     gets an hourglass and no lane), the phone's thin bars (whatever cooks or
-    is timed, one column per dish), and when the first pan goes on (an
-    empty oven warming up does not count).
+    is timed, one column per dish), and when the first pan goes on (a
+    warm-up does not count; see *What counts as cooking*).
   - *The tablet (frame A).* From 1024 the page takes the whole window: the
     wide shell drops its rail on `/feasts/:id` (`ansiFullScreenLocation`),
     and *‹ Week* is the way back. On the left the day, the feast, its dishes,
-    cooks and time to eat, and the Timers (running ones with the time left,
-    then everything still to come). On the right the lane heads (OVEN and its
+    cooks and time to eat, a key to the dishes (each one's swatch, rail
+    letter and name), and the Timers (running ones with the time left, then
+    everything still to come). On the right the lane heads (OVEN and its
     shelves and sheets, HOB and the rings used, each cook's face and name)
     and the lanes, down the page at 64 px to ten minutes: hands-on jobs solid
     in the dish's colour, timers tinted with a bell and their end, anything
@@ -719,7 +742,7 @@ before then.
     lettered at their heads; the first pan's dashed line; and a foot with
     the next timer to go off (the time left and how many more run), or
     *Nothing cooking yet. First pan on at 11:55.* before the heat, which
-    opens the Timers as a sheet. From 640 to 1023 it is this layout, centred.
+    opens the Timers as a sheet, with the dish key under them. From 640 to 1023 it is this layout, centred.
   - *The plan's state.* A plan kept with its clashes lists the checker's
     sentences in amber and edges the tasks they name in amber. A plan the
     feast has moved on from (`FeastStanding.changedElsewhere`, not on a day
@@ -728,7 +751,14 @@ before then.
     `presentation/feast_dish_palette.dart`; dishes 6–10 are striped and
     11–15 dotted (`feastDishLook`), and a sixteenth starts the round again.
     Tests hold the order, the patterns, the light and dark split, and the
-    words' contrast (4.5 to 1 on a solid, 3 to 1 on a tint).
+    words' contrast: 4.5 to 1 for all fifteen looks, on the solid, the tint,
+    the running fill and the pattern. A patterned job's words sit on a plate
+    of the solid. No test re-runs the colour-blind simulation; the hues
+    themselves have not changed since the board measured them.
+  - *The oven's head and pill.* An oven's places take at least the width of
+    150 parts of the lanes' weights, so its head (two lines if it must) and
+    the pill at a change of temperature read in full beside one place. The
+    pills are drawn over every lane, so no lane paints over one.
   - *Left for slice 7.* The Now cards, ticks, timers that start themselves,
     and *Nudge*; for slice 8, *Also ringing on* and *Ring on this phone*.
   - *Tests.* `feast_timeline_test.dart` (the layout) and

@@ -73,7 +73,8 @@ feast/
     feast_timeline_lanes.dart  the drawing: lanes, blocks, free time, the
                        oven strip, the serving and now lines
     feast_timers_list.dart     the Timers, and the phone's Timers sheet
-    feast_dish_palette.dart    the five hues and their patterns
+    feast_dish_palette.dart    the five hues, their patterns, the words
+                       on them, and the dish key
     feast_view_models.dart     the live reads, and a feast's standing
 app/tool/feast_check.dart   the checker as a command, for the eval
 ```
@@ -186,7 +187,21 @@ moved on from shows *plan again*, which plans again.
 Dish colours are the five Okabe–Ito hues in dish order, striped for dishes
 6–10 and dotted for 11–15 (`feastDishLook`, `feast_dish_palette.dart`).
 Colour is never the only cue: every block names its task, every rail carries
-its dish's letter.
+its dish's letter, and the dish key (`FeastDishKey`: the tablet's side
+column, the phone's Timers sheet) names each colour. Every word on a dish's
+colour reads at 4.5 to 1 or better: `onSolid` on a solid (on a plate of the
+solid where a pattern runs), `onTint` on a tint, the running fill and the
+pattern.
+
+What counts as cooking is one getter, `FeastTask.isHeated`, read by the
+checker's dry prep and the timeline's *first pan on*. Everything on the oven
+or the hob is heat but a warm-up (`isWarmUp`): a passive oven job that waits
+on nothing, has no timer and covers no recipe line.
+
+*Copy last week* (`SqlitePlanningRepository.copyLastWeek`) copies a feast as
+a feast: its row and its dishes, without its plan, under ids that follow
+from the source and the target week (`copiedFeastRowId`), so two phones
+copying at once write one feast.
 
 ## The command
 
@@ -214,9 +229,13 @@ plan out of date; the loop over a scripted function
 `collate_turn`; the row, the form, the kitchen and the question sheet. The timeline's layout
 (`feast_timeline_test.dart`) and its page on a tablet and a phone
 (`feast_timeline_view_test.dart`): the cook switch, hidden lanes, clashes
-kept, out of date, a sixty-task plan, the palette. The simulator smoke
+kept, out of date, a sixty-task plan, the palette and its contrast, the dish
+key, the oven's pill over every lane; a copied week in
+`feast_repository_impl_test.dart`. The simulator smoke
 (`integration_test/feast_test.dart`) drives the whole flow over the real
 stack with the function scripted, the timeline included: its lanes against
-the cooks, the cook switch and the Timers on a phone, and the page on the
-day mid-cook with `clockProvider` set.
+the cooks, the cook switch and the Timers on a phone, the page on the
+day mid-cook with `clockProvider` set, and next week copied with the feast.
+Its scripted plan reads as a real one: two cooks, both ovens and two rings,
+the dry prep grouped first, every job named for its dish.
 pgTAP: `supabase/tests/feast_breakdown.sql`, `supabase/tests/feast.sql`.
