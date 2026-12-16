@@ -66,30 +66,38 @@ From the planning conversation and the first runs.
   and sent. *"I imagine this working quite like when you
   interactively ask me questions — give options with any free form 'other'
   field."*
-- **The target is the whole feature, for Christmas Day 2026**, including how
-  many people are cooking.
+- **The target is the whole feature, for Christmas Day 2026.**
 - **A feast is something you make.** *new feast* at the end of a Week day's
   *add a meal* line opens *New feast*: a name (*Christmas dinner*), the
-  slot, when to eat, who's eating (and how many guests), who's cooking, and
+  slot, when to eat, who's eating (and how many guests), and
   the dishes, added through the meal picker, and *Scale to*. Its button, *Plan the feast*, saves the feast and goes
   straight into planning, with no stop on the Week between. An ordinary
   dinner of several recipes stays an ordinary meal. Servings and shopping
   still come from the Week: each dish is a meal.
 - **Edit is the same form, filled in, and its button follows the change.**
   The feast row's avatars open it, as they open a meal's sheet. A change
-  the plan depends on (dishes, guests, who's eating, *Scale to*, the time,
-  the cooks) turns the button into **Plan again**, which saves and goes
+  the plan depends on (dishes, guests, who's eating, *Scale to*, the time)
+  turns the button into **Plan again**, which saves and goes
   straight into planning (*"why do we have 'save' - doesn't this need to
   be replan?"*). Any other change (the name, the slot) leaves it **Done**,
   which saves and closes. A feast never planned reads *Plan the feast*. It
   holds *Delete the feast* (the Week's undo toast).
-- **A lane per cook, and every cook is named.** The cooks are set on the
-  feast. Household members follow their own lane on their own phone
-  through sync. A guest is a name (*Mum*) who works from the shared tablet.
-  There is no unnamed *Helper*. A phone shows its cook's lane, with a
-  switch to follow another cook's.
+- **No cooks.** Everyone works from the one plan, mostly on the shared
+  tablet, and only the timers follow people to their own phones: *"in
+  general we'll all be working from the same ipad (except for timers), and
+  so people swapping back and forth will be annoying. also it's probably
+  easy for people to coordinate in the kitchen"*. The form asks nothing
+  about who cooks (*"i think nothing? i don't think we do anything special
+  around cooks"*), no task carries a cook, and nothing on the timeline is
+  per cook: no lane, no switch, no Now card each. The board draws it,
+  proposed; the built slices 5 and 6 still have cooks. Two things are open
+  on the board: the tablet's lanes for the hands-on jobs (a lane per dish,
+  which the owner leans to, or one lane for every job), and how many
+  hands-on jobs may run at once now that no cook bounds them.
 - **Tablet: lanes by station. Phone: now and next.** On the canvas these
-  are frames A and C (see *The look*); frame B, a line per dish, lost. The
+  are frames A and C (see *The look*); frame B, a line per dish, lost.
+  Without cooks the phone shows the whole plan in one column, two jobs at
+  once side by side. The
   owner's caveat on A: *"it does look a bit calendar app like... Maybe some
   softening or more text? But maybe not. I guess it is what it is, a
   planner."* The look should be fun, not *"a corpo PM tool"*.
@@ -106,7 +114,7 @@ From the planning conversation and the first runs.
   Planning asks for it only while the home has none, with the same oven
   cards in a sheet, before
   any recipe is read. The agent never asks about the kitchen; it always
-  arrives in the setup. The feast holds the cooks and the time to eat.
+  arrives in the setup. The feast holds the time to eat.
 - **Frame A is built as drawn.** No softening pass before Christmas.
 - **The agent runs on the API; measurements choose the model.** Feast runs
   in the app on the household's key, as Ask does. The cost worried the owner
@@ -207,12 +215,13 @@ From the planning conversation and the first runs.
 - **Tap a task to tick it off**, as a step is ticked on the recipe page: it
   is ruled through and greyed, and a second tap undoes it. Unlike the
   recipe page's, a feast's ticks are kept and sync (slice 7). A tick moves
-  the cook's Now card on to the next job and says how far ahead they are;
+  the Now card on to the next job and says how far ahead it finished;
   only a nudge moves the plan.
 - **The timers panel is called Timers.**
 - **A feast's timers ring on the phones, by push** (slice 8). *Ring on
-  this phone* is on for the feast's cooks and off for everyone else, who
-  can turn it on. The phones ring whether Ansi is open or not (see
+  this phone* is on for every phone signed in to the feast's home, the
+  tablet too, and anyone can turn it off on theirs (proposed on the board,
+  with no cooks). The phones ring whether Ansi is open or not (see
   *Push*).
 - **The timeline uses only what the plan uses.** No lane for an oven
   space or hob ring the plan leaves empty.
@@ -336,11 +345,12 @@ the clash sheet, the outcomes and the pushed timers. The feast's frames on
 the Week are on `week.html`; the home's kitchen is on `account.html`.
 
 - **Time runs down the page.**
-  - Tablet (A): one lane per oven shelf, per hob ring and per cook. The
+  - Tablet (A): one lane per oven shelf and per hob ring, and lanes for
+    the hands-on jobs (built per cook; proposed, per dish or one lane). The
     oven's temperature is a coloured strip that turns from amber to red
     when it goes up.
-  - Phone (C): the cook's own lane, with the running timers as thin bars
-    beside it.
+  - Phone (C): the whole plan in one column (built: one cook's lane), with
+    the running timers as thin bars beside it.
 - **Timers** are tinted bars that fill as they run, with a bell and the end
   time at the bottom. **Hands-on tasks** are solid blocks in the dish's
   colour. **Free time** is hatched, and says how long it is (*15 min free*).
@@ -363,7 +373,8 @@ the Week are on `week.html`; the home's kitchen is on `account.html`.
   strength, on a plate of the solid where a pattern would run under them.
   On a tint they are a darker ink of the hue's own, chosen to hold over the
   running fill and the pattern too.
-- **A Now card per cook**: *8 minutes free*, then what is next, and at what
+- **A Now card for the kitchen** (built design: one per cook): *8 minutes
+  free*, then what is next, and at what
   time. A ticked task is ruled through and greyed, and the card moves on.
 - Timers start from the plan and use the existing app-wide timers
   (`features/timers`, plan 0050), each labelled dish · task.
@@ -442,13 +453,13 @@ The cost and quality questions are answered before the in-app UI is built.
    - The plan's timers start themselves, and *start by* prompts fire.
    - The Now cards.
    - Nudge ± minutes.
-8. **Lanes on several devices.** The plan, ticks and nudges sync, each
-   member follows their own lane, and guests are names. Push (below).
+8. **On several devices.** The plan, ticks and nudges sync, every phone
+   shows the whole plan, and the timers ring on every phone in the home.
+   Push (below).
 9. **The tour and a release note** (golden rule), and the simulator
    gate.
 
-**Cut order if Christmas gets tight:** slice 8 first (one shared device,
-every lane on it), then the phone layout (tablet only), then the *start by*
+**Cut order if Christmas gets tight:** slice 8 first (one shared device), then the phone layout (tablet only), then the *start by*
 prompts. Slices 1–7 on the tablet is the smallest feast worth cooking from.
 
 **The calendar.** A release has to reach both phones before 25 December.
@@ -848,8 +859,8 @@ before then.
       *start by* points and the free time all visible. (Built read-only in
       slice 6, without the *start by* points.)
 - [ ] Tick, the plan's own timers, and Nudge (shift only, offline).
-- [ ] Members' lanes on their own phones. A guest's lane on the shared
-      device.
+- [ ] The whole plan on the tablet and every phone; the timers ring on
+      every phone in the home.
 - [ ] A Feast eval dimension (`evals/`) over cases that include this
       Christmas dinner. Subscription runs and a paid check are recorded,
       and the model, the effort and the turn cap are chosen from them.

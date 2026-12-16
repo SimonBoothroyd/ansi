@@ -2225,7 +2225,8 @@
 
     /* ---- Feast — plan 0070, proposed ------------------------------------
        One meal's cooking plan for the day. The timeline is time running down
-       the page: a white lane per oven shelf, hob ring and cook; the oven's
+       the page: a white lane per oven shelf and hob ring, and lanes for the
+       hands-on jobs (today a cook's; proposed, a dish's or one shared); the oven's
        temperature a strip beside its shelves; a timer a tinted bar that fills
        as it runs, with a bell and its end time; hands-on work a solid block
        in its dish's colour; free time hatched and said; a gold rule at the
@@ -2468,6 +2469,21 @@
     .cookmark.fx-again{background:#F6E7C4;color:#7A5A16;}
     .cookmark.fx-unplanned{background:var(--paper);border:1px solid var(--line);color:var(--muted);}
     .fx-result{margin:6px 20px 0;font-size:12px;color:var(--muted);}
+    /* no cooks, proposed: two jobs at once sit side by side, half as wide, their
+       words on one line ending in an ellipsis; a tall job in a narrow dish lane
+       wraps its words (never a word) with its time under them; a narrow oven
+       place keeps the bell's time and drops its icon; a dish lane's head is the
+       dish's letter badge over its name */
+    .fx-b.hands.half{padding:3px 5px;justify-content:flex-start;}
+    .fx-b.hands.half .lb,.fx-b.hands.clip .lb{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .fx-b.hands.stackt{justify-content:flex-start;padding-top:4px;}
+    .fx-b.hands.stackt .lb{display:block;hyphens:manual;-webkit-hyphens:manual;}
+    .fx-b.hands.stackt .t{display:block;margin-top:2px;}
+    .fx-b.narrow .bell svg{display:none;}
+    .fx-heads .h.dish{display:flex;flex-direction:column;align-items:center;gap:3px;}
+    .fx-heads .h.dish .fx-letter{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:var(--c);color:var(--on);font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;}
+    .fx-heads .h.dish small{margin-top:0;color:var(--ink);font-weight:600;white-space:nowrap;}
+    .fx-now .also{font-size:12px;color:#CFE3D2;margin-top:8px;}
 
     /* ===== account: the redesign (plan 0071) — home cards, rows with a value or a −/+,
        one green-caps heading per section, the unheaded foot. Every class is ac-. */
