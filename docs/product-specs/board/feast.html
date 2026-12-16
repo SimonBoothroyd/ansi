@@ -15,7 +15,7 @@
 <header class="view-head">
     <p class="kicker"><a href="./index.html">Ansi &middot; the board</a></p>
     <h1 class="view-title">Feast</h1>
-    <p class="view-status">planning: built &middot; matches code 2026-12-15 &middot; not yet seen on a phone &middot; differs: a feast being planned on another phone shows <i>Being planned on Ada&rsquo;s phone</i> with <i>Start over here</i>, which no frame draws &middot; the timeline (frames C and A, the Timers, the dish colours): built, read-only &middot; differs 2026-12-15: no Now cards, ticks, <i>Also ringing on</i> or <i>Ring on this phone</i> yet, as each frame&rsquo;s differs line says &middot; not yet seen on a tablet or a phone &middot; cooks as a number: built &middot; matches code 2026-12-16: the feast says only how many are cooking, which caps how many hands-on jobs run at once; nobody is named, the tablet has a lane per dish and the phone the whole plan &middot; ticking, the Now cards and timers on the phones: <span class="prop">proposed</span> &middot; <code>features/feast</code> &middot; <a href="../../exec-plans/active/0070-feast.md">plan 0070</a>, slices 5 to 8 &middot; <a href="../../decisions/0020-one-household-many-homes.md">ADR-0020</a> &middot; the feast&rsquo;s row and its form (<i>New feast</i>, <i>Edit</i>) are drawn on <a href="./week.html">the Week</a>; the home&rsquo;s kitchen on <a href="./account.html">Account</a> &middot; wide: planning and the questions are the phone&rsquo;s, the sheets as a dialog from 640; the timeline is frame A, full screen, matches code 2026-12-16 with a lane per dish; from 640 to 1023 the phone&rsquo;s frame C, centred at 640</p>
+    <p class="view-status">planning: built &middot; matches code 2026-12-15 &middot; not yet seen on a phone &middot; differs: a feast being planned on another phone shows <i>Being planned on Ada&rsquo;s phone</i> with <i>Start over here</i>, which no frame draws &middot; the timeline (frames C and A, the Timers, the dish colours): built, read-only &middot; differs 2026-12-15: no Now cards, ticks, <i>Also ringing on</i> or <i>Ring on this phone</i> yet, as each frame&rsquo;s differs line says &middot; not yet seen on a tablet or a phone &middot; cooks as a number: built &middot; matches code 2026-12-16: the feast says only how many are cooking, which caps how many hands-on jobs run at once; nobody is named, the tablet has a lane per dish and the phone the whole plan &middot; ticking, the Now cards and timers on the phones: <span class="prop">proposed</span> &middot; <code>features/feast</code> &middot; <a href="../../exec-plans/active/0070-feast.md">plan 0070</a>, slices 5 to 8 &middot; <a href="../../decisions/0020-one-household-many-homes.md">ADR-0020</a> &middot; the feast&rsquo;s row and its form (<i>New feast</i>, <i>Edit</i>) are drawn on <a href="./week.html">the Week</a>; the home&rsquo;s kitchen on <a href="./account.html">Account</a> &middot; wide: planning and the questions are the phone&rsquo;s, the sheets as a dialog from 640; the timeline is frame A, full screen, matches code 2026-12-16 with lanes for the oven&rsquo;s places, the hob&rsquo;s rings and each dish&rsquo;s hands-on jobs; dish lanes only, holding everything, <span class="prop">proposed</span>; from 640 to 1023 the phone&rsquo;s frame C, centred at 640</p>
     <p class="view-blurb">A feast is made on <a href="./week.html">the Week</a> with one form: a name, the dishes, when you eat and how many are cooking. Its button goes straight into planning: Claude works out the timings for the whole meal, asking you only about real clashes. The app checks the plan, and everyone cooks from the same plan, the whole of it, mostly on the tablet on the counter, ticking things off as they go, while the timers ring on every device of everyone signed in to the home. Nobody is named and nobody has a lane of their own: whoever is free picks up the next job, and the number of cooks only caps how many jobs run at once. <b>Planning and the timeline are built</b>; ticking, the Now cards and the timers on the phones are not. The Christmas frames use the dishes and times of a real saved plan, at Oak Road; it was planned for two cooks, so a few of its jobs overlap.</p>
 </header>
 
@@ -333,7 +333,7 @@
 <div class="board-wide">
 
     <div class="frame wide fx-tab full prop">
-        <p class="frame-name"><b>wide &middot; 1180 &middot; the kitchen at 13:23</b> &middot; frame A, on a tablet in landscape, full screen: a lane for each oven sheet space and hob ring the plan uses, then a lane per dish for its hands-on jobs, with the Now cards and the timers beside them. Drawn at full size</p>
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>wide &middot; 1180 &middot; the kitchen at 13:23</b> &middot; frame A, on a tablet in landscape, full screen: a lane per dish and nothing else, each holding everything that dish needs, in the oven, on the hob or in your hands, with the Now cards and the timers beside them. Drawn at full size</p>
         <div class="desk">
             <div class="lip"><i></i><i></i><i></i></div>
             <div class="dscreen">
@@ -369,13 +369,12 @@
                 </div>
                 <div class="fx-pane">
                     <div class="fx-heads">
-                        <div class="h" style="left:46px;width:222px"><b>OVEN</b><small>2 shelves, 2 sheets each</small></div>
-                        <div class="h" style="left:280px;width:110px"><b>HOB</b><small>rings 1 &middot; 2 &middot; 3</small></div>
-                        <div class="h dish d-nut" style="left:402px;width:80px"><span class="fx-letter">N</span><small>Nut roast</small></div>
-                        <div class="h dish d-york" style="left:486px;width:80px"><span class="fx-letter">Y</span><small>Yorkshires</small></div>
-                        <div class="h dish d-stuff" style="left:570px;width:80px"><span class="fx-letter">S</span><small>Stuffing</small></div>
-                        <div class="h dish d-roast" style="left:654px;width:80px"><span class="fx-letter">R</span><small>Roasties</small></div>
-                        <div class="h dish d-gravy" style="left:738px;width:80px"><span class="fx-letter">G</span><small>Gravy</small></div>
+                        <div class="h" style="left:40px;width:26px"><b>&nbsp;</b><small>oven</small></div>
+                        <div class="h dish d-nut" style="left:66px;width:147px"><span class="fx-letter">N</span><small>Nut Roast</small></div>
+                        <div class="h dish d-york" style="left:217px;width:147px"><span class="fx-letter">Y</span><small>Yorkshire Puddings</small></div>
+                        <div class="h dish d-stuff" style="left:368px;width:147px"><span class="fx-letter">S</span><small>Sage &amp; Onion Stuffing</small></div>
+                        <div class="h dish d-roast" style="left:519px;width:147px"><span class="fx-letter">R</span><small>Roasties</small></div>
+                        <div class="h dish d-gravy" style="left:670px;width:147px"><span class="fx-letter">G</span><small>Easy Vegan Gravy</small></div>
                     </div>
 <div class="fx-tl" style="width:818px;height:674px">
 <div class="fx-tick" style="top:0.0px;width:36px">12:20</div>
@@ -400,51 +399,46 @@
 <div class="fx-grid" style="left:42px;top:576.0px;width:776px"></div>
 <div class="fx-tick" style="top:640.0px;width:36px">14:00</div>
 <div class="fx-grid" style="left:42px;top:640.0px;width:776px"></div>
-<div class="fx-lane" style="left:64px;width:48px;height:640px"></div>
-<div class="fx-lane" style="left:116px;width:48px;height:640px"></div>
-<div class="fx-lane" style="left:168px;width:48px;height:640px"></div>
-<div class="fx-lane" style="left:220px;width:48px;height:640px"></div>
-<div class="fx-lane" style="left:280px;width:34px;height:640px"></div>
-<div class="fx-lane" style="left:318px;width:34px;height:640px"></div>
-<div class="fx-lane" style="left:356px;width:34px;height:640px"></div>
-<div class="fx-lane" style="left:402px;width:80px;height:640px"></div>
-<div class="fx-lane" style="left:486px;width:80px;height:640px"></div>
-<div class="fx-lane" style="left:570px;width:80px;height:640px"></div>
-<div class="fx-lane" style="left:654px;width:80px;height:640px"></div>
-<div class="fx-lane" style="left:738px;width:80px;height:640px"></div>
+<div class="fx-lane" style="left:66px;width:147px;height:640px"></div>
+<div class="fx-lane" style="left:217px;width:147px;height:640px"></div>
+<div class="fx-lane" style="left:368px;width:147px;height:640px"></div>
+<div class="fx-lane" style="left:519px;width:147px;height:640px"></div>
+<div class="fx-lane" style="left:670px;width:147px;height:640px"></div>
 <div class="fx-strip" style="left:46px;top:32.0px;width:14px;height:608px"><span>200°C</span></div>
-<div class="fx-tchg" style="left:42px;top:32.0px;width:226px"></div>
+<div class="fx-tchg" style="left:42px;top:32.0px;width:776px"></div>
 <div class="fx-tpill" style="left:64px;top:11.0px">12:25 · oven on, 200°C</div>
-<div class="fx-b timer narrow d-nut" style="left:67px;top:173.8px;width:42px;height:382px"><div class="fill" style="height:230px"></div><div class="lb"><span class="fx-letter">N</span></div><div class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>13:47</div></div>
-<div class="fx-b passive narrow d-roast fx-past" style="left:119px;top:129.0px;width:42px;height:81px"><div class="lb"><span class="fx-letter">R</span></div></div>
-<div class="fx-b timer narrow d-roast" style="left:119px;top:212.2px;width:42px;height:395px"><div class="fill" style="height:192px"></div><div class="lb"><span class="fx-letter">R</span></div><div class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>13:55</div></div>
-<div class="fx-b passive d-nut fx-past" style="left:171px;top:33.0px;width:42px;height:94px"><div class="lb"><span class="fx-letter">N</span></div></div>
-<div class="fx-b timer narrow d-stuff" style="left:171px;top:417.0px;width:42px;height:190px"><div class="lb"><span class="fx-letter">S</span></div><div class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>13:55</div></div>
-<div class="fx-b timer narrow d-york" style="left:223px;top:397.8px;width:42px;height:30px"><div class="fill" style="height:6px"></div><div class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>13:27</div></div>
-<div class="fx-b timer narrow d-york" style="left:223px;top:442.6px;width:42px;height:126px"><div class="lb"><span class="fx-letter">Y</span></div><div class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>13:49</div></div>
-<div class="fx-b timer narrow d-york" style="left:223px;top:577.0px;width:42px;height:62px"><div class="lb"><span class="fx-letter">Y</span></div><div class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>14:00</div></div>
-<div class="fx-b passive d-gravy" style="left:283px;top:513.0px;width:28px;height:62px"><div class="lb"><span class="fx-letter">G</span></div></div>
-<div class="fx-b passive d-stuff fx-past cut" style="left:321px;top:1.0px;width:28px;height:17px"><div class="lb"><span class="fx-letter">S</span></div></div>
-<div class="fx-b passive d-nut fx-past" style="left:359px;top:20.2px;width:28px;height:62px"><div class="lb"><span class="fx-letter">N</span></div></div>
-<div class="fx-free fx-past" style="left:405px;top:258.3px;width:410px;height:75px">12 min free</div>
-<div class="fx-free sm" style="left:405px;top:386.3px;width:410px;height:43px">7 min</div>
-<div class="fx-free" style="left:405px;top:443.9px;width:410px;height:68px">11 min free</div>
-<div class="fx-free sm" style="left:405px;top:527.1px;width:410px;height:36px">6 min</div>
-<div class="fx-free sm" style="left:405px;top:584.7px;width:410px;height:36px">6 min</div>
-<div class="fx-b hands d-stuff done clip" style="left:573px;top:15.1px;width:74px;height:11px"><div class="lb">Garlic, sage in</div></div>
-<div class="fx-b hands d-nut done stackt" style="left:405px;top:27.9px;width:74px;height:56px"><div class="lb">Fry the mushrooms<span class="t">12:24</span></div></div>
-<div class="fx-b hands d-nut done stackt" style="left:405px;top:85.5px;width:74px;height:43px"><div class="lb">Mix the nut roast<span class="t">12:33</span></div></div>
-<div class="fx-b hands d-nut done stackt" style="left:405px;top:130.3px;width:74px;height:36px"><div class="lb">Fill the tin, foil on</div></div>
-<div class="fx-b hands d-stuff done clip" style="left:573px;top:162.3px;width:74px;height:17px"><div class="lb">Stir in crumbs, egg</div></div>
-<div class="fx-b hands d-stuff done stackt" style="left:573px;top:181.5px;width:74px;height:75px"><div class="lb">Roll 18 stuffing balls<span class="t">12:48</span></div></div>
-<div class="fx-b hands d-roast done clip" style="left:657px;top:213.5px;width:74px;height:11px"><div class="lb">Into the hot oil</div></div>
-<div class="fx-b hands d-york done clip" style="left:489px;top:335.1px;width:74px;height:17px"><div class="lb">Whisk the liquids</div></div>
-<div class="fx-b hands d-york done stackt" style="left:489px;top:354.3px;width:74px;height:30px"><div class="lb">Finish the batter</div></div>
-<div class="fx-b hands d-york clip" style="left:489px;top:431.1px;width:74px;height:11px"><div class="lb">Pour the batter</div></div>
-<div class="fx-b hands d-gravy clip" style="left:741px;top:514.3px;width:74px;height:11px"><div class="lb">Whisk the gravy</div></div>
-<div class="fx-b hands d-gravy clip" style="left:741px;top:565.5px;width:74px;height:11px"><div class="lb">Thicken it</div></div>
-<div class="fx-b hands d-york clip" style="left:489px;top:571.9px;width:74px;height:11px"><div class="lb">Push centres down</div></div>
-<div class="fx-b hands d-nut clip" style="left:405px;top:623.1px;width:74px;height:16px"><div class="lb">Turn out the roast</div></div>
+<div class="fx-free fx-past" style="left:69px;top:258.3px;width:745px;height:75px"></div>
+<div class="fx-free fx-freeword fx-past" style="left:220px;top:258.3px;width:141px;height:75px">12 min free</div>
+<div class="fx-free" style="left:69px;top:386.3px;width:745px;height:43px"></div>
+<div class="fx-free fx-freeword sm" style="left:673px;top:386.3px;width:141px;height:43px">7 min</div>
+<div class="fx-free" style="left:69px;top:443.9px;width:745px;height:68px"></div>
+<div class="fx-free fx-freeword" style="left:673px;top:443.9px;width:141px;height:68px">11 min free</div>
+<div class="fx-free" style="left:69px;top:527.1px;width:745px;height:36px"></div>
+<div class="fx-free" style="left:69px;top:584.7px;width:745px;height:36px"></div>
+<div class="fx-free fx-freeword sm" style="left:673px;top:584.7px;width:141px;height:36px">6 min</div>
+<div class="fx-b hands d-stuff done clip" style="left:371px;top:15.1px;width:141px;height:11px"><div class="lb">Garlic, sage in &middot; Hob · ring 2</div></div>
+<div class="fx-b hands d-nut done stackt" style="left:69px;top:27.9px;width:141px;height:56px"><div class="lb">Fry the mushrooms<span class="t">12:24</span></div><div class="sub">Hob · ring 3</div></div>
+<div class="fx-b hands d-nut done stackt" style="left:69px;top:85.5px;width:141px;height:43px"><div class="lb">Mix the nut roast<span class="t">12:33</span></div></div>
+<div class="fx-b hands d-nut done stackt" style="left:69px;top:130.3px;width:141px;height:36px"><div class="lb">Fill the tin, foil on</div></div>
+<div class="fx-b timer d-nut" style="left:69px;top:175.1px;width:141px;height:382px"><div class="fill" style="height:229px"></div><div class="lb">Nut roast in<div class="sub">Oven · top shelf</div></div><div class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>13:47</div></div>
+<div class="fx-b timer d-nut" style="left:69px;top:559.1px;width:141px;height:62px"><div class="lb">Rests, under foil</div><div class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>13:57</div></div>
+<div class="fx-b hands d-nut clip" style="left:69px;top:623.1px;width:141px;height:16px"><div class="lb">Turn out the roast</div></div>
+<div class="fx-b passive d-roast fx-past" style="left:522px;top:130.3px;width:141px;height:79px"><div class="lb">Oil heats<div class="sub">Oven · top shelf</div></div></div>
+<div class="fx-b hands d-roast done over clip" style="left:584px;top:213.5px;width:79px;height:11px"><div class="lb">Into the hot oil</div></div>
+<div class="fx-b timer d-roast" style="left:522px;top:213.5px;width:141px;height:394px"><div class="fill" style="height:191px"></div><div class="lb">Roasties<div class="sub">Oven · top shelf · turn often</div></div><div class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>13:55</div></div>
+<div class="fx-b hands d-stuff done clip" style="left:371px;top:162.3px;width:141px;height:17px"><div class="lb">Stir in crumbs, egg</div></div>
+<div class="fx-b hands d-stuff done stackt" style="left:371px;top:181.5px;width:141px;height:75px"><div class="lb">Roll 18 stuffing balls<span class="t">12:48</span></div></div>
+<div class="fx-b timer d-stuff" style="left:371px;top:418.3px;width:141px;height:189px"><div class="lb">Stuffing balls in<div class="sub">Oven · bottom shelf</div></div><div class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>13:55</div></div>
+<div class="fx-b hands d-york done clip" style="left:220px;top:335.1px;width:141px;height:17px"><div class="lb">Whisk the liquids</div></div>
+<div class="fx-b hands d-york done stackt" style="left:220px;top:354.3px;width:141px;height:30px"><div class="lb">Finish the batter</div></div>
+<div class="fx-b timer d-york" style="left:220px;top:399.1px;width:141px;height:29px"><div class="fill" style="height:5px"></div><div class="lb">Tins heat</div><div class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>13:27</div></div>
+<div class="fx-b hands d-york clip" style="left:220px;top:431.1px;width:141px;height:11px"><div class="lb">Pour the batter</div></div>
+<div class="fx-b timer d-york" style="left:220px;top:443.9px;width:141px;height:126px"><div class="lb">Yorkshires in<div class="sub">Oven · bottom shelf</div></div><div class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>13:49</div></div>
+<div class="fx-b hands d-york clip" style="left:220px;top:571.9px;width:141px;height:11px"><div class="lb">Push the centres down</div></div>
+<div class="fx-b timer d-york" style="left:220px;top:584.7px;width:141px;height:54px"><div class="lb">Back in<div class="sub">Oven · bottom shelf</div></div><div class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>14:00</div></div>
+<div class="fx-b hands d-gravy over clip" style="left:735px;top:514.3px;width:79px;height:11px"><div class="lb">Whisk the gravy</div></div>
+<div class="fx-b passive d-gravy" style="left:673px;top:514.3px;width:141px;height:62px"><div class="lb">Simmers<div class="sub">Hob · ring 1</div></div></div>
+<div class="fx-b hands d-gravy over clip" style="left:735px;top:565.5px;width:79px;height:11px"><div class="lb">Thicken it</div></div>
 <div class="fx-nowline" style="left:38px;top:403.2px;width:780px"></div>
 <div class="fx-nowpill" style="left:-4px;top:394.2px">13:23</div>
 <div class="fx-serve" style="left:0;top:639.0px;width:818px"><i></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 3 2h3Zm0 0v7"/></svg><b>On the table · 14:00</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 3 2h3Zm0 0v7"/></svg><i></i></div>
@@ -452,10 +446,13 @@
                 </div>
             </div>
         </div>
-        <p class="conv-note" style="margin:10px 4px 0"><b>A lane per dish, in the feast&rsquo;s order</b>, headed by the dish&rsquo;s letter and name. Each dish&rsquo;s hands-on jobs sit in its own lane, in its colour, whoever does them; two jobs of one dish at once sit side by side in it. When no dish needs hands, one hatched band runs across all five and says how long. The oven&rsquo;s places and the rings are as before, left of them.</p>
-        <p class="conv-note" style="margin:6px 4px 0"><b>Narrow lanes.</b> Five dish lanes take the room the words had: on a 1180 tablet each is 80 px, so a tall job wraps its words with its time under them, and a short one keeps to one line and ends in &hellip; (<i>Push centres d&hellip;</i>). The oven&rsquo;s places narrow to a letter and the bell&rsquo;s time, like the rings, their words in the Timers. From about eight dishes a lane is near 50 px and shows the dish&rsquo;s letter only, the job&rsquo;s words in the Now card and the Timers. A phone keeps one column (frame C).</p>
-        <p class="conv-note" style="margin:6px 4px 0"><b>As before:</b> full screen with <b>&lsaquo; Week</b>, a lane only for what the plan uses, the now line under the blocks, the oven&rsquo;s strip, dashed warm-ups, ticked jobs ruled through, earlier ones faded. <b>One Now card for the kitchen</b>, with the job after next under it in a soft card; with two jobs due together, it names both. <b>Also ringing on</b> lists the other devices that ring; it isn&rsquo;t a switch.</p>
-        <p class="differs-note">differs: no Now cards and no <i>Also ringing on</i> yet; the Timers list everything still to come, not only the next few. A plan kept with its clashes lists them in amber under the title and edges their jobs in amber; a plan the feast has moved on from shows the Week row&rsquo;s amber <b>plan again</b> there, and on the phone beside the serving time. A change of oven temperature reads <i>13:10 &middot; up to 220&deg;C</i>. The side column keys the dishes above the Timers (each one&rsquo;s swatch, letter and name), and a job striped or dotted carries its words on a plate of its solid</p>
+        <p class="conv-note" style="margin:10px 4px 0"><b>A lane per dish, and only dishes</b>, in the feast&rsquo;s order, headed by the dish&rsquo;s letter and name. Everything a dish needs sits in its lane, in its colour: what goes in the oven, what sits on the hob, what rests, and what takes your hands. There are no lanes for the oven&rsquo;s shelves or the hob&rsquo;s rings, so nothing is drawn twice.</p>
+        <p class="conv-note" style="margin:6px 4px 0"><b>Hands-on or not, at a glance.</b> A job for your hands is a solid block of the dish&rsquo;s colour. Something cooking on a timer is a tinted block with an outline, filling up to now, with a bell and its end time; something warming with no timer is dashed. Either one says where it is in kitchen words under its name: <i>Oven &middot; top shelf</i>, <i>Hob &middot; ring 1</i>. A rest or a cool needs no place and says none.</p>
+        <p class="conv-note" style="margin:6px 4px 0"><b>Two things at once in one dish.</b> The thing cooking keeps the lane&rsquo;s width; a job for your hands while it runs sits over its right side, edged in white (<i>Into the hot oil</i> as the roasties go in, the gravy whisked and thickened as it simmers). Two hands-on jobs of one dish at once split the lane in two. Nothing is ever narrower than that.</p>
+        <p class="conv-note" style="margin:6px 4px 0"><b>The oven, without a lane.</b> Its temperature is the thin strip beside the clock, amber, turning red where it goes up, and each change is a dashed line across every lane with its pill (<i>12:25 &middot; oven on, 200&deg;C</i>). A second oven gets a second strip, numbered, and its blocks and pill say <i>Oven 2</i>. Before the heat, the first pan&rsquo;s dashed line and pill run across every lane, as on the phone.</p>
+        <p class="conv-note" style="margin:6px 4px 0"><b>Room for words.</b> In landscape at 1180 five dish lanes are 147 px each, so every job reads in full on one line or two. In portrait at 1032, beside the 300 px side column, four dishes get about 150 px and five about 120: a short one-line job may end in &hellip;, and a job over a cooking block, at just over half a lane, usually does. Free time is hatched behind the lanes and says how long in a lane with nothing cooking; where every lane is busy, the Now card says it.</p>
+        <p class="conv-note" style="margin:6px 4px 0"><b>As before:</b> full screen with <b>&lsaquo; Week</b>, the now line under the blocks, ticked jobs ruled through, earlier ones faded. <b>One Now card for the kitchen</b>, with the job after next under it in a soft card; with two jobs due together, it names both. <b>Also ringing on</b> lists the other devices that ring; it isn&rsquo;t a switch. The phone keeps its one column (frame C): its thin bars are these lanes&rsquo; cooking blocks, narrowed.</p>
+        <p class="differs-note">differs: the app still draws a lane for each oven place and hob ring the plan uses, left of the dish lanes, and the dish lanes hold only the hands-on jobs (dish lanes only: proposed). No Now cards and no <i>Also ringing on</i> yet; the Timers list everything still to come, not only the next few. A plan kept with its clashes lists them in amber under the title and edges their jobs in amber; a plan the feast has moved on from shows the Week row&rsquo;s amber <b>plan again</b> there, and on the phone beside the serving time. A change of oven temperature reads <i>13:10 &middot; up to 220&deg;C</i>. The side column keys the dishes above the Timers (each one&rsquo;s swatch, letter and name), and a job striped or dotted carries its words on a plate of its solid</p>
     </div>
 
 </div>

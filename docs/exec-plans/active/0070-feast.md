@@ -94,14 +94,22 @@ From the planning conversation and the first runs.
   carries a cook, and nothing on the timeline is per cook: no lane, no
   switch, no Now card each. Built (migration 0067); the Now card is slice
   7.
-- **Tablet: lanes by station, then a lane per dish. Phone: now and
-  next.** On the canvas these are frames A and C (see *The look*). On the
-  tablet each dish's hands-on jobs sit in that dish's own lane, in its
-  colour, after the oven's places and the hob rings. The cost is narrow
-  lanes: at five dishes a short job's words end in `…` and the oven's
-  places show letters, and from about eight dishes a dish lane shows its
-  letter only. The phone shows the whole plan in one column, jobs at the
-  same time side by side. The
+- **Tablet: a lane per dish, and only dishes. Phone: now and next.** On
+  the canvas these are frames A and C (see *The look*). On the tablet
+  every task of a dish sits in that dish's lane, in its colour: in the
+  oven, on the hob, resting, or in your hands. There are no lanes for the
+  oven's places or the hob's rings (*"Why do we have both oven and dish
+  lanes .... Just dish lanes is fine otherwise we repeat a lot?"*), so the
+  dish lanes have the room for words: about 147 px each for five dishes in
+  landscape, 120 to 150 in portrait. A hands-on job reads as a solid block,
+  something cooking as an outlined tint with its bell, and either says
+  where it is in kitchen words (*Oven · top shelf*, *Hob · ring 1*). The
+  oven keeps only its temperature strip beside the clock, with its
+  dashed line and pill across every lane at each change. A hands-on job
+  while its dish cooks sits over the cooking block's right side; two
+  hands-on jobs of one dish at once split the lane in two. The board draws
+  it, proposed; the build still has the station lanes. The phone shows
+  the whole plan in one column, jobs at the same time side by side. The
   owner's caveat on A: *"it does look a bit calendar app like... Maybe some
   softening or more text? But maybe not. I guess it is what it is, a
   planner."* The look should be fun, not *"a corpo PM tool"*.
@@ -227,11 +235,12 @@ From the planning conversation and the first runs.
   everyone signed in to the feast's home rings, the tablet too. *Ring on
   this phone* starts on, and turning it off quiets that one device only. The phones ring whether Ansi is open or not (see
   *Push*).
-- **The timeline uses only what the plan uses.** No lane for an oven
-  space or hob ring the plan leaves empty.
-- **A timer with no station** (cooling, resting, standing) gets no lane. It
-  sits in the Timers list with an hourglass (Lucide `hourglass`) in place
-  of the dish's dot, and still rings.
+- **The timeline uses only what the plan uses.** A lane for each dish,
+  and none for the kitchen's places.
+- **A timer with no station** (cooling, resting, standing) sits in its
+  dish's lane like any other, saying no place. In the Timers list it has
+  an hourglass (Lucide `hourglass`) in place of the dish's dot, and still
+  rings.
 - **On the tablet the feast fills the screen**: the app's rail goes, and
   *‹ Week* is the way back.
 - **Dish colours are safe for colour blindness** (*"the palette is not
@@ -350,10 +359,10 @@ the clash sheet, the outcomes and the pushed timers. The feast's frames on
 the Week are on `week.html`; the home's kitchen is on `account.html`.
 
 - **Time runs down the page.**
-  - Tablet (A): one lane per oven shelf and per hob ring, and lanes for
-    the hands-on jobs, one per dish. The
-    oven's temperature is a coloured strip that turns from amber to red
-    when it goes up.
+  - Tablet (A): one lane per dish, holding every task of that dish
+    (built: lanes for the oven's places and the hob's rings too). The
+    oven's temperature is a coloured strip beside the clock that turns
+    from amber to red when it goes up.
   - Phone (C): the whole plan in one column, with
     the running timers as thin bars beside it.
 - **Timers** are tinted bars that fill as they run, with a bell and the end
