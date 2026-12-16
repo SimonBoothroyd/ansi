@@ -228,6 +228,35 @@ int keyedLanes(String prefix) => find
     .evaluate()
     .length;
 
+/// Fails when any text under [within] breaks a word across two lines: two
+/// letters side by side drawn on different lines.
+void expectNoBrokenWord(WidgetTester tester, Finder within) {
+  final paragraphs = tester.renderObjectList<RenderParagraph>(
+    find.descendant(of: within, matching: find.byType(RichText)),
+  );
+  for (final p in paragraphs) {
+    // A form the width did not allow is never laid out, so never shown.
+    if (!p.hasSize) continue;
+    final text = p.text.toPlainText();
+    List<TextBox> box(int i) => p.getBoxesForSelection(
+      TextSelection(baseOffset: i, extentOffset: i + 1),
+    );
+    for (var i = 0; i + 1 < text.length; i++) {
+      final a = text[i];
+      final b = text[i + 1];
+      if (a.trim().isEmpty || b.trim().isEmpty || a == '-') continue;
+      final here = box(i);
+      final next = box(i + 1);
+      if (here.isEmpty || next.isEmpty) continue;
+      expect(
+        (here.first.top - next.first.top).abs(),
+        lessThan(1),
+        reason: '"$text" breaks after "${text.substring(0, i + 1)}"',
+      );
+    }
+  }
+}
+
 void main() {
   group('on a tablet (frame A)', () {
     testWidgets('fills the screen: the feast and its Timers on the left, a '
@@ -285,7 +314,9 @@ void main() {
       // The Timers: three running, and the rest to come.
       expect(find.text('TIMERS · 3'), findsOneWidget);
       expect(_key('feast-timer-y2'), findsOneWidget);
-      expect(find.text('4:00'), findsOneWidget, reason: 'tins till 13:27');
+      // Time left is a span, never a clock time beside the clock times.
+      expect(find.text('4 min'), findsOneWidget, reason: 'tins till 13:27');
+      expect(find.text('4:00'), findsNothing);
       expect(find.text('till 13:27'), findsOneWidget);
       expect(
         find.descendant(
@@ -454,6 +485,106 @@ void main() {
     });
   });
 
+  group('words on the lanes', () {
+    testWidgets("a hob ring's lane carries the dish's letter, not its "
+        'words', (tester) async {
+      await _pump(tester, _tablet);
+      final ring2 = _key('feast-lane-ring-2');
+      expect(
+        find.descendant(of: ring2, matching: find.text('Fry the onion')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: ring2,
+          matching: find.descendant(
+            of: _key('feast-letter-badge'),
+            matching: find.text('S'),
+          ),
+        ),
+        findsOneWidget,
+      );
+      // The words read in full in the cook's lane.
+      expect(
+        find.descendant(
+          of: _key('feast-lane-cook-guest-1'),
+          matching: find.text('Fry the onion'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: _key('feast-lane-ring-1'),
+          matching: find.text('Gravy thickens'),
+        ),
+        findsNothing,
+      );
+      await _done(tester);
+    });
+
+    for (final (name, window) in [('tablet', _tablet), ('phone', _phone)]) {
+      testWidgets('no word is broken across two lines on a $name', (
+        tester,
+      ) async {
+        // A word longer than an oven place is wide.
+        final tasks = [
+          for (final t in _tasks())
+            if (t['id'] == 'y3')
+              {...t, 'label': 'Supercalifragilistic Yorkshires'}
+            else if (t['id'] == 'y1')
+              {...t, 'label': 'Whisk the unbelievablyextraordinary batter'}
+            else
+              t,
+        ];
+        await _pump(
+          tester,
+          window,
+          overrides: _overrides(record: _record(tasks: tasks)),
+        );
+        expect(tester.takeException(), isNull);
+        expectNoBrokenWord(tester, _key('feast-timeline'));
+        await _done(tester);
+      });
+    }
+
+    testWidgets('the now line runs under the blocks, and its pill hides the '
+        'tick it would cover', (tester) async {
+      await _pump(
+        tester,
+        _tablet,
+        overrides: _overrides(now: DateTime(2026, 12, 25, 13, 42)),
+      );
+      expect(find.text('13:42'), findsOneWidget);
+      expect(_key('feast-tick-13:40'), findsNothing);
+      expect(_key('feast-tick-13:30'), findsOneWidget);
+      expect(_key('feast-tick-13:50'), findsOneWidget);
+      // In every lane the line is drawn before, so under, the blocks.
+      final lane = tester.widget<Stack>(
+        find
+            .descendant(
+              of: _key('feast-lane-cook-guest-1'),
+              matching: find.byType(Stack),
+            )
+            .first,
+      );
+      final keys = [
+        for (final c in lane.children)
+          c.key ?? (c is Positioned ? c.child.key : null),
+      ];
+      // The lane's ground first, then the line, then every block.
+      expect(keys.indexOf(const ValueKey('feast-now-under')), 1);
+      expect(lane.children.length, greaterThan(2));
+      await _done(tester);
+    });
+
+    testWidgets('away from a tick the pill hides none', (tester) async {
+      await _pump(tester, _tablet);
+      expect(find.text('13:23'), findsOneWidget);
+      expect(_key('feast-tick-13:20'), findsOneWidget);
+      await _done(tester);
+    });
+  });
+
   group('on a phone (frame C)', () {
     testWidgets("opens on the signed-in cook's lane, with the kitchen's "
         'timers beside it', (tester) async {
@@ -568,6 +699,52 @@ void main() {
       );
       expect(find.text('Ada has two jobs at 13:27.'), findsOneWidget);
       expect(_key('feast-clash-y4'), findsOneWidget);
+      await _done(tester);
+    });
+
+    testWidgets('more than one clash is a count; See them opens every '
+        'sentence in full, its quotes curled', (tester) async {
+      const first =
+          'Ada has "Finish the batter" and "Pour the batter" at 13:27.';
+      const second =
+          'At 13:29 the nut roast wants 180° and the Yorkshires 220°, '
+          'and the oven can only be one of them for the twenty minutes the '
+          'Yorkshires need, so one of the two cooks off what it says.';
+      await _pump(
+        tester,
+        _phone,
+        overrides: _overrides(
+          record: _record(
+            clashes: [
+              {
+                'rule': 'handsBusy',
+                'message': first,
+                'tasks': ['y4'],
+              },
+              {
+                'rule': 'ovenTemp',
+                'message': second,
+                'tasks': ['n2', 'y3'],
+              },
+            ],
+          ),
+        ),
+      );
+      expect(_key('feast-timeline-clash-count'), findsOneWidget);
+      expect(find.text('2 things still clash in this plan.'), findsOneWidget);
+      expect(find.text(second), findsNothing);
+      await tester.tap(find.text('See them'));
+      await tester.pumpAndSettle();
+      expect(find.text('What still clashes'), findsOneWidget);
+      expect(
+        find.text(
+          'Ada has “Finish the batter” and “Pour the batter” at 13:27.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(first), findsNothing, reason: 'shown curled');
+      final whole = tester.renderObject<RenderParagraph>(find.text(second));
+      expect(whole.didExceedMaxLines, isFalse);
       await _done(tester);
     });
   });

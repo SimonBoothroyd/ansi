@@ -85,18 +85,19 @@ class FeastTimersList extends HookConsumerWidget {
     );
   }
 
-  /// `4:00`: the minutes and seconds to the task's end.
-  static String _left(DateTime at, FeastTask t) {
-    final end = DateTime(
-      at.year,
-      at.month,
-      at.day,
-    ).add(Duration(minutes: t.end));
-    final left = end.difference(at);
-    final s = left.isNegative ? 0 : left.inSeconds;
-    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
-  }
+  /// `4 min`: the time to the task's end ([formatTimeLeft]).
+  static String _left(DateTime at, FeastTask t) => feastTimeLeft(at, t);
 }
+
+/// The time from [at] to [t]'s end, as a span ([formatTimeLeft]): it sits
+/// beside clock times, so it must never read as one.
+String feastTimeLeft(DateTime at, FeastTask t) => formatTimeLeft(
+  DateTime(
+    at.year,
+    at.month,
+    at.day,
+  ).add(Duration(minutes: t.end)).difference(at),
+);
 
 /// `TIMERS · 3`, the count being those running.
 class FeastTimersHeading extends HookConsumerWidget {

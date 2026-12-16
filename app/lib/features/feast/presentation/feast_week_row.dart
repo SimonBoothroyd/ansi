@@ -2,7 +2,8 @@
 /// with a small amber utensils icon, opens the plan or the planning; the
 /// avatars open the feast's form; `−` takes it off with the undo toast.
 /// *plan again* sits where a meal row puts its cook marker, in amber, only
-/// when the feast was changed outside its form.
+/// when the feast was changed outside its form; *not planned*, in the same
+/// place in grey, while it has no plan yet, made or copied.
 library;
 
 import 'dart:async';
@@ -79,6 +80,7 @@ class FeastWeekRow extends ConsumerWidget {
     final device = ref.watch(feastDeviceProvider).asData?.value;
     final past = feast.day.isBefore(ref.watch(todayProvider));
     final mark = !past && standing == FeastStanding.changedElsewhere;
+    final unplanned = !past && standing == FeastStanding.unplanned;
     final route = feastTitleRoute(
       feastId: feastId,
       standing: standing,
@@ -126,6 +128,23 @@ class FeastWeekRow extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(8, 10, 4, 10),
       child: const Icon(FLucideIcons.minus, size: 16),
     );
+    final notPlanned = unplanned
+        ? Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: AnsiTap(
+                key: ValueKey('feast-not-planned-$feastId'),
+                onTap: () => context.pushOnce(route),
+                radius: 4,
+                child: Text(
+                  'not planned',
+                  style: ansiMono(size: 10.5, color: AnsiColors.muted),
+                ),
+              ),
+            ),
+          )
+        : null;
     final again = mark
         ? Padding(
             padding: const EdgeInsets.only(bottom: 6),
@@ -175,6 +194,7 @@ class FeastWeekRow extends ConsumerWidget {
                 ),
                 Align(alignment: Alignment.centerLeft, child: title),
                 ?again,
+                ?notPlanned,
               ],
             ),
           )
@@ -189,6 +209,7 @@ class FeastWeekRow extends ConsumerWidget {
                 ],
               ),
               ?again,
+              ?notPlanned,
             ],
           );
     return Opacity(opacity: dimmed ? 0.38 : 1, child: body);

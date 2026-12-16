@@ -7,13 +7,18 @@
 /// recipe timer is a tinted bar that fills up to now and ends in a bell and
 /// its time; something warming with no timer is dashed. Free time is
 /// hatched and says how long it is. A dashed line with a pill marks a change
-/// of oven temperature, a gold rule the serving time, a green one now.
+/// of oven temperature, a gold rule the serving time, a green one now: drawn
+/// under the blocks, so it never runs through their words. A hob ring's lane
+/// is too narrow for words, so its blocks carry the dish's letter alone; the
+/// words read in full in the cook's lane. No word is ever broken across two
+/// lines ([FeastWordSafeText]).
 /// Everything is a positioned box in one [Stack] per lane, so a plan of
 /// sixty tasks is sixty boxes and no layout pass over the rest.
 library;
 
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
@@ -286,11 +291,10 @@ class _Head extends StatelessWidget {
       if (note case final n?)
         Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Text(
+          child: FeastWordSafeText(
             n,
             maxLines: 2,
             textAlign: TextAlign.center,
-            overflow: TextOverflow.ellipsis,
             style: ansiSans(size: 10, color: AnsiColors.muted, height: 1.2),
           ),
         ),
@@ -355,9 +359,10 @@ class FeastWideCanvas extends StatelessWidget {
               key: ValueKey('feast-lane-ring-$ring'),
               timeline: timeline,
               scale: _scale,
+              now: marks.now,
               children: [
                 for (final t in timeline.ringTasks(ring))
-                  _placed(timeline, _scale, t, _station(t)),
+                  _placed(timeline, _scale, t, _station(t, letterOnly: true)),
               ],
             ),
           ),
@@ -367,6 +372,7 @@ class FeastWideCanvas extends StatelessWidget {
               key: ValueKey('feast-lane-cook-$id'),
               timeline: timeline,
               scale: _scale,
+              now: marks.now,
               children: _cookBlocks(timeline, _scale, id, marks),
             ),
           ),
@@ -375,11 +381,12 @@ class FeastWideCanvas extends StatelessWidget {
     );
   }
 
-  Widget _station(FeastTask t) => _StationBlock(
+  Widget _station(FeastTask t, {bool letterOnly = false}) => _StationBlock(
     task: t,
     look: timeline.lookOf(t.dish),
     scale: _scale,
     marks: marks,
+    letter: letterOnly ? timeline.letterOf(t.dish) : null,
   );
 }
 
@@ -411,6 +418,7 @@ class _OvenColumn extends StatelessWidget {
               key: ValueKey('feast-lane-oven-$oven-$place'),
               timeline: timeline,
               scale: _scale,
+              now: marks.now,
               children: [
                 for (final t in timeline.ovenTasks(oven, place))
                   _placed(
@@ -735,6 +743,7 @@ class _Canvas extends StatelessWidget {
     final now = marks.now;
     final showNow = now != null && now >= timeline.start && now <= timeline.end;
     final serve = scale.y(timeline, timeline.serveAt);
+    final nowY = showNow ? scale.y(timeline, now) : null;
     return RepaintBoundary(
       child: SizedBox(
         height: scale.height(timeline),
@@ -745,9 +754,13 @@ class _Canvas extends StatelessWidget {
               child: CustomPaint(painter: _GridPainter(timeline, scale)),
             ),
             for (var m = timeline.start; m <= timeline.end; m += 10)
-              // The serving rule says its own time.
-              if (m != timeline.serveAt)
+              // The serving rule says its own time, and the now pill says
+              // its own over the tick it would cover.
+              if (m != timeline.serveAt &&
+                  !(nowY != null &&
+                      (scale.y(timeline, m) - nowY).abs() < kFeastNowPillClear))
                 Positioned(
+                  key: ValueKey('feast-tick-${formatClock(m)}'),
                   left: 0,
                   width: scale.ticks - 6,
                   top: scale.y(timeline, m) - 7,
@@ -758,6 +771,16 @@ class _Canvas extends StatelessWidget {
                     style: ansiMono(size: 10, color: AnsiColors.muted),
                   ),
                 ),
+            // Now runs under the lanes: in the gaps between them here, and
+            // over each lane's ground in [_Lane], never over a block's words.
+            if (nowY != null)
+              Positioned(
+                left: scale.ticks - 4,
+                right: 0,
+                top: nowY - 1.25,
+                height: 2.5,
+                child: ColoredBox(key: nowKey, color: AnsiColors.herb),
+              ),
             Positioned(
               left: scale.ticks,
               right: 0,
@@ -773,24 +796,17 @@ class _Canvas extends StatelessWidget {
               height: 20,
               child: _ServeRule(serveAt: timeline.serveAt),
             ),
-            if (showNow) ...[
+            if (nowY != null)
               Positioned(
-                left: scale.ticks - 4,
-                right: 0,
-                top: scale.y(timeline, now) - 1.25,
-                height: 2.5,
-                child: ColoredBox(key: nowKey, color: AnsiColors.herb),
-              ),
-              Positioned(
+                key: const ValueKey('feast-now-pill'),
                 left: -4,
-                top: scale.y(timeline, now) - 9,
+                top: nowY - 9,
                 child: _Pill(
-                  text: formatClock(now),
+                  text: formatClock(now!),
                   fill: AnsiColors.herb,
                   ink: AnsiColors.surface,
                 ),
               ),
-            ],
           ],
         ),
       ),
@@ -805,12 +821,16 @@ class _Lane extends StatelessWidget {
     required this.timeline,
     required this.scale,
     required this.children,
+    this.now,
     super.key,
   });
 
   final FeastTimeline timeline;
   final FeastTimelineScale scale;
   final List<Widget> children;
+
+  /// The now line's minute, drawn on the lane's ground under its blocks.
+  final int? now;
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -829,6 +849,15 @@ class _Lane extends StatelessWidget {
           ),
         ),
       ),
+      if (now case final at? when at >= timeline.start && at <= timeline.end)
+        Positioned(
+          key: const ValueKey('feast-now-under'),
+          left: 0,
+          right: 0,
+          top: scale.y(timeline, at) - 1.25,
+          height: 2.5,
+          child: const ColoredBox(color: AnsiColors.herb),
+        ),
       ...children,
     ],
   );
@@ -938,10 +967,9 @@ class _HandsBlock extends StatelessWidget {
                             alignment: Alignment.topLeft,
                             child: _Plate(
                               look: look,
-                              child: Text(
+                              child: FeastWordSafeText(
                                 task.label,
                                 maxLines: _lines(height, scale.label),
-                                overflow: TextOverflow.ellipsis,
                                 style: ansiSans(
                                   size: scale.label,
                                   weight: FontWeight.w600,
@@ -1010,12 +1038,17 @@ class _StationBlock extends StatelessWidget {
     required this.look,
     required this.scale,
     required this.marks,
+    this.letter,
   });
 
   final FeastTask task;
   final FeastDishLook look;
   final FeastTimelineScale scale;
   final FeastTimelineMarks marks;
+
+  /// The dish's letter, drawn in a badge in place of the words: a hob ring's
+  /// lane is too narrow to say them.
+  final String? letter;
 
   @override
   Widget build(BuildContext context) {
@@ -1049,17 +1082,18 @@ class _StationBlock extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(5, 3, 4, 0),
               child: _fit(
-                Text(
-                  task.label,
-                  maxLines: _lines(height - (bell ? 16 : 0), 10),
-                  overflow: TextOverflow.ellipsis,
-                  style: ansiSans(
-                    size: 10,
-                    weight: FontWeight.w600,
-                    color: hue.onTint,
-                    height: 1.15,
-                  ),
-                ),
+                letter == null
+                    ? FeastWordSafeText(
+                        task.label,
+                        maxLines: _lines(height - (bell ? 16 : 0), 10),
+                        style: ansiSans(
+                          size: 10,
+                          weight: FontWeight.w600,
+                          color: hue.onTint,
+                          height: 1.15,
+                        ),
+                      )
+                    : _LetterBadge(letter: letter!, hue: hue),
                 alignment: Alignment.topLeft,
               ),
             ),
@@ -1304,4 +1338,185 @@ class _HatchPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_HatchPainter old) => false;
+}
+
+/// How near a ten-minute tick may sit to the now line before the now pill,
+/// drawn over the clock column, hides it.
+const kFeastNowPillClear = 16.0;
+
+/// A dish's letter in a small badge, in its solid colour.
+class _LetterBadge extends StatelessWidget {
+  const _LetterBadge({required this.letter, required this.hue});
+
+  final String letter;
+  final FeastHue hue;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const ValueKey('feast-letter-badge'),
+    constraints: const BoxConstraints(minWidth: 16),
+    height: 16,
+    padding: const EdgeInsets.symmetric(horizontal: 3),
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: hue.solid,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      letter,
+      maxLines: 1,
+      softWrap: false,
+      style: ansiMono(size: 9.5, weight: FontWeight.w600, color: hue.onSolid),
+    ),
+  );
+}
+
+/// Words that wrap only between words. When a single word is wider than the
+/// room, the text keeps to one line and ends in `…` rather than breaking
+/// that word across two lines, as `Softe` / `n the onio` / `n`. Both forms
+/// are built and the layout shows the one the width allows
+/// ([_RenderWordSafe]); the one-line form is a bare [RichText], so a finder
+/// for the words meets them once.
+class FeastWordSafeText extends StatelessWidget {
+  const FeastWordSafeText(
+    this.text, {
+    required this.style,
+    required this.maxLines,
+    this.textAlign = TextAlign.start,
+    super.key,
+  });
+
+  final String text;
+  final TextStyle style;
+  final int maxLines;
+  final TextAlign textAlign;
+
+  @override
+  Widget build(BuildContext context) => _WordSafe(
+    children: [
+      Text(
+        text,
+        maxLines: maxLines,
+        overflow: TextOverflow.ellipsis,
+        textAlign: textAlign,
+        style: style,
+      ),
+      RichText(
+        text: TextSpan(
+          text: text,
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+        textAlign: textAlign,
+        textScaler: MediaQuery.textScalerOf(context),
+      ),
+    ],
+  );
+}
+
+class _WordSafe extends MultiChildRenderObjectWidget {
+  const _WordSafe({required super.children});
+
+  @override
+  _RenderWordSafe createRenderObject(BuildContext context) => _RenderWordSafe();
+}
+
+class _WordSafeParent extends ContainerBoxParentData<RenderBox> {}
+
+/// Two children, the wrapping text and the one line; lays out, paints and
+/// hit-tests only the one its width allows: the wrapping one while its
+/// widest word fits.
+class _RenderWordSafe extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _WordSafeParent>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _WordSafeParent> {
+  RenderBox? _shown;
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _WordSafeParent) {
+      child.parentData = _WordSafeParent();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final wrapping = firstChild;
+    final oneLine = wrapping == null ? null : childAfter(wrapping);
+    if (wrapping == null || oneLine == null) {
+      _shown = null;
+      size = constraints.smallest;
+      return;
+    }
+    final paragraph = _paragraphIn(wrapping);
+    final fits =
+        paragraph == null ||
+        !constraints.hasBoundedWidth ||
+        _widestWord(paragraph) <= constraints.maxWidth;
+    final shown = (fits ? wrapping : oneLine)
+      ..layout(constraints, parentUsesSize: true);
+    _shown = shown;
+    size = shown.size;
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) =>
+      firstChild?.getMinIntrinsicWidth(height) ?? 0;
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      firstChild?.getMaxIntrinsicWidth(height) ?? 0;
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      firstChild?.getMinIntrinsicHeight(width) ?? 0;
+
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      firstChild?.getMaxIntrinsicHeight(width) ?? 0;
+
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) =>
+      _shown?.getDistanceToActualBaseline(baseline);
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (_shown case final shown?) context.paintChild(shown, offset);
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      _shown?.hitTest(result, position: position) ?? false;
+
+  @override
+  void visitChildrenForSemantics(RenderObjectVisitor visitor) {
+    if (_shown case final shown?) visitor(shown);
+  }
+
+  static RenderParagraph? _paragraphIn(RenderObject node) {
+    if (node is RenderParagraph) return node;
+    RenderParagraph? found;
+    node.visitChildren((c) => found ??= _paragraphIn(c));
+    return found;
+  }
+
+  static double _widestWord(RenderParagraph paragraph) {
+    final span = paragraph.text;
+    final style = span is TextSpan ? span.style : null;
+    var widest = 0.0;
+    for (final word in span.toPlainText().split(RegExp(r'\s+'))) {
+      if (word.isEmpty) continue;
+      final painter = TextPainter(
+        text: TextSpan(text: word, style: style),
+        textDirection: paragraph.textDirection,
+        textScaler: paragraph.textScaler,
+        maxLines: 1,
+      )..layout();
+      widest = math.max(widest, painter.width);
+      painter.dispose();
+    }
+    return widest;
+  }
 }

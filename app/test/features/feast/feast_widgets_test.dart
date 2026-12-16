@@ -2,6 +2,7 @@
 /// question. The home's kitchen is `home_kitchen_test.dart`.
 library;
 
+import 'package:ansi/core/theme/ansi_tokens.dart';
 import 'package:ansi/features/feast/data/feast_providers.dart';
 import 'package:ansi/features/feast/domain/feast.dart';
 import 'package:ansi/features/feast/domain/feast_collation.dart';
@@ -116,6 +117,31 @@ void main() {
       expect(find.text('plan again'), findsNothing);
     });
 
+    testWidgets('a feast with no plan yet says so, in grey, where plan '
+        'again sits', (tester) async {
+      await pumpRow(tester, FeastStanding.unplanned);
+      final mark = find.text('not planned');
+      expect(mark, findsOneWidget);
+      expect(find.text('plan again'), findsNothing);
+      expect(tester.widget<Text>(mark).style?.color, AnsiColors.muted);
+      expect(
+        tester.getTopLeft(mark).dy,
+        greaterThan(tester.getBottomLeft(find.text('Christmas dinner')).dy),
+        reason: 'under the title, as plan again is',
+      );
+    });
+
+    testWidgets('a planned feast has no not-planned mark', (tester) async {
+      for (final standing in [
+        FeastStanding.planned,
+        FeastStanding.changedElsewhere,
+        FeastStanding.replanning,
+      ]) {
+        await pumpRow(tester, standing);
+        expect(find.text('not planned'), findsNothing, reason: '$standing');
+      }
+    });
+
     testWidgets('a day gone by never shows the mark', (tester) async {
       await pumpRow(
         tester,
@@ -123,6 +149,15 @@ void main() {
         today: DateTime(2027, 1, 5),
       );
       expect(find.text('plan again'), findsNothing);
+    });
+
+    testWidgets('nor the not-planned mark', (tester) async {
+      await pumpRow(
+        tester,
+        FeastStanding.unplanned,
+        today: DateTime(2027, 1, 5),
+      );
+      expect(find.text('not planned'), findsNothing);
     });
 
     test('the title goes to the right place', () {

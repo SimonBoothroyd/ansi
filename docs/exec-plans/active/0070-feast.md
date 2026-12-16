@@ -730,24 +730,39 @@ before then.
     and *‹ Week* is the way back. On the left the day, the feast, its dishes,
     cooks and time to eat, a key to the dishes (each one's swatch, rail
     letter and name), and the Timers (running ones with the time left, then
-    everything still to come). On the right the lane heads (OVEN and its
+    everything still to come). Time left is a span, never a clock time:
+    `13 min`, `1 h 5 min`, and `0:45` only under a minute
+    (`formatTimeLeft`). On the right the lane heads (OVEN and its
     shelves and sheets, HOB and the rings used, each cook's face and name)
     and the lanes, down the page at 64 px to ten minutes: hands-on jobs solid
     in the dish's colour, timers tinted with a bell and their end, anything
     warming with no timer dashed, free time hatched, the oven's figure as a
     strip from amber to red with a dashed line and pill at each change, the
     gold serving rule, and on the day a green now line, with what has ended
-    faded and a running timer filled up to now. It opens on now.
+    faded and a running timer filled up to now. It opens on now. The now
+    line runs under the blocks, never through their words, and its pill
+    hides the ten-minute tick it would cover. A hob ring's lane is too
+    narrow for words: its blocks carry the dish's letter in a badge, and the
+    words read in the cook's lane. No word on the timeline is ever broken
+    across two lines: one wider than its block keeps to one line and ends in
+    `…` (`FeastWordSafeText`).
   - *The phone (frame C).* The signed-in cook's lane, or the first cook's for
     anyone else, with a chip per cook to follow another's; the thin bars
     lettered at their heads; the first pan's dashed line; and a foot with
-    the next timer to go off (the time left and how many more run), or
+    the next timer to go off (the time left, as the Timers say it, and how
+    many more run), or
     *Nothing cooking yet. First pan on at 11:55.* before the heat, which
     opens the Timers as a sheet, with the dish key under them. From 640 to 1023 it is this layout, centred.
   - *The plan's state.* A plan kept with its clashes lists the checker's
-    sentences in amber and edges the tasks they name in amber. A plan the
-    feast has moved on from (`FeastStanding.changedElsewhere`, not on a day
-    gone by) shows the Week row's amber *plan again*, which plans again.
+    sentences in amber, every one in full, and edges the tasks they name in
+    amber. On the phone one clash is said in full above the lane, and two or
+    more are a count whose *See them* opens them all in a sheet. The
+    checker's straight quotes stay in what is stored and what the model
+    reads; the app curls them only when it shows them (`curlQuotes`). A plan
+    the feast has moved on from (`FeastStanding.changedElsewhere`, not on a
+    day gone by) shows the Week row's amber *plan again*, which plans again.
+    A feast with no plan yet, made or copied, shows *not planned* in the same
+    place in grey.
   - *The palette.* The five hues, their tints and inks are
     `presentation/feast_dish_palette.dart`; dishes 6–10 are striped and
     11–15 dotted (`feastDishLook`), and a sixteenth starts the round again.
@@ -772,9 +787,10 @@ before then.
     other cook's by its chip, the Timers sheet and the serving line; on a
     tablet a lane for each cook and only the one oven place and ring the plan
     uses. It opens the page again with `clockProvider` set to the feast's day
-    mid-cook (the now line, a timer filling, its countdown, what has ended
+    mid-cook (the now line, a timer filling, its time left, what has ended
     faded), the page out of date after a week line edit, and the plan kept
-    with its clashes. Green on an iPhone 17 Pro and an iPad Pro 13-inch.
+    with its clashes. The Week row says *not planned* before the plan and on
+    the copied feast. Green on an iPhone 17 Pro and an iPad Pro 13-inch.
 - **Slice 5, the server half — built** (on `feast-slice5-ts`).
   - *The prompt.* The collation's first turn carries the setup whole
     (`serve_at`, `kitchen`, `cooks`, `dishes`, `required_sources`, the

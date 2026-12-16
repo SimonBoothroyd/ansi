@@ -28,4 +28,24 @@ void main() {
       expect(formatClock(kMinutesInDay + 60), '25:00');
     });
   });
+
+  group('formatTimeLeft', () {
+    test('a span, never a clock time', () {
+      expect(formatTimeLeft(const Duration(minutes: 13)), '13 min');
+      expect(formatTimeLeft(const Duration(minutes: 65)), '1 h 5 min');
+      expect(formatTimeLeft(const Duration(hours: 2)), '2 h');
+    });
+
+    test('a part minute counts whole, so it never reads 0 min', () {
+      expect(formatTimeLeft(const Duration(minutes: 12, seconds: 1)), '13 min');
+      expect(formatTimeLeft(const Duration(seconds: 60)), '1 min');
+      expect(formatTimeLeft(const Duration(minutes: 59, seconds: 30)), '1 h');
+    });
+
+    test('under a minute counts the seconds', () {
+      expect(formatTimeLeft(const Duration(seconds: 45)), '0:45');
+      expect(formatTimeLeft(const Duration(seconds: 5)), '0:05');
+      expect(formatTimeLeft(const Duration(seconds: -3)), '0:00');
+    });
+  });
 }

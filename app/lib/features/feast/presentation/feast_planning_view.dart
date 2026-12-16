@@ -12,6 +12,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:forui/forui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../core/text/curl_quotes.dart';
 import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
 import '../../../shared/ansi_back.dart';
@@ -574,7 +575,7 @@ class _NotQuiteBody extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AnsiRadii.box),
               ),
               child: Text(
-                c,
+                curlQuotes(c),
                 style: ansiSans(size: 13.5, color: AnsiColors.cautionInk),
               ),
             ),

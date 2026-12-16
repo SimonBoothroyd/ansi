@@ -34,3 +34,17 @@ String formatClock(int minutes) {
   final mm = (m % 60).toString().padLeft(2, '0');
   return '$sign$h:$mm';
 }
+
+/// Writes the time a running timer has left as a span, never as a clock
+/// time it could be read as: `13 min`, `1 h 5 min`, `2 h`, and `0:45` only
+/// under a minute. A part minute counts as a whole one, so `13 min` holds
+/// until the twelfth minute is up and the line never reads `0 min`.
+String formatTimeLeft(Duration left) {
+  final s = left.isNegative ? 0 : left.inSeconds;
+  if (s < 60) return '0:${s.toString().padLeft(2, '0')}';
+  final minutes = (s + 59) ~/ 60;
+  final h = minutes ~/ 60;
+  final m = minutes % 60;
+  if (h == 0) return '$m min';
+  return m == 0 ? '$h h' : '$h h $m min';
+}

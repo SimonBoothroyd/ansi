@@ -2255,6 +2255,7 @@
     .fx-b.timer,.fx-b.passive{background:var(--t);border:1.5px solid var(--k);color:var(--k);padding:4px 5px;}
     .fx-b.passive{border-width:1px;border-style:dashed;}
     .fx-b.cut{border-top-left-radius:0;border-top-right-radius:0;border-top-style:dotted;}
+    .fx-b .fx-letter{display:inline-grid;place-items:center;min-width:16px;height:16px;padding:0 3px;box-sizing:border-box;border-radius:8px;background:var(--c);color:var(--on);font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;}
     .fx-b .fill{position:absolute;left:0;top:0;width:100%;background:var(--c);opacity:.26;}
     .fx-b .bell{position:absolute;left:5px;right:4px;bottom:3px;display:flex;align-items:center;gap:3px;font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:500;white-space:nowrap;}
     .fx-b .bell svg,.fx-railbell svg{width:10px;height:10px;flex:none;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;}
@@ -2465,6 +2466,7 @@
     .srow.fx-frow .sname{display:inline-flex;align-items:center;gap:6px;}
     .srow.fx-frow .sname svg{width:13px;height:13px;flex:none;color:#9A6A12;}
     .cookmark.fx-again{background:#F6E7C4;color:#7A5A16;}
+    .cookmark.fx-unplanned{background:var(--paper);border:1px solid var(--line);color:var(--muted);}
     .fx-result{margin:6px 20px 0;font-size:12px;color:var(--muted);}
 
     /* ===== account: the redesign (plan 0071) — home cards, rows with a value or a −/+,

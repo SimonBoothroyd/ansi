@@ -20,6 +20,7 @@ import 'package:forui/forui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/sync/session.dart';
+import '../../../core/text/curl_quotes.dart';
 import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
 import '../../../core/words.dart';
@@ -27,6 +28,8 @@ import '../../../shared/ansi_back.dart';
 import '../../../shared/ansi_callout.dart';
 import '../../../shared/ansi_chip.dart';
 import '../../../shared/ansi_layout.dart';
+import '../../../shared/ansi_modals.dart';
+import '../../../shared/ansi_sheet_shell.dart';
 import '../../../shared/ansi_tap.dart';
 import '../../../shared/dashed_border_box.dart';
 import '../../../shared/guarded_navigation.dart';
@@ -180,7 +183,8 @@ class _PlanAgainMark extends ConsumerWidget {
   );
 }
 
-/// The clashes a plan was kept with, one amber note each.
+/// The clashes a plan was kept with, one amber note each, every sentence in
+/// full. The checker's straight quotes are curled here, for the eye only.
 class _Clashes extends StatelessWidget {
   const _Clashes({required this.clashes});
 
@@ -196,11 +200,45 @@ class _Clashes extends StatelessWidget {
         AnsiCallout(
           tone: AnsiTone.caution,
           icon: FLucideIcons.triangleAlert,
-          body: c,
+          body: curlQuotes(c),
         ),
       ],
     ],
   );
+}
+
+/// The phone's clashes, above the lane: one is said in full; more are a
+/// count whose *See them* opens every one in a sheet. Never a box that cuts a
+/// sentence off.
+class _PhoneClashes extends StatelessWidget {
+  const _PhoneClashes({required this.clashes});
+
+  final List<String> clashes;
+
+  @override
+  Widget build(BuildContext context) {
+    if (clashes.length == 1) return _Clashes(clashes: clashes);
+    final n = clashes.length;
+    return AnsiCallout(
+      key: const ValueKey('feast-timeline-clash-count'),
+      tone: AnsiTone.caution,
+      icon: FLucideIcons.triangleAlert,
+      body: '$n ${plural(n, 'thing')} still clash in this plan.',
+      action: 'See them',
+      onAction: () => unawaited(
+        showAnsiSheet<void>(
+          context: context,
+          builder: (context) => AnsiSheetShell(
+            title: 'What still clashes',
+            centerTitle: false,
+            dismiss: AnsiSheetDismiss.close,
+            scrollable: true,
+            children: [_Clashes(clashes: clashes)],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// A cook's face: a member in their roster colour, anyone else a dashed
@@ -560,12 +598,9 @@ class _PhoneTimeline extends HookConsumerWidget {
               ),
             ),
           if (page.read.clashes.isNotEmpty)
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 132),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-                child: _Clashes(clashes: page.read.clashes),
-              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+              child: _PhoneClashes(clashes: page.read.clashes),
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
@@ -657,12 +692,6 @@ class _PhoneFoot extends HookConsumerWidget {
     final Widget line;
     if (running.isNotEmpty) {
       final t = running.first;
-      final end = DateTime(
-        at!.year,
-        at.month,
-        at.day,
-      ).add(Duration(minutes: t.end));
-      final left = end.difference(at).inSeconds;
       line = Row(
         children: [
           _marker(t),
@@ -685,7 +714,8 @@ class _PhoneFoot extends HookConsumerWidget {
           ),
           const SizedBox(width: 9),
           Text(
-            '${left ~/ 60}:${(left % 60).toString().padLeft(2, '0')}',
+            feastTimeLeft(at!, t),
+            key: const ValueKey('feast-timeline-foot-left'),
             style: ansiMono(size: 14, weight: FontWeight.w500),
           ),
           if (running.length > 1) ...[
