@@ -38,6 +38,8 @@ import 'package:ansi/features/cook_plan/presentation/cook_view.dart'
     show CookView;
 import 'package:ansi/features/planning/presentation/week_view.dart'
     show WeekView;
+import 'package:ansi/features/planning/presentation/week_view_models.dart'
+    show clockProvider;
 import 'package:ansi/features/planning/presentation/week_widgets.dart'
     show EaterAvatarStack;
 import 'package:ansi/features/recipes/data/recipe_repository_impl.dart';
@@ -190,7 +192,21 @@ void main() {
   testWidgets('week → cook → shop over the real local db', (tester) async {
     ignoreForuiSemanticsAssertion();
     final db = stack.db;
-    await stack.openLibrary(tester);
+    // The app's clock reads this week's Monday morning, so a session's cook
+    // day is the planned one whatever day the file runs on: the Cook checks
+    // below name Monday, which a real Wednesday would have rolled on to.
+    final started = DateTime.now();
+    final mondayMorning = WeekShape.monday
+        .weekStartOf(started)
+        .add(const Duration(hours: 9));
+    await stack.openLibrary(
+      tester,
+      overrides: [
+        clockProvider.overrideWithValue(
+          () => mondayMorning.add(DateTime.now().difference(started)),
+        ),
+      ],
+    );
 
     // Runs with LIVE sync: every planned entry below round-trips through the
     // server, so `plan_entry.eaters` (a jsonb column) must come back down as

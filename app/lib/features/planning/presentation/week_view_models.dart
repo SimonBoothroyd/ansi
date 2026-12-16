@@ -82,7 +82,8 @@ DateTime currentWeekStart(Ref ref) =>
 @Riverpod(keepAlive: true)
 class ViewedWeekStart extends _$ViewedWeekStart {
   @override
-  DateTime build() => ref.watch(weekShapeProvider).weekStartOf(DateTime.now());
+  DateTime build() =>
+      ref.watch(weekShapeProvider).weekStartOf(ref.read(clockProvider)());
 
   /// The current shape; [build] is what watches it.
   WeekShape get _shape => ref.read(weekShapeProvider);
@@ -95,7 +96,7 @@ class ViewedWeekStart extends _$ViewedWeekStart {
   void step(int weeks) => state = state.add(Duration(days: 7 * weeks));
 
   /// Returns to the week containing today.
-  void today() => state = _shape.weekStartOf(DateTime.now());
+  void today() => state = _shape.weekStartOf(ref.read(clockProvider)());
 }
 
 /// The viewed week with its meals, or null while it has no row (seven empty
