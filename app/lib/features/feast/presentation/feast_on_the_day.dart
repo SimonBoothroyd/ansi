@@ -69,6 +69,14 @@ class FeastOnTheDay extends _$FeastOnTheDay {
 
   @override
   bool build(String feastId) {
+    // Each arming starts fresh: a notifier may be kept across a rebuild.
+    _last = null;
+    _prompted.clear();
+    _stopped.clear();
+    _stopping.clear();
+    _feast = null;
+    _record = null;
+    _live = null;
     final repo = ref.watch(feastRepositoryProvider);
     final subs = [
       repo.watchFeast(feastId).listen((f) => _look(() => _feast = f)),
@@ -172,8 +180,10 @@ class FeastOnTheDay extends _$FeastOnTheDay {
       );
     }
 
-    // On arming, a job starting this very minute still prompts.
-    final from = _last ?? minute - 1;
+    // On arming, a job starting this very minute still prompts, and so it
+    // does when the clock has been set back.
+    final last = _last;
+    final from = last == null || last > minute ? minute - 1 : last;
     for (final t in feastJobsStarting(
       plan,
       from: from,

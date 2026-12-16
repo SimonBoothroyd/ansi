@@ -90,11 +90,7 @@ class FeastTimelineView extends ConsumerWidget {
         ),
       );
     }
-    final today = ref.watch(todayProvider);
-    final past = feast.day.isBefore(today);
-    // Opened on its day, the feast is under way on this device: its timers
-    // start themselves and its jobs prompt, the page closed or not.
-    if (feast.day == today) ref.watch(feastOnTheDayProvider(feastId));
+    final past = feast.day.isBefore(ref.watch(todayProvider));
     final outOfDate =
         !past &&
         ref.watch(feastStandingProvider(feastId)) ==
@@ -234,6 +230,10 @@ class _Live extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Wherever the Now card shows, the feast is under way on this device:
+    // its timers start themselves and its jobs prompt, the page closed or
+    // not. Armed from the clock's own reading, as the card is.
+    ref.watch(feastOnTheDayProvider(page.feast.id));
     final read = page.read;
     final card = feastNow(
       read.plan,

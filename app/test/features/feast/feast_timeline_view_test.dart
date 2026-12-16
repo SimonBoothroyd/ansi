@@ -24,6 +24,8 @@ import 'package:ansi/features/feast/presentation/feast_timeline_view.dart';
 import 'package:ansi/features/feast/presentation/feast_view_models.dart';
 import 'package:ansi/features/planning/domain/planning.dart';
 import 'package:ansi/features/planning/presentation/week_view_models.dart';
+import 'package:ansi/features/timers/data/timer_providers.dart';
+import 'package:ansi/features/timers/domain/cook_timer.dart';
 import 'package:ansi/shared/ansi_chip.dart';
 import 'package:ansi/shared/ansi_layout.dart';
 import 'package:flutter/material.dart';
@@ -31,6 +33,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
 // Riverpod 3 keeps `Override` in the misc barrel.
+import 'package:hooks_riverpod/hooks_riverpod.dart' show ProviderScope;
 import 'package:hooks_riverpod/misc.dart' show Override;
 
 import '../../helpers/fake_timer_platform.dart';
@@ -177,6 +180,7 @@ List<Override> _overrides({
   FeastPlanRecord? record,
   FeastStanding standing = FeastStanding.planned,
   DateTime? now,
+  DateTime? today,
   String? me = 'm-ada',
   FeastLive live = FeastLive.none,
   FakeTimerPlatform? platform,
@@ -194,7 +198,7 @@ List<Override> _overrides({
     ).overrideWith((ref) => Stream.value(record ?? _record())),
     feastStandingProvider('f-1').overrideWith((ref) => standing),
     todayProvider.overrideWithBuild(
-      (ref, notifier) => DateTime(at.year, at.month, at.day),
+      (ref, notifier) => today ?? DateTime(at.year, at.month, at.day),
     ),
     clockProvider.overrideWithValue(() => at),
     currentMemberIdProvider.overrideWithValue(me),
@@ -1815,6 +1819,29 @@ void main() {
         ),
         findsOneWidget,
         reason: 'the batter is poured at 13:32, five minutes on',
+      );
+      await _done(tester);
+    });
+
+    testWidgets('the clock on the day arms the feast here, as it shows the '
+        'Now card, whatever day the app last settled on', (tester) async {
+      await _pump(
+        tester,
+        _phone,
+        overrides: _overrides(live: _onTime(), today: DateTime(2026, 12, 24)),
+      );
+      expect(_key('feast-now'), findsOneWidget);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(FeastTimelineView)),
+        listen: false,
+      );
+      await tester.pump();
+      expect(
+        container.read(cookTimersProvider).byId.keys,
+        containsAll([
+          for (final id in ['n2', 'r2', 'y2']) feastTimerId('f-1', id),
+        ]),
+        reason: 'the timers running at 13:23 start themselves',
       );
       await _done(tester);
     });

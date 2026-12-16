@@ -148,6 +148,22 @@ FeastScriptedTurn _check(String id, {required bool passing}) => (messages, _) {
 FeastScriptedTurn get _capped =>
     (_, _) => throw const FeastException('used up', code: 'turn_cap');
 
+/// Pumps until [done], for what the app does off screen; fails after
+/// [timeout].
+Future<void> _pumpUntil(
+  WidgetTester tester,
+  bool Function() done, {
+  Duration timeout = const Duration(seconds: 10),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (!done()) {
+    if (DateTime.now().isAfter(deadline)) {
+      fail('Timed out after $timeout');
+    }
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 Map<String, Object?>? _json(Object? text) =>
     text == null ? null : jsonDecode(text as String) as Map<String, Object?>;
 
@@ -625,6 +641,11 @@ void main() {
         feastTimerId(feastId, id),
     ];
     await pumpUntilFound(tester, find.byKey(const ValueKey('feast-now')));
+    // The runner reads the plan on its own, so give its reads a moment.
+    await _pumpUntil(
+      tester,
+      () => container.read(cookTimersProvider).byId.length >= 3,
+    );
     expect(
       container.read(cookTimersProvider).byId.keys,
       unorderedEquals(ovenTimers),
@@ -669,6 +690,7 @@ void main() {
     clockAt = onTheDay(12, 15);
     await openFeastTimeline(tester);
     await pumpUntilFound(tester, find.byKey(const ValueKey('feast-now')));
+    await _pumpUntil(tester, () => timers.prompted.length >= 2);
     expect(timers.prompted, hasLength(2), reason: '${timers.prompted}');
     expect(
       timers.prompted.first,
@@ -1008,7 +1030,15 @@ void main() {
           .first,
     );
     await settleBriefly(tester);
-    await pumpUntilFound(tester, find.text('copy last week'));
+    // The phone Week's list keeps its place across a switch of week when the
+    // next week's rows come in without a loading frame between, so the empty
+    // week's chip, at the top, may be scrolled past: find it either way.
+    await pumpUntilFound(tester, find.textContaining('Next week'));
+    if (isWide(tester)) {
+      await pumpUntilFound(tester, find.text('copy last week'));
+    } else {
+      await scrollTo(tester, find.text('copy last week'));
+    }
     await tester.tap(find.text('copy last week').first);
     final copyId = copiedFeastRowId(feastId, isoDate(nextWeek));
     await waitForDb(

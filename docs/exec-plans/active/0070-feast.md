@@ -881,8 +881,9 @@ before then.
     A nudged plan has the checker's rules run on it again and shows what
     clashes now, in place of the clashes kept with it. Any other day the
     page only reads, as before.
-  - *On this device* (`presentation/feast_on_the_day.dart`). Opening the
-    plan on its day arms `FeastOnTheDay`, a keep-alive runner that looks at
+  - *On this device* (`presentation/feast_on_the_day.dart`). Wherever the
+    Now card shows (the page open, and the clock on the feast's day) it arms
+    `FeastOnTheDay`, starting fresh each time it is armed, a keep-alive runner that looks at
     `clockProvider` every 15 seconds and on every change: it starts each
     ringing task's timer that is running and not ticked, with what its plan
     has left of it (`CookTimers.startFeast`, id `feast:<feast>:<task>`); it
@@ -906,8 +907,8 @@ before then.
     checks the two first jobs prompted, ticks both (*15 minutes ahead*, two
     `feast_tick` rows) and nudges five minutes on (*NEXT, DUE AT 12:35*, a
     `feast_nudge` row keeping both). Its shots: `timeline-day-start`,
-    `timeline-ticked-early`, `timeline-nudged`. Written and not yet run on
-    the simulator.
+    `timeline-ticked-early`, `timeline-nudged`. Passes on the iPhone
+    simulator; not yet run on the iPad.
 - **Slice 5, the server half — built** (on `feast-slice5-ts`).
   - *The prompt.* The collation's first turn carries the setup whole
     (`serve_at`, `kitchen`, `cooks`, `dishes`, `required_sources`, the

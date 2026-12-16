@@ -147,8 +147,9 @@ it, on a wide screen only, the soft *After that* card; then *Nudge*. A nudged
 plan has the checker run on it again, and what clashes now replaces the
 clashes kept with it.
 
-Opening the plan on its day arms `FeastOnTheDay` (keep-alive, so it stays
-armed with the page closed). Every 15 seconds and on every change it reads
+The Now card arms `FeastOnTheDay` wherever it shows, so the clock's own
+reading decides, as it does for the card (keep-alive, so it stays armed with
+the page closed; each arming starts fresh). Every 15 seconds and on every change it reads
 `clockProvider` and the live plan: it starts each ringing task
 (`FeastTask.rings`: a timer, or a rest with no place) that is running and not
 ticked, with what its plan has left of it (`CookTimers.startFeast`); it stops

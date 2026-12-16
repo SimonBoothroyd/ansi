@@ -86,12 +86,15 @@ const _record = FeastPlanRecord(
   fingerprint: 'fp',
 );
 
-/// The feast, its plan and [live] as the repository streams them, and the
-/// ticks it is asked for.
+/// The feast, its plan and its ticks and nudges as the repository streams
+/// them (each reader first gets what is there now, as a watch does), and
+/// the ticks it is asked for.
 class _Feasts implements FeastRepository {
-  _Feasts(this.live);
+  FeastLive _now = FeastLive.none;
+  final _changes = StreamController<FeastLive>.broadcast();
 
-  final StreamController<FeastLive> live;
+  /// The kitchen ticks or nudges: every reader hears it.
+  void live(FeastLive live) => _changes.add(_now = live);
   final ticks = <String>[];
 
   @override
@@ -101,7 +104,11 @@ class _Feasts implements FeastRepository {
   Stream<FeastPlanRecord?> watchPlan(String feastId) => Stream.value(_record);
 
   @override
-  Stream<FeastLive> watchLive(String feastId) => live.stream;
+  Stream<FeastLive> watchLive(String feastId) => Stream.multi((reader) {
+    reader.add(_now);
+    final sub = _changes.stream.listen(reader.add);
+    reader.onCancel = sub.cancel;
+  });
 
   @override
   Future<void> setTick(
@@ -119,7 +126,7 @@ typedef _Kitchen = ({
   ProviderContainer container,
   FakeTimerPlatform platform,
   _Feasts feasts,
-  StreamController<FeastLive> live,
+  void Function(FeastLive) live,
   void Function(DateTime) setClock,
 });
 
@@ -127,25 +134,22 @@ typedef _Kitchen = ({
 Future<_Kitchen> _arm(WidgetTester tester, DateTime at) async {
   var now = at;
   final platform = FakeTimerPlatform();
-  final live = StreamController<FeastLive>();
-  addTearDown(live.close);
-  final feasts = _Feasts(live);
+  final feasts = _Feasts();
+  addTearDown(feasts._changes.close);
   final container = ProviderContainer(
     overrides: [
       clockProvider.overrideWithValue(() => now),
       feastRepositoryProvider.overrideWithValue(feasts),
       ...timerOverrides(platform: platform, clock: () => now),
     ],
-  );
-  live.add(FeastLive.none);
-  container.listen(feastOnTheDayProvider('f-1'), (_, _) {});
+  )..listen(feastOnTheDayProvider('f-1'), (_, _) {});
   await tester.pump();
   await tester.pump();
   return (
     container: container,
     platform: platform,
     feasts: feasts,
-    live: live,
+    live: feasts.live,
     setClock: (DateTime t) => now = t,
   );
 }
@@ -224,11 +228,27 @@ void main() {
     DateTime(2026, 12, 25, 12, 40),
     (tester, k) async {
       expect(_held(k.container), hasLength(1));
-      k.live.add(FeastLive(ticks: {'in': DateTime(2026, 12, 25, 12, 41)}));
+      k.live(FeastLive(ticks: {'in': DateTime(2026, 12, 25, 12, 41)}));
       await tester.pump();
       await tester.pump();
       expect(_held(k.container), isEmpty);
       expect(k.feasts.ticks, isEmpty);
+    },
+  );
+
+  _onTheDay(
+    'armed again with the clock set back, a job prompts as it starts',
+    DateTime(2026, 12, 25, 12, 40),
+    (tester, k) async {
+      k.setClock(DateTime(2026, 12, 25, 12, 15));
+      k.container
+        ..invalidate(feastOnTheDayProvider('f-1'))
+        // As the page reads it when it opens again.
+        ..read(feastOnTheDayProvider('f-1'));
+      await tester.pump();
+      await tester.pump();
+      expect(k.platform.prompted, hasLength(1));
+      expect(k.platform.prompted.single, contains('Peel the potatoes'));
     },
   );
 
