@@ -15,15 +15,15 @@
 <header class="view-head">
     <p class="kicker"><a href="./index.html">Ansi &middot; the board</a></p>
     <h1 class="view-title">Feast</h1>
-    <p class="view-status"><span class="prop">proposed</span> &middot; not built &middot; <code>features/feast</code> &middot; <a href="../../exec-plans/active/0070-feast.md">plan 0070</a>, slices 5 to 8 &middot; <a href="../../decisions/0020-one-household-many-homes.md">ADR-0020</a> &middot; the feast&rsquo;s row and its form (<i>New feast</i>, <i>Edit</i>) are drawn on <a href="./week.html">the Week</a>; the home&rsquo;s kitchen on <a href="./account.html">Account</a> &middot; wide: planning and the questions are the phone&rsquo;s, the sheets as a dialog from 640; the timeline is frame A, full screen, <span class="prop">proposed</span></p>
+    <p class="view-status">planning: built &middot; matches code 2026-12-15 &middot; not yet seen on a phone &middot; differs: a feast being planned on another phone shows <i>Being planned on Ada&rsquo;s phone</i> with <i>Start over here</i>, which no frame draws; <i>See the plan</i> opens a plain list of jobs until the timeline &middot; cooking from it: <span class="prop">proposed</span> &middot; <code>features/feast</code> &middot; <a href="../../exec-plans/active/0070-feast.md">plan 0070</a>, slices 5 to 8 &middot; <a href="../../decisions/0020-one-household-many-homes.md">ADR-0020</a> &middot; the feast&rsquo;s row and its form (<i>New feast</i>, <i>Edit</i>) are drawn on <a href="./week.html">the Week</a>; the home&rsquo;s kitchen on <a href="./account.html">Account</a> &middot; wide: planning and the questions are the phone&rsquo;s, the sheets as a dialog from 640; the timeline is frame A, full screen, <span class="prop">proposed</span></p>
     <p class="view-blurb">A feast is made on the Week with one form: a name, the dishes, when you eat and who&rsquo;s cooking. Its button goes straight into planning: Claude works out the timings for the whole meal, asking you only about real clashes. The app checks the plan, and you cook from it on a tablet or your phone, ticking things off as you go, while the timers ring on your phone. <b>Nothing here is built.</b> The Christmas frames use the dishes and times of a real saved plan; its two cooks are drawn as Ada and a guest, Mum, at Oak Road.</p>
 </header>
 
 <h2 class="wide-rule">Planning</h2>
 <div class="board">
 
-    <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The kitchen, the first time</b> &middot; the app asks, once per home, only while it isn&rsquo;t set</p>
+    <div class="frame">
+        <p class="frame-name"><b>The kitchen, the first time</b> &middot; the app asks, once per home, only while it isn&rsquo;t set</p>
         <div class="phone"><div class="notch"></div><div class="screen sheet">
             <div class="grab"></div>
             <p class="fx-kick" style="margin:4px 20px 0">Oak Road</p>
@@ -45,8 +45,8 @@
         <p class="conv-note" style="margin:10px 4px 0"><b>The same chips as <a href="./account.html">Account &rarr; this home &rarr; Kitchen</a></b>, so the kitchen is set once, wherever you meet it. It comes before any recipe is gone through, so nothing is paid for until it&rsquo;s set. Claude never asks about the kitchen.</p>
     </div>
 
-    <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Going through the recipes</b> &middot; a row per dish; one done before is ticked straight away</p>
+    <div class="frame">
+        <p class="frame-name"><b>Going through the recipes</b> &middot; a row per dish; one done before is ticked straight away</p>
         <div class="phone"><div class="notch"></div><div class="screen">
             <div class="fx-phead"><span class="back"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">Christmas dinner</span><span style="width:16px"></span></div>
             <p class="fx-kick" style="margin:6px 20px 4px">Planning</p>
@@ -63,8 +63,8 @@
         <p class="conv-note" style="margin:10px 4px 0"><b>The import&rsquo;s own checklist</b> (<a href="./import-review.html">import review</a>): a tick when done, a spinner while going, a dot for not yet, and a clock only where there&rsquo;s a real one. A recipe gone through before is ticked as the screen opens. The rest go three at a time, a few seconds to half a minute each.</p>
     </div>
 
-    <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Working out the timings</b> &middot; two to five minutes, said plainly, with what Claude was given under it</p>
+    <div class="frame">
+        <p class="frame-name"><b>Working out the timings</b> &middot; two to five minutes, said plainly, with what Claude was given under it</p>
         <div class="phone"><div class="notch"></div><div class="screen">
             <div class="fx-phead"><span class="back"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">Christmas dinner</span><span style="width:16px"></span></div>
             <p class="fx-kick" style="margin:6px 20px 4px">Planning</p>
@@ -93,8 +93,8 @@
 <h2 class="wide-rule">Claude&rsquo;s questions</h2>
 <div class="board">
 
-    <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>A clash</b> &middot; the only thing Claude asks; tap an answer and it&rsquo;s sent</p>
+    <div class="frame">
+        <p class="frame-name"><b>A clash</b> &middot; the only thing Claude asks; tap an answer and it&rsquo;s sent</p>
         <div class="phone"><div class="notch"></div><div class="screen sheet">
             <div class="grab"></div>
             <p class="fx-kick" style="margin:4px 20px 0;color:#7A5A16">The oven</p>
@@ -114,8 +114,8 @@
 <h2 class="wide-rule">How it ends</h2>
 <div class="board">
 
-    <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Ready</b> &middot; checked, saved to the feast, and one button to the plan</p>
+    <div class="frame">
+        <p class="frame-name"><b>Ready</b> &middot; checked, saved to the feast, and one button to the plan</p>
         <div class="phone"><div class="notch"></div><div class="screen">
             <div class="fx-phead"><span class="back"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">Christmas dinner</span><span style="width:16px"></span></div>
             <p class="fx-kick" style="margin:6px 20px 4px">Planned</p>
@@ -139,8 +139,8 @@
         <p class="conv-note" style="margin:10px 4px 0">A plan is saved only once it passes every check, or when you choose <i>Use it as it is</i> (next). It&rsquo;s saved to the feast and syncs, so the other phones and the tablet have it straight away. <b>What it cost</b> shows here and on <i>Not quite there</i>, and nowhere else.</p>
     </div>
 
-    <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Not quite there</b> &middot; Claude stopped at its limit: its best go, what still clashes, what it&rsquo;s cost, and two ways on</p>
+    <div class="frame">
+        <p class="frame-name"><b>Not quite there</b> &middot; Claude stopped at its limit: its best go, what still clashes, what it&rsquo;s cost, and two ways on</p>
         <div class="phone"><div class="notch"></div><div class="screen">
             <div class="fx-phead"><span class="back"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">Christmas dinner</span><span style="width:16px"></span></div>
             <p class="fx-kick" style="margin:6px 20px 4px;color:#7A5A16">Not quite there</p>
@@ -155,8 +155,8 @@
         <p class="conv-note" style="margin:10px 4px 0"><b>Keep planning</b> picks up the same conversation with the same room again, as many times as you like, and this screen comes back each time with the total so far. <b>Start over</b> keeps the recipes already gone through and asks any clashes again. <b>Use it as it is</b> saves this plan with the two clashes in amber on the timeline. If Claude made no plan at all, this is <i>That took too long</i> instead.</p>
     </div>
 
-    <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>That took too long</b> &middot; the shared error screen: what happened, that nothing is lost, try again</p>
+    <div class="frame">
+        <p class="frame-name"><b>That took too long</b> &middot; the shared error screen: what happened, that nothing is lost, try again</p>
         <div class="phone"><div class="notch"></div><div class="screen">
             <div class="fx-phead"><span class="back"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">Christmas dinner</span><span style="width:16px"></span></div>
             <div class="er-state">
@@ -169,8 +169,8 @@
         <p class="conv-note" style="margin:10px 4px 0">The board&rsquo;s <a href="./errors-sync.html">screen couldn&rsquo;t load</a>: one heading, the reason, <b>Try again</b> and <b>Copy details</b>. Six minutes is how long the app waits for one bit of Claude&rsquo;s work; only that bit is lost.</p>
     </div>
 
-    <div class="frame prop">
-        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The key, and a no</b> &middot; the same screen, with the words every Claude door already uses</p>
+    <div class="frame">
+        <p class="frame-name"><b>The key, and a no</b> &middot; the same screen, with the words every Claude door already uses</p>
         <div class="phone"><div class="notch"></div><div class="screen">
             <div class="fx-phead"><span class="back"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">Christmas dinner</span><span style="width:16px"></span></div>
             <div class="er-state" style="margin-top:30px">

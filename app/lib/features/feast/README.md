@@ -6,8 +6,9 @@ Several recipes on one Week meal, cooked from one plan for the day: the prep
 first, then every step in a human order on clock times, sharing one oven and
 one hob between however many cooks there are, all landing on the table at the
 serving time. An agent writes the plan and the app checks it. So far: the
-domain and the checker, and each recipe's breakdown with its synced cache.
-No screen and no collation yet.
+domain and the checker, each recipe's breakdown with its synced cache, the
+feast on the Week with its form, the home's kitchen, and planning up to a
+saved plan. The plan's page is a plain list until the timeline is built.
 
 ## Layout
 
@@ -35,11 +36,36 @@ feast/
     feast_breakdowns.dart      FeastBreakdowns.forMeal() — cache, fetch the
                        misses, check, store
     feast_breakdown_repository.dart · feast_relay.dart   the two seams
+    feast.dart         Feast · FeastDraft (the form) · FeastCookRef (a member
+                       or a named guest) · Scale to and its result line ·
+                       feastPlanAffected()
+    home_kitchen.dart  HomeKitchen — ovens (shelves, sheets per shelf) and
+                       hob rings by size; toSetup() for the agent
+    feast_inputs.dart  a recipe as this week cooks it · the setup · the
+                       first turn · feastFingerprint()
+    feast_collation.dart       FeastConversation (kept on the phone) ·
+                       FeastCollation — the loop over ask_cook, check_plan
+                       and submit_plan
+    feast_planner.dart FeastPlanner — where planning stands, the recipes,
+                       the conversation, the plan kept
+    feast_spend.dart   each call's usage in dollars
+    feast_repository.dart      FeastRepository · HomeKitchenRepository
   data/
     remote_feast_relay.dart    EdgeFeastRelay — the `feast` function's event
                        stream, its two waits, its failures
     feast_breakdown_repository_impl.dart   the cache on PowerSync
+    feast_repository_impl.dart feasts, plans and the kitchen on PowerSync
+    feast_conversation_store_impl.dart     the local-only conversation
     feast_providers.dart       the wiring
+  presentation/
+    feast_week_row.dart        the Week's row, and where its title goes
+    feast_form_sheet.dart      New feast · Edit
+    feast_kitchen_form.dart    the kitchen's chips, on Account and once in
+                       planning
+    feast_planning_controller.dart · feast_planning_view.dart   planning
+    feast_question_sheet.dart  Claude's question
+    feast_plan_view.dart       the saved plan, a plain list for now
+    feast_view_models.dart     the live reads, and a feast's standing
 app/tool/feast_check.dart   the checker as a command, for the eval
 ```
 
@@ -103,6 +129,33 @@ that passes. A refusal, an unreadable answer or a failed call comes back as
 household and the key, and the connector uploads the table insert-once, so
 two phones that break one recipe down at once write one row.
 
+## The feast and its plan
+
+A feast is a `feast` row and one ordinary meal per dish (`plan_entry` with
+`feast_id`), so shopping and Cook read the dishes as any meal and the Week
+draws the feast as one row at its first dish. Every dish is made for the
+same whole number: everyone eating, or the Scale to dish's own servings.
+
+Planning (`FeastPlanner`, driven by `FeastPlanningController`): the home's
+kitchen first, once; the recipes as this week cooks them through
+`FeastBreakdowns`; the first turn, `{title, day, servings, setup,
+breakdowns}`, exactly as the function reads it, with the timers and holds
+kept back for the checker; then the loop. Each `ask_cook` is a sheet whose
+tap sends `{answer}`; `check_plan` and `submit_plan` run `checkFeast`; a
+passing submit is saved to `feast_plan` for every phone. The conversation
+is kept in the local-only `feast_conversation` table after every step, so
+leaving loses at most the call in flight. At the round's limit the best go
+is shown with what still clashes: *Keep planning* sends the next round (to
+`feastMaxRounds`), *Start over* keeps the recipes and the spend, and *Use
+it as it is* saves the best go with its clashes.
+
+`feast_plan` has one row per feast (a UUIDv5 of the feast). Besides the
+plan it says who is planning on which phone, so another phone shows *Being
+planned on …* rather than paying twice. Its `fingerprint`
+(`feastFingerprint`) covers each dish's breakdown key, the time, who cooks
+and the kitchen; when it no longer matches and no phone is planning, the
+Week row says *plan again*.
+
 ## The command
 
 ```
@@ -122,5 +175,9 @@ each rule against one small passing dinner (`feast_fixture.dart`) changed
 one field at a time. The payload against the shared fixture; the key, each
 input missing it; reading and checking a breakdown; the event stream, the
 waits and the failures over a fake function; the service over fakes; and
-the cache on the real PowerSync schema, two phones included. pgTAP:
-`supabase/tests/feast_breakdown.sql`.
+the cache on the real PowerSync schema, two phones included. The feast's
+repositories on the real schema; the form, the kitchen and what makes a
+plan out of date; the loop over a scripted function
+(`feast_planning_loop_test.dart`); the first turn against the function's
+`collate_turn`; the row, the form, the kitchen and the question sheet.
+pgTAP: `supabase/tests/feast_breakdown.sql`, `supabase/tests/feast.sql`.

@@ -62,7 +62,7 @@ which facts are load-bearing; where the two disagree, the generated file is
 right.
 
 ### Household & members
-- `household: id · name · week_starts_on · currency · cookbook_id`
+- `household: id · name · week_starts_on · currency · cookbook_id · kitchen`
   - `week_starts_on` is the ISO weekday the household's week begins on
     (1 = Monday … 7 = Sunday, Monday by default). It decides which seven days a
     week **is**, so it is a household fact rather than a device one: two phones
@@ -87,6 +87,10 @@ right.
     all of it, and a week plans its recipes. Everything else (weeks, meals,
     shopping, leftovers, receipts, prices, members, currency, week start)
     belongs to the household.
+  - `kitchen` is what is in this home's kitchen, for planning a feast here
+    (migration 0065): its ovens, each with shelves and baking sheets to a
+    shelf, and its hob rings by size. Null until set, from Account → this
+    home → Kitchen or the first time a feast is planned here.
 - `household_member: id · household_id · display_name · auth_user_id ·
   portion_factor · here` — the two named people. `eaters[]` on a meal
   references these. `portion_factor` is that person's usual portion (¼–3, ×1
@@ -948,6 +952,24 @@ go. There is no re-chip — tokenization happens only inside the import call.
   costed only in the cooking's buy week (its earliest meal's). *Cook fresh
   instead* clears it; a move keeps it; a copy of the week does not carry
   it.
+- `feast: id · household_id · week_plan_id · day_of_week · meal_slot ·
+  name · eat_at · eaters[] · guests · cooks[] · scale_to_recipe_id`
+  (migration 0065, plan 0070) — **a meal of several dishes, cooked from one
+  plan.** Each dish is an ordinary meal with `plan_entry.feast_id`, so
+  shopping and Cook read it as any meal, at the feast's slot, eaters and
+  servings; the Week draws the feast as one row. A cook is a member
+  (`{member_id}`) or a guest by name (`{name}`). Every dish is made for the
+  same whole number: everyone eating, or the Scale to recipe's own
+  servings.
+- `feast_plan: id · household_id · feast_id · plan · setup · fingerprint ·
+  clashes · spent_usd · planned_at · planned_by · planning_member_id ·
+  planning_device · planning_started_at` — the feast's saved plan, one row
+  per feast (its id derived from the feast's, so two phones write one row):
+  the plan, the setup it was checked against, a fingerprint of what it was
+  made from (each dish's breakdown key, the time, who cooks, the kitchen),
+  the clashes kept by *Use it as it is*, and what it cost. The `planning_*`
+  columns say a phone is planning it now. The conversation itself stays on
+  that phone.
 - `plan_entry.leftover_of`, `plan_entry.from_leftover`, `leftover` and
   `batch_leftover` (migrations 0057–0060) are **read-only**: migration 0061
   copied them into cookings and links, and the app's one-off carry-over reads

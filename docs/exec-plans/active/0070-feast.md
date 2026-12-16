@@ -1,6 +1,6 @@
 # Exec plan: Feast — several recipes, one kitchen, one timeline
 
-- **Status:** active — slices 1 (the domain and the checker) and 2 (prompts, tools, cases, scorer, subscription runs) built; slice 3 (the `feast` function and the paid-check runner) built and its pin chosen (Opus 5.5 at high, 15 turns), its deploy held for the owner; slice 4 (the breakdown and its synced cache) built, its migration and streams deploy held for the owner; slices 5 and 6, and the pushed timers of slice 8, drawn on the board (`feast.html`, with the feast's Week frames on `week.html` and the home's kitchen on `account.html`, proposed) and redrawn after the owner's second review, awaiting his sign-off; on `claude/dazzling-feynman-jqix0q`
+- **Status:** active — slices 1 (the domain and the checker) and 2 (prompts, tools, cases, scorer, subscription runs) built; slice 3 (the `feast` function and the paid-check runner) built and its pin chosen (Opus 5.5 at high, 15 turns), its deploy held for the owner; slice 4 (the breakdown and its synced cache) built, its migration and streams deploy held for the owner; slice 5 (the feast, its form and Week row, the home's kitchen, planning to a saved plan) built, its migration (0065) and streams deploy held for the owner; slice 6 and the pushed timers of slice 8 drawn on the board (`feast.html`, proposed); on `claude/dazzling-feynman-jqix0q`
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask)
 - **Created:** 2026-12-13
@@ -640,6 +640,44 @@ before then.
     one row and the first answer up stays.
   - *Held for the owner.* The migration's cloud deploy and the cloud
     streams' deploy (both by `deploy-supabase`), with the function's.
+- **Slice 5 — the app half built.**
+  - *The data.* Migration 0065: `feast` (the home's; week, day, slot, name,
+    `eat_at` as `HH:MM`, `eaters`, `guests`, `cooks` as `[{member_id} |
+    {name}]`, `scale_to_recipe_id`), `plan_entry.feast_id` (each dish is an
+    ordinary meal pointing at its feast, so shopping and Cook read it as any
+    meal), `feast_plan` (one row per feast, its id a UUIDv5 of the feast, so
+    two phones write one row: the plan, the setup it was checked against,
+    the fingerprint, the clashes kept, the spend, and who is planning it
+    now and on which phone) and `household.kitchen`. RLS through
+    `my_home_ids()`; both sync configs carry the two tables. pgTAP:
+    `supabase/tests/feast.sql`, two rows more in
+    `rls_household_isolation.sql`; proved on an isolated stack.
+  - *The form and the Week.* As drawn: one row under its slot, *new feast*
+    at the end of every day's add line (phone and the wide day pane), the
+    form's *Plan the feast*, *Plan again* or *Done*, and *Delete the
+    feast* with the undo toast. Scale to stores the recipe; every dish is
+    made for whole portions. *plan again* shows when the saved plan's
+    fingerprint (each dish's breakdown key, so the recipe, its week line
+    edits and the servings; the time; who cooks; the kitchen) no longer
+    matches and no phone is planning it.
+  - *The kitchen.* On the home: ovens, each with shelves and sheets per
+    shelf, and hob rings by size. The agent is sent each oven with
+    `shelves` = shelves × sheets (its sheet places, said in the oven's
+    name) and the rings' total.
+  - *Planning.* `FeastPlanner` and its controller: the kitchen first when
+    unset, the recipes through `FeastBreakdowns` (cache first), the first
+    turn exactly as the function reads it, the loop over `ask_cook`,
+    `check_plan` and `submit_plan` with the Dart checker, the conversation
+    kept on the phone (a local-only table) after every step, the spend
+    priced from each call's usage, and the plan saved on a pass. *Keep
+    planning* sends the next round up to 10; *Start over* keeps the
+    recipes and the spend; *Use it as it is* saves the best go with its
+    clashes. Another phone's marker shows *Being planned on Ada's phone*
+    with *Start over here*; the board has no frame for it yet.
+  - *The plan's page* is a plain list of jobs by time and cook until the
+    timeline (slice 6) replaces it.
+  - *Held for the owner.* Migration 0065 and the cloud streams
+    (`deploy-supabase`), with the function's deploy.
 
 ## Proposed prompt change: how the agent asks
 
