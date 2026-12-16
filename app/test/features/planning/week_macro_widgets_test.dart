@@ -5,6 +5,7 @@
 import 'package:ansi/core/units/macros.dart';
 import 'package:ansi/features/planning/domain/week_macros.dart';
 import 'package:ansi/features/planning/presentation/week_macro_widgets.dart';
+import 'package:ansi/features/recipes/domain/recipe_macros.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -111,6 +112,39 @@ void main() {
     );
 
     expect(macroTextContaining('fibre'), findsNothing);
+  });
+
+  test('the left-out line names a dish once, however many meals left it '
+      'out, and keeps the meals in the count', () {
+    const short = RecipeMacroSummary(stubLines: 1);
+    ExcludedMeal roasties(String id) => (
+      entryId: id,
+      label: 'Rosemary Roasties',
+      reason: MealExclusion.incomplete,
+      summary: short,
+      lineReason: null,
+    );
+    final macros = MealSetMacros(
+      total: const Macros(kcal: 900, protein: 1, carb: 1, fat: 1),
+      counted: 1,
+      considered: 3,
+      excluded: [
+        roasties('xmas'),
+        (
+          entryId: 'tea',
+          label: 'Gravy',
+          reason: MealExclusion.recipeMissing,
+          summary: null,
+          lineReason: null,
+        ),
+        roasties('boxing'),
+      ],
+    );
+    expect(
+      excludedLine(macros),
+      'Rosemary Roasties · 1 stub line, Gravy · recipe unavailable',
+    );
+    expect(mealDenominator(macros), '1 of 3 meals');
   });
 
   group('the band states what the week costs to cook', () {

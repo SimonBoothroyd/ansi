@@ -89,9 +89,13 @@ String exclusionNote(ExcludedMeal meal) => switch (meal.reason) {
   MealExclusion.outNotStated => 'macros not stated',
 };
 
-/// `left out: Sausage Sliders · 1 stub line` — every exclusion named.
-String excludedLine(MealSetMacros macros) =>
-    macros.excluded.map((e) => '${e.label} · ${exclusionNote(e)}').join(', ');
+/// `left out: Sausage Sliders · 1 stub line` — every exclusion named, once:
+/// a dish left out of two meals (Monday's and Tuesday's, or two feasts') for
+/// the same reason is one name, since `n of m meals` beside it already counts
+/// the meals.
+String excludedLine(MealSetMacros macros) => {
+  for (final e in macros.excluded) '${e.label} · ${exclusionNote(e)}',
+}.join(', ');
 
 /// A total in the dense macro grammar ([macroLineSpans]) at [size], with
 /// thousands separators: `1 900 🔥 · 90P 212C 70F · 24 🌾`. Fibre prints only

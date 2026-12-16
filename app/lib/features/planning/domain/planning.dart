@@ -384,3 +384,19 @@ typedef CopyLastWeekResult = ({
   int meals,
   List<VariantLeftBehind> variantsLeftBehind,
 });
+
+/// How many meals [entries] make: each meal once, and a feast once however
+/// many dishes it has, as the Week draws it.
+int mealsIn(Iterable<PlanEntry> entries) {
+  var meals = 0;
+  final feasts = <String>{};
+  for (final e in entries) {
+    final feast = e.feastId;
+    if (feast == null) {
+      meals++;
+    } else {
+      feasts.add(feast);
+    }
+  }
+  return meals + feasts.length;
+}

@@ -107,10 +107,12 @@ class MealSetMacros {
   /// ([Macros.fiber]); an unstated fibre does not exclude the meal.
   final Macros? total;
 
-  /// Meals that joined [total].
+  /// Meals wholly in [total]. A feast is one meal, and joins only when every
+  /// dish of it in scope did ([sumPlannedMacros]).
   final int counted;
 
-  /// Meals in scope, after the lens. The denominator the label must state.
+  /// Meals in scope, after the lens: the denominator the label must state. A
+  /// feast is one meal, however many dishes it has.
   final int considered;
 
   /// The servings [total] was multiplied over: the counted meals' whole demand
@@ -258,6 +260,12 @@ MealSetMacros servedMealMacros(
 /// asked by meal, never by recipe: one week can cook a dish and eat last
 /// week's pot of it.
 ///
+/// A feast is one meal however many dishes it has: it is considered once, and
+/// counted only when every dish of it in scope joined the total, so `n of m`
+/// never calls a meal counted whose figures are partial. Every dish that
+/// resolved still adds to the total, and every one that did not is named in
+/// [MealSetMacros.excluded].
+///
 /// [eatenOnly] counts what was eaten instead of what was planned: a meal is in
 /// scope only once someone eating it ticked it ([PlanEntry.eatenBy]), and
 /// `servings` is the sum of those people's shares — under a lens, only that
@@ -283,6 +291,12 @@ MealSetMacros sumPlannedMacros(
   final days = <int>{};
   var servingsSum = 0.0;
   var demandSum = 0.0;
+  // A feast's dishes in scope, and those of them left out: the feast is one
+  // meal, whole only when none is.
+  final feasts = <String>{};
+  final feastsShort = <String>{};
+  // A substitute hangs off the meal it replaced and is never a feast's dish.
+  String? feastOf(PlanEntry e) => e.insteadOf == null ? e.feastId : null;
 
   for (final entry in scope) {
     final eaters = entry.eaterIds;
@@ -299,14 +313,23 @@ MealSetMacros sumPlannedMacros(
             : !entry.eatenBy.contains(lensMemberId))) {
       continue;
     }
-    considered++;
+    final feast = feastOf(entry);
+    if (feast == null) {
+      considered++;
+    } else {
+      feasts.add(feast);
+    }
+    void leaveOut(ExcludedMeal meal) {
+      excluded.add(meal);
+      if (feast != null) feastsShort.add(feast);
+    }
 
     final label = entry.title ?? deletedTargetLabel(entry);
     final factorsSum = eatersDemand(eaters, membersById);
     final demand = demandPortions(entry, membersById);
     if (demand <= 0 ||
         (lensMemberId != null && (eaters.isEmpty || factorsSum <= 0))) {
-      excluded.add((
+      leaveOut((
         entryId: entry.id,
         label: label,
         reason: MealExclusion.noEaters,
@@ -323,7 +346,7 @@ MealSetMacros sumPlannedMacros(
       case PlanEntryKind.ingredient:
         final weighed = ingredientPortionMacros(entry, entry.nutrition);
         if (weighed.perPortion == null) {
-          excluded.add((
+          leaveOut((
             entryId: entry.id,
             label: label,
             reason: MealExclusion.ingredientNotCounted,
@@ -337,7 +360,7 @@ MealSetMacros sumPlannedMacros(
         // The stated per-portion figures, or an absence; nothing is derived.
         final stated = entry.macros;
         if (stated == null) {
-          excluded.add((
+          leaveOut((
             entryId: entry.id,
             label: label,
             reason: MealExclusion.outNotStated,
@@ -350,7 +373,7 @@ MealSetMacros sumPlannedMacros(
       case PlanEntryKind.recipe:
         final summary = entry.recipeTitle == null ? null : summaryFor(entry);
         if (summary == null) {
-          excluded.add((
+          leaveOut((
             entryId: entry.id,
             label: label,
             reason: MealExclusion.recipeMissing,
@@ -360,7 +383,7 @@ MealSetMacros sumPlannedMacros(
           continue;
         }
         if (summary.perServing == null) {
-          excluded.add((
+          leaveOut((
             entryId: entry.id,
             label: label,
             reason: MealExclusion.incomplete,
@@ -385,7 +408,7 @@ MealSetMacros sumPlannedMacros(
     }
     final part = perPortion!.scaledBy(servings);
     total = total == null ? part : total + part;
-    counted++;
+    if (feast == null) counted++;
     days.add(entry.dayOfWeek);
     servingsSum += servings;
     demandSum += demand;
@@ -393,8 +416,8 @@ MealSetMacros sumPlannedMacros(
 
   return MealSetMacros(
     total: total,
-    counted: counted,
-    considered: considered,
+    counted: counted + feasts.difference(feastsShort).length,
+    considered: considered + feasts.length,
     excluded: List.unmodifiable(excluded),
     daysContributing: days.length,
     servings: servingsSum,

@@ -876,6 +876,71 @@ void main() {
     );
   });
 
+  group('a feast is one meal', () {
+    // Four dishes on one feast, as the Week draws it: one row.
+    List<PlanEntry> feast(String id, {String roasties = 'ok', int day = 6}) => [
+      for (final (i, (recipe, title)) in [
+        ('ok', 'Nut Roast'),
+        (roasties, 'Rosemary Roasties'),
+        ('ok', 'Stuffing'),
+        ('ok', 'Gravy'),
+      ].indexed)
+        _entry(
+          id: '$id-$i',
+          recipeId: recipe,
+          title: title,
+          day: day,
+        ).copyWith(feastId: id),
+    ];
+
+    test('whole: one meal of one, and the figures total every dish', () {
+      final m = _sum(feast('xmas'));
+      expect((m.counted, m.considered), (1, 1));
+      // Four dishes, two eaters, 100 kcal a serving.
+      expect(m.total!.kcal, closeTo(800, 1e-9));
+    });
+
+    test('a dish left out keeps the feast out of n, never its other dishes '
+        'out of the total', () {
+      final m = _sum(feast('xmas', roasties: 'stub'));
+      expect((m.counted, m.considered), (0, 1));
+      expect(m.total!.kcal, closeTo(600, 1e-9));
+      expect(m.excluded.single.label, 'Rosemary Roasties');
+      expect(m.isPartial, isTrue);
+    });
+
+    test('two feasts and a meal on a day are three meals', () {
+      final m = _sum([
+        ...feast('xmas', roasties: 'stub'),
+        ...feast('boxing').take(2),
+        _entry(id: 'tea', day: 6),
+      ]);
+      expect((m.counted, m.considered), (2, 3));
+      // Three dishes of the first, two of the second, and the meal.
+      expect(m.total!.kcal, closeTo(1200, 1e-9));
+    });
+
+    test('eaten, a feast is one meal once a dish of it is ticked', () {
+      final at = DateTime(2026, 12, 25, 15);
+      final m = sumPlannedMacros(
+        [
+          for (final e in feast('xmas')) e.copyWith(eatenAt: {'ada': at}),
+        ],
+        summaryFor: _summaries,
+        eatenOnly: true,
+      );
+      expect((m.counted, m.considered), (1, 1));
+    });
+
+    test('the Week menu counts a feast once', () {
+      expect(
+        mealsIn([...feast('xmas'), ...feast('boxing'), _entry(id: 'a')]),
+        3,
+      );
+      expect(mealsIn(const []), 0);
+    });
+  });
+
   group('memberServings', () {
     const members = {
       'ada': Member(id: 'ada', displayName: 'Ada'),

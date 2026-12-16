@@ -171,7 +171,9 @@ class WeekView extends HookConsumerWidget {
             // The menu details only the week on screen ("9 meals").
             detailFor: (monday) => week.asData == null || monday != weekStart
                 ? null
-                : formatMealCount(week.asData!.value?.entries.length ?? 0),
+                : formatMealCount(
+                    mealsIn(week.asData!.value?.entries ?? const []),
+                  ),
           ),
           suffixes: const [
             LeftoversDoor(),
