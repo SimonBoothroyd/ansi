@@ -283,6 +283,23 @@ void main() {
         reason: 'a rest has no station: an hourglass, and no lane',
       );
       expect(_key('feast-station-n3'), findsNothing);
+
+      // A running timer fills up to now: the tins, 13:20 to 13:27, are
+      // three minutes of seven in at 13:23.
+      final tins = find.descendant(
+        of: _key('feast-timer-y2'),
+        matching: _key('feast-timer-track'),
+      );
+      final fill = find.descendant(
+        of: _key('feast-timer-y2'),
+        matching: find.descendant(
+          of: _key('feast-timer-fill'),
+          matching: find.byType(ColoredBox),
+        ),
+      );
+      final track = tester.getSize(tins);
+      expect(tester.getSize(fill).height, track.height);
+      expect(tester.getSize(fill).width, closeTo(track.width * 3 / 7, 0.5));
       await _done(tester);
     });
 

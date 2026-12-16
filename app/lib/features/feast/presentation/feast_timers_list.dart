@@ -173,14 +173,23 @@ class _Row extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 5),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(2),
+                      // The track takes the row's width and the fill is
+                      // positioned on it: a bare fill in a Stack gets loose
+                      // constraints and paints nothing.
                       child: SizedBox(
+                        key: const ValueKey('feast-timer-track'),
                         height: 4,
+                        width: double.infinity,
                         child: Stack(
                           children: [
                             Positioned.fill(child: ColoredBox(color: hue.tint)),
-                            FractionallySizedBox(
-                              widthFactor: p.clamp(0.0, 1.0),
-                              child: ColoredBox(color: hue.solid),
+                            Positioned.fill(
+                              child: FractionallySizedBox(
+                                key: const ValueKey('feast-timer-fill'),
+                                alignment: Alignment.centerLeft,
+                                widthFactor: p.clamp(0.0, 1.0),
+                                child: ColoredBox(color: hue.solid),
+                              ),
                             ),
                           ],
                         ),
