@@ -33,9 +33,9 @@ board's [`account.html`](../../product-specs/board/account.html).
   becomes the foot's first row, amber (red when refused) and tappable, with
   today's words and acts.
 - **A portion** steps a quarter at a time, ¼ to 3. A tap on the number makes
-  it a field read by `parseAmount` (`3/4`, `¾`, `0.75`, `1 1/2`), rounded to
-  two decimals, as the server's `numeric(4,2)` column holds it (no
-  migration). A value off the quarters is kept as typed, and `−`/`+` go to
+  it a field read by `parseAmount` (`3/4`, `¾`, `0.75`, `1 1/2`). A value
+  off the quarters is kept as typed, on the server too (migration 0066 drops
+  the column's two-place scale), and `−`/`+` go to
   the quarter either side of it (`⅔` → `½` or `¾`). Anything unreadable puts
   the old value back. It saves on Done or on tapping away.
 - **Kitchen** is its own page, `/account/kitchen`, for the home you live in.

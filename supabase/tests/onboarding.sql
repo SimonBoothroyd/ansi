@@ -19,7 +19,10 @@ select plan(36);
 -- session or a `make test-sim` run leaves onboarded households behind;
 -- freeing their seats alone would make "fresh clone" users JOIN a stray —
 -- with 0011's per-household backfilled_at stamp already set — instead of
--- cloning). Soft-delete the strays; everything rolls back at the end.
+-- cloning). Soft-delete the strays (a smoke's feast plans and eaten ticks name
+-- a member, so they go first); everything rolls back at the end.
+delete from feast_plan;
+delete from meal_eaten;
 delete from household_member;
 update household set deleted_at = now() where not is_template;
 

@@ -236,7 +236,7 @@ void main() {
     final repo = await _open(tester);
 
     await _type(tester, 'm1', '×1', '2/3');
-    expect(repo.factorWrites, [('m1', 0.67)]);
+    expect(repo.factorWrites, [('m1', 2 / 3)]);
     expect(_number('m1', '×⅔'), findsOneWidget, reason: 'prints as ⅔');
 
     await tester.tap(_step('m1', FLucideIcons.plus));

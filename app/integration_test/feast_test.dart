@@ -945,12 +945,21 @@ void main() {
         [adaId],
       );
       final factor = (row?['portion_factor'] as num?)?.toDouble();
-      // The server keeps two places (numeric(4,2)), so the synced row
-      // reads 0.67: within half a hundredth of two thirds.
-      return factor != null && (factor - 2 / 3).abs() < 0.005;
+      return factor != null && (factor - 2 / 3).abs() < 1e-9;
     }, "Ada's usual portion, typed as 2/3");
     await shoot(tester, 'account-portion-typed');
+    // The server keeps it as typed (0066), so it comes back down two thirds,
+    // not a two-place cut of them.
     await stack.waitForSyncRoundTrip(tester);
+    final synced = await db.get(
+      'SELECT portion_factor FROM household_member WHERE id = ?',
+      [adaId],
+    );
+    expect(
+      ((synced['portion_factor']! as num).toDouble() - 2 / 3).abs(),
+      lessThan(1e-9),
+      reason: 'a typed portion survives the round trip as typed',
+    );
   });
 }
 

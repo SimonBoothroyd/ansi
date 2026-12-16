@@ -9,7 +9,7 @@
 -- Run by `supabase test db`.
 
 begin;
-select plan(9);
+select plan(10);
 
 insert into auth.users (instance_id, id, aud, role, email) values
  ('00000000-0000-0000-0000-000000000000','a1111111-1111-1111-1111-111111111111','authenticated','authenticated','ada@x.com'),
@@ -73,6 +73,15 @@ select is(
     where id = 'aaaaaaaa-0000-0000-0000-000000000001'),
   1.25::numeric,
   'a member sets their own factor'
+);
+
+-- 0066: a portion keeps the value typed, not a two-place cut of it.
+update household_member set portion_factor = 2::numeric / 3, updated_at = now()
+  where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select ok(
+  (select portion_factor > 0.666 and portion_factor < 0.667
+    from household_member where id = 'aaaaaaaa-0000-0000-0000-000000000001'),
+  'a typed ⅔ is kept past two places'
 );
 
 -- The grant is column-narrow: the client moves the factor and nothing else.

@@ -144,16 +144,16 @@ void main() {
       expect(isValidPortionFactor(3), isTrue);
     });
 
-    test('accepts a typed value at two decimals, as the column keeps it', () {
-      expect(isValidPortionFactor(0.67), isTrue);
+    test('accepts any typed value in range, however many places', () {
+      expect(isValidPortionFactor(2 / 3), isTrue);
       expect(isValidPortionFactor(1.1), isTrue);
+      expect(isValidPortionFactor(0.833), isTrue);
     });
 
-    test('refuses out-of-range values and a third decimal', () {
+    test('refuses out-of-range values', () {
       expect(isValidPortionFactor(0), isFalse);
+      expect(isValidPortionFactor(0.2), isFalse);
       expect(isValidPortionFactor(3.25), isFalse);
-      expect(isValidPortionFactor(0.833), isFalse);
-      expect(isValidPortionFactor(2 / 3), isFalse);
     });
   });
 
@@ -166,8 +166,8 @@ void main() {
       expect(readPortionFactor('×1¼'), 1.25, reason: 'the printed × is fine');
     });
 
-    test('keeps an off-quarter value as typed, at two decimals', () {
-      expect(readPortionFactor('2/3'), 0.67);
+    test('keeps an off-quarter value as typed', () {
+      expect(readPortionFactor('2/3'), 2 / 3);
       expect(readPortionFactor('1.1'), 1.1);
     });
 
@@ -187,8 +187,8 @@ void main() {
     });
 
     test('a value between quarters moves to the quarter beside it', () {
-      expect(portionStepUp(0.67), 0.75);
-      expect(portionStepDown(0.67), 0.5);
+      expect(portionStepUp(2 / 3), 0.75);
+      expect(portionStepDown(2 / 3), 0.5);
     });
 
     test('nothing past the floor or the ceiling', () {

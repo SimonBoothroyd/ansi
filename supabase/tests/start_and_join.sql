@@ -141,7 +141,7 @@ select is(
                      ',' order by h.name)
      from household_member m join household h on h.id = m.household_id
     where m.auth_user_id = 'd1111111-1111-1111-1111-111111111111'),
-  'Fresh:true:true:0.50,Lis:false:false:0.50,Oak:false:false:0.50',
+  'Fresh:true:true:0.5,Lis:false:false:0.5,Oak:false:false:0.5',
   'she left Oak and Lis, lives in Fresh, and keeps her usual portion');
 select is(
   (select string_agg(name || ':' || (deleted_at is not null), ',' order by name)

@@ -62,29 +62,22 @@ const kPortionFactorMin = 0.25;
 const kPortionFactorMax = 3.0;
 const kPortionFactorStep = 0.25;
 
-/// Whether [factor] is within [kPortionFactorMin]..[kPortionFactorMax] at
-/// two decimals at most, mirroring the server's `numeric(4,2)` column and its
-/// range check.
-bool isValidPortionFactor(double factor) {
-  if (factor < kPortionFactorMin - 1e-9 || factor > kPortionFactorMax + 1e-9) {
-    return false;
-  }
-  final hundredths = factor * 100;
-  return (hundredths - hundredths.roundToDouble()).abs() < 1e-6;
-}
+/// Whether [factor] is within [kPortionFactorMin]..[kPortionFactorMax],
+/// mirroring the server's range check. Any value between is a portion.
+bool isValidPortionFactor(double factor) =>
+    factor >= kPortionFactorMin - 1e-9 && factor <= kPortionFactorMax + 1e-9;
 
-/// A typed usual portion (`3/4`, `¾`, `0.75`, `1 1/2`), kept as typed at the
-/// server's two decimals (`2/3` is 0.67), or null when it is not an amount or
-/// falls outside [kPortionFactorMin]..[kPortionFactorMax].
+/// A typed usual portion (`3/4`, `¾`, `0.75`, `1 1/2`), kept as typed (`2/3`
+/// is two thirds, not 0.67), or null when it is not an amount or falls
+/// outside [kPortionFactorMin]..[kPortionFactorMax].
 double? readPortionFactor(String text) {
   final value = parseAmount(text.replaceFirst(RegExp(r'^\s*[×x]\s*'), ''));
   if (value == null) return null;
-  final kept = (value * 100).roundToDouble() / 100;
-  return isValidPortionFactor(kept) ? kept : null;
+  return isValidPortionFactor(value) ? value : null;
 }
 
 /// The quarter above [factor]: a value between quarters rises to the next
-/// one (`0.67` → `¾`). Null at [kPortionFactorMax].
+/// one (⅔ → `¾`). Null at [kPortionFactorMax].
 double? portionStepUp(double factor) {
   const step = kPortionFactorStep;
   final next = ((factor + 1e-9) / step).floorToDouble() * step + step;
@@ -92,7 +85,7 @@ double? portionStepUp(double factor) {
 }
 
 /// The quarter below [factor]: a value between quarters drops to the one
-/// under it (`0.67` → `½`). Null at [kPortionFactorMin].
+/// under it (⅔ → `½`). Null at [kPortionFactorMin].
 double? portionStepDown(double factor) {
   const step = kPortionFactorStep;
   final prev = ((factor - 1e-9) / step).ceilToDouble() * step - step;
