@@ -51,7 +51,10 @@ class AnsiChip extends StatelessWidget {
     final ink = selected
         ? (solid ? AnsiColors.surface : AnsiColors.ink)
         : AnsiColors.muted;
-    final weight = selected && !solid ? FontWeight.w600 : FontWeight.w400;
+    // One weight whatever the state, so a row reads as one face and only the
+    // fill, edge and ink say which chip is picked. A heavier picked label made
+    // its digits look like another font beside the rest of the row.
+    final weight = solid ? FontWeight.w400 : FontWeight.w500;
     final text = Text(
       label,
       textAlign: expand ? TextAlign.center : null,
