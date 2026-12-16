@@ -191,6 +191,28 @@ const schema = Schema([
     Column.text('planning_started_at'),
     ..._audit,
   ]),
+  // A job of a feast's plan ticked off, one row per feast and task under an
+  // id derived from both; an undo sets `deleted_at`. Read only beside the
+  // plan whose `planned_at` it names.
+  Table('feast_tick', [
+    Column.text('household_id'),
+    Column.text('feast_id'),
+    Column.text('task_id'), // the plan task's id
+    Column.text('plan_planned_at'), // feast_plan.planned_at it was ticked on
+    Column.text('ticked_at'),
+    ..._audit,
+  ]),
+  // A feast's plan slid later or earlier, one row per nudge, replayed in
+  // `nudged_at` order over the plan whose `planned_at` it names.
+  Table('feast_nudge', [
+    Column.text('household_id'),
+    Column.text('feast_id'),
+    Column.text('plan_planned_at'), // feast_plan.planned_at it nudged
+    Column.integer('minutes'), // later when positive
+    Column.text('kept'), // JSON array of the task ids that stayed put
+    Column.text('nudged_at'),
+    ..._audit,
+  ]),
   // A member saying they ate a planned meal (0055). Written only for the
   // member signed in on this phone; an untick sets `deleted_at`. Duplicates
   // merge on read, oldest canonical, so an offline double tick never fails

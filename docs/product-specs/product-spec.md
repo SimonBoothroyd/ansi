@@ -970,6 +970,17 @@ go. There is no re-chip — tokenization happens only inside the import call.
   the clashes kept by *Use it as it is*, and what it cost. The `planning_*`
   columns say a phone is planning it now. The conversation itself stays on
   that phone.
+- `feast_tick: id · household_id · feast_id · task_id · plan_planned_at ·
+  ticked_at` and `feast_nudge: id · household_id · feast_id ·
+  plan_planned_at · minutes · kept[] · nudged_at` (migration 0068) — **a
+  feast being cooked.** A tick is a job done, one row per feast and task
+  (its id derived from both, so two phones write one row), undone by a
+  soft delete; anyone in the home ticks any job. A nudge is one row per
+  nudge, never edited: the minutes everything not yet started slid by, and
+  the tasks it kept where they were. Every phone replays the nudges over the
+  saved plan in order. Both name the plan they were made on by its
+  `planned_at`, so a plan made again starts clean. Neither merges into
+  `feast_plan`.
 - `plan_entry.leftover_of`, `plan_entry.from_leftover`, `leftover` and
   `batch_leftover` (migrations 0057–0060) are **read-only**: migration 0061
   copied them into cookings and links, and the app's one-off carry-over reads

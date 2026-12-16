@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — do not edit. Regenerate with `make docs` (scripts/gen_docs.sh). -->
 # Database schema (generated)
 
-Parsed from `supabase/migrations/*.sql` (68 migrations, 37 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
+Parsed from `supabase/migrations/*.sql` (69 migrations, 39 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
 
 **Limitations (honest 90% parse):** indexes, RLS policy bodies, grants,
 functions, triggers, and seed data are not listed — read the migration for
@@ -694,3 +694,36 @@ introduced in `0065_feasts.sql` · RLS enabled · in the `powersync` publication
 | `deleted_at` | `timestamptz` | yes |  |
 
 Table constraints: `constraint feast_plan_whole check ( (plan is null) = (setup is null) and (plan is null) = (fingerprint is null))`; `constraint feast_plan_under_way_whole check ( (planning_member_id is null) = (planning_started_at is null))`
+
+## `feast_tick`
+
+introduced in `0068_feast_ticks_and_nudges.sql` · RLS enabled · in the `powersync` publication
+
+| Column | Type | Nullable | Details |
+|---|---|---|---|
+| `id` | `uuid` | no | primary key default gen_random_uuid() |
+| `household_id` | `uuid` | no | not null references household(id) |
+| `feast_id` | `uuid` | no | not null references feast(id) |
+| `task_id` | `text` | no | not null constraint feast_tick_task_nonblank check (btrim(task_id) <> '') |
+| `plan_planned_at` | `timestamptz` | no | not null |
+| `ticked_at` | `timestamptz` | no | not null |
+| `created_at` | `timestamptz` | no | not null default now() |
+| `updated_at` | `timestamptz` | no | not null default now() |
+| `deleted_at` | `timestamptz` | yes |  |
+
+## `feast_nudge`
+
+introduced in `0068_feast_ticks_and_nudges.sql` · RLS enabled · in the `powersync` publication
+
+| Column | Type | Nullable | Details |
+|---|---|---|---|
+| `id` | `uuid` | no | primary key default gen_random_uuid() |
+| `household_id` | `uuid` | no | not null references household(id) |
+| `feast_id` | `uuid` | no | not null references feast(id) |
+| `plan_planned_at` | `timestamptz` | no | not null |
+| `minutes` | `smallint` | no | not null constraint feast_nudge_minutes_range check (minutes <> 0 and minutes between -240 and 240) |
+| `kept` | `jsonb` | no | not null default '[]' constraint feast_nudge_kept_is_array check (jsonb_typeof(kept) = 'array') |
+| `nudged_at` | `timestamptz` | no | not null |
+| `created_at` | `timestamptz` | no | not null default now() |
+| `updated_at` | `timestamptz` | no | not null default now() |
+| `deleted_at` | `timestamptz` | yes |  |

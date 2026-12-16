@@ -10,11 +10,11 @@
 -- `supabase test db`.
 
 begin;
--- 26 tables x (select isolation + cross-household insert rejection)
+-- 28 tables x (select isolation + cross-household insert rejection)
 -- + current_household_id + 4 recipe.favorite checks + 2 usda_food checks
 -- + 2 household column-grant checks + 4 usda_search_* denials
 -- + 9 two-homes checks.
-select plan(74);
+select plan(78);
 
 -- Two households, one member each, and one row per household in every
 -- household-scoped table (A-side ids aaaaaaaa-…, B-side bbbbbbbb-…).
@@ -87,6 +87,12 @@ insert into feast (id, household_id, week_plan_id, day_of_week, meal_slot, name,
 insert into feast_plan (id, household_id, feast_id) values
  ('aaaaaaaa-0000-0000-0000-00000000001e','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','aaaaaaaa-0000-0000-0000-00000000001d'),
  ('bbbbbbbb-0000-0000-0000-00000000001e','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-00000000001d');
+insert into feast_tick (id, household_id, feast_id, task_id, plan_planned_at, ticked_at) values
+ ('aaaaaaaa-0000-0000-0000-00000000001f','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','aaaaaaaa-0000-0000-0000-00000000001d','peel','2026-01-05T09:00:00Z','2026-01-05T12:00:00Z'),
+ ('bbbbbbbb-0000-0000-0000-00000000001f','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-00000000001d','peel','2026-01-05T09:00:00Z','2026-01-05T12:00:00Z');
+insert into feast_nudge (id, household_id, feast_id, plan_planned_at, minutes, nudged_at) values
+ ('aaaaaaaa-0000-0000-0000-000000000020','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','aaaaaaaa-0000-0000-0000-00000000001d','2026-01-05T09:00:00Z',5,'2026-01-05T12:00:00Z'),
+ ('bbbbbbbb-0000-0000-0000-000000000020','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-00000000001d','2026-01-05T09:00:00Z',5,'2026-01-05T12:00:00Z');
 insert into shopping_list_entry (id, household_id, ingredient_id) values
  ('aaaaaaaa-0000-0000-0000-000000000009','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','aaaaaaaa-0000-0000-0000-000000000001'),
  ('bbbbbbbb-0000-0000-0000-000000000009','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-000000000001');
@@ -212,7 +218,15 @@ insert into iso_case values
  (26, 'feast_plan',
       $$ insert into feast_plan (household_id, feast_id)
          values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-00000000001d') $$,
-      'new row violates row-level security policy for table "feast_plan"');
+      'new row violates row-level security policy for table "feast_plan"'),
+ (27, 'feast_tick',
+      $$ insert into feast_tick (household_id, feast_id, task_id, plan_planned_at, ticked_at)
+         values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-00000000001d','peel',now(),now()) $$,
+      'new row violates row-level security policy for table "feast_tick"'),
+ (28, 'feast_nudge',
+      $$ insert into feast_nudge (household_id, feast_id, plan_planned_at, minutes, nudged_at)
+         values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-00000000001d',now(),5,now()) $$,
+      'new row violates row-level security policy for table "feast_nudge"');
 grant select on iso_case to authenticated;
 
 -- Row-count helper. Invoker rights, so when called as `authenticated` the

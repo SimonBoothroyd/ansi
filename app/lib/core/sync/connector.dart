@@ -38,6 +38,7 @@ const Map<String, Set<String>> jsonbColumnsByTable = {
   'feast_breakdown': {'breakdown'},
   'feast': {'eaters'},
   'feast_plan': {'plan', 'setup', 'clashes'},
+  'feast_nudge': {'kept'},
   'household': {'kitchen'},
 };
 
