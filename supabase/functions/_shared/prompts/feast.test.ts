@@ -77,6 +77,30 @@ Deno.test("the collation asks only about clashes: the setup arrives whole", () =
   assert(!/unknown/.test(check.description), check.description);
 });
 
+Deno.test("cooks are a number, never names: the plan keeps to the count", () => {
+  const planning = FEAST_COLLATE_PROMPT.slice(
+    FEAST_COLLATE_PROMPT.indexOf("<planning>"),
+    FEAST_COLLATE_PROMPT.indexOf("</planning>"),
+  );
+  assert(planning.includes("Nobody is named"));
+  assert(planning.includes("no task is given to a cook"));
+  assert(
+    planning.includes(
+      "At no minute do more hands-on tasks run at once than there are cooks",
+    ),
+  );
+  assert(FEAST_COLLATE_PROMPT.includes("a number from 1 to 4"));
+  assert(!/by name|names its cook|lane/i.test(FEAST_COLLATE_PROMPT));
+  // The model is never asked for a cook on a task.
+  const task = (FEAST_PLAN_SCHEMA.properties.tasks as {
+    items: { properties: Record<string, unknown> };
+  }).items;
+  assert(!("cook" in task.properties));
+  assert(
+    !example.plan.tasks.some((t: Record<string, unknown>) => "cook" in t),
+  );
+});
+
 Deno.test("the wording rule: a friend's plain kitchen words, short options", () => {
   const asking = FEAST_COLLATE_PROMPT.slice(
     FEAST_COLLATE_PROMPT.indexOf("<asking>"),
@@ -179,7 +203,7 @@ Deno.test("the collation's first turn carries the setup whole: the example's", (
     "breakdowns",
   ]);
   // The setup the app checks with, less the checker's own extras: every
-  // field known, the cooks named, the kitchen given.
+  // field known, the cooks a count, the kitchen given.
   const { timers: _, ...setup } = example.setup;
   assertEquals(turn.setup, setup);
   assertEquals(Object.keys(turn.setup), [
@@ -189,7 +213,8 @@ Deno.test("the collation's first turn carries the setup whole: the example's", (
     "dishes",
     "required_sources",
   ]);
-  for (const cook of turn.setup.cooks) assert(cook.name.trim() !== "");
+  assert(Number.isInteger(turn.setup.cooks));
+  assert(turn.setup.cooks >= 1 && turn.setup.cooks <= 4);
   assertEquals(turn.breakdowns, [example.breakdown]);
   for (const b of turn.breakdowns) {
     assertEquals(schemaProblems(FEAST_BREAKDOWN_SCHEMA, b), []);

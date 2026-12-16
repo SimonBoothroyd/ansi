@@ -6,7 +6,7 @@
       "ovens": [{ "id": "oven", "name": "the oven", "shelves": 2 }],
       "hob_rings": 2
     },
-    "cooks": [{ "id": "ana", "name": "Ana" }],
+    "cooks": 1,
     "dishes": [
       { "id": "roast-veg", "title": "Roast Veg" },
       { "id": "gravy", "title": "Gravy" }
@@ -82,7 +82,7 @@
         "ovens": [{ "id": "oven", "name": "the oven", "shelves": 2 }],
         "hob_rings": 2
       },
-      "cooks": [{ "id": "ana", "name": "Ana" }],
+      "cooks": 1,
       "dishes": [
         { "id": "roast-veg", "title": "Roast Veg" },
         { "id": "gravy", "title": "Gravy" }
@@ -142,7 +142,6 @@
         "kind": "hands",
         "start": "11:50",
         "minutes": 15,
-        "cook": "ana",
         "station": null,
         "after": [],
         "holds_minutes": null,
@@ -156,7 +155,6 @@
         "kind": "passive",
         "start": "11:50",
         "minutes": 15,
-        "cook": null,
         "station": { "oven": "oven", "shelf": 1, "temp_c": 200 },
         "after": [],
         "holds_minutes": null,
@@ -170,7 +168,6 @@
         "kind": "hands",
         "start": "12:05",
         "minutes": 5,
-        "cook": "ana",
         "after": ["prep-1", "rv-1"],
         "sources": ["step:roast-veg.2"]
       },
@@ -194,7 +191,6 @@
         "kind": "hands",
         "start": "12:40",
         "minutes": 15,
-        "cook": "ana",
         "station": { "hob": 1 },
         "after": ["prep-1"],
         "holds_minutes": 20,

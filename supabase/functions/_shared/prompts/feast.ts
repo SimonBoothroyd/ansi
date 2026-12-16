@@ -6,8 +6,8 @@
 // one kitchen with three tools: `ask_cook` (the question sheet), `check_plan`
 // (the app's checker, `app/tool/feast_check.dart`) and `submit_plan`.
 //
-// The setup (the kitchen, the cooks, the time to eat) arrives whole in the
-// collation's first turn, so `ask_cook` is only for clashes.
+// The setup (the kitchen, how many are cooking, the time to eat) arrives
+// whole in the collation's first turn, so `ask_cook` is only for clashes.
 //
 // The model plans; the app checks. The rules a plan keeps are the Dart
 // checker's, so the prompt names them only so the model aims at them; the
@@ -64,16 +64,17 @@ balls" at 1.5 times is "divide into 18 balls").
 
 export const FEAST_COLLATE_PROMPT =
   `You plan a feast: several recipes cooked in one kitchen by one or more \
-cooks, all on the table at one time. You give every task a clock time, a cook \
-or a station, and the cook follows your plan on the day.
+cooks, all on the table at one time. You give every task a clock time, and a \
+station when it takes one, and the cooks follow your plan on the day.
 
 <meal>
 The first user turn holds the meal as JSON: the day, the servings (already \
 fixed: every amount is at the servings it is cooked at), each dish's \
 breakdown (its tasks, read from the recipe) and the setup. The setup is \
 whole and settled: the time to eat (serve_at), the kitchen (ovens with their \
-shelves, hob rings) and the cooks, each by name. Never ask about it. Every id \
-in the plan comes from the setup and the breakdowns.
+shelves, hob rings) and how many are cooking (cooks, a number from 1 to 4). \
+Never ask about it. Every id in the plan comes from the setup and the \
+breakdowns.
 </meal>
 
 <asking>
@@ -113,8 +114,10 @@ belongs to the dish it serves first and cites every line it covers.
 - Keep each breakdown's order and its timers' lengths. You may split, merge \
 or reword tasks, but every source a breakdown cites is cited by some task, \
 and every task cites the recipe work it comes from.
-- A hands-on task names its cook, and a cook does one hands-on task at a \
-time. A passive task needs no cook.
+- cooks is how many pairs of hands there are. Nobody is named, and no task \
+is given to a cook: everyone works from the one plan. At no minute do more \
+hands-on tasks run at once than there are cooks; with one cook, no two \
+hands-on tasks overlap. A passive task takes no hands.
 - An oven holds one temperature at a time and one dish per shelf. Give each \
 oven task its shelf and the recipe's figure as the temperature to set. Never \
 convert between fan and conventional, and never ask which an oven is.
@@ -288,10 +291,6 @@ export const FEAST_PLAN_SCHEMA = {
             type: "integer",
             description: "Whole minutes, 0 or more.",
           },
-          cook: nullable({
-            type: "string",
-            description: "A cook id from the setup; set on every hands task.",
-          }),
           station: STATION,
           after: AFTER,
           holds_minutes: nullable(HOLDS),
@@ -373,9 +372,10 @@ export const FEAST_TOOLS: FeastTool[] = [
   {
     name: "check_plan",
     description:
-      "Checks a plan against the kitchen, the cooks, the serving time and " +
-      "the recipes' work, and changes nothing. Returns {ok, violations}: " +
-      "each violation a rule and a sentence naming the tasks and times. " +
+      "Checks a plan against the kitchen, the number of cooks, the serving " +
+      "time and the recipes' work, and changes nothing. Returns " +
+      "{ok, violations}: each violation a rule and a sentence naming the " +
+      "tasks and times. " +
       "Returns {error} naming the field when the plan cannot be read.",
     input_schema: {
       type: "object",
@@ -416,8 +416,8 @@ export function breakdownUserTurn(
 
 /**
  * The setup as the collation's first turn carries it, whole: the time to eat
- * and the cooks from the feast, the kitchen from the home, and the dishes and
- * the work their tasks must cover. Every field is `FeastSetup.fromJson`'s.
+ * and how many are cooking from the feast, the kitchen from the home, and the
+ * dishes and the work their tasks must cover. Every field is `FeastSetup.fromJson`'s.
  * The checker's own extras (`timers`, `holds`) stay with the app.
  */
 export type FeastCollateSetup = Pick<

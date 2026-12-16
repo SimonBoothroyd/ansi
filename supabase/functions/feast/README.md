@@ -79,23 +79,25 @@ is `collateUserTurn`'s JSON, and the app's builder must match it key for key:
   setup: { serve_at,                          "14:00", from the feast
            kitchen: { ovens: [{ id, name, shelves }], hob_rings },
                                               from the home
-           cooks: [{ id, name }],             from the feast, every one named
+           cooks,                             1 to 4, from the feast; nobody named
            dishes: [{ id, title }],
            required_sources },
   breakdowns: [ … ] }
 ```
 
 The setup's field names are `FeastSetup.fromJson`'s, and nothing in it is null;
-the checker's own extras (`timers`, `holds`) stay in the app.
+the checker's own extras (`timers`, `holds`) stay in the app. `cooks` is a count
+and its one use is the cap: the plan never runs more hands-on tasks at once than
+there are cooks, and no plan task carries a cook.
 `_shared/prompts/__fixtures__/feast_example.json`'s `collate_turn` is one. The
 agent never asks about the setup.
 
 **`ask_cook` asks only about clashes.** Its `topic` is `oven` (temperatures and
 shelves), `timing` (a dish waiting longer than it holds), `hands` (more hands-on
-work at once than cooks) or `other` (any other trade-off that is the cook's).
-Its result is `{answer}`: the option's label or the cook's own words, and
-nothing else. The prompt asks for a friend's plain kitchen words, an option's
-label a few words and its description one short sentence.
+work at once than there are cooks) or `other` (any other trade-off that is the
+cook's). Its result is `{answer}`: the option's label or the cook's own words,
+and nothing else. The prompt asks for a friend's plain kitchen words, an
+option's label a few words and its description one short sentence.
 
 **Rounds: Keep planning.** A round is `FEAST_TURN_CAP` (15) agent turns. A
 collation at round `r` may have taken `r × 15` turns and carry `r × 31` messages

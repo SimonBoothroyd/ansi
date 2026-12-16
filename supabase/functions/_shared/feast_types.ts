@@ -29,16 +29,13 @@ export interface FeastKitchenJson {
   hob_rings: number;
 }
 
-export interface FeastCookJson {
-  id: string;
-  name: string;
-}
-
 export interface FeastSetupJson {
   /** 24-hour clock text, `"13:30"`. */
   serve_at: string;
   kitchen: FeastKitchenJson;
-  cooks: FeastCookJson[];
+  /** How many are cooking, 1 to 4. Nobody is named: its one use is the cap,
+   *  never more hands-on tasks going at once than this. */
+  cooks: number;
   dishes: { id: string; title: string }[];
   /** `step:<dish>.<n>`, `timer:<dish>.<n>.<m>`, `line:<uuid>`. */
   required_sources: string[];
@@ -113,7 +110,6 @@ export interface FeastTaskJson {
   /** 24-hour clock text on the feast's day. */
   start: string;
   minutes: number;
-  cook?: string | null;
   station?: FeastStationJson | null;
   after?: string[];
   holds_minutes?: number | null;
