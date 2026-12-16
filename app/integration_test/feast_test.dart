@@ -27,7 +27,8 @@
 /// again*; the limit (*Keep planning* sends the next round, *Start over*,
 /// *Use it as it is*) and the timeline with its clashes kept; a
 /// second feast being planned on Jun's phone, *Start over here* and the
-/// key's refusal; and *Delete the feast* with the undo toast.
+/// key's refusal; *Delete the feast* with the undo toast; and next week
+/// copied from this one, the feast with it.
 ///
 /// The screens are the same on a phone and a tablet; only the Week's doors
 /// differ, and `support/feast.dart` takes each its own way.
@@ -55,7 +56,11 @@ import 'package:ansi/features/feast/domain/feast_plan.dart';
 import 'package:ansi/features/feast/domain/feast_relay.dart';
 import 'package:ansi/features/feast/domain/feast_setup.dart';
 import 'package:ansi/features/feast/domain/home_kitchen.dart';
+import 'package:ansi/features/planning/data/planning_repository_impl.dart'
+    show copiedFeastRowId;
 import 'package:ansi/features/planning/data/week_variant_repository_impl.dart';
+import 'package:ansi/features/planning/presentation/week_header.dart'
+    show WeekSwitcher;
 import 'package:ansi/features/planning/presentation/week_view_models.dart'
     show clockProvider;
 import 'package:ansi/features/recipes/domain/line_override.dart';
@@ -70,6 +75,7 @@ import 'support/drive.dart';
 import 'support/feast.dart';
 import 'support/shots.dart';
 import 'support/stack.dart';
+import 'support/week.dart' show isoDate;
 
 /// What every breakdown task holds for, and so every plan task may.
 const _holds = 60;
@@ -461,15 +467,17 @@ void main() {
     await openFeastTimeline(tester);
     final guest = find.byKey(const ValueKey('feast-cook-guest-1'));
     if (isWide(tester)) {
-      // Frame A: a lane for each cook, the one oven place and the one ring
-      // the plan uses, and none for the kitchen's other five places and
-      // four rings.
+      // Frame A: a lane for each cook, the three oven places and two rings
+      // the plan uses (two in the first oven, one in the second), and none
+      // for the kitchen's other five places and three rings.
       expect(find.byKey(ValueKey('feast-lane-cook-$adaId')), findsOneWidget);
       expect(find.byKey(const ValueKey('feast-lane-cook-guest-1')), findsOne);
       expect(keyedCount('feast-lane-cook-'), 2);
-      expect(keyedCount('feast-lane-oven-'), 1);
+      expect(keyedCount('feast-lane-oven-'), 3);
       expect(find.byKey(const ValueKey('feast-lane-ring-1')), findsOneWidget);
-      expect(keyedCount('feast-lane-ring-'), 1);
+      expect(keyedCount('feast-lane-ring-'), 2);
+      // The side column keys each dish's colour.
+      expect(keyedCount('feast-key-'), dishes.length);
       expect(find.byKey(const ValueKey('feast-serve-rule')), findsOneWidget);
       expect(
         find.byKey(const ValueKey('feast-timeline-back')),
@@ -479,12 +487,12 @@ void main() {
       await shoot(tester, 'timeline-tablet');
     } else {
       // Frame C: the signed-in cook's lane, a chip per cook to follow
-      // another's, and one thin bar for the one dish on a timer.
+      // another's, and a thin bar for each of the three dishes in an oven.
       expect(find.byKey(ValueKey('feast-cook-$adaId')), findsOneWidget);
       expect(guest, findsOneWidget);
       expect(keyedCount('feast-lane-'), 1);
       expect(find.byKey(ValueKey('feast-lane-cook-$adaId')), findsOneWidget);
-      expect(keyedCount('feast-rail-'), 1);
+      expect(keyedCount('feast-rail-'), 3);
       await shoot(tester, 'timeline-phone');
 
       await tester.tap(guest);
@@ -499,7 +507,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('feast-timeline-foot')));
       await pumpUntilFound(tester, find.text('Timers'));
       await settleBriefly(tester);
-      expect(keyedCount('feast-timer-'), 1, reason: 'the roast’s one timer');
+      expect(keyedCount('feast-timer-'), 3, reason: 'the three in the ovens');
+      expect(keyedCount('feast-key-'), dishes.length, reason: 'the dish key');
       await shoot(tester, 'timeline-timers');
       await tester.tap(find.text('Close').last);
       await settleBriefly(tester);
@@ -521,9 +530,9 @@ void main() {
     await leaveFeastTimeline(tester);
 
     // ------------------------------------------------------------------
-    // The same page on the day, mid-cook: the clock set to 13:42, the roast's
-    // timer three minutes from done, the roasties ended, the gravy and the
-    // stuffing on.
+    // The same page on the day, mid-cook: the clock set to 13:42, the nut
+    // roast three minutes from done, the stuffing and the roasties still in,
+    // the gravy simmering, and the prep long ended.
     // ------------------------------------------------------------------
     final feastDay = WeekShape.monday.dateFor(weekStart, dayIndex);
     clockAt = DateTime(feastDay.year, feastDay.month, feastDay.day, 13, 42);
@@ -793,6 +802,49 @@ void main() {
       hasLength(dishes.length),
       reason: 'the first feast keeps its dishes',
     );
+
+    // ------------------------------------------------------------------
+    // Next week, copied from this one: the feast comes as a feast, without
+    // its plan, and the copy counts it as one meal.
+    // ------------------------------------------------------------------
+    final nextWeek = weekStart.add(const Duration(days: 7));
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(WeekSwitcher),
+            matching: find.byIcon(FLucideIcons.chevronRight),
+          )
+          .first,
+    );
+    await settleBriefly(tester);
+    await pumpUntilFound(tester, find.text('copy last week'));
+    await tester.tap(find.text('copy last week').first);
+    final copyId = copiedFeastRowId(feastId, isoDate(nextWeek));
+    await waitForDb(
+      tester,
+      () async =>
+          (await db.getAll(
+            'SELECT id FROM plan_entry WHERE feast_id = ? '
+            'AND deleted_at IS NULL',
+            [copyId],
+          )).length ==
+          dishes.length,
+      'the feast copied into next week, with its dishes',
+    );
+    expect(
+      await db.getOptional(
+        'SELECT id FROM feast_plan WHERE feast_id = ? AND deleted_at IS NULL',
+        [copyId],
+      ),
+      isNull,
+      reason: 'the plan stays behind: the copy is planned again',
+    );
+    // The gravy's week edit stays behind, so the copy says what it made.
+    await pumpUntilFound(tester, find.text('Copied 1 meal from last week'));
+    await shoot(tester, 'week-copied-notice');
+    final copied = find.byKey(ValueKey('feast-title-$copyId'));
+    await showOnWeek(tester, day, copied);
+    await shoot(tester, 'week-copied-feast');
     await stack.waitForSyncRoundTrip(tester);
   });
 }
