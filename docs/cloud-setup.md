@@ -531,9 +531,9 @@ On the bare `*.supabase.co` domain the platform serves no HTML from a
 function, so the page is reached through the share host's Worker, never
 directly (plan 0051's host section).
 
-Verify a deploy: sign in on the device and import a URL. On failure, `supabase
-functions logs import-recipe` shows the handled failure, and the app shows the
-`{error, code}` the function answered.
+Verify a deploy: sign in on the device and import a URL. On failure,
+`supabase logs --remote --service functions --search import-recipe` shows the
+handled failure, and the app shows the `{error, code}` the function answered.
 
 ## 3c. Turn public sign-up OFF
 
@@ -760,13 +760,46 @@ select platform, form, rings, time_zone, seen_at
 ```
 
 On the feast's day, with a timer about to end and Ansi closed on a phone, it
-rings. `supabase functions logs feast-ring` shows each call's counts
+rings. `supabase logs --remote --service functions --search feast-ring` shows each
+call's counts
 (`{rings, sent, gone, failed}`); `select * from feast_ring order by
 claimed_at desc limit 5;` shows what was claimed and sent. On the iPad, Ansi
 (opened from the Home Screen) rings by push once Safari allows it
 notifications: turn on *Ring on this tablet*, under *Also ringing on* below
 the feast's timers (or at the foot of the Timers sheet in a narrow window),
 and Safari asks from that tap.
+
+## 3f. The feast planner — `feast-plan`
+
+A feast is planned on the server (plan
+[0070](./exec-plans/active/0070-feast.md), slice 9): the app writes a
+`feast_run`, and Postgres calls `feast-plan` (through pg_net, with pg_cron's
+`feast_run_watch()` every minute as the watchdog) for each step. Its door is a
+shared secret, like `feast-ring`'s; its pushes go through §3e's sender.
+
+| Name | Where it lives | What it is |
+|---|---|---|
+| `FEAST_PLAN_SECRET` | function secret **and** Vault (`feast_plan_secret`) | the shared secret Postgres calls `feast-plan` with |
+| `feast_plan_url` | Vault | `https://<ref>.supabase.co/functions/v1/feast-plan` |
+
+Without them a run stays `queued` and the app waits. Make and set them the
+same way as §3e's step 6, in your own terminal:
+
+```bash
+secret="$(openssl rand -hex 32)"
+supabase secrets set FEAST_PLAN_SECRET="$secret" --remote=<ref>
+printf "select vault.create_secret('%s', 'feast_plan_secret');\nselect vault.create_secret('https://<ref>.supabase.co/functions/v1/feast-plan', 'feast_plan_url');\n" "$secret" | pbcopy
+unset secret
+```
+
+Then Supabase → **SQL Editor** → paste → **Run**. `deploy-supabase` applies
+migration 0069 and deploys `feast-plan` (no JWT check). The `feast` relay
+stays deployed for builds before slice 9.
+
+Check it: plan a feast with the new build, lock the phone, and read the run
+(`select status, round, spent_usd, error from feast_run order by created_at
+desc limit 1;`); `supabase logs --remote --service functions --search
+feast-plan` shows each step.
 
 ## 4. Point the app at cloud
 
