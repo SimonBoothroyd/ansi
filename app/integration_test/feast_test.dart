@@ -743,16 +743,34 @@ void main() {
     );
 
     await openFeastTimeline(tester);
-    expect(
-      find.byKey(const ValueKey('feast-timeline-clashes')),
-      findsOneWidget,
-    );
+    // On a phone two or more clashes are a count, whose See them opens
+    // every sentence in full; a tablet lists them beside the lanes.
+    final clashCount = find.byKey(const ValueKey('feast-timeline-clash-count'));
+    final countOnly = clashCount.evaluate().isNotEmpty;
+    if (!countOnly) {
+      expect(
+        find.byKey(const ValueKey('feast-timeline-clashes')),
+        findsOneWidget,
+      );
+    }
     expect(
       keyedCount('feast-clash-'),
       greaterThan(0),
       reason: 'the tasks the clashes name are edged in amber',
     );
     await shoot(tester, 'timeline-clashes');
+    if (countOnly) {
+      await tester.tap(find.text('See them'));
+      await pumpUntilFound(tester, find.text('What still clashes'));
+      await settleBriefly(tester);
+      expect(
+        find.byKey(const ValueKey('feast-timeline-clashes')),
+        findsOneWidget,
+      );
+      await shoot(tester, 'timeline-clashes-sheet');
+      await tester.tap(find.text('Close').last);
+      await settleBriefly(tester);
+    }
     await leaveFeastTimeline(tester);
     await tapBack(tester);
     await showOnWeek(tester, day, title);
@@ -927,8 +945,10 @@ void main() {
         [adaId],
       );
       final factor = (row?['portion_factor'] as num?)?.toDouble();
-      return factor != null && (factor - 2 / 3).abs() < 1e-6;
-    }, "Ada's usual portion, typed as 2/3, kept as typed");
+      // The server keeps two places (numeric(4,2)), so the synced row
+      // reads 0.67: within half a hundredth of two thirds.
+      return factor != null && (factor - 2 / 3).abs() < 0.005;
+    }, "Ada's usual portion, typed as 2/3");
     await shoot(tester, 'account-portion-typed');
     await stack.waitForSyncRoundTrip(tester);
   });
