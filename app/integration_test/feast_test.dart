@@ -27,8 +27,10 @@
 /// again*; the limit (*Keep planning* sends the next round, *Start over*,
 /// *Use it as it is*) and the timeline with its clashes kept; a
 /// second feast being planned on Jun's phone, *Start over here* and the
-/// key's refusal; *Delete the feast* with the undo toast; and next week
-/// copied from this one, the feast with it.
+/// key's refusal; *Delete the feast* with the undo toast; next week copied
+/// from this one, the feast with it and marked *not planned*; and Account
+/// once Jun has added a second home: the home cards, *Every home*'s portion
+/// rows with Jun away, and Ada's portion typed as 2/3.
 ///
 /// The screens are the same on a phone and a tablet; only the Week's doors
 /// differ, and `support/feast.dart` takes each its own way.
@@ -311,6 +313,11 @@ void main() {
         findsNothing,
       );
     }
+    expect(
+      find.byKey(ValueKey('feast-not-planned-$feastId')),
+      findsOneWidget,
+      reason: 'a feast with no plan yet says so',
+    );
     await shoot(tester, 'week-feast-unplanned');
 
     // ------------------------------------------------------------------
@@ -570,7 +577,7 @@ void main() {
     final feastDay = WeekShape.monday.dateFor(weekStart, dayIndex);
     clockAt = DateTime(feastDay.year, feastDay.month, feastDay.day, 13, 42);
     await openFeastTimeline(tester);
-    expect(find.text('3:00'), findsWidgets, reason: 'the roast’s time left');
+    expect(find.text('3 min'), findsWidgets, reason: 'the roast’s time left');
     if (isWide(tester)) {
       await shoot(tester, 'timeline-live-tablet');
     } else {
@@ -588,6 +595,7 @@ void main() {
 
     await showOnWeek(tester, day, title);
     expect(find.byKey(ValueKey('feast-plan-again-$feastId')), findsNothing);
+    expect(find.byKey(ValueKey('feast-not-planned-$feastId')), findsNothing);
     await shoot(tester, 'week-feast-planned');
 
     // ------------------------------------------------------------------
@@ -877,7 +885,51 @@ void main() {
     await shoot(tester, 'week-copied-notice');
     final copied = find.byKey(ValueKey('feast-title-$copyId'));
     await showOnWeek(tester, day, copied);
+    expect(
+      find.byKey(ValueKey('feast-not-planned-$copyId')),
+      findsOneWidget,
+      reason: 'the copy comes without its plan, and says so',
+    );
     await shoot(tester, 'week-copied-feast');
+    await stack.waitForSyncRoundTrip(tester);
+
+    // ------------------------------------------------------------------
+    // Account with a second home: Jun adds Oak Road and moves there. Ada's
+    // home is the open card, his has *Move here*; under *Every home* the
+    // usual portions are −/+ rows, Jun away, and Ada's typed as 2/3.
+    // ------------------------------------------------------------------
+    await stack.addHomeAsPartner('Oak Road');
+    await stack.waitForSyncRoundTrip(tester);
+    await openAccount(tester);
+    await pumpUntilFound(tester, find.text('Move here'));
+    await settleBriefly(tester);
+    await shoot(tester, 'account-homes');
+    final adaRow = find.byKey(ValueKey('portion-$adaId'));
+    await scrollTo(tester, adaRow);
+    await pumpUntilFound(
+      tester,
+      find.text('away · not on new meals until they move here'),
+    );
+    await settleBriefly(tester);
+    await shoot(tester, 'account-every-home');
+    await tester.tap(find.descendant(of: adaRow, matching: find.text('×1')));
+    await settleBriefly(tester);
+    final portionField = find.byKey(ValueKey('portion-field-$adaId'));
+    await pumpUntilFound(tester, portionField);
+    await tester.enterText(fieldIn(portionField), '2/3');
+    await settleBriefly(tester);
+    await shoot(tester, 'account-portion-typing');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settleBriefly(tester);
+    await waitForDb(tester, () async {
+      final row = await db.getOptional(
+        'SELECT portion_factor FROM household_member WHERE id = ?',
+        [adaId],
+      );
+      final factor = (row?['portion_factor'] as num?)?.toDouble();
+      return factor != null && (factor - 2 / 3).abs() < 1e-6;
+    }, "Ada's usual portion, typed as 2/3, kept as typed");
+    await shoot(tester, 'account-portion-typed');
     await stack.waitForSyncRoundTrip(tester);
   });
 }

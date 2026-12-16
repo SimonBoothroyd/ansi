@@ -159,6 +159,23 @@ class SmokeStack {
     return memberId;
   }
 
+  /// Jun adds a home named [name] to this household and moves there, over
+  /// HTTP as Jun (`create_household` with the household to share from), so
+  /// Ada's Account has a second home card, with *Move here*, and Jun reads
+  /// as away on hers. Returns the new home's id.
+  Future<String> addHomeAsPartner(
+    String name, {
+    String currency = 'USD',
+  }) async {
+    final session = await _signIn(partnerEmail);
+    final id = await _post('/rest/v1/rpc/create_household', {
+      'p_name': name,
+      'p_currency': currency,
+      'p_share_from': householdId,
+    }, bearer: session.token);
+    return '$id';
+  }
+
   Future<void> dispose() async {
     await db.close();
     _dir.deleteSync(recursive: true);
