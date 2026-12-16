@@ -432,8 +432,13 @@ void main() {
     await pumpUntilFound(tester, find.byKey(const ValueKey('feast-option-0')));
     await shoot(tester, 'question-oven');
     await tester.tap(find.byKey(const ValueKey('feast-option-0')));
-    await pumpUntilFound(tester, find.text('Stuffing in the second oven'));
-    expect(find.text('you chose'), findsOneWidget);
+    // The answer joins the rows with who chose it, in one line: the
+    // option's own words on the closing sheet are not it.
+    await pumpUntilFound(
+      tester,
+      find.text('Stuffing in the second oven · you chose'),
+    );
+    await settleBriefly(tester);
     await shoot(tester, 'planning-timings-answered');
     server.ask(run1, 'q2', _timingQuestion);
 
