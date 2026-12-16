@@ -54,6 +54,8 @@ class FeastQuestionSheet extends HookWidget {
               key: ValueKey('feast-option-$i'),
               onTap: () => send(o.label),
               child: Container(
+                // The tap target centres its child: the card is the row.
+                width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: AnsiColors.surface,
@@ -84,9 +86,12 @@ class FeastQuestionSheet extends HookWidget {
             key: const ValueKey('feast-something-else'),
             onTap: () => typing.value = true,
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-            child: Text(
-              'Something else',
-              style: ansiSans(size: 15, color: AnsiColors.herbDeep),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Something else',
+                style: ansiSans(size: 15, color: AnsiColors.herbDeep),
+              ),
             ),
           )
         else

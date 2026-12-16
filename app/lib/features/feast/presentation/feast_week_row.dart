@@ -129,13 +129,18 @@ class FeastWeekRow extends ConsumerWidget {
     final again = mark
         ? Padding(
             padding: const EdgeInsets.only(bottom: 6),
-            child: AnsiTap(
-              key: ValueKey('feast-plan-again-$feastId'),
-              onTap: () => _planAgain(context, ref),
-              radius: 4,
-              child: Text(
-                'plan again',
-                style: ansiMono(size: 10.5, color: AnsiColors.cautionInk),
+            // Under the title, not centred in the wide pane's stretched
+            // column.
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: AnsiTap(
+                key: ValueKey('feast-plan-again-$feastId'),
+                onTap: () => _planAgain(context, ref),
+                radius: 4,
+                child: Text(
+                  'plan again',
+                  style: ansiMono(size: 10.5, color: AnsiColors.cautionInk),
+                ),
               ),
             ),
           )

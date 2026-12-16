@@ -350,7 +350,9 @@ class _SaidRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          width: 76,
+          // Wide enough that `Start prepping` and `Oven on, 200°` stay on
+          // one line beside their times.
+          width: 108,
           child: Text(
             label,
             style: ansiMono(size: 11, color: AnsiColors.muted),
@@ -456,10 +458,13 @@ List<(String, String)> feastYourDay(
         feastTimeLabel(oven.start),
       ),
     for (final c in inputs.cooks)
-      (c.name, '${tasks.where((t) => t.cook == c.id).length} jobs'),
+      (c.name, _jobs(tasks.where((t) => t.cook == c.id).length)),
     ('Eat', feastTimeLabel(inputs.feast.eatAt)),
   ];
 }
+
+/// `1 job`, `14 jobs`.
+String _jobs(int n) => '$n ${n == 1 ? 'job' : 'jobs'}';
 
 class _ReadyBody extends StatelessWidget {
   const _ReadyBody({required this.state, required this.feastId});
