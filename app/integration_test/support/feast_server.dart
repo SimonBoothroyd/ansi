@@ -257,10 +257,13 @@ class SmokeFeastServer implements FeastRunRepository {
   /// that clashes.
   void notQuite(String runId, {bool capped = false}) {
     final (:setup, :plan) = _built(runId, passing: false);
+    final run = _runs[runId]!;
     _set(
       runId,
       status: capped ? FeastRunStatus.capped : FeastRunStatus.notQuite,
-      spent: stepUsd,
+      // The server stops at the cap, passing it by at most one call: the
+      // spend reads as it would, a step past the cap.
+      spent: capped ? run.capUsd - run.spentSoFarUsd + stepUsd : stepUsd,
       bestViolations: [for (final v in checkFeast(setup, plan)) v.message],
       finishedAt: DateTime.now().toUtc(),
     );
