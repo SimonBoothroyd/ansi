@@ -202,6 +202,62 @@ const schema = Schema([
     Column.text('ticked_at'),
     ..._audit,
   ]),
+  // A go at planning a feast on the server (0069): a phone inserts the
+  // columns it asks with, and reads back what the server wrote. The server's
+  // conversation and its leases never reach a phone.
+  Table('feast_run', [
+    Column.text('household_id'),
+    Column.text('feast_id'),
+    Column.text('fingerprint'), // sha-256 hex of what the plan depends on
+    Column.text('inputs'), // JSON, sent once: title, day, servings, eat_at,
+    // cooks, kitchen and how many dishes; never synced back
+    Column.text('requested_by'), // → household_member.id
+    Column.text('requested_device'), // where it was asked, in words
+    Column.text('status'), // queued … ready | not_quite | kept | capped | …
+    Column.integer('round'),
+    Column.integer('turns'),
+    Column.real('spent_usd'),
+    Column.real('carried_usd'), // what earlier runs since the last plan cost
+    Column.real('cap_usd'),
+    Column.text('question'), // JSON: {tool_use_id, topic, question, options}
+    Column.text('answers'), // JSON: [{tool_use_id, topic, answer, member_id}]
+    Column.text('best_violations'), // JSON: what the best go still breaks
+    Column.text('error'), // JSON: {message, code}
+    Column.text('started_at'),
+    Column.text('planning_started_at'),
+    Column.text('finished_at'),
+    Column.text('asked_at'),
+    ..._audit,
+  ]),
+  // One dish of a run, and how its recipe's breakdown is going.
+  Table('feast_run_dish', [
+    Column.text('household_id'),
+    Column.text('run_id'), // → feast_run.id
+    Column.integer('idx'),
+    Column.text('dish'),
+    Column.text('title'),
+    Column.text('recipe_id'),
+    Column.text('payload'), // JSON, sent once: the recipe as planned from
+    Column.text('breakdown_key'),
+    Column.text('status'), // waiting | going | done | done_before | failed
+    Column.integer('took_ms'),
+    Column.real('spent_usd'),
+    Column.text('error'), // JSON: {message, code}
+    ..._audit,
+  ]),
+  // A cook's word to a run (an answer, Stop planning, Keep planning, …):
+  // uploaded once and never kept or read back on the phone.
+  Table.insertOnly('feast_run_reply', [
+    Column.text('household_id'),
+    Column.text('run_id'), // → feast_run.id
+    Column.text('kind'),
+    Column.text('tool_use_id'), // the question an answer answers
+    Column.integer('round'), // the round a Keep planning carries on from
+    Column.text('answer'),
+    Column.text('member_id'), // → household_member.id
+    Column.text('device'),
+    Column.text('deleted_at'),
+  ]),
   // A feast's plan slid later or earlier, one row per nudge, replayed in
   // `nudged_at` order over the plan whose `planned_at` it names.
   Table('feast_nudge', [
@@ -499,14 +555,5 @@ const schema = Schema([
     Column.text('store'),
     Column.text('set_at'),
     ..._audit,
-  ]),
-
-  // This phone's conversation with the feast planner, kept so leaving
-  // mid-plan carries on where it stopped. Never synced: a turn is paid for
-  // once, on the phone that asked for it.
-  Table.localOnly('feast_conversation', [
-    Column.text('feast_id'),
-    Column.text('state'), // JSON: FeastConversation
-    Column.text('updated_at'),
   ]),
 ]);

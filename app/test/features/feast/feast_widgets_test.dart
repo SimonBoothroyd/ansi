@@ -3,10 +3,9 @@
 library;
 
 import 'package:ansi/core/theme/ansi_tokens.dart';
-import 'package:ansi/features/feast/data/feast_providers.dart';
 import 'package:ansi/features/feast/domain/feast.dart';
-import 'package:ansi/features/feast/domain/feast_collation.dart';
 import 'package:ansi/features/feast/domain/feast_repository.dart';
+import 'package:ansi/features/feast/domain/feast_run.dart';
 import 'package:ansi/features/feast/presentation/feast_form_sheet.dart';
 import 'package:ansi/features/feast/presentation/feast_question_sheet.dart';
 import 'package:ansi/features/feast/presentation/feast_view_models.dart';
@@ -63,7 +62,6 @@ List<Override> _rowOverrides(
   feastByIdProvider(feast.id).overrideWith((ref) => Stream.value(feast)),
   feastStandingProvider(feast.id).overrideWith((ref) => standing),
   feastPlanRecordProvider(feast.id).overrideWith((ref) => Stream.value(null)),
-  feastDeviceProvider.overrideWith((ref) async => 'phone-a'),
   todayProvider.overrideWithBuild(
     (ref, notifier) => today ?? DateTime(2026, 12, 20),
   ),
@@ -110,11 +108,25 @@ void main() {
       expect(find.text('plan again'), findsOneWidget);
     });
 
-    testWidgets('a form change being planned again shows no mark', (
+    testWidgets('while the server plans, the row says planning, in grey', (
       tester,
     ) async {
-      await pumpRow(tester, FeastStanding.replanning);
+      await pumpRow(tester, FeastStanding.planning);
+      final mark = find.text('planning');
+      expect(mark, findsOneWidget);
+      expect(tester.widget<Text>(mark).style?.color, AnsiColors.muted);
       expect(find.text('plan again'), findsNothing);
+      expect(find.text('not planned'), findsNothing);
+    });
+
+    testWidgets('while Claude waits on a cook, it says a question, in amber', (
+      tester,
+    ) async {
+      await pumpRow(tester, FeastStanding.asking);
+      final mark = find.text('a question');
+      expect(mark, findsOneWidget);
+      expect(tester.widget<Text>(mark).style?.color, AnsiColors.cautionInk);
+      expect(find.text('planning'), findsNothing);
     });
 
     testWidgets('a feast with no plan yet says so, in grey, where plan '
@@ -135,7 +147,8 @@ void main() {
       for (final standing in [
         FeastStanding.planned,
         FeastStanding.changedElsewhere,
-        FeastStanding.replanning,
+        FeastStanding.planning,
+        FeastStanding.asking,
       ]) {
         await pumpRow(tester, standing);
         expect(find.text('not planned'), findsNothing, reason: '$standing');
@@ -160,19 +173,20 @@ void main() {
       expect(find.text('not planned'), findsNothing);
     });
 
+    testWidgets('a day gone by says nothing of planning', (tester) async {
+      await pumpRow(tester, FeastStanding.asking, today: DateTime(2027, 1, 5));
+      expect(find.text('a question'), findsNothing);
+    });
+
     test('the title goes to the right place', () {
-      String go(FeastStanding? s, {bool past = false, bool here = false}) =>
-          feastTitleRoute(
-            feastId: 'f-1',
-            standing: s,
-            past: past,
-            underWayHere: here,
-          );
+      String go(FeastStanding? s, {bool past = false}) =>
+          feastTitleRoute(feastId: 'f-1', standing: s, past: past);
       expect(go(FeastStanding.unplanned), '/feasts/f-1/planning');
       expect(go(FeastStanding.planned), '/feasts/f-1');
       expect(go(FeastStanding.changedElsewhere), '/feasts/f-1');
-      expect(go(FeastStanding.replanning), '/feasts/f-1');
-      expect(go(FeastStanding.replanning, here: true), '/feasts/f-1/planning');
+      // On any phone of the home: the server plans it, not this one.
+      expect(go(FeastStanding.planning), '/feasts/f-1/planning');
+      expect(go(FeastStanding.asking), '/feasts/f-1/planning');
       expect(go(FeastStanding.unplanned, past: true), '/feasts/f-1');
     });
   });
@@ -294,6 +308,11 @@ void main() {
     Future<List<String?>> open(WidgetTester tester) async {
       filterForuiSemanticsAssertions();
       final answers = <String?>[];
+      String? said(FeastQuestionReply? r) => switch (r) {
+        FeastAnswered(:final answer) => answer,
+        FeastStopPressed() => 'stop',
+        null => null,
+      };
       final router = GoRouter(
         routes: [
           GoRoute(
@@ -301,7 +320,7 @@ void main() {
             builder: (context, _) => Center(
               child: FButton(
                 onPress: () async => answers.add(
-                  await showFeastQuestionSheet(context, question),
+                  said(await showFeastQuestionSheet(context, question)),
                 ),
                 child: const Text('ask'),
               ),
@@ -355,6 +374,13 @@ void main() {
       await tester.tap(find.text('Later'));
       await tester.pumpAndSettle();
       expect(answers, [null]);
+    });
+
+    testWidgets('Stop planning is on the sheet too', (tester) async {
+      final answers = await open(tester);
+      await tester.tap(find.byKey(const ValueKey('feast-question-stop')));
+      await tester.pumpAndSettle();
+      expect(answers, ['stop']);
     });
   });
 }

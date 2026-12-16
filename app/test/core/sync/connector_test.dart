@@ -296,7 +296,11 @@ void main() {
         'cooking',
         'cooking_change',
         'feast_breakdown',
+        'feast_run',
+        'feast_run_dish',
       });
+      // A reply has no SELECT to conflict against: a plain insert.
+      expect(insertOnlyTables, {'feast_run_reply'});
     });
 
     test('a feast breakdown PUT is an insert that leaves a row already there '

@@ -1,6 +1,7 @@
 /// A clash: the only thing Claude asks. Tap an answer and it's sent; there's
 /// no OK. *Something else* takes typing, so it has its own send. *Later*
-/// shuts the sheet and keeps everything.
+/// shuts the sheet and keeps everything; *Stop planning* stops it. The same
+/// sheet shows on every phone of the home, and the first answer is kept.
 library;
 
 import 'package:flutter/services.dart';
@@ -13,16 +14,39 @@ import '../../../core/theme/ansi_tokens.dart';
 import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_sheet_shell.dart';
 import '../../../shared/ansi_tap.dart';
-import '../domain/feast_collation.dart';
+import '../domain/feast_run.dart';
 import 'feast_planning_view.dart';
 
-/// Shows [question]; resolves to the answer, or null for *Later*.
-Future<String?> showFeastQuestionSheet(
+/// What the cook did with the sheet.
+sealed class FeastQuestionReply {
+  const FeastQuestionReply();
+}
+
+/// An answer, tapped or typed.
+final class FeastAnswered extends FeastQuestionReply {
+  const FeastAnswered(this.answer);
+
+  final String answer;
+}
+
+/// *Stop planning*.
+final class FeastStopPressed extends FeastQuestionReply {
+  const FeastStopPressed();
+}
+
+/// Shows [question]; resolves to the cook's reply, or null for *Later* (or
+/// a sheet closed because another phone answered). [onShown] is given the
+/// sheet's own context, so the screen can close it.
+Future<FeastQuestionReply?> showFeastQuestionSheet(
   BuildContext context,
-  FeastQuestion question,
-) => showAnsiSheet<String>(
+  FeastQuestion question, {
+  void Function(BuildContext sheet)? onShown,
+}) => showAnsiSheet<FeastQuestionReply>(
   context: context,
-  builder: (_) => FeastQuestionSheet(question: question),
+  builder: (sheet) {
+    onShown?.call(sheet);
+    return FeastQuestionSheet(question: question);
+  },
 );
 
 class FeastQuestionSheet extends HookWidget {
@@ -36,7 +60,8 @@ class FeastQuestionSheet extends HookWidget {
     final typing = useState(false);
     final text = useValueListenable(other).text.trim();
 
-    void send(String answer) => Navigator.of(context).pop(answer);
+    void send(String answer) =>
+        Navigator.of(context).pop(FeastAnswered(answer));
 
     return AnsiSheetShell(
       title: feastTopicLabel(question.topic),
@@ -123,6 +148,15 @@ class FeastQuestionSheet extends HookWidget {
           variant: FButtonVariant.ghost,
           onPress: () => Navigator.of(context).pop(),
           child: const Text('Later'),
+        ),
+        FButton(
+          key: const ValueKey('feast-question-stop'),
+          variant: FButtonVariant.ghost,
+          onPress: () => Navigator.of(context).pop(const FeastStopPressed()),
+          child: Text(
+            'Stop planning',
+            style: ansiSans(size: 14, color: AnsiColors.muted),
+          ),
         ),
       ],
     );

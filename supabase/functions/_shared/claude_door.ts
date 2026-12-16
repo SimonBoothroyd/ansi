@@ -1,6 +1,7 @@
-// The household's key at a Claude door (plan 0068). Each of the five doors
-// (`import-recipe`, `import-receipt`, `read-label`, `ask`, `feast`) opens the
-// caller's household key here before it builds its adapter, and wraps that
+// The household's key at a Claude door (plan 0068). Each of the doors
+// (`import-recipe`, `import-receipt`, `read-label`, `ask`, `feast`, and
+// `feast-plan` by the household its run belongs to) opens the household key
+// here before it builds its adapter, and wraps that
 // adapter so what Anthropic says of the key is written back to the household's
 // state:
 //
@@ -106,14 +107,32 @@ export async function openClaudeDoor(
   wiring: KeyWiring,
   fn: string,
 ): Promise<OpenDoor | ClosedDoor> {
+  let familyId: string | null;
   try {
-    const familyId = await wiring.familyOf(req, caller.householdId);
-    if (!familyId) {
-      return {
-        status: 403,
-        body: { error: "this account is not in that household" },
-      };
-    }
+    familyId = await wiring.familyOf(req, caller.householdId);
+  } catch (e) {
+    return misconfigured(fn, e);
+  }
+  if (!familyId) {
+    return {
+      status: 403,
+      body: { error: "this account is not in that household" },
+    };
+  }
+  return await openFamilyDoor(familyId, wiring, fn);
+}
+
+/**
+ * Opens household [familyId]'s key, or says why the door is closed: the
+ * server's own door, for work no caller is waiting on (`feast-plan`), where
+ * the household comes from the row being worked on. Never throws.
+ */
+export async function openFamilyDoor(
+  familyId: string,
+  wiring: Pick<KeyWiring, "doors" | "keks">,
+  fn: string,
+): Promise<OpenDoor | ClosedDoor> {
+  try {
     const keks = await wiring.keks();
     const opened = await openFamilyKey(familyId, wiring.doors, keks, fn);
     // No key is no key: there is no server key to fall back on.
@@ -127,13 +146,17 @@ export async function openClaudeDoor(
         watchKey(adapter, apiKey, familyId, state, wiring, fn),
     };
   } catch (e) {
-    console.error(
-      `${fn}: the household's Claude key could not be read: ${
-        e instanceof Error ? `${e.name}: ${e.message}` : "unknown failure"
-      }`,
-    );
-    return { status: 500, body: { error: `${fn} is not configured` } };
+    return misconfigured(fn, e);
   }
+}
+
+function misconfigured(fn: string, e: unknown): ClosedDoor {
+  console.error(
+    `${fn}: the household's Claude key could not be read: ${
+      e instanceof Error ? `${e.name}: ${e.message}` : "unknown failure"
+    }`,
+  );
+  return { status: 500, body: { error: `${fn} is not configured` } };
 }
 
 /** Narrows {@link openClaudeDoor}'s answer. */
@@ -152,7 +175,7 @@ function watchKey<T extends object>(
   apiKey: string,
   familyId: string,
   opened: KeyState,
-  wiring: KeyWiring,
+  wiring: Pick<KeyWiring, "doors">,
   fn: string,
 ): T {
   let state = opened;

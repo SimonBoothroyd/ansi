@@ -2,9 +2,9 @@ name: app
 
 on:
   push:
-    paths: ["app/**", "scripts/share_bundle*", "supabase/functions/share-recipe/share_page*", ".github/workflows/app.yml"]
+    paths: ["app/**", "scripts/share_bundle*", "supabase/functions/share-recipe/share_page*", "scripts/feast_bundle*", "supabase/functions/feast-plan/feast_domain.js", "supabase/functions/feast-plan/testdata/**", "supabase/functions/_shared/prompts/__fixtures__/feast_example.json", "evals/runner/__fixtures__/feast_recipe_turn.json", ".github/workflows/app.yml"]
   pull_request:
-    paths: ["app/**", "scripts/share_bundle*", "supabase/functions/share-recipe/share_page*", ".github/workflows/app.yml"]
+    paths: ["app/**", "scripts/share_bundle*", "supabase/functions/share-recipe/share_page*", "scripts/feast_bundle*", "supabase/functions/feast-plan/feast_domain.js", "supabase/functions/feast-plan/testdata/**", "supabase/functions/_shared/prompts/__fixtures__/feast_example.json", "evals/runner/__fixtures__/feast_recipe_turn.json", ".github/workflows/app.yml"]
 
 defaults:
   run:
@@ -69,6 +69,17 @@ jobs:
           ../scripts/share_bundle.sh
           git diff --exit-code -- ../supabase/functions/share-recipe/ || {
             echo "::error::the share page bundle is stale — run make share-bundle and commit supabase/functions/share-recipe/share_page*"
+            exit 1
+          }
+      # The feast planner's rules run on the server as this app's Dart
+      # compiled to JS (feast-plan). The parity corpus is rebuilt from the
+      # VM, the bundle must answer every line the same, and both committed
+      # copies must be what this commit's Dart makes.
+      - name: Feast planner bundle answers as the app, and is committed fresh
+        run: |
+          ../scripts/feast_bundle.sh
+          git diff --exit-code -- ../supabase/functions/feast-plan/feast_domain.js ../supabase/functions/feast-plan/testdata/ || {
+            echo "::error::the feast-plan bundle is stale — run make feast-bundle and commit supabase/functions/feast-plan/feast_domain.js and testdata/"
             exit 1
           }
       - uses: codecov/codecov-action@v4

@@ -20,10 +20,11 @@
 #     the home's household instead (`household.cookbook_id`), which never
 #     changes once set.
 #   - usda_food is NEVER listed — server-only (ADR-0005).
-#   - household_member and family ship explicit column lists: what a query
-#     SELECTs is exactly what reaches the device as row JSON, so auth_user_id
-#     and family's Vault secret id and KEK id (server-only) must be excluded
-#     here, not just omitted client-side.
+#   - household_member, family, feast_run and feast_run_dish ship explicit
+#     column lists: what a query SELECTs is exactly what reaches the device as
+#     row JSON, so auth_user_id, family's Vault secret id and KEK id, and a
+#     feast run's leases (server-only) must be excluded here, not just omitted
+#     client-side.
 #   - Template households (0008) are member-less and never in any claim, so
 #     they never reach a bucket.
 
@@ -59,6 +60,11 @@ streams:
       - SELECT * FROM feast_plan        WHERE household_id = auth.parameter('household_id')
       - SELECT * FROM feast_tick        WHERE household_id = auth.parameter('household_id')
       - SELECT * FROM feast_nudge       WHERE household_id = auth.parameter('household_id')
+      # A feast planned on the server (0069): explicit columns, never what
+      # the phone sent (`inputs`, `payload`), the server's working copy
+      # (`setup`, `best_plan`) or its leases.
+      - SELECT id, household_id, feast_id, fingerprint, requested_by, requested_device, status, round, turns, spent_usd, carried_usd, cap_usd, question, answers, best_violations, error, started_at, planning_started_at, finished_at, asked_at, created_at, updated_at, deleted_at FROM feast_run WHERE household_id = auth.parameter('household_id')
+      - SELECT id, household_id, run_id, idx, dish, title, recipe_id, breakdown_key, status, took_ms, spent_usd, error, created_at, updated_at, deleted_at FROM feast_run_dish WHERE household_id = auth.parameter('household_id')
       - SELECT * FROM shopping_list_entry        WHERE household_id = auth.parameter('household_id')
       - SELECT * FROM shopping_list_contribution WHERE household_id = auth.parameter('household_id')
       - SELECT * FROM receipt                    WHERE household_id = auth.parameter('household_id')

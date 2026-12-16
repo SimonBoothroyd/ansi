@@ -170,12 +170,12 @@ final class FeastByIdFamily extends $Family
   String toString() => r'feastByIdProvider';
 }
 
-/// A feast's saved plan and its under-way marker.
+/// A feast's saved plan.
 
 @ProviderFor(feastPlanRecord)
 const feastPlanRecordProvider = FeastPlanRecordFamily._();
 
-/// A feast's saved plan and its under-way marker.
+/// A feast's saved plan.
 
 final class FeastPlanRecordProvider
     extends
@@ -185,7 +185,7 @@ final class FeastPlanRecordProvider
           Stream<FeastPlanRecord?>
         >
     with $FutureModifier<FeastPlanRecord?>, $StreamProvider<FeastPlanRecord?> {
-  /// A feast's saved plan and its under-way marker.
+  /// A feast's saved plan.
   const FeastPlanRecordProvider._({
     required FeastPlanRecordFamily super.from,
     required String super.argument,
@@ -232,7 +232,7 @@ final class FeastPlanRecordProvider
 
 String _$feastPlanRecordHash() => r'c80b133db20147aa94bd0584b05b4e149e523133';
 
-/// A feast's saved plan and its under-way marker.
+/// A feast's saved plan.
 
 final class FeastPlanRecordFamily extends $Family
     with $FunctionalFamilyOverride<Stream<FeastPlanRecord?>, String> {
@@ -245,13 +245,92 @@ final class FeastPlanRecordFamily extends $Family
         isAutoDispose: true,
       );
 
-  /// A feast's saved plan and its under-way marker.
+  /// A feast's saved plan.
 
   FeastPlanRecordProvider call(String feastId) =>
       FeastPlanRecordProvider._(argument: feastId, from: this);
 
   @override
   String toString() => r'feastPlanRecordProvider';
+}
+
+/// A feast's newest run on the server, as it syncs; null for none.
+
+@ProviderFor(feastLatestRun)
+const feastLatestRunProvider = FeastLatestRunFamily._();
+
+/// A feast's newest run on the server, as it syncs; null for none.
+
+final class FeastLatestRunProvider
+    extends
+        $FunctionalProvider<AsyncValue<FeastRun?>, FeastRun?, Stream<FeastRun?>>
+    with $FutureModifier<FeastRun?>, $StreamProvider<FeastRun?> {
+  /// A feast's newest run on the server, as it syncs; null for none.
+  const FeastLatestRunProvider._({
+    required FeastLatestRunFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'feastLatestRunProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$feastLatestRunHash();
+
+  @override
+  String toString() {
+    return r'feastLatestRunProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $StreamProviderElement<FeastRun?> $createElement($ProviderPointer pointer) =>
+      $StreamProviderElement(pointer);
+
+  @override
+  Stream<FeastRun?> create(Ref ref) {
+    final argument = this.argument as String;
+    return feastLatestRun(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is FeastLatestRunProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$feastLatestRunHash() => r'9c1c9602b5d54a7cc0f141c8462f9b6eaa7fd447';
+
+/// A feast's newest run on the server, as it syncs; null for none.
+
+final class FeastLatestRunFamily extends $Family
+    with $FunctionalFamilyOverride<Stream<FeastRun?>, String> {
+  const FeastLatestRunFamily._()
+    : super(
+        retry: null,
+        name: r'feastLatestRunProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// A feast's newest run on the server, as it syncs; null for none.
+
+  FeastLatestRunProvider call(String feastId) =>
+      FeastLatestRunProvider._(argument: feastId, from: this);
+
+  @override
+  String toString() => r'feastLatestRunProvider';
 }
 
 /// What the kitchen has done to a feast's current plan: its ticks and its
@@ -511,20 +590,20 @@ final class FeastWeekOverridesFamily extends $Family
   String toString() => r'feastWeekOverridesProvider';
 }
 
-/// A feast's standing from its plan record and what it is planned from now;
-/// null while any of those is still loading.
+/// A feast's standing from its newest run, its plan record and what it is
+/// planned from now; null while any of those is still loading.
 
 @ProviderFor(feastStanding)
 const feastStandingProvider = FeastStandingFamily._();
 
-/// A feast's standing from its plan record and what it is planned from now;
-/// null while any of those is still loading.
+/// A feast's standing from its newest run, its plan record and what it is
+/// planned from now; null while any of those is still loading.
 
 final class FeastStandingProvider
     extends $FunctionalProvider<FeastStanding?, FeastStanding?, FeastStanding?>
     with $Provider<FeastStanding?> {
-  /// A feast's standing from its plan record and what it is planned from now;
-  /// null while any of those is still loading.
+  /// A feast's standing from its newest run, its plan record and what it is
+  /// planned from now; null while any of those is still loading.
   const FeastStandingProvider._({
     required FeastStandingFamily super.from,
     required String super.argument,
@@ -576,10 +655,10 @@ final class FeastStandingProvider
   }
 }
 
-String _$feastStandingHash() => r'8e4b6a686484ad604a8cfc02929209f9711fdf9b';
+String _$feastStandingHash() => r'982223d79265966f0686ff816cf8d8afa8a414dd';
 
-/// A feast's standing from its plan record and what it is planned from now;
-/// null while any of those is still loading.
+/// A feast's standing from its newest run, its plan record and what it is
+/// planned from now; null while any of those is still loading.
 
 final class FeastStandingFamily extends $Family
     with $FunctionalFamilyOverride<FeastStanding?, String> {
@@ -592,8 +671,8 @@ final class FeastStandingFamily extends $Family
         isAutoDispose: true,
       );
 
-  /// A feast's standing from its plan record and what it is planned from now;
-  /// null while any of those is still loading.
+  /// A feast's standing from its newest run, its plan record and what it is
+  /// planned from now; null while any of those is still loading.
 
   FeastStandingProvider call(String feastId) =>
       FeastStandingProvider._(argument: feastId, from: this);

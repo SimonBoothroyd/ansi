@@ -1,7 +1,6 @@
-/// Planning one feast, end to end: what it is planned from, where planning
-/// stands when the screen opens, the recipes gone through, the conversation
-/// begun and carried on, and the plan saved. Pure Dart; the screen's
-/// controller drives it and shows where it is.
+/// What a feast is planned from, read as the planning screen opens, and the
+/// request that asks the server to plan it. Pure Dart; the screen's
+/// controller drives it, and the server (`feast-plan`) does the planning.
 library;
 
 import 'package:meta/meta.dart';
@@ -9,18 +8,15 @@ import 'package:meta/meta.dart';
 import '../../recipes/domain/line_override.dart';
 import '../../recipes/domain/recipe.dart';
 import 'feast.dart';
-import 'feast_breakdowns.dart';
-import 'feast_collation.dart';
 import 'feast_inputs.dart';
 import 'feast_recipe_payload.dart';
-import 'feast_relay.dart';
 import 'feast_repository.dart';
-import 'feast_spend.dart';
+import 'feast_run.dart';
 import 'home_kitchen.dart';
 
-/// The most rounds a collation may run: one, then one more for each *Keep
-/// planning*. Mirrors `FEAST_MAX_ROUNDS` in the `feast` function, which
-/// refuses a round past it.
+/// The most rounds a run may have: one, then one more for each *Keep
+/// planning*. Mirrors `FEAST_PLAN_MAX_ROUNDS` in `feast-plan`, which puts by
+/// a *Keep planning* past it.
 const feastMaxRounds = 10;
 
 /// What the planner reads besides the feast and the home: kept as functions
@@ -68,11 +64,35 @@ class FeastPlanInputs {
   /// Titles of dishes whose recipe is no longer in the Library.
   final List<String> missing;
 
-  /// The dish titles, in order, for the list of recipes gone through.
+  /// The dish titles, in order.
   List<String> get titles => [for (final p in payloads) '${p.json['title']}'];
+
+  /// The server's request: the feast's inputs and each dish's recipe.
+  FeastRunRequest request() => FeastRunRequest(
+    feastId: feast.id,
+    fingerprint: fingerprint,
+    inputs: FeastRunInputs(
+      title: feast.name,
+      day: feast.day,
+      servings: servings,
+      eatAt: feast.eatAt,
+      cooks: feast.cooks,
+      kitchen: kitchen,
+      dishes: payloads.length,
+    ).toJson(),
+    dishes: [
+      for (final p in payloads)
+        (
+          dish: p.dish,
+          title: '${p.json['title']}',
+          recipeId: p.recipeId,
+          payload: p.toJson(),
+        ),
+    ],
+  );
 }
 
-/// Where planning stands as the screen opens.
+/// Where a feast stands as the screen opens.
 @immutable
 sealed class FeastOpening {
   const FeastOpening();
@@ -90,38 +110,12 @@ final class FeastOpenKitchen extends FeastOpening {
   final Feast feast;
 }
 
-/// Planning is under way on another phone.
-final class FeastOpenElsewhere extends FeastOpening {
-  const FeastOpenElsewhere(this.feast, this.underWay, this.memberName);
-
-  final Feast feast;
-  final FeastUnderWay underWay;
-
-  /// Whose phone, by name; null when the member is not known here.
-  final String? memberName;
-}
-
-/// The saved plan is current and nothing is under way here.
-final class FeastOpenPlanned extends FeastOpening {
-  const FeastOpenPlanned(this.inputs, this.record);
+/// What it is planned from, and its saved plan, if any.
+final class FeastOpenInputs extends FeastOpening {
+  const FeastOpenInputs(this.inputs, this.record);
 
   final FeastPlanInputs inputs;
-  final FeastPlanRecord record;
-}
-
-/// Carry on the conversation kept on this phone.
-final class FeastOpenResume extends FeastOpening {
-  const FeastOpenResume(this.inputs, this.conversation);
-
-  final FeastPlanInputs inputs;
-  final FeastConversation conversation;
-}
-
-/// Plan from the start: the recipes, then the timings.
-final class FeastOpenFresh extends FeastOpening {
-  const FeastOpenFresh(this.inputs);
-
-  final FeastPlanInputs inputs;
+  final FeastPlanRecord? record;
 }
 
 /// Planning, the steps the screen's controller takes.
@@ -129,61 +123,36 @@ class FeastPlanner {
   FeastPlanner({
     required FeastRepository feasts,
     required HomeKitchenRepository kitchens,
-    required FeastBreakdowns breakdowns,
-    required FeastConversationStore store,
-    required FeastRelay relay,
+    required FeastRunRepository runs,
     required FeastPlannerSources sources,
     required this.device,
     required this.memberId,
   }) : _feasts = feasts,
        _kitchens = kitchens,
-       _breakdowns = breakdowns,
-       _store = store,
-       _relay = relay,
+       _runs = runs,
        _sources = sources;
 
   final FeastRepository _feasts;
   final HomeKitchenRepository _kitchens;
-  final FeastBreakdowns _breakdowns;
-  final FeastConversationStore _store;
-  final FeastRelay _relay;
+  final FeastRunRepository _runs;
   final FeastPlannerSources _sources;
 
-  /// This phone, as the under-way marker names it.
+  /// This phone, as a run names where it was asked.
   final String device;
 
   /// Who is signed in here; null while that is not known.
   final String? memberId;
 
-  /// Where planning [feastId] stands. [here] skips the other phone's
-  /// marker: *Start over here*.
-  Future<FeastOpening> open(String feastId, {bool here = false}) async {
+  /// Where [feastId] stands.
+  Future<FeastOpening> open(String feastId) async {
     final feast = await _feasts.loadFeast(feastId);
     if (feast == null) return const FeastOpenGone();
     final kitchen = await _kitchens.loadKitchen();
     if (kitchen == null) return FeastOpenKitchen(feast);
-    final inputs = await _inputs(feast, kitchen);
-    final record = await _feasts.loadPlan(feastId);
-    final kept = await _store.load(feastId);
-    final underWay = record?.underWay;
-    if (!here &&
-        kept == null &&
-        underWay != null &&
-        underWay.device != device) {
-      final names = await _sources.memberNames();
-      return FeastOpenElsewhere(feast, underWay, names[underWay.memberId]);
-    }
-    if (kept != null && kept.fingerprint == inputs.fingerprint) {
-      return FeastOpenResume(inputs, kept);
-    }
-    if (kept != null) await _store.clear(feastId);
-    if (record != null &&
-        record.hasPlan &&
-        record.fingerprint == inputs.fingerprint &&
-        (underWay == null || underWay.device == device)) {
-      return FeastOpenPlanned(inputs, record);
-    }
-    return FeastOpenFresh(inputs);
+    return FeastOpenInputs(
+      await _inputs(feast, kitchen),
+      await _feasts.loadPlan(feastId),
+    );
   }
 
   Future<FeastPlanInputs> _inputs(Feast feast, HomeKitchen kitchen) async {
@@ -219,98 +188,33 @@ class FeastPlanner {
     );
   }
 
-  /// Says planning is under way here.
-  Future<void> claim(String feastId) async {
-    final who = memberId;
-    if (who == null) return;
-    await _feasts.markUnderWay(feastId, memberId: who, device: device);
-  }
+  /// The newest run of [feastId], live.
+  Stream<FeastRun?> watchRun(String feastId) => _runs.watchLatest(feastId);
 
-  /// Each recipe gone through, from the household's cache where it can be.
-  Future<List<FeastBreakdownResult>> goThrough(
-    FeastPlanInputs inputs, {
-    void Function(int index, FeastBreakdownResult result)? onResult,
-  }) => _breakdowns.forPayloads(inputs.payloads, onResult: onResult);
+  /// Asks the server to plan from [inputs].
+  Future<String> start(FeastPlanInputs inputs) => _runs.start(inputs.request());
 
-  /// The conversation's start, from recipes all gone through: the setup, the
-  /// first turn, and what going through them cost.
-  Future<FeastConversation> begin(
-    FeastPlanInputs inputs,
-    List<FeastBreakdownReady> ready, {
-    double spentUsd = 0,
-  }) async {
-    final json = [for (final r in ready) r.json];
-    final setup = feastSetupFor(
-      eatAt: inputs.feast.eatAt,
-      kitchen: inputs.kitchen,
-      cooks: inputs.feast.cooks,
-      recipes: inputs.payloads,
-      breakdowns: json,
-    );
-    final c = FeastConversation.start(
-      fingerprint: inputs.fingerprint,
-      setup: setup.toJson(),
-      firstTurn: feastCollateTurn(
-        title: inputs.feast.name,
-        day: inputs.feast.day,
-        servings: inputs.servings,
-        setup: setup,
-        breakdowns: json,
-      ),
-      spentUsd:
-          spentUsd + ready.fold(0.0, (sum, r) => sum + feastUsageUsd(r.usage)),
-    );
-    await _store.save(inputs.feast.id, c);
-    return c;
-  }
+  /// Says [kind] to [runId].
+  Future<void> reply(
+    String runId,
+    FeastReplyKind kind, {
+    String? toolUseId,
+    String? answer,
+    int? round,
+  }) => _runs.reply(
+    runId,
+    kind,
+    toolUseId: toolUseId,
+    answer: answer,
+    round: round,
+  );
 
-  FeastCollation _collation(String feastId) =>
-      FeastCollation(relay: _relay, store: _store, feastId: feastId);
+  /// The saved plan of [feastId].
+  Future<FeastPlanRecord?> plan(String feastId) => _feasts.loadPlan(feastId);
 
-  /// Runs the conversation on until Claude asks, submits, stops or reaches
-  /// the round's limit.
-  Future<FeastStep> carryOn(String feastId, FeastConversation c) =>
-      _collation(feastId).run(c);
-
-  /// [c] with the cook's answer to the question waiting, kept on the phone.
-  Future<FeastConversation> reply(
-    String feastId,
-    FeastConversation c,
-    String answer,
-  ) async {
-    final next = _collation(feastId).answer(c, answer);
-    await _store.save(feastId, next);
-    return next;
-  }
-
-  /// Keeps [plan] as the feast's plan: on the feast, for every phone, and
-  /// the conversation on this phone done with. [clashes] are what still
-  /// clashes when the cook chose *Use it as it is*.
-  Future<void> keep(
-    String feastId,
-    FeastConversation c,
-    Map<String, Object?> plan, {
-    List<Map<String, Object?>>? clashes,
-  }) async {
-    await _feasts.savePlan(
-      feastId,
-      plan: plan,
-      setup: c.setup,
-      fingerprint: c.fingerprint,
-      spentUsd: c.spentUsd,
-      clashes: clashes,
-      plannedBy: memberId,
-    );
-    await _store.clear(feastId);
-  }
+  /// The household's members' names, by member id.
+  Future<Map<String, String>> memberNames() => _sources.memberNames();
 
   /// Sets the home's kitchen, from the first-time sheet.
   Future<void> kitchen(HomeKitchen kitchen) => _kitchens.setKitchen(kitchen);
-
-  /// Nothing worth carrying on: the conversation kept here thrown away, and
-  /// no phone said to be planning, so another may start.
-  Future<void> forget(String feastId) async {
-    await _store.clear(feastId);
-    await _feasts.clearUnderWay(feastId);
-  }
 }

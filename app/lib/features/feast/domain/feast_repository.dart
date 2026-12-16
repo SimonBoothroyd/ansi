@@ -8,10 +8,7 @@ import 'feast.dart';
 import 'feast_live.dart';
 import 'home_kitchen.dart';
 
-/// Planning left part-way on some phone: whose, which phone, since when.
-typedef FeastUnderWay = ({String memberId, String device, DateTime startedAt});
-
-/// A feast's current plan, as saved, and whether planning is under way.
+/// A feast's current plan, as saved. The server (`feast-plan`) writes it.
 @immutable
 class FeastPlanRecord {
   const FeastPlanRecord({
@@ -22,7 +19,6 @@ class FeastPlanRecord {
     this.clashes,
     this.spentUsd,
     this.plannedAt,
-    this.underWay,
   });
 
   final String feastId;
@@ -41,7 +37,6 @@ class FeastPlanRecord {
   final List<Map<String, Object?>>? clashes;
   final double? spentUsd;
   final DateTime? plannedAt;
-  final FeastUnderWay? underWay;
 
   bool get hasPlan => plan != null;
 }
@@ -83,28 +78,6 @@ abstract interface class FeastRepository {
   Stream<FeastPlanRecord?> watchPlan(String feastId);
 
   Future<FeastPlanRecord?> loadPlan(String feastId);
-
-  /// Saves the feast's plan over any before it, and clears the under-way
-  /// marker.
-  Future<void> savePlan(
-    String feastId, {
-    required Map<String, Object?> plan,
-    required Map<String, Object?> setup,
-    required String fingerprint,
-    required double spentUsd,
-    List<Map<String, Object?>>? clashes,
-    String? plannedBy,
-  });
-
-  /// Says planning is under way for the feast on [device], by [memberId].
-  Future<void> markUnderWay(
-    String feastId, {
-    required String memberId,
-    required String device,
-  });
-
-  /// Says planning is no longer under way anywhere.
-  Future<void> clearUnderWay(String feastId);
 
   /// What the kitchen has done to the feast's current plan, live: its ticks
   /// and its nudges. Those made on an earlier plan are not read, so a plan

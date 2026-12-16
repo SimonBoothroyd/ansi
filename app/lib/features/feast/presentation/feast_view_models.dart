@@ -13,6 +13,7 @@ import '../domain/feast.dart';
 import '../domain/feast_inputs.dart';
 import '../domain/feast_live.dart';
 import '../domain/feast_repository.dart';
+import '../domain/feast_run.dart';
 import '../domain/home_kitchen.dart';
 
 part 'feast_view_models.g.dart';
@@ -27,10 +28,15 @@ Stream<List<Feast>> weekFeasts(Ref ref, DateTime weekStart) =>
 Stream<Feast?> feastById(Ref ref, String feastId) =>
     ref.watch(feastRepositoryProvider).watchFeast(feastId);
 
-/// A feast's saved plan and its under-way marker.
+/// A feast's saved plan.
 @riverpod
 Stream<FeastPlanRecord?> feastPlanRecord(Ref ref, String feastId) =>
     ref.watch(feastRepositoryProvider).watchPlan(feastId);
+
+/// A feast's newest run on the server, as it syncs; null for none.
+@riverpod
+Stream<FeastRun?> feastLatestRun(Ref ref, String feastId) =>
+    ref.watch(feastRunRepositoryProvider).watchLatest(feastId);
 
 /// What the kitchen has done to a feast's current plan: its ticks and its
 /// nudges.
@@ -68,17 +74,24 @@ enum FeastStanding {
   /// *plan again*.
   changedElsewhere,
 
-  /// A saved plan, being made again from the form's change.
-  replanning,
+  /// Being planned on the server. The row says *planning*, in grey.
+  planning,
+
+  /// Claude waits on a cook's answer. The row says *a question*, in amber.
+  asking,
 }
 
-/// A feast's standing from its plan record and what it is planned from now;
-/// null while any of those is still loading.
+/// A feast's standing from its newest run, its plan record and what it is
+/// planned from now; null while any of those is still loading.
 @riverpod
 FeastStanding? feastStanding(Ref ref, String feastId) {
   final feast = ref.watch(feastByIdProvider(feastId)).asData?.value;
   final record = ref.watch(feastPlanRecordProvider(feastId));
-  if (feast == null || !record.hasValue) return null;
+  final run = ref.watch(feastLatestRunProvider(feastId));
+  if (feast == null || !record.hasValue || !run.hasValue) return null;
+  final status = run.value?.status;
+  if (status == FeastRunStatus.asking) return FeastStanding.asking;
+  if (status != null && status.going) return FeastStanding.planning;
   final saved = record.value;
   if (saved == null || !saved.hasPlan) return FeastStanding.unplanned;
   final kitchen = ref.watch(homeKitchenProvider).asData?.value;
@@ -99,10 +112,7 @@ FeastStanding? feastStanding(Ref ref, String feastId) {
     recipes: recipes,
     overrides: overrides,
   );
-  if (now == saved.fingerprint) return FeastStanding.planned;
-  // Planning again under way somewhere: the form's own button began it, so
-  // the row does not ask for it twice.
-  return saved.underWay == null
-      ? FeastStanding.changedElsewhere
-      : FeastStanding.replanning;
+  return now == saved.fingerprint
+      ? FeastStanding.planned
+      : FeastStanding.changedElsewhere;
 }

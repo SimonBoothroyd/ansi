@@ -36,6 +36,41 @@ class FeastRecipePayload {
     required this.timers,
   });
 
+  /// [toJson] read back. Throws a [FormatException] naming what it could not
+  /// read. The work to cover is the recipe's own `required_sources`.
+  factory FeastRecipePayload.fromJson(Object? json) {
+    if (json is! Map) {
+      throw const FormatException('payload: expected an object');
+    }
+    final dish = json['dish'];
+    final recipe = json['recipe'];
+    final servings = json['servings'];
+    final timers = json['timers'] ?? const <String, Object?>{};
+    if (dish is! String || dish.trim().isEmpty) {
+      throw const FormatException('payload.dish: required');
+    }
+    if (recipe is! Map) throw const FormatException('payload.recipe: required');
+    if (servings is! num || servings <= 0) {
+      throw const FormatException('payload.servings: a positive number');
+    }
+    if (timers is! Map) throw const FormatException('payload.timers: a map');
+    final sources = recipe['required_sources'] ?? const <Object?>[];
+    if (sources is! List) {
+      throw const FormatException('payload.recipe.required_sources: a list');
+    }
+    return FeastRecipePayload(
+      dish: dish,
+      recipeId: '${json['recipe_id'] ?? ''}',
+      servings: servings.toDouble(),
+      json: Map<String, Object?>.from(recipe),
+      requiredSources: [for (final s in sources) '$s'],
+      timers: {
+        for (final MapEntry(:key, :value) in timers.entries)
+          '$key': FeastTimer.fromJson(value, 'payload.timers.$key'),
+      },
+    );
+  }
+
   /// The dish id the breakdown's tasks are named by (`<dish>-1`) and its
   /// steps keyed by (`<dish>.1`).
   final String dish;
@@ -58,6 +93,18 @@ class FeastRecipePayload {
 
   /// Each timer's range, by the key its `timer:` source names.
   final Map<String, FeastTimer> timers;
+
+  /// As a run's dish carries it to the server: `{dish, recipe_id, servings,
+  /// recipe, timers}`, [json] whole under `recipe`.
+  Map<String, Object?> toJson() => {
+    'dish': dish,
+    'recipe_id': recipeId,
+    'servings': _number(servings),
+    'recipe': json,
+    'timers': {
+      for (final MapEntry(:key, :value) in timers.entries) key: value.toJson(),
+    },
+  };
 }
 
 /// [recipe] at [servings], as the breakdown reads it.

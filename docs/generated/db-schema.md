@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — do not edit. Regenerate with `make docs` (scripts/gen_docs.sh). -->
 # Database schema (generated)
 
-Parsed from `supabase/migrations/*.sql` (69 migrations, 39 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
+Parsed from `supabase/migrations/*.sql` (70 migrations, 43 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
 
 **Limitations (honest 90% parse):** indexes, RLS policy bodies, grants,
 functions, triggers, and seed data are not listed — read the migration for
@@ -727,3 +727,104 @@ introduced in `0068_feast_ticks_and_nudges.sql` · RLS enabled · in the `powers
 | `created_at` | `timestamptz` | no | not null default now() |
 | `updated_at` | `timestamptz` | no | not null default now() |
 | `deleted_at` | `timestamptz` | yes |  |
+
+## `feast_run`
+
+introduced in `0069_feast_runs.sql` · RLS enabled · in the `powersync` publication
+
+| Column | Type | Nullable | Details |
+|---|---|---|---|
+| `id` | `uuid` | no | primary key default gen_random_uuid() |
+| `household_id` | `uuid` | no | not null references household(id) |
+| `feast_id` | `uuid` | no | not null references feast(id) |
+| `fingerprint` | `text` | no | not null constraint feast_run_fingerprint_shape check (fingerprint ~ '^[0-9a-f]{64}$') |
+| `inputs` | `jsonb` | no | not null constraint feast_run_inputs_is_object check (jsonb_typeof(inputs) = 'object') constraint feast_run_inputs_size check (pg_column_size(inputs) <= 65536) |
+| `requested_by` | `uuid` | yes | references household_member(id) |
+| `requested_device` | `text` | yes | constraint feast_run_requested_device_size check (length(requested_device) <= 200) |
+| `status` | `text` | no | not null default 'queued' constraint feast_run_status_known check (status in ( 'queued', 'recipes', 'planning', 'asking', 'ready', 'not_quite', 'kept', 'capped', 'stopped', 'replaced')) |
+| `round` | `smallint` | no | not null default 1 |
+| `turns` | `smallint` | no | not null default 0 |
+| `spent_usd` | `numeric` | no | not null default 0 |
+| `carried_usd` | `numeric` | no | not null default 0 |
+| `cap_usd` | `numeric` | no | not null default 5.00 |
+| `setup` | `jsonb` | yes |  |
+| `question` | `jsonb` | yes |  |
+| `answers` | `jsonb` | no | not null default '[]' constraint feast_run_answers_is_array check (jsonb_typeof(answers) = 'array') |
+| `best_plan` | `jsonb` | yes |  |
+| `best_violations` | `jsonb` | yes |  |
+| `error` | `jsonb` | yes |  |
+| `started_at` | `timestamptz` | yes |  |
+| `planning_started_at` | `timestamptz` | yes |  |
+| `finished_at` | `timestamptz` | yes |  |
+| `asked_at` | `timestamptz` | yes |  |
+| `reminded_at` | `timestamptz` | yes |  |
+| `step` | `integer` | no | not null default 0 |
+| `kicked_at` | `timestamptz` | yes |  |
+| `lease_until` | `timestamptz` | yes |  |
+| `lease_id` | `uuid` | yes |  |
+| `attempts` | `smallint` | no | not null default 0 |
+| `created_at` | `timestamptz` | no | not null default now() |
+| `updated_at` | `timestamptz` | no | not null default now() |
+| `deleted_at` | `timestamptz` | yes |  |
+
+## `feast_run_dish`
+
+introduced in `0069_feast_runs.sql` · RLS enabled · in the `powersync` publication
+
+| Column | Type | Nullable | Details |
+|---|---|---|---|
+| `id` | `uuid` | no | primary key default gen_random_uuid() |
+| `household_id` | `uuid` | no | not null references household(id) |
+| `run_id` | `uuid` | no | not null references feast_run(id) |
+| `idx` | `smallint` | no | not null constraint feast_run_dish_idx_range check (idx between 0 and 39) |
+| `dish` | `text` | no | not null constraint feast_run_dish_dish_nonblank check (btrim(dish) <> '') |
+| `title` | `text` | no | not null |
+| `recipe_id` | `uuid` | yes | references recipe(id) on delete set null |
+| `payload` | `jsonb` | no | not null constraint feast_run_dish_payload_is_object check (jsonb_typeof(payload) = 'object') constraint feast_run_dish_payload_size check (pg_column_size(payload) <= 262144) |
+| `breakdown_key` | `text` | yes | constraint feast_run_dish_key_shape check (breakdown_key is null or breakdown_key ~ '^[0-9a-f]{64}$') |
+| `status` | `text` | no | not null default 'waiting' constraint feast_run_dish_status_known check (status in ( 'waiting', 'going', 'done', 'done_before', 'failed')) |
+| `took_ms` | `integer` | yes |  |
+| `spent_usd` | `numeric` | no | not null default 0 |
+| `error` | `jsonb` | yes |  |
+| `lease_until` | `timestamptz` | yes |  |
+| `lease_id` | `uuid` | yes |  |
+| `attempts` | `smallint` | no | not null default 0 |
+| `created_at` | `timestamptz` | no | not null default now() |
+| `updated_at` | `timestamptz` | no | not null default now() |
+| `deleted_at` | `timestamptz` | yes |  |
+
+## `feast_run_message`
+
+introduced in `0069_feast_runs.sql` · RLS enabled
+
+| Column | Type | Nullable | Details |
+|---|---|---|---|
+| `run_id` | `uuid` | no | not null references feast_run(id) |
+| `seq` | `integer` | no | not null constraint feast_run_message_seq_nonnegative check (seq >= 0) |
+| `role` | `text` | no | not null constraint feast_run_message_role_known check (role in ('user', 'assistant')) |
+| `content` | `jsonb` | no | not null |
+| `usage` | `jsonb` | yes |  |
+| `created_at` | `timestamptz` | no | not null default now() |
+
+Table constraints: `primary key (run_id, seq)`
+
+## `feast_run_reply`
+
+introduced in `0069_feast_runs.sql` · RLS enabled
+
+| Column | Type | Nullable | Details |
+|---|---|---|---|
+| `id` | `uuid` | no | primary key default gen_random_uuid() |
+| `household_id` | `uuid` | no | not null references household(id) |
+| `run_id` | `uuid` | no | not null references feast_run(id) |
+| `kind` | `text` | no | not null constraint feast_run_reply_kind_known check (kind in ( 'answer', 'keep_planning', 'use_as_is', 'stop', 'allow_more', 'try_again')) |
+| `tool_use_id` | `text` | yes |  |
+| `round` | `smallint` | yes |  |
+| `answer` | `text` | yes | constraint feast_run_reply_answer_size check (length(answer) <= 2000) |
+| `member_id` | `uuid` | yes | references household_member(id) |
+| `device` | `text` | yes | constraint feast_run_reply_device_size check (length(device) <= 200) |
+| `applied_at` | `timestamptz` | yes |  |
+| `created_at` | `timestamptz` | no | not null default now() |
+| `deleted_at` | `timestamptz` | yes |  |
+
+Table constraints: `constraint feast_run_reply_answer_whole check ( (kind = 'answer') = (tool_use_id is not null and answer is not null))`

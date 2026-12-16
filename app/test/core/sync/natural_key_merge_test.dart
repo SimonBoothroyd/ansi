@@ -56,6 +56,10 @@ class _Server implements UploadTarget {
   }
 
   @override
+  Future<void> insert(String table, Map<String, dynamic> row) =>
+      upsert(table, row, ignoreDuplicates: false);
+
+  @override
   Future<void> update(
     String table,
     String id,

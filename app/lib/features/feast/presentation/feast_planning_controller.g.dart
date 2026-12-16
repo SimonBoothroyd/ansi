@@ -8,18 +8,18 @@ part of 'feast_planning_controller.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// The planning of one feast. Kept alive, so a cook who leaves mid-wait
-/// comes back to the same run.
+/// The planning of one feast. Kept alive, so a cook who leaves comes back to
+/// the same screen; the run itself lives on the server.
 
 @ProviderFor(FeastPlanningController)
 const feastPlanningControllerProvider = FeastPlanningControllerFamily._();
 
-/// The planning of one feast. Kept alive, so a cook who leaves mid-wait
-/// comes back to the same run.
+/// The planning of one feast. Kept alive, so a cook who leaves comes back to
+/// the same screen; the run itself lives on the server.
 final class FeastPlanningControllerProvider
     extends $NotifierProvider<FeastPlanningController, FeastPlanningState> {
-  /// The planning of one feast. Kept alive, so a cook who leaves mid-wait
-  /// comes back to the same run.
+  /// The planning of one feast. Kept alive, so a cook who leaves comes back to
+  /// the same screen; the run itself lives on the server.
   const FeastPlanningControllerProvider._({
     required FeastPlanningControllerFamily super.from,
     required String super.argument,
@@ -66,10 +66,10 @@ final class FeastPlanningControllerProvider
 }
 
 String _$feastPlanningControllerHash() =>
-    r'a50185e3b296013d085c66651a40051544f13158';
+    r'82ec1d97603a1e98990c0c3d59dad0ff760cf0d7';
 
-/// The planning of one feast. Kept alive, so a cook who leaves mid-wait
-/// comes back to the same run.
+/// The planning of one feast. Kept alive, so a cook who leaves comes back to
+/// the same screen; the run itself lives on the server.
 
 final class FeastPlanningControllerFamily extends $Family
     with
@@ -89,8 +89,8 @@ final class FeastPlanningControllerFamily extends $Family
         isAutoDispose: false,
       );
 
-  /// The planning of one feast. Kept alive, so a cook who leaves mid-wait
-  /// comes back to the same run.
+  /// The planning of one feast. Kept alive, so a cook who leaves comes back to
+  /// the same screen; the run itself lives on the server.
 
   FeastPlanningControllerProvider call(String feastId) =>
       FeastPlanningControllerProvider._(argument: feastId, from: this);
@@ -99,8 +99,8 @@ final class FeastPlanningControllerFamily extends $Family
   String toString() => r'feastPlanningControllerProvider';
 }
 
-/// The planning of one feast. Kept alive, so a cook who leaves mid-wait
-/// comes back to the same run.
+/// The planning of one feast. Kept alive, so a cook who leaves comes back to
+/// the same screen; the run itself lives on the server.
 
 abstract class _$FeastPlanningController extends $Notifier<FeastPlanningState> {
   late final _$args = ref.$arg as String;

@@ -1,14 +1,12 @@
-/// Feasts, their plans, the home's kitchen and the conversation kept on the
-/// phone, on the real PowerSync schema.
+/// Feasts, their plans as the server writes them, and the home's kitchen,
+/// on the real PowerSync schema.
 library;
 
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:ansi/features/feast/data/feast_conversation_store_impl.dart';
 import 'package:ansi/features/feast/data/feast_repository_impl.dart';
 import 'package:ansi/features/feast/domain/feast.dart';
-import 'package:ansi/features/feast/domain/feast_collation.dart';
 import 'package:ansi/features/feast/domain/feast_live.dart';
 import 'package:ansi/features/feast/domain/home_kitchen.dart';
 import 'package:ansi/features/planning/data/planning_repository_impl.dart';
@@ -175,47 +173,30 @@ void main() {
     expect(feastPlanRowId('f-1'), isNot(feastPlanRowId('f-2')));
   });
 
-  test(
-    'under way, then saved: the marker clears and the plan reads back',
-    () async {
-      final id = await repo.createFeast(
-        weekStart: _week,
-        dayOfWeek: 4,
-        draft: _draft(),
-      );
-      expect(await repo.loadPlan(id), isNull);
-      await repo.markUnderWay(id, memberId: 'm-ada', device: 'phone-a');
-      // A second phone says the same on the same row.
-      await repo.markUnderWay(id, memberId: 'm-jun', device: 'phone-b');
-      final rows = await db.getAll('SELECT id FROM feast_plan');
-      expect(rows.map((r) => r['id']), [feastPlanRowId(id)]);
-      final marked = (await repo.loadPlan(id))!;
-      expect(marked.hasPlan, isFalse);
-      expect(marked.underWay?.device, 'phone-b');
-      expect(marked.underWay?.memberId, 'm-jun');
-
-      await repo.savePlan(
-        id,
-        plan: const {'tasks': <Object?>[]},
-        setup: const {'serve_at': '14:00'},
-        fingerprint: 'f' * 64,
-        spentUsd: 0.94,
-        plannedBy: 'm-jun',
-      );
-      final saved = (await repo.loadPlan(id))!;
-      expect(saved.hasPlan, isTrue);
-      expect(saved.underWay, isNull);
-      expect(saved.fingerprint, 'f' * 64);
-      expect(saved.spentUsd, closeTo(0.94, 1e-9));
-      expect(saved.clashes, isNull);
-
-      await repo.markUnderWay(id, memberId: 'm-ada', device: 'phone-a');
-      await repo.clearUnderWay(id);
-      final cleared = (await repo.loadPlan(id))!;
-      expect(cleared.underWay, isNull);
-      expect(cleared.hasPlan, isTrue, reason: 'the plan outlives the marker');
-    },
-  );
+  test('a plan the server wrote reads back', () async {
+    final id = await repo.createFeast(
+      weekStart: _week,
+      dayOfWeek: 4,
+      draft: _draft(),
+    );
+    expect(await repo.loadPlan(id), isNull);
+    await _savePlan(
+      db,
+      id,
+      fingerprint: 'f' * 64,
+      spentUsd: 0.94,
+      clashes: const [
+        {'rule': 'ovenClash', 'message': 'Two temperatures.'},
+      ],
+    );
+    final rows = await db.getAll('SELECT id FROM feast_plan');
+    expect(rows.map((r) => r['id']), [feastPlanRowId(id)]);
+    final saved = (await repo.loadPlan(id))!;
+    expect(saved.hasPlan, isTrue);
+    expect(saved.fingerprint, 'f' * 64);
+    expect(saved.spentUsd, closeTo(0.94, 1e-9));
+    expect(saved.clashes?.single['rule'], 'ovenClash');
+  });
 
   group('ticks and nudges', () {
     Future<String> planned() async {
@@ -224,13 +205,7 @@ void main() {
         dayOfWeek: 4,
         draft: _draft(),
       );
-      await repo.savePlan(
-        id,
-        plan: const {'tasks': <Object?>[]},
-        setup: const {'serve_at': '14:00'},
-        fingerprint: 'f' * 64,
-        spentUsd: 0.5,
-      );
+      await _savePlan(db, id, fingerprint: 'f' * 64, spentUsd: 0.5);
       return id;
     }
 
@@ -278,13 +253,7 @@ void main() {
       await repo.setTick(id, 'peel', done: true, at: at);
       await repo.nudge(id, minutes: 5, kept: const {}, at: at);
       expect((await repo.watchLive(id).first).ticks, isNotEmpty);
-      await repo.savePlan(
-        id,
-        plan: const {'tasks': <Object?>[]},
-        setup: const {'serve_at': '14:00'},
-        fingerprint: 'e' * 64,
-        spentUsd: 0.6,
-      );
+      await _savePlan(db, id, fingerprint: 'e' * 64, spentUsd: 0.6);
       final live = await repo.watchLive(id).first;
       expect(live.ticks, isEmpty);
       expect(live.nudges, isEmpty);
@@ -339,27 +308,6 @@ void main() {
     expect(await other.loadKitchen(), isNull);
   });
 
-  test('the conversation is kept on this phone across a restart', () async {
-    final store = SqliteFeastConversationStore(db);
-    final c = FeastConversation.start(
-      fingerprint: 'a' * 64,
-      setup: const {'serve_at': '14:00'},
-      firstTurn: '{"title":"Christmas dinner"}',
-      spentUsd: 0.12,
-    ).keepPlanning();
-    await store.save('f-1', c);
-    final again = await SqliteFeastConversationStore(db).load('f-1');
-    expect(again!.round, 2);
-    expect(again.spentUsd, closeTo(0.12, 1e-9));
-    expect(again.messages.single['content'], '{"title":"Christmas dinner"}');
-    // Never uploaded: the seed rows are queued, the conversation is not.
-    final tables = {for (final o in await queuedCrudOps(db)) o['type']};
-    expect(tables, isNot(contains('feast_conversation')));
-    expect(tables, containsAll(<String>{'recipe', 'household'}));
-    await store.clear('f-1');
-    expect(await store.load('f-1'), isNull);
-  });
-
   group('copying last week', () {
     final next = _week.add(const Duration(days: 7));
     late SqlitePlanningRepository planning;
@@ -372,13 +320,7 @@ void main() {
         dayOfWeek: 4,
         draft: _draft(scaleTo: 'r-roast'),
       );
-      await repo.savePlan(
-        id,
-        plan: const {'tasks': <Object?>[]},
-        setup: const {'serve_at': '14:00'},
-        fingerprint: 'f' * 64,
-        spentUsd: 0.94,
-      );
+      await _savePlan(db, id, fingerprint: 'f' * 64, spentUsd: 0.94);
       return id;
     }
 
@@ -484,13 +426,7 @@ void main() {
       expect(after.map((f) => f.name), ['Boxing Day']);
       expect(after.single.dishes, hasLength(2));
 
-      await repo.savePlan(
-        copy.id,
-        plan: const {'tasks': <Object?>[]},
-        setup: const {'serve_at': '14:00'},
-        fingerprint: 'f' * 64,
-        spentUsd: 0.5,
-      );
+      await _savePlan(db, copy.id, fingerprint: 'f' * 64, spentUsd: 0.5);
       await repo.removeFeast(copy.id);
       await planning.copyLastWeek(next);
       final back = (await repo.watchWeekFeasts(next).first).single;
@@ -500,4 +436,45 @@ void main() {
       expect(await repo.loadPlan(copy.id), isNull);
     });
   });
+}
+
+var _planned = 0;
+
+/// A plan as the server writes it and sync brings it down: the row the
+/// feast names, each a moment after the last.
+Future<void> _savePlan(
+  PowerSyncDatabase db,
+  String feastId, {
+  required String fingerprint,
+  required double spentUsd,
+  Map<String, Object?> plan = const {'tasks': <Object?>[]},
+  Map<String, Object?> setup = const {'serve_at': '14:00'},
+  List<Map<String, Object?>>? clashes,
+}) async {
+  final id = feastPlanRowId(feastId);
+  final at = DateTime.utc(
+    2026,
+    12,
+    20,
+    10,
+  ).add(Duration(seconds: _planned++)).toIso8601String();
+  await db.execute('DELETE FROM feast_plan WHERE id = ?', [id]);
+  await db.execute(
+    'INSERT INTO feast_plan (id, household_id, feast_id, plan, setup, '
+    'fingerprint, clashes, spent_usd, planned_at, created_at, updated_at) '
+    'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [
+      id,
+      _home,
+      feastId,
+      jsonEncode(plan),
+      jsonEncode(setup),
+      fingerprint,
+      if (clashes == null) null else jsonEncode(clashes),
+      spentUsd,
+      at,
+      at,
+      at,
+    ],
+  );
 }

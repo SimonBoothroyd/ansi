@@ -1,18 +1,22 @@
 {
   "lock": false,
-  // The share page's bundle is compiled from the app's Dart
-  // (scripts/share_bundle.sh); neither generated file is ours to format.
+  // The share page's and the feast planner's bundles are compiled from the
+  // app's Dart (scripts/share_bundle.sh, scripts/feast_bundle.sh); no
+  // generated file is ours to format.
   "fmt": {
     "lineWidth": 80,
     "exclude": [
       "share-recipe/share_page.js",
-      "share-recipe/share_page_source.ts"
+      "share-recipe/share_page_source.ts",
+      "feast-plan/feast_domain.js",
+      "feast-plan/testdata/parity.jsonl"
     ]
   },
   "lint": {
     "exclude": [
       "share-recipe/share_page.js",
-      "share-recipe/share_page_source.ts"
+      "share-recipe/share_page_source.ts",
+      "feast-plan/feast_domain.js"
     ]
   },
   "imports": {

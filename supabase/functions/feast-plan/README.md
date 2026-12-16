@@ -1,0 +1,107 @@
+# `feast-plan` — the feast planner on the server
+
+Plans a feast a step at a time, so the phone that asked can be locked, put away
+or switched off
+([the Feast plan](../../../docs/exec-plans/active/0070-feast.md), _Slice 9_). A
+phone inserts a `feast_run` and a `feast_run_dish` per dish (migration
+`0069_feast_runs.sql`) and then only reads them as they sync; this door does the
+rest. The plan it saves is the feast's `feast_plan` row, which every phone
+already reads.
+
+## How a run moves
+
+```
+a committed change to a run ─trigger─▶ feast_kick(run_id) ─pg_net─▶ POST {run_id}
+                                                                      │ 202 at once
+                                     EdgeRuntime.waitUntil: ONE step ◀┘
+                       commit (the answer and its spend together) ─trigger─▶ the next kick
+pg_cron, every minute: feast_run_watch() kicks a step whose lease lapsed
+```
+
+A step (`step.ts`, `feastPlanStep`) is at most one model call:
+
+- **a recipe**: the cache (`feast_breakdown`) looked up by the key the bundle
+  computes, a breakdown on a miss, checked with the bundle's
+  `feastBreakdownProblems`, cached and its spend added. Three at once.
+- **the start** (no call): the setup and the first turn, by the bundle's
+  `feastBegin`.
+- **a turn**: one collation call, then its tools in the same commit:
+  `check_plan` and `submit_plan` by the bundle's checker, `ask_cook` by pausing
+  the run at `asking` with its question. A passing submit writes the feast's
+  plan and ends the run `ready`.
+- **a reply** (no call): the first fitting `feast_run_reply` applied (`answer`,
+  `keep_planning`, `use_as_is`, `stop`, `allow_more`, `try_again`), the rest
+  marked applied.
+
+Every step re-reads the run first: deleted, replaced, past its day, at the
+round's 15 turns or at its cap, it ends without a call. A paid answer is stored
+with its spend before anything acts on it (a breakdown by its key, a turn at its
+sequence number in `feast_run_message`), and a retried step uses the stored one.
+A lease is 420 s, longer than a worker lives; a busy or failed step is released
+with a 60 s hold, and a fourth try stops the run with _Couldn't reach Claude._
+`feastPlanStep` never throws.
+
+## The money
+
+The household's own key pays, through `openFamilyDoor` and the same key doors
+and KEKs as every Claude function; a key failure stops the run with the shared
+words. Each call is priced from its billed usage at Opus 5.5's rates ($4 in, $20
+out, $0.20 cache read, $5 cache write, per million) into
+`spent_usd`. A run carries what earlier runs of the feast cost since its
+last plan was kept (`carried_usd`), and refuses to start a call at or past
+`cap_usd` ($5, raised $5 by each _Allow another $5_), stopping `capped`.
+
+## The checker
+
+`feast_domain.js` is the app's Dart (`app/lib/features/feast/server/`) compiled
+to JS at `-O2`; `domain.ts` loads it and wraps its four calls.
+`make feast-bundle` (`scripts/feast_bundle.sh`) rebuilds it and the parity
+corpus `testdata/parity.jsonl` (the repo's fixtures and their mutants, answered
+by the Dart VM), then runs the bundle over every line in Deno. Both files are
+committed and excluded from `deno fmt` and `lint`; `app.yml` fails when either
+is stale.
+
+## The contract
+
+```
+POST {run_id}      header x-feast-plan-secret: the shared secret
+202 {run_id}       the step runs in the background
+400 a run_id that is not a uuid · 401 no or wrong secret · 405 not a POST
+500 the function is not wired (no secret or database URL)
+```
+
+## Seams
+
+- `store_sql.ts`: the Postgres seam (`SUPABASE_DB_URL`, postgres.js, no prepared
+  statements); jsonb goes in as text and is cast.
+- `_shared/feast_run_notify.ts`: what a run tells the home (a question, the one
+  reminder, planned, not quite there, stopped). Silent until slice 8's sender is
+  wired in.
+- `scripted.ts`: `FEAST_PLAN_SCRIPT` names a JSON file of scripted breakdowns
+  and turns that stands in for the model on a local stack. No deploy sets it,
+  and it refuses to load where a KEK slot is set.
+
+## Deploying
+
+`config.toml` has `[functions.feast-plan] verify_jwt = false`, and
+`deploy-supabase.yml` deploys it with `--no-verify-jwt`. Before the first run,
+on each stack:
+
+- the function secret `FEAST_PLAN_SECRET`;
+- the Vault secrets `feast_plan_url` (this function's URL) and
+  `feast_plan_secret` (the same secret). Without them a kick does nothing, and
+  runs wait at `queued`.
+
+A local `supabase functions serve` needs the same secret in its env file, the
+Vault values pointing at the served URL, and
+`[edge_runtime] policy =
+"per_worker"`, or each worker ends with its request.
+
+## Tests
+
+`step.test.ts` (the step machine over `fake_store.ts`, a fake model and a fake
+clock: each step, idempotency, leases, the cap, replies applied once, a stale
+answer, stopped and replaced runs, the turn cap, the key's failures),
+`index.test.ts` (the door), `domain.test.ts` (the bundle over the fixtures), and
+`_shared/timeouts.test.ts` (a step fits a worker; the lease outlives it). pgTAP:
+`supabase/tests/feast_run.sql`.

@@ -1,9 +1,10 @@
 /// A feast on the Week: one row under its slot, like any meal. The title,
 /// with a small amber utensils icon, opens the plan or the planning; the
 /// avatars open the feast's form; `−` takes it off with the undo toast.
-/// *plan again* sits where a meal row puts its cook marker, in amber, only
-/// when the feast was changed outside its form; *not planned*, in the same
-/// place in grey, while it has no plan yet, made or copied.
+/// Where a meal row puts its cook marker: *planning* in grey while the
+/// server plans it, *a question* in amber while Claude waits on a cook,
+/// *plan again* in amber only when the feast was changed outside its form,
+/// and *not planned* in grey while it has no plan yet, made or copied.
 library;
 
 import 'dart:async';
@@ -35,18 +36,19 @@ String feastPlanRoute(String feastId) => '/feasts/$feastId';
 String feastPlanningRoute(String feastId) => '/feasts/$feastId/planning';
 
 /// Where a feast's title goes: its plan once there is one (always, for a day
-/// gone by), the planning where it stopped when it is under way on this
-/// phone, and planning from the start when there's no plan yet.
+/// gone by), and the planning while there is none or the server is planning
+/// it.
 String feastTitleRoute({
   required String feastId,
   required FeastStanding? standing,
   required bool past,
-  required bool underWayHere,
 }) {
   if (past) return feastPlanRoute(feastId);
   return switch (standing) {
-    FeastStanding.unplanned || null => feastPlanningRoute(feastId),
-    FeastStanding.replanning when underWayHere => feastPlanningRoute(feastId),
+    FeastStanding.unplanned ||
+    FeastStanding.planning ||
+    FeastStanding.asking ||
+    null => feastPlanningRoute(feastId),
     _ => feastPlanRoute(feastId),
   };
 }
@@ -76,16 +78,12 @@ class FeastWeekRow extends ConsumerWidget {
     final feast = ref.watch(feastByIdProvider(feastId)).asData?.value;
     if (feast == null) return const SizedBox.shrink();
     final standing = ref.watch(feastStandingProvider(feastId));
-    final record = ref.watch(feastPlanRecordProvider(feastId)).asData?.value;
-    final device = ref.watch(feastDeviceProvider).asData?.value;
     final past = feast.day.isBefore(ref.watch(todayProvider));
     final mark = !past && standing == FeastStanding.changedElsewhere;
-    final unplanned = !past && standing == FeastStanding.unplanned;
     final route = feastTitleRoute(
       feastId: feastId,
       standing: standing,
       past: past,
-      underWayHere: device != null && record?.underWay?.device == device,
     );
 
     final title = AnsiTap(
@@ -128,23 +126,38 @@ class FeastWeekRow extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(8, 10, 4, 10),
       child: const Icon(FLucideIcons.minus, size: 16),
     );
-    final notPlanned = unplanned
-        ? Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: AnsiTap(
-                key: ValueKey('feast-not-planned-$feastId'),
-                onTap: () => context.pushOnce(route),
-                radius: 4,
-                child: Text(
-                  'not planned',
-                  style: ansiMono(size: 10.5, color: AnsiColors.muted),
-                ),
-              ),
+    Widget word(String key, String text, Color color) => Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: AnsiTap(
+          key: ValueKey('$key-$feastId'),
+          onTap: () => context.pushOnce(route),
+          radius: 4,
+          child: Text(text, style: ansiMono(size: 10.5, color: color)),
+        ),
+      ),
+    );
+    final notPlanned = past
+        ? null
+        : switch (standing) {
+            FeastStanding.unplanned => word(
+              'feast-not-planned',
+              'not planned',
+              AnsiColors.muted,
             ),
-          )
-        : null;
+            FeastStanding.planning => word(
+              'feast-planning',
+              'planning',
+              AnsiColors.muted,
+            ),
+            FeastStanding.asking => word(
+              'feast-a-question',
+              'a question',
+              AnsiColors.cautionInk,
+            ),
+            _ => null,
+          };
     final again = mark
         ? Padding(
             padding: const EdgeInsets.only(bottom: 6),

@@ -1,5 +1,9 @@
 # `feast` — the feast planner's relay
 
+Kept for the old builds only: v0.45.0 phones plan through it. This build plans
+on the server ([`feast-plan`](../feast-plan/README.md)) and never calls it; it
+is deleted the release after both phones have the new build.
+
 The fifth model door
 ([the Feast plan](../../../docs/exec-plans/active/0070-feast.md)). It does two
 things, each one model call: it breaks one recipe into tasks, and it takes one

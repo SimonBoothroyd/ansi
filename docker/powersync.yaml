@@ -79,6 +79,11 @@ sync_rules:
           - select * from feast_plan        where household_id = bucket.household_id
           - select * from feast_tick        where household_id = bucket.household_id
           - select * from feast_nudge       where household_id = bucket.household_id
+          # A feast planned on the server (0069): explicit columns, never what
+          # the phone sent (`inputs`, `payload`), the server's working copy
+          # (`setup`, `best_plan`) or its leases.
+          - select id, household_id, feast_id, fingerprint, requested_by, requested_device, status, round, turns, spent_usd, carried_usd, cap_usd, question, answers, best_violations, error, started_at, planning_started_at, finished_at, asked_at, created_at, updated_at, deleted_at from feast_run where household_id = bucket.household_id
+          - select id, household_id, run_id, idx, dish, title, recipe_id, breakdown_key, status, took_ms, spent_usd, error, created_at, updated_at, deleted_at from feast_run_dish where household_id = bucket.household_id
           - select * from shopping_list_entry        where household_id = bucket.household_id
           - select * from shopping_list_contribution where household_id = bucket.household_id
           - select * from receipt                    where household_id = bucket.household_id

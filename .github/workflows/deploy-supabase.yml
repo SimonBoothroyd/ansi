@@ -142,6 +142,8 @@ jobs:
           supabase functions deploy set-claude-key --yes
           # Public, no JWT (config.toml says so too): a recipe's share page.
           supabase functions deploy share-recipe --no-verify-jwt --yes
+          # No JWT: the database calls it, with the Vault's shared secret.
+          supabase functions deploy feast-plan --no-verify-jwt --yes
 
       # The Worker that puts the share page on the share host, with the
       # privacy policy at /privacy (PRIVACY.md, bundled from this checkout).

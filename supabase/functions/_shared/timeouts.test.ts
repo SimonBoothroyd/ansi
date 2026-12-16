@@ -29,6 +29,10 @@ import {
   FEAST_COLLATE_DEADLINE_MS,
 } from "./adapters/claude_feast.ts";
 import { FEAST_APP_SILENCE_MS, FEAST_APP_TOTAL_MS } from "../feast/index.ts";
+import {
+  FEAST_PLAN_LEASE_MS,
+  FEAST_PLAN_RETRY_MS,
+} from "../feast-plan/step.ts";
 import { HEARTBEAT_INTERVAL_MS as FEAST_HEARTBEAT_MS } from "./http_edge.ts";
 import { HEARTBEAT_INTERVAL_MS } from "../import-recipe/index.ts";
 import {
@@ -222,6 +226,25 @@ Deno.test("the feast door's turn fits the platform, and the app outwaits it", ()
   assert(FEAST_APP_SILENCE_MS < FEAST_APP_TOTAL_MS);
   // A retry is only started into a budget it could finish in.
   assert(DEFAULT_MIN_ATTEMPT_MS < FEAST_BREAKDOWN_DEADLINE_MS);
+});
+
+Deno.test("a server step fits one worker, and its lease outlives the worker", () => {
+  // `feast-plan` answers 202 at once and runs its step in the background, so
+  // no idle timeout applies: the bound is the worker's wall clock. One step
+  // is one model call; three recipes run side by side, not end to end.
+  const longestStepMs = Math.max(
+    FEAST_BREAKDOWN_DEADLINE_MS,
+    FEAST_COLLATE_DEADLINE_MS,
+  ) + OVERHEAD_MS;
+  assert(
+    longestStepMs < PLATFORM_WALL_CLOCK_MS,
+    `a step's worst case ${longestStepMs}ms does not fit the platform's ` +
+      `${PLATFORM_WALL_CLOCK_MS}ms wall clock`,
+  );
+  // A live worker's lease never lapses under it, so no step is doubled.
+  assert(FEAST_PLAN_LEASE_MS > PLATFORM_WALL_CLOCK_MS);
+  // The watchdog runs every minute: a retry is held at least that long.
+  assert(FEAST_PLAN_RETRY_MS >= 60_000);
 });
 
 Deno.test("the link path — intake plus one model call — is the lighter door", () => {

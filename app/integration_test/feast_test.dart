@@ -1,38 +1,39 @@
 /// Sim smoke — FEAST: the home's kitchen, a feast made on the Week, planned
-/// to a saved plan, edited, planned again to the round's limit, planned on
-/// another phone, failed on the key, and deleted — with a screenshot of
-/// every screen on the way (`support/shots.dart`; run with
-/// `make test-sim FILE=feast SHOTS=<dir>` to keep them).
+/// to a saved plan, edited, planned again to the round's limit and the
+/// feast's cap, planned on another phone, failed on the key, and deleted —
+/// with a screenshot of every screen on the way (`support/shots.dart`; run
+/// with `make test-sim FILE=feast SHOTS=<dir>` to keep them).
 ///
 /// Everything is real — the app, the local Supabase, live PowerSync, the
-/// Dart checker — except the `feast` function, which no smoke may call: the
-/// scripted stand-in the planning loop's host test drives
-/// (`test/features/feast/scripted_feast_relay.dart`) takes its place at
-/// [feastRelayProvider], and the household reads as keyed, as the import
-/// files do (`SmokeStack.openLibraryWithLocalImport` says why). Its
-/// breakdowns answer one task a recipe; its collation turns are queued here,
-/// and the plans they submit are built from the first turn the app sent
-/// (`support/feast.dart`), so the one saved passes the checker for real.
+/// Dart checker — except the `feast-plan` server, which no smoke may run
+/// (it would call Claude): `support/feast_server.dart` plays it at
+/// [feastRunRepositoryProvider], moving each run only when the flow says,
+/// and the household reads as keyed, as the import files do
+/// (`SmokeStack.openLibraryWithLocalImport` says why). The plans it keeps
+/// are built from the run's own inputs the way the server builds its first
+/// turn (`support/feast.dart`), so the one saved passes the checker for
+/// real, and are written to the feast's plan row as sync would bring them.
 ///
 /// The flow, in order: Account's kitchen not set; *new feast* on the week's
 /// last day, the form empty and filled (two cooks, four dishes through
 /// the meal picker, Scale to); *Plan the feast* meets the first-time kitchen
 /// sheet, and *Later*; the kitchen set in Account (two ovens, shelves,
 /// sheets, rings by size); planning from the row's title — the recipes part
-/// way, the timings, a clash answered by tap and one by typing, a failed
-/// check, a passing submit, Ready; the plan's timeline (a phone's one column
-/// of every job, its Timers and the serving line; a tablet's lane per dish,
-/// the ovens' strips and where each thing is), and
-/// the same page on the day mid-cook with the clock set (the ovens' timers
-/// started by themselves, the Now card amber with a job over), and at the
-/// day's first jobs (each prompting as it starts, both ticked fifteen
-/// minutes ahead, *Nudge* five minutes on); Edit's *Plan again*
-/// and *Done*; a week line edit, the timeline out of date and the row's *plan
-/// again*; the limit (*Keep planning* sends the next round, *Start over*,
-/// *Use it as it is*) and the timeline with its clashes kept; a
-/// second feast being planned on Jun's phone, *Start over here* and the
-/// key's refusal; *Delete the feast* with the undo toast; next week copied
-/// from this one, the feast with it and marked *not planned*; and Account
+/// way, started on this phone and fine to lock, the timings, a clash
+/// answered by tap and one by typing, Ready; the plan's timeline (a phone's
+/// one column of every job, its Timers and the serving line; a tablet's lane
+/// per dish, the ovens' strips and where each thing is), and the same page
+/// on the day mid-cook with the clock set (the ovens' timers started by
+/// themselves, the Now card amber with a job over), and at the day's first
+/// jobs (each prompting as it starts, both ticked fifteen minutes ahead,
+/// *Nudge* five minutes on); Edit's *Plan again* and *Done*; a week line
+/// edit, the timeline out of date and the row's *plan again*; the limit
+/// (*Keep planning* sends the next round), the cap (*Allow another $5*),
+/// *Start over*, *Use it as it is* and the timeline with its clashes kept; a
+/// second feast being planned on Jun's phone, *planning* on its row, and the
+/// key's refusal in a sentence; *Delete the feast* with the undo toast; next
+/// week copied from this one, the feast with it and marked *not planned*;
+/// and Account
 /// once Jun has added a second home: the home cards, *Every home*'s portion
 /// rows with Jun away, and Ada's portion typed as 2/3.
 ///
@@ -44,7 +45,6 @@
 /// feast tables in its sync rules, and the usual `--dart-define`s.
 library;
 
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:ansi/core/week_shape.dart';
@@ -54,15 +54,15 @@ import 'package:ansi/features/account/domain/claude_key_repository.dart'
     show ClaudeKey, ClaudeKeyState;
 import 'package:ansi/features/feast/data/feast_providers.dart';
 import 'package:ansi/features/feast/data/feast_repository_impl.dart';
-import 'package:ansi/features/feast/data/remote_feast_relay.dart'
-    show feastFailure;
 import 'package:ansi/features/feast/domain/feast.dart';
 import 'package:ansi/features/feast/domain/feast_check.dart';
 import 'package:ansi/features/feast/domain/feast_plan.dart';
-import 'package:ansi/features/feast/domain/feast_relay.dart';
+import 'package:ansi/features/feast/domain/feast_run.dart';
 import 'package:ansi/features/feast/domain/feast_setup.dart';
 import 'package:ansi/features/feast/domain/home_kitchen.dart';
 import 'package:ansi/features/feast/presentation/feast_on_the_day.dart';
+import 'package:ansi/features/feast/presentation/feast_planning_view.dart'
+    show feastSafeToLock;
 import 'package:ansi/features/planning/data/planning_repository_impl.dart'
     show copiedFeastRowId;
 import 'package:ansi/features/planning/data/week_variant_repository_impl.dart';
@@ -80,10 +80,10 @@ import 'package:hooks_riverpod/hooks_riverpod.dart' show ProviderScope;
 import 'package:integration_test/integration_test.dart';
 import 'package:powersync/powersync.dart' show PowerSyncDatabase;
 
-import '../test/features/feast/scripted_feast_relay.dart';
 import '../test/helpers/fake_timer_platform.dart';
 import 'support/drive.dart';
 import 'support/feast.dart';
+import 'support/feast_server.dart';
 import 'support/shots.dart';
 import 'support/stack.dart';
 import 'support/week.dart' show isoDate;
@@ -124,30 +124,6 @@ const _timingQuestion = {
 
 const _typed = 'Make it while the roast rests';
 
-/// The relay call's reply, as one scripted turn.
-FeastScriptedTurn _say(FeastCollateReply reply) =>
-    (_, _) => reply;
-
-/// A turn that answers only once [gate] opens, so a screen can be seen
-/// while the app waits on it.
-FeastScriptedTurn _after(Completer<void> gate, FeastScriptedTurn turn) =>
-    (messages, round) async {
-      await gate.future;
-      return turn(messages, round);
-    };
-
-FeastScriptedTurn _check(String id, {required bool passing}) => (messages, _) {
-  final turn = feastFirstTurn(messages);
-  return feastToolCall(passing ? 'submit_plan' : 'check_plan', id, {
-    'plan': passing
-        ? feastPassingPlan(turn, holdsMinutes: _holds)
-        : feastClashingPlan(turn, holdsMinutes: _holds),
-  });
-};
-
-FeastScriptedTurn get _capped =>
-    (_, _) => throw const FeastException('used up', code: 'turn_cap');
-
 /// Pumps until [done], for what the app does off screen; fails after
 /// [timeout].
 Future<void> _pumpUntil(
@@ -183,7 +159,13 @@ void main() {
       'another phone, a refusal, delete', (tester) async {
     ignoreForuiSemanticsAssertion();
     final db = stack.db;
-    final relay = ScriptedFeastRelay(holdsMinutes: _holds);
+    final server = SmokeFeastServer(
+      db,
+      householdId: stack.householdId,
+      device: _thisPhone,
+      holdsMinutes: _holds,
+    );
+    addTearDown(server.dispose);
     final timers = FakeTimerPlatform();
     await stack.openLibrary(
       tester,
@@ -191,7 +173,8 @@ void main() {
         claudeKeyProvider.overrideWithValue(
           const ClaudeKey(state: ClaudeKeyState.set),
         ),
-        feastRelayProvider.overrideWithValue(relay),
+        feastRunRepositoryProvider.overrideWithValue(server),
+        feastDeviceProvider.overrideWith((ref) async => _thisPhone),
         clockProvider.overrideWithValue(() => clockAt ?? DateTime.now()),
         // No real notification asks or rings in a smoke: the feast's
         // timers and prompts land here.
@@ -205,6 +188,7 @@ void main() {
     );
     final adaId = members.first['id'] as String;
     final junId = members.last['id'] as String;
+    server.memberId = adaId;
     final weekStart = WeekShape.monday.weekStartOf(DateTime.now());
     // The week's last day is never gone by, so it always plans.
     const dayIndex = 6;
@@ -288,7 +272,7 @@ void main() {
     // *Plan the feast* saves, and planning asks for the kitchen first.
     await tester.tap(find.byKey(const ValueKey('feast-submit')));
     await pumpUntilFound(tester, find.text('What’s in your kitchen?'));
-    expect(relay.breakdowns, 0, reason: 'nothing is paid for before it');
+    expect(server.asked, isEmpty, reason: 'nothing is asked for before it');
     await shoot(tester, 'planning-first-kitchen');
     await tester.tap(find.widgetWithText(FButton, 'Later'));
 
@@ -420,50 +404,38 @@ void main() {
     // Planning from the row's title: the recipes, the timings, two
     // questions, a failed check, a passing submit.
     // ------------------------------------------------------------------
-    final gates = [for (final _ in dishes) Completer<void>()];
-    final dishOrder = <String>[];
-    relay.beforeBreakdown = (dish) {
-      dishOrder.add(dish);
-      return gates[dishOrder.length - 1].future;
-    };
-    final timings = Completer<void>();
-    final answered = Completer<void>();
-    relay.turns.addAll([
-      _after(timings, _say(feastToolCall('ask_cook', 'q1', _ovenQuestion))),
-      _after(answered, _say(feastToolCall('ask_cook', 'q2', _timingQuestion))),
-      _check('c1', passing: false),
-      _check('s1', passing: true),
-    ]);
-
     await tapTab(tester, FLucideIcons.calendarDays);
     await showOnWeek(tester, day, title);
     await tester.tap(title);
     await pumpUntilFound(tester, find.text('Going through the recipes'));
-    // Some seconds on the clock, so a recipe done shows its time.
-    for (var i = 0; i < 20; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    gates[0].complete();
-    gates[1].complete();
+    final run1 = await _askedFor(tester, server, feastId);
+    expect(server.requestOf(run1).dishes, hasLength(dishes.length));
+    server
+      ..recipes(run1)
+      ..dish(run1, 0, FeastDishProgress.done, took: const Duration(seconds: 4))
+      ..dish(run1, 1, FeastDishProgress.done, took: const Duration(seconds: 6))
+      ..dish(run1, 2, FeastDishProgress.going);
     await pumpUntilFound(tester, find.byIcon(FLucideIcons.check));
+    await pumpUntilFound(tester, find.textContaining('On this phone'));
+    expect(find.text(feastSafeToLock), findsOneWidget);
+    expect(find.byKey(const ValueKey('feast-stop-planning')), findsOneWidget);
     await shoot(tester, 'planning-recipes');
-    for (final g in gates.skip(2)) {
-      g.complete();
-    }
+    server.timings(run1);
     await pumpUntilFound(tester, find.text('Working out the timings'));
     expect(
       find.textContaining('Four dishes, two ovens, two cooks.'),
       findsOneWidget,
     );
     await shoot(tester, 'planning-timings');
-    timings.complete();
+    server.ask(run1, 'q1', _ovenQuestion);
 
     await pumpUntilFound(tester, find.byKey(const ValueKey('feast-option-0')));
     await shoot(tester, 'question-oven');
     await tester.tap(find.byKey(const ValueKey('feast-option-0')));
     await pumpUntilFound(tester, find.text('Stuffing in the second oven'));
+    expect(find.text('you chose'), findsOneWidget);
     await shoot(tester, 'planning-timings-answered');
-    answered.complete();
+    server.ask(run1, 'q2', _timingQuestion);
 
     await pumpUntilFound(
       tester,
@@ -479,24 +451,21 @@ void main() {
     await settleBriefly(tester);
     await shoot(tester, 'question-other-typed');
     await tester.tap(find.byKey(const ValueKey('feast-other-send')));
+    await _pumpUntil(tester, () => server.replies.length == 2);
+    await server.plan(run1);
 
     await pumpUntilFound(tester, find.text('Planned'));
     expect(find.text('2 questions, answered'), findsOneWidget);
     await shoot(tester, 'planning-ready');
 
-    expect(relay.rounds, [1, 1, 1, 1]);
-    expect(relay.breakdowns, dishes.length);
-    expect(feastAnswerIn(relay.sent[1]), 'Stuffing in the second oven');
-    expect(feastAnswerIn(relay.sent[2]), _typed);
+    expect([for (final r in server.replies) r.toolUseId], ['q1', 'q2']);
     expect(
-      feastCheckIn(relay.sent[3])['ok'],
-      isFalse,
-      reason: 'the clashing check was answered with its violations',
+      [for (final r in server.replies) r.answer],
+      ['Stuffing in the second oven', _typed],
     );
     await stack.waitForSyncRoundTrip(tester);
     final saved = await _planRow(db, feastId);
     expect(saved['clashes'], isNull);
-    expect(saved['planning_device'], isNull, reason: 'no longer under way');
     expect((saved['spent_usd'] as num?) ?? 0, greaterThan(0));
     expect(
       checkFeast(
@@ -507,13 +476,6 @@ void main() {
       reason: 'the saved plan passes the checker',
     );
     final firstFingerprint = saved['fingerprint'];
-    expect(
-      await db.getAll(
-        'SELECT id FROM feast_breakdown WHERE deleted_at IS NULL',
-      ),
-      hasLength(dishes.length),
-      reason: 'each breakdown cached for the household',
-    );
 
     // ------------------------------------------------------------------
     // The plan's timeline: a lane per dish, and only dishes.
@@ -821,23 +783,20 @@ void main() {
     // Planning again to the limit: Keep planning, Start over, Use it as
     // it is.
     // ------------------------------------------------------------------
-    final gravyGate = Completer<void>();
-    relay.beforeBreakdown = (_) => gravyGate.future;
-    final asked = relay.breakdowns;
-    final calls = relay.rounds.length;
-    relay.turns.addAll([
-      _check('c2', passing: false),
-      _capped,
-      _capped,
-      _check('c3', passing: false),
-      _capped,
-    ]);
+    final again1 = server.asked.length;
     await tester.tap(again);
+    final run2 = await _askedFor(tester, server, feastId, after: again1);
+    server.recipes(run2);
+    for (var i = 0; i < dishes.length - 1; i++) {
+      server.dish(run2, i, FeastDishProgress.doneBefore);
+    }
+    server.dish(run2, dishes.length - 1, FeastDishProgress.going);
     await pumpUntilFound(tester, find.text('done last time'));
     expect(find.text('done last time'), findsNWidgets(dishes.length - 1));
     await shoot(tester, 'planning-recipes-again');
-    gravyGate.complete();
-    expect(relay.breakdowns, asked + 1, reason: 'only the changed dish');
+    server
+      ..timings(run2)
+      ..notQuite(run2);
 
     await pumpUntilFound(tester, find.text('Not quite there'));
     expect(find.textContaining('Spent so far:'), findsOneWidget);
@@ -848,38 +807,56 @@ void main() {
     await shoot(tester, 'not-quite-there-foot');
     await tester.ensureVisible(keep);
     await tester.tap(keep);
-    await waitForDb(
+    await _pumpUntil(
       tester,
-      () async => relay.rounds.length == calls + 3,
-      'Keep planning to send its round',
+      () => server.replies.last.kind == FeastReplyKind.keepPlanning,
     );
-    expect(relay.rounds.sublist(calls), [
+    expect(
+      server.replies.last.round,
       1,
-      1,
-      2,
-    ], reason: 'Keep planning sends the same conversation with round + 1');
+      reason: 'Keep planning names the round it carries on from',
+    );
+    await pumpUntilFound(tester, find.text('Working out the timings'));
+
+    // The feast's cap: Allow another $5.
+    server.notQuite(run2, capped: true);
+    await pumpUntilFound(
+      tester,
+      find.byKey(const ValueKey('feast-allow-more')),
+    );
+    expect(find.text(r'Allow another $5'), findsOneWidget);
+    expect(find.textContaining(r'up to $10 for this feast'), findsOneWidget);
+    await shoot(tester, 'not-quite-capped');
+    await tester.tap(find.byKey(const ValueKey('feast-allow-more')));
+    await _pumpUntil(
+      tester,
+      () => server.replies.last.kind == FeastReplyKind.allowMore,
+    );
+    await pumpUntilFound(tester, find.text('Working out the timings'));
+    server.notQuite(run2);
     await pumpUntilFound(tester, find.text('Not quite there'));
 
     final over = find.byKey(const ValueKey('feast-start-over'));
     await tester.ensureVisible(over);
+    final again2 = server.asked.length;
     await tester.tap(over);
-    await waitForDb(
-      tester,
-      () async => relay.rounds.length == calls + 5,
-      'Start over to begin again',
-    );
-    expect(relay.rounds.sublist(calls + 3), [1, 1]);
-    expect(
-      relay.sent[calls + 3],
-      hasLength(1),
-      reason: 'Start over sends the first turn alone',
-    );
-    expect(relay.breakdowns, asked + 1, reason: 'the recipes are kept');
+    final run3 = await _askedFor(tester, server, feastId, after: again2);
+    server.recipes(run3);
+    for (var i = 0; i < dishes.length; i++) {
+      server.dish(run3, i, FeastDishProgress.doneBefore);
+    }
+    server
+      ..timings(run3)
+      ..notQuite(run3);
     await pumpUntilFound(tester, find.text('Not quite there'));
 
     final asIs = find.byKey(const ValueKey('feast-use-as-is'));
     await tester.ensureVisible(asIs);
     await tester.tap(asIs);
+    await _pumpUntil(
+      tester,
+      () => server.replies.last.kind == FeastReplyKind.useAsIs,
+    );
     await pumpUntilFound(tester, find.text('Planned'));
     expect(find.textContaining('still don’t fit'), findsOneWidget);
     await shoot(tester, 'ready-clashes-kept');
@@ -953,30 +930,54 @@ void main() {
         ],
       ),
     );
-    await feasts.markUnderWay(lunchId, memberId: junId, device: 'jun-phone');
+    final lunchRun = await server.startElsewhere(
+      FeastRunRequest(
+        feastId: lunchId,
+        fingerprint: 'planned-on-jun-phone',
+        inputs: const {},
+        dishes: [
+          for (final (i, d) in dishes.take(2).indexed)
+            (
+              dish: 'd$i',
+              title: d.title,
+              recipeId: d.id,
+              payload: const <String, Object?>{},
+            ),
+        ],
+      ),
+      by: junId,
+      onDevice: 'jun-phone',
+    );
     await stack.waitForSyncRoundTrip(tester);
     final lunch = find.byKey(ValueKey('feast-title-$lunchId'));
     await showOnWeek(tester, day, lunch);
+    expect(
+      find.byKey(ValueKey('feast-planning-$lunchId')),
+      findsOneWidget,
+      reason: 'the row says planning while the server plans it',
+    );
     await shoot(tester, 'week-two-feasts');
 
-    relay.beforeBreakdown = null;
-    final keyCalls = relay.rounds.length;
-    relay.turns.add(
-      (_, _) => throw feastFailure({'error': 'refused', 'code': 'no_credit'}),
-    );
+    final asked = server.asked.length;
     await tester.tap(lunch);
-    await pumpUntilFound(tester, find.text('Being planned on Jun’s phone'));
-    expect(relay.rounds, hasLength(keyCalls), reason: 'nothing paid twice');
+    await pumpUntilFound(tester, find.textContaining('On Jun’s phone'));
+    expect(server.asked, hasLength(asked), reason: 'nothing asked twice');
     await shoot(tester, 'planning-elsewhere');
 
     // ------------------------------------------------------------------
-    // Start over here, and the key says no.
+    // The key says no: the sentence, and nothing of the code behind it.
     // ------------------------------------------------------------------
-    await tester.tap(find.byKey(const ValueKey('feast-start-over-here')));
+    server.fail(
+      lunchRun,
+      'Your household’s Claude key is out of credit. '
+      'Add credit in the Anthropic console.',
+      code: 'no_credit',
+    );
     await pumpUntilFound(tester, find.text('Couldn’t plan the feast.'));
     expect(find.textContaining('out of credit'), findsOneWidget);
+    expect(find.textContaining('Exception'), findsNothing);
+    expect(find.textContaining('Failure'), findsNothing);
     await shoot(tester, 'planning-key-failed');
-    expect(relay.rounds, hasLength(keyCalls + 1));
     await tapBack(tester);
 
     // ------------------------------------------------------------------
@@ -1174,3 +1175,25 @@ Future<Map<String, Object?>> _planRow(PowerSyncDatabase db, String feastId) =>
 
 List<Object?> _jsonList(Object? text) =>
     text == null ? const [] : jsonDecode(text as String) as List<Object?>;
+
+/// What this phone calls itself to the server.
+const _thisPhone = 'ada-phone';
+
+/// The run the app asked [server] for on [feastId], once it has: the first
+/// asked after [after] runs.
+Future<String> _askedFor(
+  WidgetTester tester,
+  SmokeFeastServer server,
+  String feastId, {
+  int after = 0,
+}) async {
+  await _pumpUntil(
+    tester,
+    () => server.asked
+        .skip(after)
+        .any((id) => server.requestOf(id).feastId == feastId),
+  );
+  return server.asked
+      .skip(after)
+      .firstWhere((id) => server.requestOf(id).feastId == feastId);
+}

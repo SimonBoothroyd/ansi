@@ -4,8 +4,8 @@
 /// A feast is a home's row with its dishes as ordinary `plan_entry` meals
 /// naming it, written in one transaction, the feast first so the upload
 /// meets its foreign key in order. A feast's plan lives in one `feast_plan`
-/// row whose id follows from the feast, so two phones planning at once
-/// write the same row and the last plan up stays. Local tables are views:
+/// row whose id follows from the feast, written by the server
+/// (`feast-plan`) and only read here. Local tables are views:
 /// a write is a SELECT then an INSERT or UPDATE, never an UPSERT. Deletes
 /// are soft, and an undo restores exactly the rows its delete stamped.
 library;
@@ -335,11 +335,6 @@ class SqliteFeastRepository implements FeastRepository {
       [feastPlanRowId(feastId)],
     );
     if (r == null) return null;
-    final member = r['planning_member_id'] as String?;
-    final device = r['planning_device'] as String?;
-    final started = DateTime.tryParse(
-      r['planning_started_at'] as String? ?? '',
-    );
     return FeastPlanRecord(
       feastId: feastId,
       plan: _object(r['plan']),
@@ -353,59 +348,8 @@ class SqliteFeastRepository implements FeastRepository {
             ],
       spentUsd: (r['spent_usd'] as num?)?.toDouble(),
       plannedAt: DateTime.tryParse(r['planned_at'] as String? ?? '')?.toLocal(),
-      underWay: member == null || started == null
-          ? null
-          : (
-              memberId: member,
-              device: device ?? '',
-              startedAt: started.toLocal(),
-            ),
     );
   }
-
-  @override
-  Future<void> savePlan(
-    String feastId, {
-    required Map<String, Object?> plan,
-    required Map<String, Object?> setup,
-    required String fingerprint,
-    required double spentUsd,
-    List<Map<String, Object?>>? clashes,
-    String? plannedBy,
-  }) => _writePlanRow(
-    feastId,
-    'plan = ?, setup = ?, fingerprint = ?, clashes = ?, spent_usd = ?, '
-    'planned_at = ?, planned_by = ?, planning_member_id = NULL, '
-    'planning_device = NULL, planning_started_at = NULL',
-    [
-      jsonEncode(plan),
-      jsonEncode(setup),
-      fingerprint,
-      if (clashes == null) null else jsonEncode(clashes),
-      spentUsd,
-      _now(),
-      plannedBy,
-    ],
-  );
-
-  @override
-  Future<void> markUnderWay(
-    String feastId, {
-    required String memberId,
-    required String device,
-  }) => _writePlanRow(
-    feastId,
-    'planning_member_id = ?, planning_device = ?, planning_started_at = ?',
-    [memberId, device, _now()],
-  );
-
-  @override
-  Future<void> clearUnderWay(String feastId) => _writePlanRow(
-    feastId,
-    'planning_member_id = NULL, planning_device = NULL, '
-    'planning_started_at = NULL',
-    const [],
-  );
 
   @override
   Stream<FeastLive> watchLive(String feastId) => _db
@@ -540,33 +484,6 @@ class SqliteFeastRepository implements FeastRepository {
     if (plannedAt == null) throw StateError('that feast has no plan yet');
     return plannedAt;
   }
-
-  /// Sets [assignments] on the feast's plan row, making the row first when
-  /// this phone has none.
-  Future<void> _writePlanRow(
-    String feastId,
-    String assignments,
-    List<Object?> args,
-  ) => _db.writeTransaction((tx) async {
-    final id = feastPlanRowId(feastId);
-    final now = _now();
-    final there = await tx.getOptional(
-      'SELECT id FROM feast_plan WHERE id = ?',
-      [id],
-    );
-    if (there == null) {
-      await tx.execute(
-        'INSERT INTO feast_plan (id, household_id, feast_id, created_at, '
-        'updated_at) VALUES (?, ?, ?, ?, ?)',
-        [id, _householdId, feastId, now, now],
-      );
-    }
-    await tx.execute(
-      'UPDATE feast_plan SET $assignments, deleted_at = NULL, updated_at = ? '
-      'WHERE id = ?',
-      [...args, now, id],
-    );
-  });
 }
 
 class SqliteHomeKitchenRepository implements HomeKitchenRepository {

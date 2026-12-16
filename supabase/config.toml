@@ -80,6 +80,15 @@ verify_jwt = true
 enabled = true
 verify_jwt = true
 
+# The feast planner on the server (plan 0070 slice 9): called by the database
+# (pg_net, with the Vault's `feast_plan_secret`), never by a person, so the
+# gateway checks no JWT and the shared secret is the boundary
+# (supabase/functions/feast-plan). Locally it needs FEAST_PLAN_SECRET in the
+# --env-file, and the Vault's `feast_plan_url` pointed at the served function.
+[functions.feast-plan]
+enabled = true
+verify_jwt = false
+
 # A household sets or removes its own Claude key (plan 0068): the JWT gate,
 # then the home it names is read as the caller. The four Claude doors open
 # that key with the functions-only KEK (supabase/functions/set-claude-key).

@@ -27,8 +27,9 @@ import 'dart:io';
 import 'package:ansi/core/sync/connector.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Server-only tables: never in `schema.dart`, never through the connector.
-const _serverOnly = {'usda_food'};
+/// Server-only tables: never in `schema.dart`, never through the connector
+/// (a feast run's conversation, 0069, is the server's alone).
+const _serverOnly = {'usda_food', 'feast_run_message'};
 
 Map<String, Set<String>> jsonbColumnsInMigrations(Iterable<File> files) {
   final found = <String, Set<String>>{};

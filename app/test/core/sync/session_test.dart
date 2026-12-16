@@ -199,6 +199,10 @@ class _RefusingTarget implements UploadTarget {
   }) async => throw refusal;
 
   @override
+  Future<void> insert(String table, Map<String, dynamic> row) async =>
+      throw refusal;
+
+  @override
   Future<void> update(String table, String id, Map<String, dynamic> v) async =>
       throw refusal;
 

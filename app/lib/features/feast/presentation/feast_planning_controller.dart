@@ -1,11 +1,12 @@
-/// The planning screen's state, and the controller that walks a feast
-/// through it: the kitchen, the recipes, the timings, Claude's questions,
-/// and how it ends.
+/// The planning screen's state, and the controller that follows a feast's
+/// planning on the server: the kitchen the first time, then the run, as
+/// every phone of the home sees it.
 ///
-/// Every failure becomes a state the screen shows with its reason, so
-/// nothing here throws to a widget. The conversation is kept on the phone
-/// after every step ([FeastConversationStore]), so leaving the screen, or
-/// the app, loses at most the call in flight.
+/// The server plans (`feast-plan`): this phone asks once, then only reads
+/// the run as it syncs, and sends a cook's word (an answer, *Stop planning*,
+/// *Keep planning*, …) as a reply. Leaving the screen, locking the phone or
+/// closing Ansi loses nothing. Every failure becomes a state the screen
+/// shows with its reason, in a sentence, so nothing here throws to a widget.
 library;
 
 import 'dart:async';
@@ -15,16 +16,15 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../data/feast_providers.dart';
 import '../domain/feast.dart';
-import '../domain/feast_breakdowns.dart';
-import '../domain/feast_collation.dart';
+import '../domain/feast_clock.dart';
 import '../domain/feast_planner.dart';
-import '../domain/feast_relay.dart';
+import '../domain/feast_repository.dart';
+import '../domain/feast_run.dart';
 import '../domain/home_kitchen.dart';
 
-part 'feast_planning_controller.g.dart';
+export '../domain/feast_run.dart' show FeastDishProgress, FeastQuestion;
 
-/// Where one recipe is in being gone through.
-enum FeastDishProgress { waiting, going, done, doneBefore, failed }
+part 'feast_planning_controller.g.dart';
 
 @immutable
 class FeastDishRow {
@@ -35,6 +35,22 @@ class FeastDishRow {
 
   /// How long it took, once it is done; null for one done before.
   final Duration? took;
+}
+
+/// A question answered, as the wait screen lists it.
+@immutable
+class FeastAnswerRow {
+  const FeastAnswerRow({
+    required this.topic,
+    required this.answer,
+    required this.who,
+  });
+
+  final String topic;
+  final String answer;
+
+  /// `you chose`, `Ada chose`.
+  final String who;
 }
 
 @immutable
@@ -57,25 +73,18 @@ final class FeastPlanningKitchen extends FeastPlanningState {
   final Feast feast;
 }
 
-/// Being planned on another phone.
-final class FeastPlanningElsewhere extends FeastPlanningState {
-  const FeastPlanningElsewhere(this.feast, this.who);
-
-  final Feast feast;
-
-  /// The member's name, or null when not known here.
-  final String? who;
-}
-
 /// Going through the recipes.
 final class FeastPlanningRecipes extends FeastPlanningState {
-  const FeastPlanningRecipes(this.feast, this.rows);
+  const FeastPlanningRecipes(this.feast, this.rows, {this.started});
 
   final Feast feast;
   final List<FeastDishRow> rows;
+
+  /// `On Ada’s phone, 11:02`; null until the server has started.
+  final String? started;
 }
 
-/// Working out the timings: waiting on Claude, or on the cook's answer to
+/// Working out the timings: waiting on Claude, or on a cook's answer to
 /// [question].
 final class FeastPlanningTimings extends FeastPlanningState {
   const FeastPlanningTimings(
@@ -84,22 +93,32 @@ final class FeastPlanningTimings extends FeastPlanningState {
     required this.answers,
     this.recipesTook,
     this.question,
+    this.started,
+    this.answeredBy,
   });
 
   final FeastPlanInputs inputs;
 
-  /// When this wait began, for the clock that counts up.
+  /// When the timings began, for the clock that counts up: the same on
+  /// every phone.
   final DateTime since;
-  final List<FeastAnswer> answers;
+  final List<FeastAnswerRow> answers;
 
-  /// How long the recipes took, when they were gone through just now.
+  /// How long the recipes took, when they were gone through.
   final Duration? recipesTook;
 
-  /// Claude's question, waiting for the cook.
+  /// Claude's question, waiting for a cook.
   final FeastQuestion? question;
+
+  /// `On Ada’s phone, 11:02`.
+  final String? started;
+
+  /// Who answered the question this phone was showing, when it was someone
+  /// else: `Claude has Ada’s answer and is carrying on.`
+  final String? answeredBy;
 }
 
-/// Planned: saved to the feast.
+/// Planned: kept on the feast.
 final class FeastPlanningReady extends FeastPlanningState {
   const FeastPlanningReady(
     this.inputs, {
@@ -115,7 +134,7 @@ final class FeastPlanningReady extends FeastPlanningState {
   final Map<String, Object?> plan;
   final double spentUsd;
 
-  /// Clashes the cook answered on the way.
+  /// Clashes a cook answered on the way.
   final int sorted;
 
   /// Clashes kept by *Use it as it is*.
@@ -124,80 +143,129 @@ final class FeastPlanningReady extends FeastPlanningState {
   final Duration? timingsTook;
 }
 
-/// Claude reached its limit with a best go that still clashes.
+/// Claude stopped before everything fit: the round's turns ran out, or the
+/// feast reached what it may cost on its own ([capped]).
 final class FeastPlanningNotQuite extends FeastPlanningState {
   const FeastPlanningNotQuite(
     this.inputs, {
     required this.clashes,
     required this.spentUsd,
     required this.canKeepPlanning,
+    this.capped = false,
+    this.capUsd = 5,
   });
 
   final FeastPlanInputs inputs;
-  final List<String> clashes;
+
+  /// What the best go still breaks; null when there is no best go.
+  final List<String>? clashes;
+
+  /// *Spent so far*.
   final double spentUsd;
 
   /// False at the last round there is.
   final bool canKeepPlanning;
+  final bool capped;
+
+  /// What the feast may cost now; *Allow another $5* adds to it.
+  final double capUsd;
+
+  bool get hasBestGo => clashes != null;
 }
 
-/// Nothing came back in time, or Claude reached its limit with no plan.
-final class FeastPlanningTooLong extends FeastPlanningState {
-  const FeastPlanningTooLong(this.feast, this.body, {required this.error});
+/// Planning was stopped by a cook.
+final class FeastPlanningStopped extends FeastPlanningState {
+  const FeastPlanningStopped(this.feast);
 
   final Feast feast;
-  final String body;
-  final Object error;
 }
 
 /// Couldn't plan the feast: [message] says why.
 final class FeastPlanningFailed extends FeastPlanningState {
-  const FeastPlanningFailed(this.feast, this.message, {required this.error});
+  const FeastPlanningFailed(
+    this.feast,
+    this.message, {
+    required this.error,
+    this.canTryAgain = true,
+  });
 
   /// Null when the feast itself could not be read.
   final Feast? feast;
+
+  /// The sentence the cook reads: never an exception's name.
   final String message;
+
+  /// What *Copy details* copies.
   final Object error;
+
+  /// False when trying again cannot help until something else changes.
+  final bool canTryAgain;
 }
 
-/// `Claude was still going after 6 minutes. …`: the board's words for the
-/// app's own wait running out.
-const feastTooLongBody =
-    'Claude was still going after 6 minutes. Your answers are saved, so '
-    'trying again won’t ask them twice.';
+/// A run that stopped, or a feast that cannot be planned, as *Copy
+/// details* copies it.
+class FeastPlanningFailure implements Exception {
+  const FeastPlanningFailure(this.message, {this.code});
 
-/// The same screen when Claude used every round there is with no plan.
-const feastNoRoomBody =
-    'Claude used all the room it has without making a plan. Your answers '
-    'are saved, so trying again won’t ask them twice.';
+  final String message;
+  final String? code;
 
-/// The planning of one feast. Kept alive, so a cook who leaves mid-wait
-/// comes back to the same run.
+  @override
+  String toString() => code == null ? message : '$message (feast-plan: $code)';
+}
+
+/// What *Allow another $5* adds to what the feast may cost: the server's
+/// `FEAST_PLAN_MORE_USD`.
+const feastMoreUsd = 5.0;
+
+/// What the cook reads when something failed on this phone, not on the
+/// server.
+const feastPhoneFailure = 'Something went wrong on this phone. Try again.';
+
+/// The planning of one feast. Kept alive, so a cook who leaves comes back to
+/// the same screen; the run itself lives on the server.
 @Riverpod(keepAlive: true)
 class FeastPlanningController extends _$FeastPlanningController {
   @override
-  FeastPlanningState build(String feastId) => const FeastPlanningOpening();
+  FeastPlanningState build(String feastId) {
+    // A rebuild (the screen invalidated for *Plan again*) may keep this
+    // instance: it starts from nothing, so the next [begin] opens afresh.
+    ref.onDispose(() {
+      final runs = _runs;
+      _runs = null;
+      unawaited(runs?.cancel());
+    });
+    _planner = null;
+    _inputs = null;
+    _run = null;
+    _names = const {};
+    _busy = false;
+    _asked = null;
+    _answered = null;
+    _shown = null;
+    return const FeastPlanningOpening();
+  }
 
   FeastPlanner? _planner;
   FeastPlanInputs? _inputs;
-  FeastConversation? _c;
-  Duration? _recipesTook;
-  DateTime? _since;
+  StreamSubscription<FeastRun?>? _runs;
+  FeastRun? _run;
+  Map<String, String> _names = const {};
   bool _busy = false;
 
-  /// Opens planning, or carries on a run in flight. [here] starts over on
-  /// this phone when another phone was planning.
-  Future<void> begin({bool here = false}) async {
-    if (_busy) return;
-    final s = state;
-    if (!here &&
-        (s is FeastPlanningTimings ||
-            s is FeastPlanningRecipes ||
-            s is FeastPlanningReady ||
-            s is FeastPlanningNotQuite)) {
-      return;
-    }
-    await _guard(() => _open(here: here));
+  /// The run this phone asked for and has not yet seen come back.
+  String? _asked;
+
+  /// The question this phone answered, until the server has it.
+  String? _answered;
+
+  /// The question this phone last showed, to say who answered it.
+  String? _shown;
+
+  /// Opens planning: the run under way, the plan kept, or a new run.
+  Future<void> begin() async {
+    if (_busy || _runs != null) return;
+    await _guard(_open);
   }
 
   /// Saves the home's kitchen from the first-time sheet and carries on.
@@ -207,60 +275,65 @@ class FeastPlanningController extends _$FeastPlanningController {
     await _open();
   });
 
-  /// The cook's answer to the question waiting.
+  /// The question this phone is showing, so an answer from another phone
+  /// can be told apart.
+  void showing(FeastQuestion question) => _shown = question.toolUseId;
+
+  /// A cook's answer to the question waiting. The first answer is the one
+  /// kept; one sent after it is put by on the server.
   Future<void> answer(String text) async {
-    final c = _c;
-    final s = state;
-    if (c == null || s is! FeastPlanningTimings || s.question == null) return;
-    if (_busy) return;
-    await _guard(() async {
-      final planner = await _plannerNow();
-      final next = await planner.reply(feastId, c, text);
-      _c = next;
-      await _carryOn(next);
-    });
+    final run = _run;
+    final question = run?.question;
+    if (run == null ||
+        question == null ||
+        run.status != FeastRunStatus.asking) {
+      return;
+    }
+    _answered = question.toolUseId;
+    _show();
+    await _send(
+      FeastReplyKind.answer,
+      toolUseId: question.toolUseId,
+      answer: text,
+    );
   }
 
-  /// *Keep planning*: the same conversation with as much room again.
+  /// *Stop planning*: nothing more is spent; what was spent stays spent.
+  Future<void> stop() => _send(FeastReplyKind.stop);
+
+  /// *Keep planning*: the same conversation with as many turns again.
   Future<void> keepPlanning() async {
-    final c = _c;
-    if (c == null || c.round >= feastMaxRounds) return;
-    await _guard(() => _carryOn(c.keepPlanning()));
+    final run = _run;
+    if (run == null || run.round >= feastMaxRounds) return;
+    await _send(FeastReplyKind.keepPlanning, round: run.round);
   }
 
-  /// *Start over*: from the first turn, the recipes kept.
-  Future<void> startAgain() async {
-    final c = _c;
-    if (c == null) return _guard(() => _open(here: true));
-    await _guard(() => _carryOn(c.startedOver()));
-  }
+  /// *Allow another $5*: the feast's cap raised, and Claude carries on.
+  Future<void> allowMore() => _send(FeastReplyKind.allowMore);
 
-  /// *Use it as it is*: the best go saved, its clashes kept.
-  Future<void> useAsItIs() async {
-    final c = _c;
-    final best = c?.bestGo;
-    if (c == null || best == null) return;
-    await _guard(() async {
-      final planner = await _plannerNow();
-      await planner.keep(
-        feastId,
-        c,
-        best.plan,
-        clashes: [for (final v in best.violations) v.toJson()],
-      );
-      _done(c, best.plan, kept: best.violations.length);
-    });
-  }
+  /// *Use it as it is*: the best go kept, its clashes marked.
+  Future<void> useAsItIs() => _send(FeastReplyKind.useAsIs);
 
-  /// *Try again* after a failure: on from where the conversation stands,
-  /// or from the start when it never began.
+  /// *Try again* after a failure: the server carries on from where it
+  /// stopped, or a new run when there is nothing to carry on.
   Future<void> tryAgain() async {
-    final c = _c;
-    if (c == null) return _guard(_open);
-    // A run that used every round there is starts over; any other carries on.
-    final atLimit = state is FeastPlanningTooLong && c.round >= feastMaxRounds;
-    await _guard(() => _carryOn(atLimit ? c.startedOver() : c));
+    final run = _run;
+    if (run != null &&
+        run.status == FeastRunStatus.stopped &&
+        run.error != null &&
+        run.fingerprint == _inputs?.fingerprint) {
+      return _send(FeastReplyKind.tryAgain);
+    }
+    await startOver();
   }
+
+  /// *Start over*: a new run from the beginning; the recipes already gone
+  /// through are not paid for again, and the spend so far is carried.
+  Future<void> startOver() => _guard(() async {
+    final inputs = _inputs;
+    if (inputs == null || _runs == null) return _open();
+    await _start(inputs);
+  });
 
   Future<FeastPlanner> _plannerNow() async {
     if (_planner case final FeastPlanner planner) return planner;
@@ -269,189 +342,277 @@ class FeastPlanningController extends _$FeastPlanningController {
     return planner;
   }
 
-  /// Runs [step]; any throw becomes *Couldn't plan the feast*.
+  /// Runs [step]; any throw becomes *Couldn't plan the feast*, in a
+  /// sentence.
   Future<void> _guard(Future<void> Function() step) async {
     _busy = true;
     try {
       await step();
     } on Object catch (e) {
-      final feast = _inputs?.feast ?? _feastOf(state);
-      state = FeastPlanningFailed(feast, _say(e), error: e);
+      state = FeastPlanningFailed(
+        _inputs?.feast ?? _feastOf(state),
+        feastPhoneFailure,
+        error: e,
+      );
     } finally {
       _busy = false;
     }
   }
 
-  Future<void> _open({bool here = false}) async {
+  Future<void> _send(
+    FeastReplyKind kind, {
+    String? toolUseId,
+    String? answer,
+    int? round,
+  }) async {
+    final run = _run;
+    if (run == null) return;
+    await _guard(
+      () async => (await _plannerNow()).reply(
+        run.id,
+        kind,
+        toolUseId: toolUseId,
+        answer: answer,
+        round: round,
+      ),
+    );
+  }
+
+  Future<void> _open() async {
     final planner = await _plannerNow();
-    final opening = await planner.open(feastId, here: here);
+    final opening = await planner.open(feastId);
     switch (opening) {
       case FeastOpenGone():
         state = const FeastPlanningGone();
       case FeastOpenKitchen(:final feast):
         state = FeastPlanningKitchen(feast);
-      case FeastOpenElsewhere(:final feast, :final memberName):
-        state = FeastPlanningElsewhere(feast, memberName);
-      case FeastOpenPlanned(:final inputs, :final record):
+      case FeastOpenInputs(:final inputs, :final record):
         _inputs = inputs;
-        state = FeastPlanningReady(
-          inputs,
-          plan: record.plan!,
-          spentUsd: record.spentUsd ?? 0,
-          kept: record.clashes?.length ?? 0,
+        _names = await planner.memberNames();
+        final run = await planner.watchRun(feastId).first;
+        await _runs?.cancel();
+        _runs = null;
+        if (_wantsNewRun(run, inputs, record)) {
+          await _start(inputs);
+          if (state is FeastPlanningFailed) return;
+        }
+        _runs = planner.watchRun(feastId).listen(
+          (run) {
+            _run = run;
+            if (run != null && run.id == _asked) _asked = null;
+            unawaited(_follow());
+          },
+          onError: (Object e) => state = FeastPlanningFailed(
+            inputs.feast,
+            feastPhoneFailure,
+            error: e,
+          ),
         );
-      case FeastOpenResume(:final inputs, :final conversation):
-        _inputs = inputs;
-        await planner.claim(feastId);
-        await _carryOn(conversation);
-      case FeastOpenFresh(:final inputs):
-        _inputs = inputs;
-        await _fresh(planner, inputs);
     }
   }
 
-  Future<void> _fresh(FeastPlanner planner, FeastPlanInputs inputs) async {
+  /// Whether [record] is a plan made from what the feast is now.
+  static bool _current(FeastPlanRecord? record, FeastPlanInputs inputs) =>
+      record != null &&
+      record.hasPlan &&
+      record.fingerprint == inputs.fingerprint;
+
+  /// No run is under way or waiting on a cook for what the feast is now,
+  /// and no plan is kept for it: opening the screen asks for one.
+  static bool _wantsNewRun(
+    FeastRun? run,
+    FeastPlanInputs inputs,
+    FeastPlanRecord? record,
+  ) {
+    if (run != null && run.status.going) return false;
+    if (_current(record, inputs)) return false;
+    final waiting =
+        run != null &&
+        run.fingerprint == inputs.fingerprint &&
+        (run.status == FeastRunStatus.notQuite ||
+            run.status == FeastRunStatus.capped ||
+            (run.status == FeastRunStatus.stopped && run.error != null));
+    return !waiting;
+  }
+
+  Future<void> _start(FeastPlanInputs inputs) async {
     if (inputs.missing.isNotEmpty) {
-      await planner.forget(feastId);
-      final error = FeastException(
-        '${inputs.missing.first} isn’t in the Library any more. '
-        'Take it off the feast, or add it back.',
+      final message =
+          '${inputs.missing.first} isn’t in the Library any more. '
+          'Take it off the feast, or add it back.';
+      state = FeastPlanningFailed(
+        inputs.feast,
+        message,
+        error: FeastPlanningFailure(message, code: 'missing'),
+        canTryAgain: false,
       );
-      state = FeastPlanningFailed(inputs.feast, error.message, error: error);
       return;
     }
-    await planner.claim(feastId);
-    final started = DateTime.now();
-    final titles = inputs.titles;
-    final rows = [
-      for (final t in titles) FeastDishRow(t, FeastDishProgress.waiting),
-    ];
-    void show() {
-      // The first few not yet back are the ones being asked for.
-      var going = 0;
-      state = FeastPlanningRecipes(inputs.feast, [
-        for (final r in rows)
-          if (r.progress == FeastDishProgress.waiting &&
-              going++ < feastBreakdownParallel)
-            FeastDishRow(r.title, FeastDishProgress.going)
-          else
-            r,
-      ]);
-    }
+    final planner = await _plannerNow();
+    _answered = null;
+    _shown = null;
+    _asked = await planner.start(inputs);
+    state = FeastPlanningRecipes(inputs.feast, [
+      for (final t in inputs.titles) FeastDishRow(t, FeastDishProgress.waiting),
+    ]);
+  }
 
-    show();
-    final results = await planner.goThrough(
+  /// The run as it stands, shown; a kept plan read from the feast.
+  Future<void> _follow() async {
+    final run = _run;
+    final inputs = _inputs;
+    if (inputs == null) return;
+    if (_asked == null && (run == null || !run.status.going)) {
+      final record = await (await _plannerNow()).plan(feastId);
+      if (!identical(run, _run)) return;
+      // The plan kept for what the feast is now, whichever run (or older
+      // build) made it.
+      if (_current(record, inputs) &&
+          (run == null ||
+              run.fingerprint != inputs.fingerprint ||
+              run.status == FeastRunStatus.ready ||
+              run.status == FeastRunStatus.kept ||
+              run.status == FeastRunStatus.replaced ||
+              (run.status == FeastRunStatus.stopped && run.error == null))) {
+        _ready(inputs, record!, run);
+        return;
+      }
+    }
+    _show();
+  }
+
+  void _ready(FeastPlanInputs inputs, FeastPlanRecord record, FeastRun? run) {
+    final mine = run != null && run.fingerprint == inputs.fingerprint
+        ? run
+        : null;
+    state = FeastPlanningReady(
       inputs,
-      onResult: (i, result) {
-        rows[i] = switch (result) {
-          FeastBreakdownReady(cached: true) => FeastDishRow(
-            titles[i],
-            FeastDishProgress.doneBefore,
-          ),
-          FeastBreakdownReady() => FeastDishRow(
-            titles[i],
-            FeastDishProgress.done,
-            took: DateTime.now().difference(started),
-          ),
-          FeastBreakdownMissing() => FeastDishRow(
-            titles[i],
-            FeastDishProgress.failed,
-          ),
-        };
-        show();
+      plan: record.plan!,
+      spentUsd: record.spentUsd ?? 0,
+      sorted: mine?.answers.length ?? 0,
+      kept: record.clashes?.length ?? 0,
+      recipesTook: mine?.recipesTook,
+      timingsTook: switch ((mine?.planningStartedAt, mine?.finishedAt)) {
+        (final from?, final to?) => to.difference(from),
+        _ => null,
       },
     );
-    final missing = results.whereType<FeastBreakdownMissing>().firstOrNull;
-    if (missing != null) {
-      await planner.forget(feastId);
-      final error = missing.error ?? FeastException(missing.reason);
-      state = FeastPlanningFailed(inputs.feast, _say(error), error: error);
+  }
+
+  void _show() {
+    final inputs = _inputs;
+    if (inputs == null) return;
+    final run = _run;
+    final waiting = [
+      for (final t in inputs.titles) FeastDishRow(t, FeastDishProgress.waiting),
+    ];
+    // The run this phone just asked for shows as asked until it syncs back.
+    if (run == null || (_asked != null && run.id != _asked)) {
+      if (state is! FeastPlanningRecipes) {
+        state = FeastPlanningRecipes(inputs.feast, waiting);
+      }
       return;
     }
-    _recipesTook = results.every((r) => r is FeastBreakdownReady && r.cached)
-        ? null
-        : DateTime.now().difference(started);
-    final c = await planner.begin(inputs, results.cast<FeastBreakdownReady>());
-    await _carryOn(c);
-  }
-
-  Future<void> _carryOn(FeastConversation start) async {
-    final planner = await _plannerNow();
-    final inputs = _inputs!;
-    _c = start;
-    _since ??= DateTime.now();
-    state = FeastPlanningTimings(
-      inputs,
-      since: _since!,
-      answers: start.answers,
-      recipesTook: _recipesTook,
-    );
-    final step = await planner.carryOn(feastId, start);
-    final c = step.conversation;
-    _c = c;
-    switch (step) {
-      case FeastAsking(:final question):
+    final started = _startedLine(run);
+    switch (run.status) {
+      case FeastRunStatus.queued || FeastRunStatus.recipes:
+        state = FeastPlanningRecipes(
+          inputs.feast,
+          run.dishes.isEmpty
+              ? waiting
+              : [
+                  for (final d in run.dishes)
+                    FeastDishRow(d.title, d.progress, took: d.took),
+                ],
+          started: started,
+        );
+      case FeastRunStatus.planning || FeastRunStatus.asking:
+        final question =
+            run.status == FeastRunStatus.asking &&
+                run.question?.toolUseId != _answered
+            ? run.question
+            : null;
+        final shown = _shown;
+        final byOther = shown == null || question != null
+            ? null
+            : run.answers.where((a) => a.toolUseId == shown).firstOrNull;
         state = FeastPlanningTimings(
           inputs,
-          since: _since!,
-          answers: c.answers,
-          recipesTook: _recipesTook,
+          since: run.planningStartedAt ?? run.startedAt ?? run.createdAt,
+          answers: [
+            for (final a in run.answers)
+              FeastAnswerRow(topic: a.topic, answer: a.answer, who: _who(a)),
+          ],
+          recipesTook: run.recipesTook,
           question: question,
+          started: started,
+          answeredBy: byOther == null || _isMe(byOther.memberId)
+              ? null
+              : _name(byOther.memberId) ?? 'another cook',
         );
-      case FeastSubmitted(:final plan):
-        await planner.keep(feastId, c, plan);
-        _done(c, plan);
-      case FeastAtLimit():
-        final best = c.bestGo;
-        if (best == null) {
-          state = FeastPlanningTooLong(
-            inputs.feast,
-            c.round >= feastMaxRounds ? feastNoRoomBody : feastTooLongBody,
-            error: const FeastException(feastNoPlanMessage, code: 'turn_cap'),
-          );
-        } else {
-          state = FeastPlanningNotQuite(
-            inputs,
-            clashes: [for (final v in best.violations) v.message],
-            spentUsd: c.spentUsd,
-            canKeepPlanning: c.round < feastMaxRounds,
-          );
-        }
-      case FeastStopped(:final error):
-        state = error.code == feastTooLong
-            ? FeastPlanningTooLong(inputs.feast, feastTooLongBody, error: error)
-            : FeastPlanningFailed(inputs.feast, error.message, error: error);
+      case FeastRunStatus.ready || FeastRunStatus.kept:
+        // Planned, but the plan has not synced yet: it shows when it does.
+        break;
+      case FeastRunStatus.notQuite || FeastRunStatus.capped:
+        state = FeastPlanningNotQuite(
+          inputs,
+          clashes: run.bestViolations,
+          spentUsd: run.spentSoFarUsd,
+          canKeepPlanning: run.round < feastMaxRounds,
+          capped: run.status == FeastRunStatus.capped,
+          capUsd: run.capUsd,
+        );
+      case FeastRunStatus.stopped:
+        final error = run.error;
+        state = error == null
+            ? FeastPlanningStopped(inputs.feast)
+            : FeastPlanningFailed(
+                inputs.feast,
+                error.message,
+                error: FeastPlanningFailure(error.message, code: error.code),
+              );
+      case FeastRunStatus.replaced:
+        // A newer run took over; it is the one shown once it syncs.
+        break;
     }
   }
 
-  void _done(FeastConversation c, Map<String, Object?> plan, {int kept = 0}) {
-    final since = _since;
-    state = FeastPlanningReady(
-      _inputs!,
-      plan: plan,
-      spentUsd: c.spentUsd,
-      sorted: c.answers.length,
-      kept: kept,
-      recipesTook: _recipesTook,
-      timingsTook: since == null ? null : DateTime.now().difference(since),
-    );
-    _since = null;
+  bool _isMe(String? memberId) =>
+      memberId != null && memberId == _planner?.memberId;
+
+  String? _name(String? memberId) => memberId == null ? null : _names[memberId];
+
+  String _who(FeastRunAnswer a) {
+    if (_isMe(a.memberId)) return 'you chose';
+    final name = _name(a.memberId);
+    return name == null ? 'chosen' : '$name chose';
+  }
+
+  /// `On Ada’s phone, 11:02`, `On this phone, 11:02`.
+  String? _startedLine(FeastRun run) {
+    final at = run.startedAt;
+    if (at == null) return null;
+    final local = at.toLocal();
+    final clock = formatClock(local.hour * 60 + local.minute);
+    final here =
+        run.requestedDevice != null && run.requestedDevice == _planner?.device;
+    final name = _name(run.requestedBy);
+    final where = here
+        ? 'this phone'
+        : name == null
+        ? 'another phone'
+        : '$name’s phone';
+    return 'On $where, $clock';
   }
 
   static Feast? _feastOf(FeastPlanningState s) => switch (s) {
     FeastPlanningKitchen(:final feast) => feast,
-    FeastPlanningElsewhere(:final feast) => feast,
     FeastPlanningRecipes(:final feast) => feast,
     FeastPlanningTimings(:final inputs) => inputs.feast,
     FeastPlanningReady(:final inputs) => inputs.feast,
     FeastPlanningNotQuite(:final inputs) => inputs.feast,
-    FeastPlanningTooLong(:final feast) => feast,
+    FeastPlanningStopped(:final feast) => feast,
     FeastPlanningFailed(:final feast) => feast,
     FeastPlanningOpening() || FeastPlanningGone() => null,
-  };
-
-  static String _say(Object e) => switch (e) {
-    FeastException(:final message) => message,
-    _ => 'Something went wrong on this phone. Try again.',
   };
 }

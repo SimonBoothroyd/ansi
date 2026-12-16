@@ -10,17 +10,23 @@
 /// - [feastCollateTurn]: the collation's first user turn.
 /// - [feastFingerprint]: a hash of everything the plan depends on, so a
 ///   plan made from other inputs reads as out of date.
+/// - [FeastRunInputs]: the rest of what a run on the server is planned from,
+///   beside its dishes' payloads; [feastBegin] turns them, with the
+///   breakdowns, into the setup and the first turn, on the phone's Dart or
+///   the server's copy of it.
 library;
 
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:meta/meta.dart';
 
 import '../../recipes/domain/line_override.dart';
 import '../../recipes/domain/recipe.dart';
 import 'feast.dart';
 import 'feast_breakdown_key.dart';
 import 'feast_clock.dart';
+import 'feast_json.dart';
 import 'feast_recipe_payload.dart';
 import 'feast_setup.dart';
 import 'home_kitchen.dart';
@@ -206,6 +212,89 @@ String feastFingerprintFor({
     eatAt: feast.eatAt,
     cooks: feast.cooks,
     kitchen: kitchen,
+  );
+}
+
+/// What a run on the server is planned from besides its dishes: the feast's
+/// title and day, the servings every dish is made for, the time to eat, how
+/// many cook, the home's kitchen, and how many dishes the run has (the server
+/// starts once that many have arrived).
+@immutable
+class FeastRunInputs {
+  const FeastRunInputs({
+    required this.title,
+    required this.day,
+    required this.servings,
+    required this.eatAt,
+    required this.cooks,
+    required this.kitchen,
+    required this.dishes,
+  });
+
+  /// [toJson] read back; throws a [FormatException] naming what it could not
+  /// read.
+  factory FeastRunInputs.fromJson(Object? json) {
+    final map = readMap(json, 'inputs');
+    final kitchen = HomeKitchen.tryParse(map['kitchen']);
+    if (kitchen == null) {
+      throw const FormatException('inputs.kitchen: unreadable');
+    }
+    final day = DateTime.tryParse(readString(map, 'day', 'inputs'));
+    if (day == null) throw const FormatException('inputs.day: a date');
+    return FeastRunInputs(
+      title: readString(map, 'title', 'inputs'),
+      day: DateTime(day.year, day.month, day.day),
+      servings: readPositiveInt(map, 'servings', 'inputs'),
+      eatAt: readClock(map, 'eat_at', 'inputs'),
+      cooks: readPositiveInt(map, 'cooks', 'inputs'),
+      kitchen: kitchen,
+      dishes: readPositiveInt(map, 'dishes', 'inputs'),
+    );
+  }
+
+  final String title;
+  final DateTime day;
+  final int servings;
+  final int eatAt;
+  final int cooks;
+  final HomeKitchen kitchen;
+  final int dishes;
+
+  Map<String, Object?> toJson() => {
+    'title': title,
+    'day': _isoDate(day),
+    'servings': servings,
+    'eat_at': formatClock(eatAt),
+    'cooks': cooks,
+    'kitchen': kitchen.toJson(),
+    'dishes': dishes,
+  };
+}
+
+/// The setup a run's plan is checked against and its first turn, from its
+/// [inputs], its dishes' [payloads] and each one's breakdown as the model
+/// wrote it, in the same order.
+({FeastSetup setup, String firstTurn}) feastBegin(
+  FeastRunInputs inputs,
+  List<FeastRecipePayload> payloads,
+  List<Map<String, Object?>> breakdowns,
+) {
+  final setup = feastSetupFor(
+    eatAt: inputs.eatAt,
+    kitchen: inputs.kitchen,
+    cooks: inputs.cooks,
+    recipes: payloads,
+    breakdowns: breakdowns,
+  );
+  return (
+    setup: setup,
+    firstTurn: feastCollateTurn(
+      title: inputs.title,
+      day: inputs.day,
+      servings: inputs.servings,
+      setup: setup,
+      breakdowns: breakdowns,
+    ),
   );
 }
 

@@ -278,19 +278,9 @@ void main() {
     });
   });
 
-  test('spend is the four counts at the pinned rates', () {
-    expect(
-      feastUsageUsd({
-        'input_tokens': 100000,
-        'output_tokens': 20000,
-        'cache_read_tokens': 500000,
-        'cache_write_tokens': 10000,
-        'unknown': 99,
-      }),
-      closeTo(0.4 + 0.4 + 0.1 + 0.05, 1e-9),
-    );
-    expect(feastUsageUsd({'input_tokens': null}), 0);
+  test('spend reads to the cent, and a fraction of a cent as under one', () {
     expect(formatFeastSpend(0.9449), r'$0.94');
     expect(formatFeastSpend(0.001), r'under $0.01');
+    expect(formatFeastSpend(0), r'$0.00');
   });
 }
