@@ -5,7 +5,9 @@
 Several recipes on one Week meal, cooked from one plan for the day: the prep
 first, then every step in a human order on clock times, sharing one oven and
 one hob between however many cooks there are, all landing on the table at the
-serving time. An agent writes the plan and the app checks it. So far: the
+serving time. Nobody is named: everyone cooks from the one plan, and whoever
+is free takes the next job. The feast says only how many are cooking, 1 to 4,
+and the plan never has more hands-on jobs going at once than that. An agent writes the plan and the app checks it. So far: the
 domain and the checker, each recipe's breakdown with its synced cache, the
 feast on the Week with its form, the home's kitchen, planning up to a saved
 plan, and the plan's timeline, read-only.
@@ -18,10 +20,10 @@ feast/
     feast_clock.dart   minutes since the day's midnight ⇄ "13:30"
     feast_json.dart    strict readers: a bad field throws naming its path
     feast_setup.dart   FeastSetup — the kitchen (ovens and their shelves,
-                       hob rings), the cooks, the dishes, the serving time,
+                       hob rings), how many cook, the dishes, the serving time,
                        and the recipe work every plan must cover
     feast_plan.dart    FeastPlan · FeastTask (hands or passive, a start and a
-                       length, a cook, a station, what it waits on, how long
+                       length, a station, what it waits on, how long
                        its result holds, the recipe work it covers, its timer)
                        · nudged()
     feast_check.dart   checkFeast() — every rule, one message each ·
@@ -36,9 +38,8 @@ feast/
     feast_breakdowns.dart      FeastBreakdowns.forMeal() — cache, fetch the
                        misses, check, store
     feast_breakdown_repository.dart · feast_relay.dart   the two seams
-    feast.dart         Feast · FeastDraft (the form) · FeastCookRef (a member
-                       or a named guest) · Scale to and its result line ·
-                       feastPlanAffected()
+    feast.dart         Feast · FeastDraft (the form) · feastCooksFromRow() ·
+                       Scale to and its result line · feastPlanAffected()
     home_kitchen.dart  HomeKitchen — ovens (shelves, sheets per shelf) and
                        hob rings by size; toSetup() for the agent
     feast_inputs.dart  a recipe as this week cooks it · the setup · the
@@ -51,9 +52,10 @@ feast/
     feast_spend.dart   each call's usage in dollars
     feast_repository.dart      FeastRepository · HomeKitchenRepository
     feast_timeline.dart        FeastTimeline — the lanes a plan uses, each
-                       lane's tasks, a cook's free time, the oven's
-                       temperature, the Timers, the phone's thin bars ·
-                       feastDishLook() — a dish's hue and pattern
+                       lane's tasks, jobs at once side by side, the
+                       kitchen's free time, the oven's temperature, the
+                       Timers, the phone's thin bars · feastDishLook() —
+                       a dish's hue and pattern
   data/
     remote_feast_relay.dart    EdgeFeastRelay — the `feast` function's event
                        stream, its two waits, its failures
@@ -69,7 +71,7 @@ feast/
     feast_planning_controller.dart · feast_planning_view.dart   planning
     feast_question_sheet.dart  Claude's question
     feast_timeline_view.dart   the plan's page: frame A from 1024 (full
-                       screen), frame C below it with the cook switch
+                       screen), frame C below it in one column
     feast_timeline_lanes.dart  the drawing: lanes, blocks, free time, the
                        oven strip, the serving and now lines
     feast_timers_list.dart     the Timers, and the phone's Timers sheet
@@ -88,7 +90,7 @@ times and the tasks' own words, e.g. *The oven is at 180°C for "Roast cooks"
 temperature.* The rules:
 
 - every id is unique, every dish has a task, and every reference (dish,
-  cook, waited-on task, oven, shelf, ring) is one the setup has
+  waited-on task, oven, shelf, ring) is one the setup has
 - the waits never go round in a circle
 - nothing starts before the day's midnight (everything is cooked on the day)
 - everything is done by the serving time
@@ -97,14 +99,16 @@ temperature.* The rules:
   the table when nothing does
 - an oven has one temperature at a time
 - one shelf or ring holds one thing at a time
-- a cook has one hands-on task at a time (a passive task takes nobody's
-  hands)
+- no more hands-on tasks at once than there are cooks (`tooManyHands`; a
+  passive task takes nobody's hands)
 - every piece of recipe work the setup names (`step:…`, `timer:…`,
   `line:…`) is covered by some task
 
 A plan is JSON in the model's own terms: clock times as `"13:30"`, lengths in
 whole minutes, stations as `{"oven": "main", "shelf": 1, "temp_c": 200}` or
-`{"hob": 2}`. Keys a reader does not know are ignored.
+`{"hob": 2}`. Keys a reader does not know are ignored, a task's `cook`
+among them. The setup's `cooks` is a whole number from 1 to 4; a list (an
+old setup's named cooks) reads as its length, held to 1..4.
 
 ## Nudge
 
@@ -162,23 +166,29 @@ it as it is* saves the best go with its clashes.
 `feast_plan` has one row per feast (a UUIDv5 of the feast). Besides the
 plan it says who is planning on which phone, so another phone shows *Being
 planned on …* rather than paying twice. Its `fingerprint`
-(`feastFingerprint`) covers each dish's breakdown key, the time, who cooks
-and the kitchen; when it no longer matches and no phone is planning, the
+(`feastFingerprint`) covers each dish's breakdown key, the time, how many
+cook and the kitchen; when it no longer matches and no phone is planning, the
 Week row says *plan again*.
 
 ## The timeline
 
 The plan's page draws the saved plan against the setup it was checked
-against, never against the kitchen or cooks as they are now. `FeastTimeline`
-gives a lane only to what the plan uses (an oven's sheet place, a hob ring,
-a cook with a hands-on job). A hands-on job at a station shows in both its
-cook's lane and the station's. A task that waits alone with no station
-(resting, cooling) has no lane: it is in the Timers, with an hourglass.
+against, never against the kitchen or the feast as they are now.
+`FeastTimeline` gives a lane only to what the plan uses (an oven's sheet
+place, a hob ring, a dish with a hands-on job). A hands-on job at a station
+shows in both its dish's lane and the station's. Jobs that overlap sit side
+by side (`feastSideBySide`), never more than the cooks. Free time is the
+kitchen's: a stretch when no dish needs hands, one band across every dish's
+lane. A task that waits alone with no station (resting, cooling) has no
+lane: it is in the Timers, with an hourglass.
 
 From 1024 it is frame A, full screen: the wide shell drops its rail on
 `/feasts/:id` (`ansiFullScreenLocation` in `shared/ansi_wide_shell.dart`),
-and *‹ Week* is the way back. Below that it is frame C: one cook's lane, the
-signed-in member's when they cook, with a chip per cook to follow another's.
+and *‹ Week* is the way back: the oven and hob lanes, then a lane per dish
+under its letter and name. A block too narrow for its words (about 54
+points) shows its dish's letter, so from about eight dishes the dish lanes
+are letters only; a word too long for its block is cut with "…". Below that
+it is frame C: the whole plan in one column, the same for everyone.
 The clock (`clockProvider`) moves the now line, fades what has ended and
 fills a running timer; on any other day nothing moves. It is read-only: a
 plan kept with its clashes shows them in amber, and a plan the feast has
@@ -228,14 +238,15 @@ plan out of date; the loop over a scripted function
 (`feast_planning_loop_test.dart`); the first turn against the function's
 `collate_turn`; the row, the form, the kitchen and the question sheet. The timeline's layout
 (`feast_timeline_test.dart`) and its page on a tablet and a phone
-(`feast_timeline_view_test.dart`): the cook switch, hidden lanes, clashes
-kept, out of date, a sixty-task plan, the palette and its contrast, the dish
+(`feast_timeline_view_test.dart`): the dish lanes, the one column and jobs
+side by side, narrow lanes, hidden lanes, clashes kept, out of date, a sixty-task plan, the palette and its contrast, the dish
 key, the oven's pill over every lane; a copied week in
 `feast_repository_impl_test.dart`. The simulator smoke
 (`integration_test/feast_test.dart`) drives the whole flow over the real
-stack with the function scripted, the timeline included: its lanes against
-the cooks, the cook switch and the Timers on a phone, the page on the
+stack with the function scripted, the timeline included: its dish lanes,
+the phone's one column and its Timers, the page on the
 day mid-cook with `clockProvider` set, and next week copied with the feast.
-Its scripted plan reads as a real one: two cooks, both ovens and two rings,
+Its scripted plan reads as a real one: two cooks, never three jobs at once,
+both ovens and two rings,
 the dry prep grouped first, every job named for its dish.
 pgTAP: `supabase/tests/feast_breakdown.sql`, `supabase/tests/feast.sql`.
