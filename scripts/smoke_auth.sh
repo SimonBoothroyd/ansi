@@ -124,7 +124,7 @@ fi
 # household) on the target. Locally that's fine (`supabase db reset` wipes it);
 # on CLOUD, clean up after yourself with service-role janitor SQL, following
 # the repo's soft-delete rule (docs/SECURITY.md — no hard deletes of domain
-# rows). Run via the SQL editor or `supabase db query --linked`, substituting
+# rows). Run via the SQL editor or `supabase db query --remote`, substituting
 # the smoke email:
 #
 #   -- 1. soft-delete the smoke user's membership

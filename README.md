@@ -60,7 +60,7 @@ UTF-8 locale). `scripts/bootstrap.sh` checks these and tells you what's missing.
 
 Those are floors; **CI pins exact versions, and local should match them** —
 Flutter `3.47.1` (`.github/workflows/app.yml`; 3.47.2's Dart adds an analyze
-warning), Deno `2.9.5` and the Supabase CLI `2.115.0` (`backend.yml`), Postgres
+warning), Deno `2.9.5` and the Supabase CLI `3.6.0` (`backend.yml`), Postgres
 `17` (`supabase/config.toml`). Each pin is commented where it lives with the red
 run that bought it. Bump a pin and your local tool in the same commit.
 

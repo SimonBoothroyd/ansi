@@ -62,8 +62,8 @@ jobs:
     name: link → db push → functions deploy
     runs-on: ubuntu-latest
     env:
-      # The CLI reads the PAT from the environment; --project-ref names the
-      # target so nothing depends on a linked state carried between steps.
+      # The CLI reads the PAT from the environment; `link` names the project,
+      # and every later step reaches it with `--remote` (the linked project).
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
@@ -86,7 +86,14 @@ jobs:
           # CLI decides how migrations and seeds are applied, and this is the
           # job that touches production — a float here means the deploy can use
           # a CLI no test run ever exercised.
-          version: 2.115.0
+          #
+          # CLI v3 changed two things every step below leans on: a command that
+          # can run locally (`db push`, `db query`) targets the LOCAL stack
+          # unless it is given `--remote`, and every change to a hosted project
+          # fails unattended unless it is given `--yes`. So each hosted call
+          # here carries both (or `--yes` alone, where the command is hosted-
+          # only), and a step that forgets them fails rather than doing nothing.
+          version: 3.6.0
 
       # Same early-guard idea as release.yml: name what is missing before the
       # CLI fails with a generic auth error two steps later.
@@ -114,8 +121,10 @@ jobs:
       # the reason cloud-setup §3b spells out — a client writing a column the
       # cloud schema lacks gets PGRST204, and PowerSync then retries the failed
       # upload forever, wedging sync entirely rather than failing one row.
+      # `--remote`: without it v3 pushes to a local stack, which this job never
+      # starts, so the step fails instead of reaching the project.
       - name: 2 · Push migrations (supabase db push)
-        run: supabase db push
+        run: supabase db push --yes --remote
 
       # Functions ship separately from the schema; `db push` never touches them.
       # Every model door, by name: `functions deploy` with no argument would
@@ -124,15 +133,15 @@ jobs:
       # a deploy.
       - name: 3 · Deploy the model edge functions
         run: |
-          supabase functions deploy import-recipe
-          supabase functions deploy import-receipt
-          supabase functions deploy read-label
-          supabase functions deploy ask
-          supabase functions deploy feast
+          supabase functions deploy import-recipe --yes
+          supabase functions deploy import-receipt --yes
+          supabase functions deploy read-label --yes
+          supabase functions deploy ask --yes
+          supabase functions deploy feast --yes
           # Where a household sets its own Claude key (plan 0068).
-          supabase functions deploy set-claude-key
+          supabase functions deploy set-claude-key --yes
           # Public, no JWT (config.toml says so too): a recipe's share page.
-          supabase functions deploy share-recipe --no-verify-jwt
+          supabase functions deploy share-recipe --no-verify-jwt --yes
 
       # The Worker that puts the share page on the share host, with the
       # privacy policy at /privacy (PRIVACY.md, bundled from this checkout).
@@ -149,7 +158,7 @@ jobs:
           npx --yes wrangler@4.135.0 deploy \
             --var "SHARE_ORIGIN:https://$PROJECT_REF.supabase.co/functions/v1/share-recipe"
           if [ -n "$SHARE_BASE_URL" ]; then
-            supabase secrets set SHARE_BASE_URL="$SHARE_BASE_URL" --project-ref "$PROJECT_REF"
+            supabase secrets set SHARE_BASE_URL="$SHARE_BASE_URL" --yes --remote="$PROJECT_REF"
           fi
 
       # The committed streams YAML is the source of truth for what devices are
@@ -182,9 +191,9 @@ jobs:
           echo "usda_food rows: $usda"
           # The template household and its whole curated vocabulary, generated
           # from supabase/seed/snapshot.jsonl.
-          supabase db query --linked -f supabase/seed_vocab.sql
+          supabase db query -f supabase/seed_vocab.sql --yes --remote
           if [ "$usda" = "0" ]; then
-            supabase db query --linked -f supabase/seed_usda.sql
+            supabase db query -f supabase/seed_usda.sql --yes --remote
           else
             echo "usda_food already populated — skipping seed_usda.sql"
           fi
@@ -194,7 +203,7 @@ jobs:
           # usda_probe raise "usda_search index is empty" and kills the USDA
           # sheet. A sub-second truncate+rebuild is cheaper than reasoning about
           # whether this run needed it. Same order config.toml documents.
-          supabase db query --linked -f supabase/seed_usda_index.sql
+          supabase db query -f supabase/seed_usda_index.sql --yes --remote
           # Tolerant: the seed has landed and nothing branches on this number,
           # so an unreadable one is logged, not fatal.
           tmpl="$(scripts/db_query_value.sh "select count(*) from ingredient where household_id='00000000-0000-0000-0000-0000000000aa' and deleted_at is null" || true)"

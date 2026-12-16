@@ -25,13 +25,14 @@ the memory note referenced from the step-7 exec plan; this doc is cloud-only.
    server-only by default), **Enable automatic RLS = OFF** (migrations enable RLS
    per table themselves).
 2. **Push migrations.** `supabase link --project-ref <ref>` (prompts for the DB
-   password) then `supabase db push`. This creates the schema, RLS, the
+   password) then `supabase db push --remote` (bare `db push` targets the
+   local stack). This creates the schema, RLS, the
    `powersync` publication, and the `ensure_onboarded` / `add_household_claim`
    functions. **`db push` does NOT run seeds** (see step 2).
 3. **Bound WAL growth** (ADR-0002 gotcha — an idle free-tier instance with a
    logical-replication slot can fill its disk):
    ```bash
-   supabase postgres-config update --project-ref <ref> \
+   supabase postgres-config update --remote=<ref> \
      --config max_wal_size=1GB --config max_slot_wal_keep_size=1GB
    ```
    (Flags go *after* the subcommand on recent CLIs.)
@@ -124,7 +125,7 @@ Run the vocab seed via the **Management API** (uses your CLI login, no DB
 password):
 
 ```bash
-supabase db query --linked -f supabase/seed_vocab.sql
+supabase db query -f supabase/seed_vocab.sql --remote
 ```
 
 This creates the "Home" **template** household (`00000000-…-aa`, `is_template
@@ -138,8 +139,8 @@ household. Run the reference seeds as well — without them the "create a new
 ingredient" USDA search has nothing to search:
 
 ```bash
-supabase db query --linked -f supabase/seed_usda.sql     # 8204-food reference (Foundation 2025-04-24 + SR Legacy)
-supabase db query --linked -f supabase/seed_usda_index.sql # BM25 search index over it (0029) — probe_usda RAISES without it
+supabase db query -f supabase/seed_usda.sql --remote       # 8204-food reference (Foundation 2025-04-24 + SR Legacy)
+supabase db query -f supabase/seed_usda_index.sql --remote # BM25 search index over it (0029) — probe_usda RAISES without it
 ```
 
 `seed_vocab.sql` ends with its own invariants (R1 volume-default ⇒ density,
@@ -180,7 +181,7 @@ actually reaches devices (its rules are `SELECT *`, so 0010's `source`,
 and 0012's `basis_amount`/`allowed_units`, ride along without a further
 stream change).
 
-`supabase db query --linked "<sql>"` also runs read/verify queries. Destructive
+`supabase db query "<sql>" --remote --read-only` also runs read/verify queries. Destructive
 statements (`truncate`, `delete`) against cloud are intentionally blocked by the
 harness — a human runs those, or use soft-delete (`update … set deleted_at`).
 
@@ -246,11 +247,11 @@ Human-run sequence, after the §2 reseed commands above:
 
 # 2. PREVIEW (read-only): per-household blast radius. Copy the commented
 #    preview block from the top of the script into the SQL editor, or:
-supabase db query --linked "$(sed -n '/^-- with tpl_household as/,/^-- order by h.name, h.id;/p' \
-  supabase/rollout_ingredient_refresh.sql | sed 's/^-- //; s/^--$//')"
+supabase db query "$(sed -n '/^-- with tpl_household as/,/^-- order by h.name, h.id;/p' \
+  supabase/rollout_ingredient_refresh.sql | sed 's/^-- //; s/^--$//')" --remote
 
 # 3. run the rollout (idempotent; reports the rows it touched)
-supabase db query --linked -f supabase/rollout_ingredient_refresh.sql
+supabase db query -f supabase/rollout_ingredient_refresh.sql --remote
 
 # 4. re-run the preview: every leg should now read 0.
 ```
@@ -296,11 +297,11 @@ Human-run sequence for the measures leg — after the steps above, or alone
 ```bash
 # 5. PREVIEW (read-only): per-household `to_insert`, `already_present_untouched`,
 #    `tombstoned_kept_dead`, `basis_mismatch_skipped`, `own_measures_untouched`.
-supabase db query --linked "$(sed -n '/^-- with tpl_household as/,/^-- order by h.name, h.id;/p' \
-  supabase/rollout_measure_refresh.sql | sed 's/^-- //; s/^--$//')"
+supabase db query "$(sed -n '/^-- with tpl_household as/,/^-- order by h.name, h.id;/p' \
+  supabase/rollout_measure_refresh.sql | sed 's/^-- //; s/^--$//')" --remote
 
 # 6. run the rollout (idempotent; reports INSERT 0 <rows added>)
-supabase db query --linked -f supabase/rollout_measure_refresh.sql
+supabase db query -f supabase/rollout_measure_refresh.sql --remote
 
 # 7. re-run the preview: `to_insert` should now read 0 for every household.
 ```
@@ -357,7 +358,7 @@ Two rulings landed the same evening, in this order, and the second governs:
    below): the app is prod-ready from here and real time goes into stubs and
    recipes, so **that reset is the last one.** From here the
    household data on the cloud and on the phones is real:
-   - **No `supabase db reset --linked` without an explicit owner call.**
+   - **No `supabase db reset --remote` without an explicit owner call.**
    - **Migrations preserve rows**: additive columns, backfills, `if not
      exists`; never a drop, a rewrite, or a tombstone sweep of household data.
    - A fix that is tempting to write as a data repair is a design question for
@@ -447,7 +448,7 @@ an agent session), so nobody ever sees it:
 
 ```bash
 supabase secrets set CLAUDE_KEY_KEK_A="k1:$(openssl rand -base64 32)" \
-  --project-ref <ref>
+  --remote=<ref>
 ```
 
 The value is made inside the command and printed nowhere (`supabase secrets
@@ -472,11 +473,11 @@ value; it writes the next KEK into the slot that does not seal:
    below records which slot holds which id).
 2. Write `k2` into the other slot:
    `supabase secrets set CLAUDE_KEY_KEK_B="k2:$(openssl rand -base64 32)"
-   --project-ref <ref>`. From the next call, the functions seal with `k2`
+   --remote=<ref>`. From the next call, the functions seal with `k2`
    and still open `k1`. Each household's key is re-sealed under `k2` the next
    time it is used, so no bulk job runs and nobody handles a key.
 3. Re-run the count. When `k1` reads 0, or after a set time, retire it:
-   `supabase secrets unset CLAUDE_KEY_KEK_A --project-ref <ref>`. A household
+   `supabase secrets unset CLAUDE_KEY_KEK_A --remote=<ref>`. A household
    that used no Claude feature in that window reads *paste it again*.
 4. The next rotation writes `k3` into the slot that does not seal (`A`, now
    free), and so on. Record each step, and which slot holds which id, in the
@@ -493,7 +494,7 @@ key the way every household does (plan
    the app under Account → *Claude*. It then reads `set · ends in …`.
 2. The operator unsets both old secrets:
    `supabase secrets unset ANTHROPIC_API_KEY IMPORT_ALLOWED_HOUSEHOLDS
-   --project-ref <ref>`. No redeploy: nothing reads them.
+   --remote=<ref>`. No redeploy: nothing reads them.
 
 A local stack is the same: a dev KEK in `.env.local` (see the template), then
 the key through Account → *Claude* or the one-line call in the [`set-claude-key`
@@ -693,7 +694,7 @@ project, not because anything in it is secret.
 `scripts/cloud_verify.sh` (reads `cloud.env`) is the strictly read-only health
 check: JWKS/ES256, auth health + provider settings, PostgREST reachability,
 PowerSync liveness, stream-drift, and a printed read-only SQL block for
-`supabase db query --linked` (migration count, hook function, RLS coverage,
+`supabase db query … --remote --read-only` (migration count, hook function, RLS coverage,
 WAL bounds, macros count, junk-household census). Run it from a clean checkout;
 record the result in the ledger below.
 
