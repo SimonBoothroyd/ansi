@@ -104,9 +104,17 @@ Future<void> _pump(
             path: '/',
             builder: (_, _) => _tab('Library', anchor: 'library.account'),
           ),
+          // The add line and its new feast, with no feast planned anywhere.
           GoRoute(
             path: '/week',
-            builder: (_, _) => _tab('Week', anchor: 'week.add'),
+            builder: (_, _) => const Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                TourAnchor(id: 'week.add', child: Text('add a meal')),
+                SizedBox(height: 40),
+                TourAnchor(id: 'week.feast', child: Text('new feast')),
+              ],
+            ),
           ),
           GoRoute(path: '/cook', builder: (_, _) => _tab('Cook')),
           GoRoute(path: '/shop', builder: (_, _) => _tab('Shop')),
@@ -115,6 +123,8 @@ Future<void> _pump(
             builder: (_, _) => Column(
               children: [
                 const TourAnchor(id: 'account.homes', child: Text('Homes')),
+                const SizedBox(height: 40),
+                const TourAnchor(id: 'account.kitchen', child: Text('Kitchen')),
                 FItemGroup(children: const [ReplayTourRow()]),
               ],
             ),
@@ -157,6 +167,23 @@ Future<void> _arrive(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// The hole the dim is cut with this frame, or null for a centred card.
+Rect? _hole(WidgetTester tester) {
+  final paint = tester.widget<CustomPaint>(
+    find.byWidgetPredicate(
+      (w) => w is CustomPaint && w.painter is TourScrimPainter,
+    ),
+  );
+  return (paint.painter! as TourScrimPainter).hole;
+}
+
+/// Whether the hole is cut round the text [label].
+void _expectHoleRound(WidgetTester tester, String label) {
+  final hole = _hole(tester);
+  expect(hole, isNotNull, reason: 'a hole, not a centred card');
+  expect(hole!.contains(tester.getCenter(find.text(label))), isTrue);
+}
+
 /// What this phone has seen before the launch.
 void _seen({bool welcome = false, List<String> notes = const []}) =>
     SharedPreferences.setMockInitialValues({
@@ -193,6 +220,13 @@ void main() {
     await _arrive(tester);
     expect(_router.state.uri.path, '/week');
     expect(find.text('Put a meal on a day'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'For a big meal, there’s ‘new feast’.',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Not now counts as had: no notes follow it', (tester) async {
@@ -252,23 +286,44 @@ void main() {
       await _pump(tester);
       await _launch(tester);
 
-      expect(find.text('NEW IN 0.44'), findsOneWidget);
-      expect(find.text('Homes'), findsOneWidget);
+      expect(find.text('NEW IN 0.45'), findsOneWidget);
+      expect(find.text('Feast'), findsOneWidget);
       expect(find.textContaining(_tag, findRichText: true), findsNWidgets(3));
+      for (final title in [
+        'Make a feast',
+        'Claude works out the timings',
+        'Cook from the plan',
+        'Your kitchen is on Account',
+        'A card for each home',
+      ]) {
+        expect(
+          find.textContaining(title, findRichText: true),
+          findsOneWidget,
+          reason: title,
+        );
+      }
       expect(
-        find.textContaining('One Claude key per household', findRichText: true),
+        find.textContaining(
+          'Start one from ‘new feast’ on any day.',
+          findRichText: true,
+        ),
         findsOneWidget,
       );
       expect(find.text('Take the tour · 3 stops'), findsOneWidget);
       expect(find.text('Got it'), findsOneWidget);
-      // Seen as it opens, so a second launch never shows it again.
-      expect((await TourSeenStore().read()).notes, contains('v0.44.0'));
+      // Seen as it opens, with every older note, so a second launch never
+      // shows it or the homes note.
+      expect(
+        (await TourSeenStore().read()).notes,
+        containsAll(['v0.45.0', 'v0.44.0']),
+      );
     });
 
     testWidgets('the tag never breaks inside itself, on the longest title', (
       tester,
     ) async {
-      _seen(welcome: true);
+      // The homes note, whose longest title fills a 402-point line.
+      _seen(welcome: true, notes: ['v0.45.0']);
       await _pump(tester);
       await _launch(tester);
 
@@ -299,24 +354,34 @@ void main() {
       expect(lines.single, greaterThan(titleTop));
     });
 
-    testWidgets('Take the tour walks only the new things', (tester) async {
+    testWidgets('Take the tour walks only the new things, with no feast '
+        'planned', (tester) async {
       _seen(welcome: true);
       await _pump(tester);
       await _launch(tester);
       await tester.tap(find.text('Take the tour · 3 stops'));
       await _arrive(tester);
 
-      expect(find.text('NEW IN 0.44 · 1 OF 3'), findsOneWidget);
-      expect(find.text('Homes are on Account'), findsOneWidget);
+      expect(_router.state.uri.path, '/week');
+      expect(find.text('NEW IN 0.45 · 1 OF 3'), findsOneWidget);
+      expect(find.text('Make a feast'), findsOneWidget);
+      _expectHoleRound(tester, 'new feast');
+      final door = _hole(tester);
+
+      await tester.tap(find.text('Next'));
+      await _arrive(tester);
+      expect(_router.state.uri.path, '/week');
+      expect(find.text('NEW IN 0.45 · 2 OF 3'), findsOneWidget);
+      expect(find.text('Cook from the plan'), findsOneWidget);
+      expect(_hole(tester), door, reason: 'the same hole, a second card');
 
       await tester.tap(find.text('Next'));
       await _arrive(tester);
       expect(_router.state.uri.path, '/account');
-      expect(find.text('One household, more than one home'), findsOneWidget);
+      expect(find.text('NEW IN 0.45 · 3 OF 3'), findsOneWidget);
+      expect(find.text('Your kitchen is on Account'), findsOneWidget);
+      _expectHoleRound(tester, 'Kitchen');
 
-      await tester.tap(find.text('Next'));
-      await _arrive(tester);
-      expect(find.text('Say which home you’re in'), findsOneWidget);
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
       expect(find.byType(TourCardView), findsNothing);

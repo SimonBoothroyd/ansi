@@ -88,6 +88,10 @@ class _BulletRow extends StatelessWidget {
     NoteMark.house: FLucideIcons.house,
     NoteMark.mapPin: FLucideIcons.mapPin,
     NoteMark.key: FLucideIcons.keyRound,
+    NoteMark.utensils: FLucideIcons.utensils,
+    NoteMark.sparkles: FLucideIcons.sparkles,
+    NoteMark.listChecks: FLucideIcons.listChecks,
+    NoteMark.chefHat: FLucideIcons.chefHat,
   };
 
   @override

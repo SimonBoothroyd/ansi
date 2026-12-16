@@ -20,6 +20,7 @@ import '../../../shared/ansi_micro_label.dart';
 import '../../../shared/ansi_more_trigger.dart';
 import '../../../shared/ansi_stepper_row.dart';
 import '../../../shared/guarded_navigation.dart';
+import '../../../shared/tour_anchor.dart';
 import '../../../shared/write.dart';
 import '../data/feast_providers.dart';
 import '../domain/home_kitchen.dart';
@@ -268,13 +269,18 @@ FItem _countItem({
 );
 
 /// The home card's *Kitchen* row: what the kitchen holds, or that it is not
-/// set yet, and the way to its page.
+/// set yet, and the way to its page. It is the tour's `account.kitchen`: the
+/// open home card draws it in every state, offline too.
 class HomeKitchenRow extends ConsumerWidget with FItemMixin {
   const HomeKitchenRow({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final kitchen = ref.watch(homeKitchenProvider).asData?.value;
+    return TourAnchor(id: 'account.kitchen', child: _row(context, kitchen));
+  }
+
+  Widget _row(BuildContext context, HomeKitchen? kitchen) {
     return FItem(
       key: const ValueKey('kitchen-row'),
       prefix: const Icon(FLucideIcons.chefHat),

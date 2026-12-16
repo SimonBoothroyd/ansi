@@ -14,6 +14,7 @@ import 'package:ansi/features/feast/presentation/feast_view_models.dart';
 import 'package:ansi/features/health/data/health_providers.dart';
 import 'package:ansi/features/planning/data/planning_providers.dart';
 import 'package:ansi/features/planning/domain/planning.dart';
+import 'package:ansi/shared/tour_anchor.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
@@ -110,6 +111,27 @@ void main() {
     for (final gone in ['HOUSEHOLD', 'THIS HOME', 'THIS DEVICE', 'SESSION']) {
       expect(find.text(gone), findsNothing, reason: gone);
     }
+  });
+
+  testWidgets("the Kitchen row is the tour's account.kitchen, offline too", (
+    tester,
+  ) async {
+    // No household from the server: the open card is this phone's own copy.
+    await _pump(tester);
+
+    final anchor = find.byWidgetPredicate(
+      (w) => w is TourAnchor && w.id == 'account.kitchen',
+    );
+    expect(anchor, findsOneWidget);
+    expect(
+      find.descendant(of: anchor, matching: find.text('Kitchen')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: anchor, matching: find.text('Money in')),
+      findsNothing,
+      reason: 'the hole is the row alone',
+    );
   });
 
   testWidgets("the Claude row says the household key's status", (tester) async {
