@@ -14,8 +14,13 @@ class AnsiMicroLabel extends StatelessWidget {
     this.hint,
     this.suffixColor = AnsiColors.muted,
     this.gap = 8,
+    this.color,
     super.key,
   });
+
+  /// The section form, in herb, over a group of rows: `EVERY HOME`, `OVENS`.
+  /// Null is the field form, muted.
+  final Color? color;
 
   final String text;
 
@@ -43,7 +48,10 @@ class AnsiMicroLabel extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(text.toUpperCase(), style: ansiLabel()),
+              Text(
+                text.toUpperCase(),
+                style: ansiLabel(color: color ?? AnsiColors.muted),
+              ),
               if (suffix case final suffix?) ...[
                 const SizedBox(width: 6),
                 Flexible(

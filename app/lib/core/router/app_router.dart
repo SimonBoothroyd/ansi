@@ -19,6 +19,7 @@ import '../../features/books/presentation/book_page_view.dart';
 import '../../features/books/presentation/library_view.dart';
 import '../../features/cook_plan/presentation/cook_view.dart';
 import '../../features/cook_plan/presentation/leftovers_view.dart';
+import '../../features/feast/presentation/feast_kitchen_form.dart';
 import '../../features/feast/presentation/feast_planning_view.dart';
 import '../../features/feast/presentation/feast_timeline_view.dart';
 import '../../features/import/presentation/import_view.dart';
@@ -328,11 +329,19 @@ GoRouter router(Ref ref) {
             builder: (state) =>
                 BookPageView(bookId: state.pathParameters['id']!),
           ),
-          // `/account` and `/ingredients` are pushed pages, not tabs.
+          // `/account` and `/ingredients` are pushed pages, not tabs. Account
+          // is two columns once the chrome is beside it.
           _page(
             path: '/account',
             name: 'account',
+            measure: ansiWideMeasureWidth,
             builder: (state) => const AccountView(),
+          ),
+          // The home's kitchen, from the open home card's *Kitchen* row.
+          _page(
+            path: kHomeKitchenRoute,
+            name: 'kitchen',
+            builder: (state) => const HomeKitchenView(),
           ),
           // The household's Claude key, under Account. Every Claude door
           // without a key points here.

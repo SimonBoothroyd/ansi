@@ -1,13 +1,15 @@
-/// "Household": the section of `/account` that shows the one household the
-/// person is in. Its homes are the rows, and a tap on another home moves you
-/// there. The household's acts sit on the section's header, behind its `⋯`:
-/// add a home, invite someone, start a new household, join another.
+/// "Your homes": the section of `/account` that shows the one household the
+/// person is in, a card per home. The home they live in is open and holds its
+/// own settings (the week, the money, the kitchen); a tap on another home's
+/// card moves them there. *Add a home* and *Invite someone* are the two chips
+/// under the cards; the `⋯` on the header holds the two acts that take them
+/// out of this household: start a new one, join another.
 ///
-/// Every door is a server call, so the section is online-only. It lists
-/// nothing offline and says why. Moving is
-/// `SessionController.switchHousehold`: it waits for this phone's writes to
-/// upload, lets the server choose, and re-syncs. The `/connecting` screen
-/// covers the re-sync.
+/// Every door is a server call, so the doors are online-only; offline the open
+/// card still shows from this phone's own copy, and one line says the rest
+/// need a connection. Moving is `SessionController.switchHousehold`: it waits
+/// for this phone's writes to upload, lets the server choose, and re-syncs.
+/// The `/connecting` screen covers the re-sync.
 ///
 /// Starting or joining another household takes the person out of this one.
 /// The confirm is ordinary, never red: what goes, and what stays with whom,
@@ -34,11 +36,22 @@ import '../../../shared/ansi_sheet_shell.dart';
 import '../../../shared/ansi_toast.dart';
 import '../../../shared/tour_anchor.dart';
 import '../../../shared/write.dart';
+import '../../feast/presentation/feast_view_models.dart';
 import '../data/household_providers.dart';
 import '../domain/households_repository.dart';
 
 class HouseholdHomesSection extends ConsumerWidget {
-  const HouseholdHomesSection({super.key});
+  const HouseholdHomesSection({
+    this.here = const SizedBox.shrink(),
+    this.wide = false,
+    super.key,
+  });
+
+  /// The open card's body: the settings of the home the person lives in.
+  final Widget here;
+
+  /// Lays the cards side by side: the open one, then a column of the rest.
+  final bool wide;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -50,16 +63,21 @@ class HouseholdHomesSection extends ConsumerWidget {
     final here = session is SessionReady ? session.session.householdId : null;
 
     if (household == null || household.homes.isEmpty) {
+      // The server's list is out of reach, but the home this phone shows is
+      // on it, so its card still opens from this phone's own copy.
+      final name = ref.watch(homeNameProvider).asData?.value;
       return _Section(
         header: const _Header(),
-        rows: FItemGroup(
+        cards: [_HomeCard.open(name: name ?? 'This home', body: this.here)],
+        wide: wide,
+        foot: FItemGroup(
           children: [
             FItem(
-              prefix: const Icon(FLucideIcons.house),
               title: Text(
                 listing.isLoading && reachable
-                    ? 'Finding your household…'
-                    : 'Your household needs a connection',
+                    ? 'Finding your other homes…'
+                    : 'Your other homes need a connection',
+                style: ansiSans(size: 14, color: AnsiColors.muted),
               ),
               subtitle: listing.hasError || !reachable
                   ? const Text('Moving, inviting and joining happen online')
@@ -75,99 +93,217 @@ class HouseholdHomesSection extends ConsumerWidget {
 
     final current = household.homes.where((h) => h.id == here).firstOrNull;
     return _Section(
-      header: _Header(household: household, current: current),
-      rows: FItemGroup(
-        children: [
-          for (final home in household.homes)
-            FItem(
+      header: _Header(household: household),
+      wide: wide,
+      cards: [
+        if (current != null)
+          _HomeCard.open(
+            key: ValueKey('home-${current.id}'),
+            name: current.name,
+            line: homeLine(current),
+            body: this.here,
+          ),
+        for (final home in household.homes)
+          if (home.id != here)
+            _HomeCard.closed(
               key: ValueKey('home-${home.id}'),
-              prefix: Icon(
-                home.id == here ? FLucideIcons.house : FLucideIcons.doorOpen,
-              ),
-              title: Text(home.name),
-              subtitle: Text(homeLine(home)),
-              suffix: Text(
-                home.id == here ? 'you live here' : 'Move here',
-                style: ansiMono(
-                  size: 11,
-                  color: home.id == here
-                      ? AnsiColors.muted
-                      : AnsiColors.herbDeep,
-                ),
-              ),
-              onPress: home.id == here
-                  ? null
-                  : () => unawaited(_move(context, home)),
+              name: home.name,
+              line: homeLine(home),
+              onMove: () => unawaited(_move(context, home)),
             ),
+      ],
+      foot: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          if (current != null)
+            AnsiChip(
+              key: const ValueKey('add-home'),
+              label: 'Add a home',
+              icon: const Icon(FLucideIcons.housePlus, size: 14),
+              selected: false,
+              onTap: () => unawaited(_addHome(context, from: current)),
+            ),
+          AnsiChip(
+            key: const ValueKey('invite'),
+            label: 'Invite someone',
+            icon: const Icon(FLucideIcons.userPlus, size: 14),
+            selected: false,
+            onTap: () => unawaited(_invite(context)),
+          ),
         ],
       ),
     );
   }
 }
 
-/// The header over the rows. The rows, whichever state they are in, are the
-/// tour's `account.homes`: both homes releases keep them.
+/// The header, the cards and what sits under them. The cards, whichever
+/// state they are in, are the tour's `account.homes`: both homes releases
+/// keep them.
 class _Section extends StatelessWidget {
-  const _Section({required this.header, required this.rows});
+  const _Section({
+    required this.header,
+    required this.cards,
+    required this.foot,
+    required this.wide,
+  });
 
   final Widget header;
-  final Widget rows;
+  final List<Widget> cards;
+  final Widget foot;
+  final bool wide;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      header,
-      TourAnchor(id: 'account.homes', child: rows),
-    ],
-  );
+  Widget build(BuildContext context) {
+    const gap = SizedBox(height: 10);
+    final Widget laid;
+    if (wide && cards.length > 1) {
+      laid = Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(flex: 5, child: cards.first),
+          const SizedBox(width: 14),
+          Expanded(
+            flex: 4,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, card) in cards.skip(1).indexed) ...[
+                  if (i > 0) gap,
+                  card,
+                ],
+              ],
+            ),
+          ),
+        ],
+      );
+    } else {
+      laid = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, card) in cards.indexed) ...[if (i > 0) gap, card],
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        TourAnchor(id: 'account.homes', child: laid),
+        const SizedBox(height: 10),
+        foot,
+      ],
+    );
+  }
 }
 
-/// The section's header: its name, and the household's acts behind `⋯`.
-/// Without a [household] there is nothing to act on, so no `⋯`.
+/// A home: its name and who lives there over a herb wash when it is the one
+/// lived in, holding [body]; otherwise one line ending in *Move here*, and a
+/// tap anywhere on it moves you there.
+class _HomeCard extends StatelessWidget {
+  const _HomeCard.open({
+    required this.name,
+    required this.body,
+    this.line,
+    super.key,
+  }) : onMove = null;
+
+  const _HomeCard.closed({
+    required this.name,
+    required this.line,
+    required VoidCallback this.onMove,
+    super.key,
+  }) : body = null;
+
+  final String name;
+  final String? line;
+  final Widget? body;
+  final VoidCallback? onMove;
+
+  @override
+  Widget build(BuildContext context) {
+    final open = onMove == null;
+    final line = this.line;
+    final head = Container(
+      color: open ? AnsiColors.herbSoft : AnsiColors.surface,
+      padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
+      child: Row(
+        children: [
+          Icon(
+            open ? FLucideIcons.house : FLucideIcons.doorOpen,
+            size: 16,
+            color: AnsiColors.herb,
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: ansiSerif(size: AnsiType.row)),
+                if (line != null && line.isNotEmpty)
+                  Text(
+                    line,
+                    style: ansiMono(size: 10.5, color: AnsiColors.muted),
+                  ),
+              ],
+            ),
+          ),
+          Text(
+            open ? 'you live here' : 'Move here',
+            style: ansiMono(
+              size: 11,
+              color: open ? AnsiColors.muted : AnsiColors.herbDeep,
+            ),
+          ),
+        ],
+      ),
+    );
+    final card = ClipRRect(
+      borderRadius: BorderRadius.circular(AnsiRadii.card),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AnsiColors.surface,
+          border: Border.all(color: AnsiColors.line),
+          borderRadius: BorderRadius.circular(AnsiRadii.card),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            head,
+            if (body case final body?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                child: body,
+              ),
+          ],
+        ),
+      ),
+    );
+    return open ? card : FTappable(onPress: onMove, child: card);
+  }
+}
+
+/// The section's header: its name, and behind `⋯` the two acts that take the
+/// person out of this household. Without a [household] there is nothing to
+/// act on, so no `⋯`.
 class _Header extends StatelessWidget {
-  const _Header({this.household, this.current});
+  const _Header({this.household});
 
   final Household? household;
-
-  /// The home this phone shows, which a new home copies its week start from
-  /// and an invite seats someone in.
-  final Home? current;
 
   @override
   Widget build(BuildContext context) {
     final household = this.household;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(bottom: 6),
       child: Row(
         children: [
           Expanded(
-            child: Text('HOUSEHOLD', style: ansiLabel(color: AnsiColors.herb)),
+            child: Text('YOUR HOMES', style: ansiLabel(color: AnsiColors.herb)),
           ),
           if (household != null)
             FPopoverMenu(
               menuBuilder: (_, controller, _) => [
-                FItemGroup(
-                  children: [
-                    if (current != null)
-                      FItem(
-                        prefix: const Icon(FLucideIcons.housePlus),
-                        title: const Text('Add a home'),
-                        onPress: () {
-                          unawaited(controller.hide());
-                          unawaited(_addHome(context, from: current!));
-                        },
-                      ),
-                    FItem(
-                      prefix: const Icon(FLucideIcons.userPlus),
-                      title: const Text('Invite someone'),
-                      onPress: () {
-                        unawaited(controller.hide());
-                        unawaited(_invite(context));
-                      },
-                    ),
-                  ],
-                ),
                 FItemGroup(
                   children: [
                     FItem(
@@ -329,7 +465,7 @@ Future<void> _invite(BuildContext context) async {
           const SizedBox(height: 12),
           Text(
             'Works once, for two days. On their phone: '
-            'Account, then Join another household.',
+            'Account, the ⋯ by Your homes, then Join another household.',
             textAlign: TextAlign.center,
             style: ansiSans(size: 13, color: AnsiColors.muted),
           ),

@@ -1,7 +1,7 @@
-/// The Household section of `/account` (plan 0027 P-D2/D3, moved off the
-/// Library `⋯` by 0028 E6): the roster with each member's segment, every tap
-/// a write, custom in quarter steps within ¼..3 — and, under it, the day the
-/// household's week starts on.
+/// The home's settings and the usual portions on `/account` (plan 0071): a
+/// `−`/`+` row per member, a quarter at a time within ¼..3, and a tap on the
+/// number to type one; and, in the open home card, the day the week starts
+/// on, the money and the kitchen.
 library;
 
 import 'package:ansi/core/money.dart';
@@ -21,6 +21,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hooks_riverpod/misc.dart' show Override;
 
 import '../../helpers/fake_planning_repository.dart';
+import '../../helpers/forui_semantics.dart';
 
 const _roster = [
   Member(id: 'm1', displayName: 'Ada'),
@@ -72,18 +73,20 @@ Future<_FakeHouseholdRepository> _openWeekControl(
   return household;
 }
 
-/// The kitchen below Money in, unset; it has its own test.
+/// The kitchen row, unset; the kitchen has its own test.
 final _kitchenUnset = <Override>[
   homeKitchenProvider.overrideWith((ref) => Stream.value(null)),
 ];
 
-/// The section on its own — `/account` renders it under an eyebrow, and this
-/// exercises the roster without the page's chrome around it.
+/// The two sections on their own — `/account` lays them out in the home card
+/// and under *Every home*, and this exercises them without the page around.
 Widget _host(List<Override> overrides) => ProviderScope(
   overrides: [..._kitchenUnset, ...overrides],
   child: MaterialApp(
     home: const FScaffold(
-      child: SingleChildScrollView(child: HouseholdSection()),
+      child: SingleChildScrollView(
+        child: Column(children: [ThisHomeSettings(), UsualPortions()]),
+      ),
     ),
     builder: (context, child) => FTheme(
       data: ansiThemeData(),
@@ -104,20 +107,49 @@ Future<FakePlanningRepository> _open(
   return repo;
 }
 
-/// The chip labelled [label] on the row for [name] — the segment sits under
-/// the member's name, so the row is found by ancestry.
-Finder _chip(String name, String label) => find.descendant(
-  of: find.ancestor(of: find.text(name), matching: find.byType(Column)).first,
-  matching: find.text(label),
+/// The [icon] button on member [id]'s row.
+Finder _step(String id, IconData icon) => find.descendant(
+  of: find.byKey(ValueKey('portion-$id')),
+  matching: find.byIcon(icon),
 );
+
+/// Member [id]'s portion, as the number between the buttons.
+Finder _number(String id, String text) => find.descendant(
+  of: find.byKey(ValueKey('portion-$id')),
+  matching: find.text(text),
+);
+
+/// Opens member [id]'s field, types [text] and presses Done. A field opening
+/// with the semantics tree live trips Forui's framework assertion.
+Future<void> _type(
+  WidgetTester tester,
+  String id,
+  String now,
+  String text,
+) async {
+  filterForuiSemanticsAssertions();
+  await tester.tap(_number(id, now));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byKey(ValueKey('portion-field-$id')), text);
+  await tester.testTextInput.receiveAction(TextInputAction.done);
+  await tester.pumpAndSettle();
+}
 
 void main() {
   testWidgets('the currency is said, never offered to change', (tester) async {
     await _open(tester);
 
+    expect(find.text('Money in'), findsOneWidget);
     expect(find.byKey(const ValueKey('household-currency')), findsOneWidget);
-    expect(find.text(r'$ USD · US dollar'), findsOneWidget);
+    expect(find.text(r'$ USD'), findsOneWidget);
     expect(find.text('€ EUR'), findsNothing, reason: 'no chips to pick from');
+  });
+
+  testWidgets('the kitchen row says it is not set yet', (tester) async {
+    await _open(tester);
+
+    expect(find.text('Kitchen'), findsOneWidget);
+    expect(find.text('not set yet'), findsOneWidget);
   });
 
   testWidgets('someone away says so, and nobody can switch it by hand', (
@@ -138,99 +170,79 @@ void main() {
     expect(find.byType(FSwitch), findsNothing);
   });
 
-  testWidgets('lists every member with their factor on file selected', (
-    tester,
-  ) async {
+  testWidgets('a row per member, reading the factor on file', (tester) async {
     await _open(tester);
 
-    expect(find.text('USUAL PORTION'), findsOneWidget);
     expect(find.text('Ada'), findsOneWidget);
     expect(find.text('Jun'), findsOneWidget);
-    // The value on file, printed as a fraction beside each name.
-    expect(find.text('×1'), findsWidgets);
-    expect(find.text('×¾'), findsWidgets);
-    // The five picks, twice — one segment per member — and the custom door.
-    for (final label in ['×½', '×¾', '×1', '×1¼', '×1½']) {
-      expect(find.text(label), findsAtLeast(2), reason: label);
-    }
-    expect(find.text('…'), findsNWidgets(2));
-    // No foot line explaining what the factors add up to.
+    expect(_number('m1', '×1'), findsOneWidget);
+    expect(_number('m2', '×¾'), findsOneWidget);
+    // No chips any more, and no foot line saying what the factors add to.
+    expect(find.text('×½'), findsNothing);
     expect(find.textContaining('counts as'), findsNothing);
   });
 
-  testWidgets('a pick writes through for THAT member — either may set either — '
-      'and the sheet shows the write land', (tester) async {
+  testWidgets('− and + write for THAT member, a quarter at a time — either '
+      'may set either', (tester) async {
     final repo = await _open(tester);
 
-    await tester.tap(_chip('Jun', '×½'));
+    await tester.tap(_step('m2', FLucideIcons.minus));
     await tester.pumpAndSettle();
-
     expect(repo.factorWrites, [('m2', 0.5)]);
-    // The roster re-emitted; Jun's value beside the name reads the write.
-    expect(find.text('×½'), findsNWidgets(3));
+    expect(_number('m2', '×½'), findsOneWidget, reason: 'the write lands');
 
-    await tester.tap(_chip('Ada', '×1¼'));
+    await tester.tap(_step('m1', FLucideIcons.plus));
     await tester.pumpAndSettle();
     expect(repo.factorWrites, [('m2', 0.5), ('m1', 1.25)]);
-    expect(find.text('×1¼'), findsNWidgets(3));
   });
 
-  testWidgets(
-    '… opens the custom stepper: quarter steps, each a write, clamped to ¼..3',
-    (tester) async {
-      final repo = await _open(tester);
-
-      // No stepper until asked.
-      expect(find.byIcon(FLucideIcons.plus), findsNothing);
-      await tester.tap(_chip('Jun', '…'));
-      await tester.pumpAndSettle();
-      expect(find.byIcon(FLucideIcons.plus), findsOneWidget);
-      expect(find.text('quarter steps, ¼ to 3'), findsOneWidget);
-
-      // Opening custom writes nothing; stepping does, a quarter at a time.
-      expect(repo.factorWrites, isEmpty);
-      await tester.tap(find.byIcon(FLucideIcons.plus));
-      await tester.pumpAndSettle();
-      expect(repo.factorWrites, [('m2', 1.0)]);
-      await tester.tap(find.byIcon(FLucideIcons.plus));
-      await tester.pumpAndSettle();
-      expect(repo.factorWrites.last, ('m2', 1.25));
-
-      // Down to the floor: ¼ is the last step, and the − then goes inert.
-      for (var i = 0; i < 4; i++) {
-        await tester.tap(find.byIcon(FLucideIcons.minus));
-        await tester.pumpAndSettle();
-      }
-      expect(repo.factorWrites.last, ('m2', 0.25));
-      await tester.tap(find.byIcon(FLucideIcons.minus));
-      await tester.pumpAndSettle();
-      expect(repo.factorWrites.last, ('m2', 0.25), reason: 'clamped at ¼');
-      expect(repo.factorWrites.where((w) => w.$2 < 0.25), isEmpty);
-    },
-  );
-
-  testWidgets('a value that is not a pick opens in custom mode, showing the '
-      'value on file rather than the nearest chip', (tester) async {
-    await _open(
-      tester,
-      roster: const [Member(id: 'm1', displayName: 'Ada', portionFactor: 1.75)],
-    );
-    // The stepper is up unbidden, reading ×1¾ — and no pick is lit.
-    expect(find.byIcon(FLucideIcons.plus), findsOneWidget);
-    expect(find.text('×1¾'), findsNWidgets(2)); // beside the name + stepper
-  });
-
-  testWidgets('the ceiling: 3 is the last step up', (tester) async {
+  testWidgets('the floor and the ceiling: ¼ and 3 are the last steps', (
+    tester,
+  ) async {
     final repo = await _open(
       tester,
-      roster: const [Member(id: 'm1', displayName: 'Ada', portionFactor: 2.75)],
+      roster: const [
+        Member(id: 'm1', displayName: 'Ada', portionFactor: 0.25),
+        Member(id: 'm2', displayName: 'Jun', portionFactor: 3),
+      ],
     );
-    await tester.tap(find.byIcon(FLucideIcons.plus));
+
+    await tester.tap(_step('m1', FLucideIcons.minus));
+    await tester.tap(_step('m2', FLucideIcons.plus));
     await tester.pumpAndSettle();
-    expect(repo.factorWrites, [('m1', 3.0)]);
-    await tester.tap(find.byIcon(FLucideIcons.plus));
+    expect(repo.factorWrites, isEmpty);
+  });
+
+  testWidgets('a tap on the number types one, read as an amount is', (
+    tester,
+  ) async {
+    final repo = await _open(tester);
+
+    await _type(tester, 'm1', '×1', '3/4');
+    expect(repo.factorWrites, [('m1', 0.75)]);
+    expect(_number('m1', '×¾'), findsOneWidget);
+  });
+
+  testWidgets('an off-quarter portion is kept as typed, and − and + move to '
+      'the quarter beside it', (tester) async {
+    final repo = await _open(tester);
+
+    await _type(tester, 'm1', '×1', '2/3');
+    expect(repo.factorWrites, [('m1', 0.67)]);
+    expect(_number('m1', '×⅔'), findsOneWidget, reason: 'prints as ⅔');
+
+    await tester.tap(_step('m1', FLucideIcons.plus));
     await tester.pumpAndSettle();
-    expect(repo.factorWrites, [('m1', 3.0)], reason: 'clamped at 3');
+    expect(repo.factorWrites.last, ('m1', 0.75));
+  });
+
+  testWidgets('what it cannot read puts the old value back', (tester) async {
+    final repo = await _open(tester);
+
+    await _type(tester, 'm2', '×¾', 'lots');
+    await _type(tester, 'm2', '×¾', '5');
+    expect(repo.factorWrites, isEmpty);
+    expect(_number('m2', '×¾'), findsOneWidget);
   });
 
   group('the week', () {

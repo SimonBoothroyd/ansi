@@ -1,7 +1,9 @@
-/// `/account`: the household and its homes, its Claude key, the home this
-/// phone shows, this device's sync health and its welcome tour, and the
-/// session. A pushed page,
-/// not a fifth tab.
+/// `/account`: the household's homes as cards, the one lived in open with its
+/// week, money and kitchen; *Every home*, what the household shares (its
+/// Claude key, each person's usual portion); *This phone*, on Android only
+/// (Health Connect); and a foot with no heading: the welcome tour, Sign out,
+/// and the sync line, a row of its own only when something is wrong. A pushed
+/// page, not a fifth tab. Two columns once the chrome is beside it.
 library;
 
 import 'dart:async';
@@ -11,12 +13,16 @@ import 'package:forui/forui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/sync/session.dart';
+import '../../../core/sync/sync_health.dart';
 import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
 import '../../../shared/ansi_back.dart';
+import '../../../shared/ansi_layout.dart';
+import '../../../shared/ansi_micro_label.dart';
 import '../../../shared/ansi_modals.dart';
 import '../../../shared/guarded_navigation.dart';
 import '../../../shared/sync_health_row.dart';
+import '../../../shared/sync_words.dart';
 import '../../health/data/health_providers.dart';
 import '../../health/presentation/health_section.dart';
 import '../../planning/presentation/household_section.dart';
@@ -34,6 +40,20 @@ class AccountView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final wide = AnsiLayout.of(context) == AnsiLayout.expanded;
+    // Android only; nothing elsewhere.
+    final thisPhone = ref.watch(healthIsSupportedProvider);
+    const gap = SizedBox(height: 28);
+
+    final homes = HouseholdHomesSection(
+      here: const ThisHomeSettings(),
+      wide: wide,
+    );
+    final rest = <Widget>[
+      if (thisPhone) ...[const _ThisPhone(), gap],
+      const _Foot(),
+    ];
+
     return FScaffold(
       // The shell is not above a pushed page, so this scaffold keeps its own
       // inset handling.
@@ -46,55 +66,114 @@ class AccountView extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          // Online-only: the homes, and the household's doors on its header.
-          const HouseholdHomesSection(),
-          const SizedBox(height: 26),
-
-          const _Eyebrow('Claude'),
-          const _ClaudeRow(),
-          const SizedBox(height: 26),
-
-          const _Eyebrow('This home'),
-          const HouseholdSection(),
-          const SizedBox(height: 26),
-
-          // The quiet half of sync health. A stall or a refused write still
-          // raises the shell's banner everywhere.
-          const _Eyebrow('This device'),
-          FItemGroup(children: const [SyncHealthRow(), ReplayTourRow()]),
-          const SizedBox(height: 26),
-
-          // Android only; draws nothing elsewhere.
-          if (ref.watch(healthIsSupportedProvider)) ...[
-            const _Eyebrow('Health Connect'),
-            const HealthSection(),
-            const SizedBox(height: 26),
+          homes,
+          gap,
+          if (wide)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Expanded(child: _EveryHome()),
+                const SizedBox(width: 28),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: rest,
+                  ),
+                ),
+              ],
+            )
+          else ...[
+            const _EveryHome(),
+            gap,
+            ...rest,
           ],
-
-          const _Eyebrow('Session'),
-          FItemGroup(
-            children: [
-              FItem(
-                prefix: const Icon(FLucideIcons.logOut),
-                title: const Text('Sign out'),
-                onPress: () async {
-                  // The page can unmount under the dialog, so read the
-                  // notifier through the container captured before the await.
-                  final container = ProviderScope.containerOf(
-                    context,
-                    listen: false,
-                  );
-                  if (await confirmSignOut(context)) {
-                    await container
-                        .read(sessionControllerProvider.notifier)
-                        .signOut();
-                  }
-                },
-              ),
-            ],
-          ),
         ],
       ),
+    );
+  }
+}
+
+/// What the household shares, the same on every phone: its Claude key, and
+/// each person's usual portion.
+class _EveryHome extends StatelessWidget {
+  const _EveryHome();
+
+  @override
+  Widget build(BuildContext context) => const Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      AnsiMicroLabel('Every home', color: AnsiColors.herb, gap: 10),
+      _ClaudeRow(),
+      SizedBox(height: 16),
+      AnsiMicroLabel('Usual portions', gap: 6),
+      UsualPortions(),
+    ],
+  );
+}
+
+/// This phone's own setting: Health Connect, on Android.
+class _ThisPhone extends StatelessWidget {
+  const _ThisPhone();
+
+  @override
+  Widget build(BuildContext context) => const Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      AnsiMicroLabel('This phone', color: AnsiColors.herb, gap: 10),
+      HealthSection(),
+    ],
+  );
+}
+
+/// The two acts with nothing to set, and the sync line under them. Waiting,
+/// stuck or refused, the line becomes the group's first row, with its own
+/// act; a stall or a refused write still raises the shell's banner
+/// everywhere.
+class _Foot extends ConsumerWidget {
+  const _Foot();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final health = ref.watch(syncHealthProvider).asData?.value;
+    final settled = health is SyncSettled;
+    final line = settled ? syncLine(health, now: DateTime.now()).text : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FItemGroup(
+          children: [
+            if (!settled) const SyncHealthRow(),
+            const ReplayTourRow(),
+            FItem(
+              prefix: const Icon(FLucideIcons.logOut),
+              title: const Text('Sign out'),
+              onPress: () async {
+                // The page can unmount under the dialog, so read the
+                // notifier through the container captured before the await.
+                final container = ProviderScope.containerOf(
+                  context,
+                  listen: false,
+                );
+                if (await confirmSignOut(context)) {
+                  await container
+                      .read(sessionControllerProvider.notifier)
+                      .signOut();
+                }
+              },
+            ),
+          ],
+        ),
+        if (line != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              line,
+              key: const ValueKey('sync-line'),
+              textAlign: TextAlign.center,
+              style: ansiMono(size: 11, color: AnsiColors.muted),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -122,19 +201,6 @@ class _ClaudeRow extends ConsumerWidget {
       ],
     );
   }
-}
-
-/// A section heading in herb caps.
-class _Eyebrow extends StatelessWidget {
-  const _Eyebrow(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: Text(text.toUpperCase(), style: ansiLabel(color: AnsiColors.herb)),
-  );
 }
 
 /// Asks before signing out: sign-out disconnects sync and clears this device's

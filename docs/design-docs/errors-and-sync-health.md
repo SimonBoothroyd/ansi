@@ -167,8 +167,9 @@ They cannot disagree, because there is nothing to disagree about.
 - **The shell's banner** — hosted once by `ansi_tab_shell.dart`, above the
   routed child, never per screen. That is what makes "changes aren't reaching
   the other phone" a fact about the app rather than about whichever tab is open.
-- **The `/account` screen's line**, under a *This device* eyebrow below the
-  household roster — findable when wondered about, invisible when not, which
+- **The `/account` screen's line**, the last line of the page's foot when
+  all is well, and the foot's first row, tappable, when it is not — findable
+  when wondered about, invisible when not, which
   is the right weight for a fact that is boring 99.9% of the time. It is the
   quiet half of sync health only: a stall or a refused write still raises the
   shell's banner over whatever you are doing, because a state that is wrong

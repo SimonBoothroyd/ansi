@@ -100,10 +100,11 @@ From the planning conversation and the first runs.
   started. What is already in the oven or on the hob is a fact, and a clash
   the shift causes shows in amber.
 - **The kitchen belongs to the home** (ADR-0020), not to a feast. It is
-  set in Account → *this home* → Kitchen, in that page's chips: ovens,
-  shelves, how many baking sheets fit on a shelf, and the hob rings counted
-  by size (small, medium, large). Planning
-  asks for it only while the home has none, with the app's own form, before
+  set on Account → the home card → Kitchen (`/account/kitchen`), a card
+  per oven with its shelves and how many baking sheets fit on a shelf, and
+  the hob rings counted by size (small, medium, large), each a `−`/`+` row.
+  Planning asks for it only while the home has none, with the same oven
+  cards in a sheet, before
   any recipe is read. The agent never asks about the kitchen; it always
   arrives in the setup. The feast holds the cooks and the time to eat.
 - **Frame A is built as drawn.** No softening pass before Christmas.

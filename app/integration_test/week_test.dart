@@ -172,12 +172,11 @@ Future<void> _seedMacroBowl(
   );
 }
 
-/// The chip labelled [label] on the Household sheet's row for [name] — the
-/// segment sits under the member's name, so the row is found by ancestry
-/// (the host test's finder).
-Finder _memberChip(String name, String label) => find.descendant(
-  of: find.ancestor(of: find.text(name), matching: find.byType(Column)).first,
-  matching: find.text(label),
+/// The [icon] button on member [id]'s usual-portion row (the host test's
+/// finder).
+Finder _memberStep(String id, IconData icon) => find.descendant(
+  of: find.byKey(ValueKey('portion-$id')),
+  matching: find.byIcon(icon),
 );
 
 void main() {
@@ -558,8 +557,9 @@ void main() {
     await tapTab(tester, FLucideIcons.library);
     await pumpUntilFound(tester, find.text('Our Cookbook'));
     await openAccount(tester);
-    await pumpUntilFound(tester, find.text('USUAL PORTION'));
-    await tester.tap(_memberChip('Jun', '×¾'));
+    // Jun's usual portion is ×1; one − is ×¾.
+    await scrollTo(tester, find.byKey(ValueKey('portion-$junId')));
+    await tester.tap(_memberStep(junId, FLucideIcons.minus));
     await tester.pumpAndSettle();
     // The write lands on this phone first (P-D3: Ada set Jun's).
     await waitForDb(tester, () async {

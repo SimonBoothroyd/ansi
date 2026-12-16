@@ -1,15 +1,12 @@
-/// The feast's screens: its row on the Week, the form's button, the home's
-/// kitchen on Account, and Claude's question.
+/// The feast's screens: its row on the Week, the form's button and Claude's
+/// question. The home's kitchen is `home_kitchen_test.dart`.
 library;
 
-import 'package:ansi/core/theme/ansi_tokens.dart';
 import 'package:ansi/features/feast/data/feast_providers.dart';
 import 'package:ansi/features/feast/domain/feast.dart';
 import 'package:ansi/features/feast/domain/feast_collation.dart';
 import 'package:ansi/features/feast/domain/feast_repository.dart';
-import 'package:ansi/features/feast/domain/home_kitchen.dart';
 import 'package:ansi/features/feast/presentation/feast_form_sheet.dart';
-import 'package:ansi/features/feast/presentation/feast_kitchen_form.dart';
 import 'package:ansi/features/feast/presentation/feast_question_sheet.dart';
 import 'package:ansi/features/feast/presentation/feast_view_models.dart';
 import 'package:ansi/features/feast/presentation/feast_week_row.dart';
@@ -70,16 +67,6 @@ List<Override> _rowOverrides(
     (ref, notifier) => today ?? DateTime(2026, 12, 20),
   ),
 ];
-
-class _Kitchens implements HomeKitchenRepository {
-  final set = <HomeKitchen>[];
-
-  @override
-  Future<void> setKitchen(HomeKitchen kitchen) async => set.add(kitchen);
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
 
 /// A phone's width with room for the whole form.
 void tall(WidgetTester tester) {
@@ -225,72 +212,6 @@ void main() {
       tall(tester);
       await pumpEdit(tester, planned: false);
       expect(button(tester), 'Plan the feast');
-    });
-  });
-
-  group('the kitchen', () {
-    testWidgets('not set yet, then chips that save as you tap', (tester) async {
-      tall(tester);
-      final kitchens = _Kitchens();
-      await tester.pumpAnsiApp(
-        const Material(
-          child: SingleChildScrollView(child: HomeKitchenSection()),
-        ),
-        overrides: [
-          homeKitchenProvider.overrideWith((ref) => Stream.value(null)),
-          homeKitchenRepositoryProvider.overrideWithValue(kitchens),
-        ],
-      );
-      await tester.pump();
-      expect(find.text('Not set yet'), findsOneWidget);
-      expect(
-        find.text('You’ll be asked the first time you plan a feast'),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Set it now ›'));
-      await tester.pump();
-      expect(find.text('Baking sheets that fit on a shelf'), findsOneWidget);
-      // A ring size reads as the board draws it: the name in bold, the
-      // count apart from it in green.
-      final medium = find.byKey(const ValueKey('kitchen-medium'));
-      final name = tester.widget<Text>(
-        find.descendant(of: medium, matching: find.text('Medium')),
-      );
-      expect(name.style?.fontWeight, FontWeight.w600);
-      final count = tester.widget<Text>(
-        find.descendant(of: medium, matching: find.text('×4')),
-      );
-      expect(count.style?.color, AnsiColors.herbDeep);
-      expect(find.textContaining('Medium ×'), findsNothing);
-      await tester.tap(
-        find.descendant(
-          of: find.byKey(const ValueKey('kitchen-shelves-0')),
-          matching: find.text('3'),
-        ),
-      );
-      await tester.pump();
-      expect(kitchens.set.single.ovens.single.shelves, 3);
-      expect(kitchens.set.single.medium, 4);
-      await tester.pump(const Duration(seconds: 1));
-    });
-
-    testWidgets('two ovens give each its own rows', (tester) async {
-      tall(tester);
-      await tester.pumpAnsiApp(
-        const Material(
-          child: SingleChildScrollView(child: HomeKitchenSection()),
-        ),
-        overrides: [
-          homeKitchenProvider.overrideWith(
-            (ref) => Stream.value(const HomeKitchen().withOvens(2)),
-          ),
-          homeKitchenRepositoryProvider.overrideWithValue(_Kitchens()),
-        ],
-      );
-      await tester.pump();
-      expect(find.text('Oven 1'), findsOneWidget);
-      expect(find.text('Oven 2'), findsOneWidget);
-      expect(find.text('Shelves'), findsNWidgets(2));
     });
   });
 

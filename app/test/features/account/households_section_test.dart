@@ -1,5 +1,6 @@
-/// The Household section of `/account`: one household, its homes as rows,
-/// and its acts on the header's `⋯`.
+/// The homes section of `/account`: one household, a card per home (the one
+/// lived in open), *Add a home* and *Invite someone* under them, and the two
+/// acts that leave this household on the header's `⋯`.
 ///
 /// The server is a fake repository and the session a fake controller that
 /// records which home it was asked to follow to, so these test what the
@@ -13,6 +14,7 @@ import 'package:ansi/core/theme/ansi_theme.dart';
 import 'package:ansi/features/account/data/household_providers.dart';
 import 'package:ansi/features/account/domain/households_repository.dart';
 import 'package:ansi/features/account/presentation/households_section.dart';
+import 'package:ansi/features/feast/presentation/feast_view_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
@@ -129,6 +131,8 @@ Future<(_FakeHouseholds, _FakeSession)> _pump(
         householdsRepositoryProvider.overrideWithValue(repo),
         sessionControllerProvider.overrideWith(() => session),
         serverReachableProvider.overrideWith((ref) => Stream.value(!offline)),
+        // This phone's own copy of the home it shows, for the offline card.
+        homeNameProvider.overrideWith((ref) => Stream.value('Lisbon')),
       ],
       child: MaterialApp(
         home: const Scaffold(
@@ -151,12 +155,12 @@ Future<void> _openActs(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('its homes are the rows, the one lived in marked', (
+  testWidgets('its homes are the cards, the one lived in marked', (
     tester,
   ) async {
     await _pump(tester, _both);
 
-    expect(find.text('HOUSEHOLD'), findsOneWidget);
+    expect(find.text('YOUR HOMES'), findsOneWidget);
     expect(find.text('Oak Road'), findsOneWidget);
     expect(find.text('Sam'), findsOneWidget, reason: 'Wren is away there');
     expect(find.text('Move here'), findsOneWidget);
@@ -165,11 +169,16 @@ void main() {
     expect(find.text('you live here'), findsOneWidget);
   });
 
-  testWidgets('offline, it says the doors need a connection', (tester) async {
+  testWidgets('offline, the home lived in still opens, and the rest say they '
+      'need a connection', (tester) async {
     await _pump(tester, _both, offline: true);
 
-    expect(find.text('Your household needs a connection'), findsOneWidget);
+    expect(find.text('Lisbon'), findsOneWidget, reason: "this phone's copy");
+    expect(find.text('you live here'), findsOneWidget);
+    expect(find.text('Your other homes need a connection'), findsOneWidget);
     expect(find.byKey(const ValueKey('household-acts')), findsNothing);
+    expect(find.text('Add a home'), findsNothing);
+    expect(find.text('Invite someone'), findsNothing);
   });
 
   testWidgets('a tap on another home moves you there through the session', (
@@ -187,20 +196,18 @@ void main() {
     expect(repo.calls, ['move oak'], reason: 'the home lived in is no door');
   });
 
-  testWidgets("the household's acts sit on the header, one door each", (
-    tester,
-  ) async {
+  testWidgets('adding and inviting are chips under the cards; the ⋯ holds '
+      'the two acts that leave this household', (tester) async {
     await _pump(tester, _both);
-    await _openActs(tester);
+    expect(find.text('Add a home'), findsOneWidget);
+    expect(find.text('Invite someone'), findsOneWidget);
+    expect(find.text('Start a new household'), findsNothing);
 
-    for (final act in [
-      'Add a home',
-      'Invite someone',
-      'Start a new household',
-      'Join another household',
-    ]) {
+    await _openActs(tester);
+    for (final act in ['Start a new household', 'Join another household']) {
       expect(find.text(act), findsOneWidget, reason: act);
     }
+    expect(find.text('Add a home'), findsOneWidget, reason: 'the chip only');
     expect(find.textContaining('Leave'), findsNothing);
     expect(find.textContaining('Delete'), findsNothing);
   });
@@ -209,7 +216,6 @@ void main() {
     tester,
   ) async {
     final (repo, session) = await _pump(tester, _both);
-    await _openActs(tester);
     await tester.tap(find.text('Add a home'));
     await tester.pumpAndSettle();
 
@@ -343,7 +349,6 @@ void main() {
 
   testWidgets('an invite shows its code in two halves', (tester) async {
     await _pump(tester, _both);
-    await _openActs(tester);
     await tester.tap(find.text('Invite someone'));
     await tester.pumpAndSettle();
 

@@ -1,6 +1,6 @@
-/// Account's Health Connect section, on Android only: one switch, the meals
-/// that cannot be sent, and — while off — the door to Health Connect's own
-/// page for Ansi, where what was sent can be deleted.
+/// Account's *This phone* section, on Android only: one Health Connect
+/// switch, the meals that cannot be sent, and — while off — the door to
+/// Health Connect's own page for Ansi, where what was sent can be deleted.
 library;
 
 import 'dart:async';
@@ -49,7 +49,8 @@ class HealthSection extends ConsumerWidget {
               )
             else ...[
               FItem(
-                title: Text('Send my meals', style: _row),
+                prefix: const Icon(FLucideIcons.heartPulse),
+                title: Text('Send my meals to Health Connect', style: _row),
                 suffix: FSwitch(
                   semanticsLabel: 'Send my meals to Health Connect',
                   value: on,

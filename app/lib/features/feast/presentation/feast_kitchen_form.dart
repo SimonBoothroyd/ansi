@@ -1,6 +1,8 @@
-/// What's in this home's kitchen, as chips: on Account under Money in, and
-/// once, the first time a feast is planned here, as a sheet. The same chips
-/// in both, so the kitchen is set once, wherever it is met.
+/// What's in this home's kitchen: a card per oven and the hob rings, every
+/// count a `−`/`+` row. On its own page, Account → the home card → *Kitchen*
+/// (`/account/kitchen`), and once, the first time a feast is planned here, in
+/// a sheet. The same editor in both, so the kitchen is set one way, wherever
+/// it is met.
 library;
 
 import 'dart:async';
@@ -12,18 +14,24 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
+import '../../../shared/ansi_back.dart';
 import '../../../shared/ansi_chip.dart';
 import '../../../shared/ansi_micro_label.dart';
-import '../../../shared/ansi_tap.dart';
+import '../../../shared/ansi_more_trigger.dart';
+import '../../../shared/ansi_stepper_row.dart';
+import '../../../shared/guarded_navigation.dart';
 import '../../../shared/write.dart';
 import '../data/feast_providers.dart';
 import '../domain/home_kitchen.dart';
 import 'feast_view_models.dart';
 
-/// The kitchen's chips. Every tap is a whole new [HomeKitchen] for
-/// [onChanged].
-class HomeKitchenChips extends StatelessWidget {
-  const HomeKitchenChips({
+/// The page the home card's *Kitchen* row opens.
+const kHomeKitchenRoute = '/account/kitchen';
+
+/// The kitchen as oven cards and ring rows. Every tap is a whole new
+/// [HomeKitchen] for [onChanged].
+class HomeKitchenEditor extends StatelessWidget {
+  const HomeKitchenEditor({
     required this.kitchen,
     required this.onChanged,
     super.key,
@@ -38,203 +46,241 @@ class HomeKitchenChips extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _CountRow(
-          key: const ValueKey('kitchen-ovens'),
-          label: 'Ovens',
-          value: ovens.length,
-          picks: const [1, 2],
-          min: 1,
-          max: 4,
-          onChanged: (n) => onChanged(kitchen.withOvens(n)),
-        ),
-        for (final (i, oven) in ovens.indexed) ...[
-          if (ovens.length > 1)
-            Padding(
-              padding: const EdgeInsets.only(top: 6, bottom: 2),
-              child: Text(
-                'Oven ${i + 1}',
-                style: ansiSans(size: 13, weight: FontWeight.w600),
-              ),
+        const AnsiMicroLabel('Ovens', color: AnsiColors.herb),
+        for (final (i, oven) in ovens.indexed)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _OvenCard(
+              key: ValueKey('kitchen-oven-$i'),
+              index: i,
+              oven: oven,
+              onChanged: (o) =>
+                  onChanged(kitchen.copyWith(ovens: [...ovens]..[i] = o)),
+              onRemove: ovens.length > 1
+                  ? () => onChanged(kitchen.withoutOven(i))
+                  : null,
             ),
-          _CountRow(
-            key: ValueKey('kitchen-shelves-$i'),
-            label: 'Shelves',
-            value: oven.shelves,
-            picks: const [1, 2, 3, 4],
-            min: 1,
-            max: 8,
-            onChanged: (n) => onChanged(_oven(i, oven.copyWith(shelves: n))),
           ),
-          _CountRow(
-            key: ValueKey('kitchen-sheets-$i'),
-            label: 'Baking sheets that fit on a shelf',
-            value: oven.sheets,
-            picks: const [1, 2, 3],
-            min: 1,
-            max: 6,
-            onChanged: (n) => onChanged(_oven(i, oven.copyWith(sheets: n))),
+        if (ovens.length < kMaxOvens)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: AnsiChip(
+              key: const ValueKey('kitchen-add-oven'),
+              label: 'Add an oven',
+              icon: const Icon(FLucideIcons.plus, size: 14),
+              selected: false,
+              onTap: () => onChanged(kitchen.withOvens(ovens.length + 1)),
+            ),
           ),
-        ],
-        const SizedBox(height: 4),
-        Text('Hob rings', style: ansiSans(size: 13, weight: FontWeight.w600)),
-        _CountRow(
-          key: const ValueKey('kitchen-small'),
-          label: 'Small',
-          counted: true,
-          value: kitchen.small,
-          picks: const [0, 1, 2, 3, 4],
-          min: 0,
-          max: 8,
-          onChanged: (n) => onChanged(kitchen.copyWith(small: n)),
-        ),
-        _CountRow(
-          key: const ValueKey('kitchen-medium'),
-          label: 'Medium',
-          counted: true,
-          value: kitchen.medium,
-          picks: const [0, 1, 2, 3, 4],
-          min: 0,
-          max: 8,
-          onChanged: (n) => onChanged(kitchen.copyWith(medium: n)),
-        ),
-        _CountRow(
-          key: const ValueKey('kitchen-large'),
-          label: 'Large',
-          counted: true,
-          value: kitchen.large,
-          picks: const [0, 1, 2, 3, 4],
-          min: 0,
-          max: 8,
-          onChanged: (n) => onChanged(kitchen.copyWith(large: n)),
+        const SizedBox(height: 22),
+        const AnsiMicroLabel('Hob rings', color: AnsiColors.herb),
+        FItemGroup(
+          children: [
+            _countItem(
+              key: const ValueKey('kitchen-small'),
+              label: 'Small',
+              value: kitchen.small,
+              min: 0,
+              max: kMaxRings,
+              onChanged: (n) => onChanged(kitchen.copyWith(small: n)),
+            ),
+            _countItem(
+              key: const ValueKey('kitchen-medium'),
+              label: 'Medium',
+              value: kitchen.medium,
+              min: 0,
+              max: kMaxRings,
+              onChanged: (n) => onChanged(kitchen.copyWith(medium: n)),
+            ),
+            _countItem(
+              key: const ValueKey('kitchen-large'),
+              label: 'Large',
+              value: kitchen.large,
+              min: 0,
+              max: kMaxRings,
+              onChanged: (n) => onChanged(kitchen.copyWith(large: n)),
+            ),
+          ],
         ),
       ],
     );
   }
-
-  HomeKitchen _oven(int i, HomeOven oven) =>
-      kitchen.copyWith(ovens: [...kitchen.ovens]..[i] = oven);
 }
 
-/// A label over number chips and `…`, which opens a −/+ stepper in place,
-/// as it does for a portion. A value that is not a pick opens in the
-/// stepper, so the row always shows the value on file.
-class _CountRow extends HookWidget {
-  const _CountRow({
-    required this.label,
-    required this.value,
-    required this.picks,
-    required this.min,
-    required this.max,
+/// One oven: its name and what it holds, its two counts, and, while there is
+/// another oven, *Remove this oven* behind its `⋯`.
+class _OvenCard extends StatelessWidget {
+  const _OvenCard({
+    required this.index,
+    required this.oven,
     required this.onChanged,
-    this.counted = false,
+    required this.onRemove,
     super.key,
   });
 
-  final String label;
-
-  /// A ring size: its name in bold with the count right-aligned in green,
-  /// as the portion rows above it on Account read.
-  final bool counted;
-  final int value;
-  final List<int> picks;
-  final int min;
-  final int max;
-  final ValueChanged<int> onChanged;
+  final int index;
+  final HomeOven oven;
+  final ValueChanged<HomeOven> onChanged;
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
-    final isPick = picks.contains(value);
-    final custom = useState(!isPick);
-    useEffect(() {
-      if (!isPick) custom.value = true;
-      return null;
-    }, [value]);
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
+    final onRemove = this.onRemove;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AnsiColors.surface,
+        border: Border.all(color: AnsiColors.line),
+        borderRadius: BorderRadius.circular(AnsiRadii.card),
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (counted)
-            Row(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+            child: Row(
               children: [
+                const Icon(
+                  FLucideIcons.chefHat,
+                  size: 16,
+                  color: AnsiColors.herb,
+                ),
+                const SizedBox(width: 11),
                 Expanded(
-                  child: Text(
-                    label,
-                    style: ansiSans(size: 13, weight: FontWeight.w600),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Oven ${index + 1}',
+                        style: ansiSerif(size: AnsiType.row),
+                      ),
+                      Text(
+                        ovenLine(oven),
+                        style: ansiMono(size: 10.5, color: AnsiColors.muted),
+                      ),
+                    ],
                   ),
                 ),
-                Text(
-                  '×$value',
-                  style: ansiMono(size: 12, color: AnsiColors.herbDeep),
-                ),
-              ],
-            )
-          else
-            Text(label, style: ansiSans(size: 13, color: AnsiColors.muted)),
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final pick in picks)
-                AnsiChip(
-                  mono: true,
-                  label: '$pick',
-                  selected: !custom.value && pick == value,
-                  onTap: () {
-                    custom.value = false;
-                    onChanged(pick);
-                  },
-                ),
-              AnsiChip(
-                mono: true,
-                label: '…',
-                selected: custom.value,
-                onTap: () => custom.value = true,
-              ),
-            ],
-          ),
-          if (custom.value)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Row(
-                children: [
-                  FButton.icon(
-                    variant: FButtonVariant.ghost,
-                    onPress: value > min ? () => onChanged(value - 1) : null,
-                    child: const Icon(FLucideIcons.minus, size: 16),
-                  ),
-                  SizedBox(
-                    width: 40,
-                    child: Text(
-                      '$value',
-                      textAlign: TextAlign.center,
-                      style: ansiMono(size: 15, weight: FontWeight.w600),
+                if (onRemove != null)
+                  FPopoverMenu(
+                    menuBuilder: (_, controller, _) => [
+                      FItemGroup(
+                        children: [
+                          FItem(
+                            prefix: const Icon(FLucideIcons.trash2),
+                            title: const Text('Remove this oven'),
+                            onPress: () {
+                              unawaited(controller.hide());
+                              onRemove();
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
+                    builder: (context, controller, _) => AnsiMoreTrigger(
+                      key: ValueKey('kitchen-oven-$index-more'),
+                      compact: true,
+                      onTap: controller.toggle,
                     ),
                   ),
-                  FButton.icon(
-                    variant: FButtonVariant.ghost,
-                    onPress: value < max ? () => onChanged(value + 1) : null,
-                    child: const Icon(FLucideIcons.plus, size: 16),
-                  ),
-                ],
-              ),
+              ],
             ),
+          ),
+          Container(height: 1, color: AnsiColors.line),
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: FItemGroup(
+              children: [
+                _countItem(
+                  key: ValueKey('kitchen-shelves-$index'),
+                  label: 'Shelves',
+                  value: oven.shelves,
+                  min: 1,
+                  max: kMaxShelves,
+                  onChanged: (n) => onChanged(oven.copyWith(shelves: n)),
+                ),
+                _countItem(
+                  key: ValueKey('kitchen-sheets-$index'),
+                  label: 'Baking sheets on a shelf',
+                  value: oven.sheets,
+                  min: 1,
+                  max: kMaxSheets,
+                  onChanged: (n) => onChanged(oven.copyWith(sheets: n)),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-/// Account → this home → Kitchen: the chips, saving as you tap; before it is
-/// set, a line saying so and *Set it now*.
-class HomeKitchenSection extends HookConsumerWidget {
-  const HomeKitchenSection({super.key});
+/// `3 shelves · 2 sheets each`: what an oven holds, under its name.
+String ovenLine(HomeOven oven) {
+  final shelves = '${oven.shelves} ${oven.shelves == 1 ? 'shelf' : 'shelves'}';
+  final sheets = '${oven.sheets} ${oven.sheets == 1 ? 'sheet' : 'sheets'}';
+  return '$shelves · $sheets each';
+}
+
+/// A count as a row: its name, then `−  n  +`, a step of one within
+/// [min]..[max].
+FItem _countItem({
+  required Key key,
+  required String label,
+  required int value,
+  required int min,
+  required int max,
+  required ValueChanged<int> onChanged,
+}) => FItem(
+  key: key,
+  title: Text(label, style: ansiSans(size: 14)),
+  suffix: AnsiStepperRow(
+    small: true,
+    value: SizedBox(
+      width: 30,
+      child: Text(
+        '$value',
+        textAlign: TextAlign.center,
+        style: ansiMono(size: 13, weight: FontWeight.w600),
+      ),
+    ),
+    onDecrement: value > min ? () => onChanged(value - 1) : null,
+    onIncrement: value < max ? () => onChanged(value + 1) : null,
+  ),
+);
+
+/// The home card's *Kitchen* row: what the kitchen holds, or that it is not
+/// set yet, and the way to its page.
+class HomeKitchenRow extends ConsumerWidget with FItemMixin {
+  const HomeKitchenRow({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final kitchen = ref.watch(homeKitchenProvider).asData?.value;
-    final opened = useState(false);
+    return FItem(
+      key: const ValueKey('kitchen-row'),
+      prefix: const Icon(FLucideIcons.chefHat),
+      title: const Text('Kitchen'),
+      subtitle: Text(
+        kitchen?.describe() ?? 'not set yet',
+        style: ansiMono(size: 11, color: AnsiColors.muted),
+      ),
+      suffix: const Icon(FLucideIcons.chevronRight),
+      onPress: () => context.pushOnce(kHomeKitchenRoute),
+    );
+  }
+}
+
+/// `/account/kitchen`: the home's kitchen, saving as you tap. Before it is
+/// set it opens on [HomeKitchen.firstGuess], and the first tap saves it.
+class HomeKitchenView extends ConsumerWidget {
+  const HomeKitchenView({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final stored = ref.watch(homeKitchenProvider);
+    final home = ref.watch(homeNameProvider).asData?.value;
+    final kitchen = stored.asData?.value;
     void save(HomeKitchen next) {
       final repo = ref.read(homeKitchenRepositoryProvider);
       unawaited(
@@ -242,44 +288,31 @@ class HomeKitchenSection extends HookConsumerWidget {
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const AnsiMicroLabel('Kitchen'),
-        const SizedBox(height: 6),
-        if (kitchen != null || opened.value)
-          HomeKitchenChips(
-            kitchen: kitchen ?? HomeKitchen.firstGuess,
-            onChanged: save,
-          )
-        else
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Not set yet', style: ansiSans(size: 14)),
-                    const SizedBox(height: 2),
-                    Text(
-                      'You’ll be asked the first time you plan a feast',
-                      style: ansiMono(size: 10.5, color: AnsiColors.muted),
-                    ),
-                  ],
+    final place = home ?? 'This home';
+    return FScaffold(
+      header: FHeader.nested(
+        title: Text('Kitchen', style: ansiHeaderTitle()),
+        prefixes: [FHeaderAction.back(onPress: () => ansiBack(context))],
+      ),
+      child: !stored.hasValue
+          ? const SizedBox.shrink()
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+              children: [
+                Text(
+                  kitchen == null
+                      ? '$place · not set yet · a first guess below · '
+                            'any − or + sets it'
+                      : '$place · for planning a feast here',
+                  style: ansiMono(size: 10.5, color: AnsiColors.muted),
                 ),
-              ),
-              AnsiTap(
-                onTap: () => opened.value = true,
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Text(
-                  'Set it now ›',
-                  style: ansiMono(size: 12, color: AnsiColors.herbDeep),
+                const SizedBox(height: 16),
+                HomeKitchenEditor(
+                  kitchen: kitchen ?? HomeKitchen.firstGuess,
+                  onChanged: save,
                 ),
-              ),
-            ],
-          ),
-      ],
+              ],
+            ),
     );
   }
 }
@@ -323,9 +356,8 @@ class FirstKitchenSheet extends HookConsumerWidget {
           'you can change it in Account.',
           style: ansiSans(size: 13, color: AnsiColors.muted),
         ),
-        const SizedBox(height: 12),
-        const AnsiMicroLabel('Kitchen'),
-        HomeKitchenChips(
+        const SizedBox(height: 16),
+        HomeKitchenEditor(
           kitchen: kitchen.value,
           onChanged: (k) => kitchen.value = k,
         ),

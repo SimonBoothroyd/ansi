@@ -180,11 +180,11 @@ void main() {
     final day = WeekShape.monday.labelFull(dayIndex);
 
     // ------------------------------------------------------------------
-    // Account → this home → Kitchen, before it is set.
+    // Account → the home card's Kitchen row, before it is set.
     // ------------------------------------------------------------------
     await openAccount(tester);
-    await scrollTo(tester, find.text('Set it now ›'));
-    expect(find.text('Not set yet'), findsOneWidget);
+    await scrollTo(tester, find.byKey(const ValueKey('kitchen-row')));
+    expect(find.text('not set yet'), findsOneWidget);
     await shoot(tester, 'account-kitchen-not-set');
     await tapBack(tester);
 
@@ -314,11 +314,12 @@ void main() {
     await shoot(tester, 'week-feast-unplanned');
 
     // ------------------------------------------------------------------
-    // Account: the kitchen set — two ovens, shelves, sheets, rings.
+    // Account → Kitchen: the kitchen set — two ovens, shelves, sheets,
+    // rings, from the first guess (one oven, 2 shelves, 1 sheet, 4 medium).
     // ------------------------------------------------------------------
     await openAccount(tester);
-    await scrollTo(tester, find.text('Set it now ›'));
-    await tester.tap(find.text('Set it now ›'));
+    await scrollTo(tester, find.byKey(const ValueKey('kitchen-row')));
+    await tester.tap(find.byKey(const ValueKey('kitchen-row')));
     await settleBriefly(tester);
     // Each tap saves a whole kitchen made from the one on screen, so the
     // next waits for the last to land, as a person's slower finger would.
@@ -329,25 +330,56 @@ void main() {
         ]))?['kitchen'],
       ),
     );
-    Future<void> chip(
-      String row,
-      String label,
+    Future<void> tap(
+      Finder target,
+      String what,
       bool Function(HomeKitchen k) landed,
     ) async {
-      await _chip(tester, row, label);
+      await scrollTo(tester, target);
+      await tester.tap(target.first);
+      await settleBriefly(tester);
       await waitForDb(tester, () async {
         final k = await kitchen();
         return k != null && landed(k);
-      }, 'the kitchen to save $row → $label');
+      }, 'the kitchen to save $what');
       await settleBriefly(tester);
     }
 
-    await chip('kitchen-ovens', '2', (k) => k.ovens.length == 2);
-    await chip('kitchen-shelves-0', '3', (k) => k.ovens.first.shelves == 3);
-    await chip('kitchen-sheets-0', '2', (k) => k.ovens.first.sheets == 2);
-    await chip('kitchen-small', '1', (k) => k.small == 1);
-    await chip('kitchen-medium', '2', (k) => k.medium == 2);
-    await chip('kitchen-large', '2', (k) => k.large == 2);
+    // The new oven copies the last, so it comes first: 2 shelves, 1 sheet.
+    await tap(
+      find.byKey(const ValueKey('kitchen-add-oven')),
+      'a second oven',
+      (k) => k.ovens.length == 2,
+    );
+    await tap(
+      _step('kitchen-shelves-0', FLucideIcons.plus),
+      'oven 1 → 3 shelves',
+      (k) => k.ovens.first.shelves == 3,
+    );
+    await tap(
+      _step('kitchen-sheets-0', FLucideIcons.plus),
+      'oven 1 → 2 sheets',
+      (k) => k.ovens.first.sheets == 2,
+    );
+    await tap(
+      _step('kitchen-small', FLucideIcons.plus),
+      'small → 1',
+      (k) => k.small == 1,
+    );
+    for (final n in [3, 2]) {
+      await tap(
+        _step('kitchen-medium', FLucideIcons.minus),
+        'medium → $n',
+        (k) => k.medium == n,
+      );
+    }
+    for (final n in [1, 2]) {
+      await tap(
+        _step('kitchen-large', FLucideIcons.plus),
+        'large → $n',
+        (k) => k.large == n,
+      );
+    }
     expect((await kitchen())?.toJson(), {
       'ovens': [
         {'shelves': 3, 'sheets': 2},
@@ -360,6 +392,7 @@ void main() {
     await shoot(tester, 'account-kitchen-ovens');
     await scrollTo(tester, find.byKey(const ValueKey('kitchen-large')));
     await shoot(tester, 'account-kitchen-rings');
+    await tapBack(tester);
     await tapBack(tester);
 
     // ------------------------------------------------------------------
@@ -872,16 +905,9 @@ Future<void> _tapInForm(WidgetTester tester, Finder finder) async {
   await settleBriefly(tester);
 }
 
-/// Taps the chip [label] in the kitchen row keyed [row].
-Future<void> _chip(WidgetTester tester, String row, String label) async {
-  final chip = find.descendant(
-    of: find.byKey(ValueKey(row)),
-    matching: find.text(label),
-  );
-  await scrollTo(tester, chip);
-  await tester.tap(chip.first);
-  await settleBriefly(tester);
-}
+/// The [icon] button on the kitchen row keyed [row].
+Finder _step(String row, IconData icon) =>
+    find.descendant(of: find.byKey(ValueKey(row)), matching: find.byIcon(icon));
 
 /// The live feast row named [name], once it is in the local database.
 Future<Map<String, Object?>> _feastNamed(
