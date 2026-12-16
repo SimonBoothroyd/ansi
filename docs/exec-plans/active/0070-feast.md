@@ -1,6 +1,6 @@
 # Exec plan: Feast — several recipes, one kitchen, one timeline
 
-- **Status:** active — slices 1–7 shipped as `v0.45.0`: the domain and the checker; prompts, tools, cases, scorer and subscription runs; the `feast` function (Opus 5.5 at high, 15 turns) and the paid-check runner; the breakdown and its synced cache; the feast, its form and Week row, the home's kitchen and planning to a saved plan; the timeline (a lane per dish on a tablet, one column on a phone), with cooks a count, never names; and live cooking (ticks, *Nudge*, the plan's timers starting themselves, *start by* prompts, the Now card and *After that*). Migrations 0064–0068 and the streams deployed with it. Slice 8 drawn on the board (`feast.html`, proposed). Slice 9, the planning loop on the server, designed and spiked; four frames proposed
+- **Status:** active — slices 1–7 shipped as `v0.45.0`: the domain and the checker; prompts, tools, cases, scorer and subscription runs; the `feast` function (Opus 5.5 at high, 15 turns) and the paid-check runner; the breakdown and its synced cache; the feast, its form and Week row, the home's kitchen and planning to a saved plan; the timeline (a lane per dish on a tablet, one column on a phone), with cooks a count, never names; and live cooking (ticks, *Nudge*, the plan's timers starting themselves, *start by* prompts, the Now card and *After that*). Migrations 0064–0068 and the streams deployed with it. Slice 8 drawn on the board (`feast.html`, proposed). Slices 8 and 9 (push, and the planning loop on the server) signed off for one release, being built
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask)
 - **Created:** 2026-12-13
@@ -956,8 +956,9 @@ before then.
     3,267 checks of saved and mutated plans byte-identical to the Dart VM;
     0.3 ms a check warm, 21 ms for a 205-task plan cold, against 2 s of CPU.
     The spike's code and corpus are local, not committed.
-  - *Owed before building.* Simon's answers to the open questions, and the
-    board's four proposed frames signed off.
+  - *Signed off.* The six questions are ruled (see *Open questions*) and
+    the four frames signed off; slices 8 and 9 are built side by side for
+    one release.
 
 ## Acceptance criteria
 
@@ -1343,38 +1344,20 @@ two planning pushes on the lock screen.
   *Open on the board* list in his second review; each answer is a ruling
   above.
 
-Slice 9's, for Simon. Each has a recommendation; none is decided.
-
-1. **How long a question waits.** (a) Until the feast's day has passed,
-   with no reminder. (b) The same, and one push reminder an hour after it
-   was asked (slice 8). (c) A day, then the run stops and *Try again* asks
-   it afresh. *Recommended: (b).* Waiting costs nothing, and the reminder is
-   the only thing that brings a forgotten question back.
-2. **What the $5 counts.** (a) Everything this feast's plan has cost,
-   recipes and *Start over* included, until it is planned. (b) Each go
-   apart, so *Start over* starts at $0. (c) A household amount, set on
-   Account, used for every feast. *Recommended: (a).* It is the figure the
-   screen already shows as *Spent so far*.
-3. **When the cap is reached.** (a) The run stops; *Not quite there* says
-   it reached $5 and offers *Use it as it is* (when there is a best go),
-   *Start over* (which also stops at once) and **Allow another $5**, which
-   raises this feast's cap and carries on. (b) It stops; only *Use it as it
-   is* and *Start over*; the cap is not raised in the app. (c) It stops,
-   and the cap is changed on Account. *Recommended: (a).* Nothing more is
-   spent without a tap, and nothing is stranded.
-4. **A way to stop.** The run now goes on without the phone. (a) *Stop
-   planning* on the wait screen and the question sheet; what was spent
-   stays spent. (b) No stop: leaving never stops it, and the cap bounds it.
-   *Recommended: (a).*
-5. **The Week row while it plans.** (a) Where a meal row shows its cook
-   marker, the feast row says *planning* in grey, and *a question* in amber
-   while Claude waits on one. (b) No mark: the push and the planning
-   screen say it. *Recommended: (a).* A question on a phone left in a
-   drawer is found from the Week.
-6. **Which slice comes first.** (a) Slice 9, then slice 8 (the push); 9
-   alone works, the question and the outcome show when Ansi is opened. (b)
-   Slice 8 first. (c) Both in one release. *Recommended: (a).* Slice 9 stops
-   paid answers being lost; slice 8 is first in the cut order.
+- **Slice 9's questions — answered.** The owner ruled all six:
+  1. *A question waits* until the feast's day has passed, with one push
+     reminder an hour after it was asked (slice 8's sender).
+  2. *The $5 counts* everything this feast's plan has cost, recipes and
+     *Start over* included, until it is planned: the screen's *Spent so
+     far*.
+  3. *At the cap* the run stops; *Not quite there* offers *Allow another
+     $5* (raises this feast's cap and carries on), *Use it as it is* (when
+     there is a best go) and *Start over*.
+  4. *Stop planning* is on the wait screen and the question sheet; what was
+     spent stays spent.
+  5. *The Week row* says *planning* in grey while the server plans, and *a
+     question* in amber while Claude waits on one.
+  6. *Slices 8 and 9 ship in one release*, built side by side.
 
 ## Decision log
 
