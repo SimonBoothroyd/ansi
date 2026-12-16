@@ -62,6 +62,13 @@ auto_expose_new_tables = false
 # token. The Claude key is the household's own, opened with CLAUDE_KEY_KEK_A/_B,
 # which is passed at serve time via --env-file (the gitignored .env.local) —
 # never committed. See supabase/functions/set-claude-key.
+# One worker serves many requests and lives past each response, as the hosted
+# runtime does. feast-plan needs it: its step runs in EdgeRuntime.waitUntil
+# after the 202, which the default per-request policy cuts off. The cost is
+# that a served function reloads on restart, not on save.
+[edge_runtime]
+policy = "per_worker"
+
 [functions.import-recipe]
 enabled = true
 verify_jwt = true
