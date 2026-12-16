@@ -88,9 +88,12 @@ const _exemptTables = <String, Set<String>>{
   // exactly one place — `copyLastWeek`, counting the variants it is about to
   // leave behind — which is a one-shot Future taken at the moment of the copy.
   // The Week screen reads the same table through its own watched provider, so
-  // no watched read here can go stale for it.
+  // no watched read here can go stale for it. The same copy reads the source
+  // week's feasts, to copy each as a feast: a one-shot read inside its own
+  // write, and the Week watches `feast` through the feast repository.
   'lib/features/planning/data/planning_repository_impl.dart': {
     'week_recipe_line_override',
+    'feast',
   },
 };
 
