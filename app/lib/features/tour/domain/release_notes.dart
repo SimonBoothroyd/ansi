@@ -164,8 +164,8 @@ const releaseNotes = <ReleaseNote>[
       NoteBullet(
         title: 'A card for each home',
         line:
-            'Yours opens with its week, money and kitchen. Usual portions go up '
-            'in quarters, or type your own.',
+            'Yours opens with its week, money and kitchen. Usual portions '
+            'go up in quarters, or type your own.',
         mark: NoteMark.house,
       ),
     ],

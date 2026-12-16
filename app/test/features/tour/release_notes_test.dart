@@ -106,8 +106,8 @@ void main() {
           ),
           (
             'A card for each home',
-            'Yours opens with its week, money and kitchen. Usual portions go up '
-                'in quarters, or type your own.',
+            'Yours opens with its week, money and kitchen. Usual portions '
+                'go up in quarters, or type your own.',
             NoteMark.house,
           ),
         ],
