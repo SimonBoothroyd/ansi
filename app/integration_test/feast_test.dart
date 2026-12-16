@@ -20,9 +20,12 @@
 /// sheet, and *Later*; the kitchen set in Account (two ovens, shelves,
 /// sheets, rings by size); planning from the row's title — the recipes part
 /// way, the timings, a clash answered by tap and one by typing, a failed
-/// check, a passing submit, Ready, the plan's list; Edit's *Plan again* and
-/// *Done*; a week line edit and the row's *plan again*; the limit (*Keep
-/// planning* sends the next round, *Start over*, *Use it as it is*); a
+/// check, a passing submit, Ready; the plan's timeline (a phone's lane, its
+/// cook switch, its Timers and the serving line; a tablet's every lane), and
+/// the same page on the day mid-cook with the clock set; Edit's *Plan again*
+/// and *Done*; a week line edit, the timeline out of date and the row's *plan
+/// again*; the limit (*Keep planning* sends the next round, *Start over*,
+/// *Use it as it is*) and the timeline with its clashes kept; a
 /// second feast being planned on Jun's phone, *Start over here* and the
 /// key's refusal; and *Delete the feast* with the undo toast.
 ///
@@ -53,6 +56,8 @@ import 'package:ansi/features/feast/domain/feast_relay.dart';
 import 'package:ansi/features/feast/domain/feast_setup.dart';
 import 'package:ansi/features/feast/domain/home_kitchen.dart';
 import 'package:ansi/features/planning/data/week_variant_repository_impl.dart';
+import 'package:ansi/features/planning/presentation/week_view_models.dart'
+    show clockProvider;
 import 'package:ansi/features/recipes/domain/line_override.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -134,6 +139,10 @@ void main() {
 
   late SmokeStack stack;
 
+  /// The app's clock, when the flow sets it: the timeline is shot on the
+  /// feast's day, mid-cook, and nothing else reads the clock meanwhile.
+  DateTime? clockAt;
+
   setUpAll(() async => stack = await SmokeStack.start());
   tearDownAll(() => stack.dispose());
 
@@ -149,6 +158,7 @@ void main() {
           const ClaudeKey(state: ClaudeKeyState.set),
         ),
         feastRelayProvider.overrideWithValue(relay),
+        clockProvider.overrideWithValue(() => clockAt ?? DateTime.now()),
       ],
     );
     final dishes = await seedFeastRecipes(db, householdId: stack.householdId);
@@ -445,10 +455,93 @@ void main() {
       reason: 'each breakdown cached for the household',
     );
 
-    await tester.tap(find.byKey(const ValueKey('feast-see-plan')));
-    await pumpUntilFound(tester, find.text('Eat at 14:00'));
-    await shoot(tester, 'plan-list');
-    await tapBack(tester);
+    // ------------------------------------------------------------------
+    // The plan's timeline: a lane only for what the plan uses.
+    // ------------------------------------------------------------------
+    await openFeastTimeline(tester);
+    final guest = find.byKey(const ValueKey('feast-cook-guest-1'));
+    if (isWide(tester)) {
+      // Frame A: a lane for each cook, the one oven place and the one ring
+      // the plan uses, and none for the kitchen's other five places and
+      // four rings.
+      expect(find.byKey(ValueKey('feast-lane-cook-$adaId')), findsOneWidget);
+      expect(find.byKey(const ValueKey('feast-lane-cook-guest-1')), findsOne);
+      expect(keyedCount('feast-lane-cook-'), 2);
+      expect(keyedCount('feast-lane-oven-'), 1);
+      expect(find.byKey(const ValueKey('feast-lane-ring-1')), findsOneWidget);
+      expect(keyedCount('feast-lane-ring-'), 1);
+      expect(find.byKey(const ValueKey('feast-serve-rule')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('feast-timeline-back')),
+        findsOneWidget,
+        reason: 'full screen, with its own way back',
+      );
+      await shoot(tester, 'timeline-tablet');
+    } else {
+      // Frame C: the signed-in cook's lane, a chip per cook to follow
+      // another's, and one thin bar for the one dish on a timer.
+      expect(find.byKey(ValueKey('feast-cook-$adaId')), findsOneWidget);
+      expect(guest, findsOneWidget);
+      expect(keyedCount('feast-lane-'), 1);
+      expect(find.byKey(ValueKey('feast-lane-cook-$adaId')), findsOneWidget);
+      expect(keyedCount('feast-rail-'), 1);
+      await shoot(tester, 'timeline-phone');
+
+      await tester.tap(guest);
+      await pumpUntilFound(
+        tester,
+        find.byKey(const ValueKey('feast-lane-cook-guest-1')),
+      );
+      expect(find.byKey(ValueKey('feast-lane-cook-$adaId')), findsNothing);
+      await settleBriefly(tester);
+      await shoot(tester, 'timeline-phone-other-cook');
+
+      await tester.tap(find.byKey(const ValueKey('feast-timeline-foot')));
+      await pumpUntilFound(tester, find.text('Timers'));
+      await settleBriefly(tester);
+      expect(keyedCount('feast-timer-'), 1, reason: 'the roast’s one timer');
+      await shoot(tester, 'timeline-timers');
+      await tester.tap(find.text('Close').last);
+      await settleBriefly(tester);
+
+      final serve = find.byKey(const ValueKey('feast-serve-rule'));
+      await tester.scrollUntilVisible(
+        serve,
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const ValueKey('feast-timeline-scroll')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await settleBriefly(tester);
+      await shoot(tester, 'timeline-phone-serving');
+    }
+    await leaveFeastTimeline(tester);
+
+    // ------------------------------------------------------------------
+    // The same page on the day, mid-cook: the clock set to 13:42, the roast's
+    // timer three minutes from done, the roasties ended, the gravy and the
+    // stuffing on.
+    // ------------------------------------------------------------------
+    final feastDay = WeekShape.monday.dateFor(weekStart, dayIndex);
+    clockAt = DateTime(feastDay.year, feastDay.month, feastDay.day, 13, 42);
+    await openFeastTimeline(tester);
+    expect(find.text('3:00'), findsWidgets, reason: 'the roast’s time left');
+    if (isWide(tester)) {
+      await shoot(tester, 'timeline-live-tablet');
+    } else {
+      await shoot(tester, 'timeline-live-phone');
+      await tester.tap(find.byKey(const ValueKey('feast-timeline-foot')));
+      await pumpUntilFound(tester, find.text('Timers'));
+      await settleBriefly(tester);
+      await shoot(tester, 'timeline-live-timers');
+      await tester.tap(find.text('Close').last);
+      await settleBriefly(tester);
+    }
+    await leaveFeastTimeline(tester);
+    clockAt = null;
     await tapBack(tester);
 
     await showOnWeek(tester, day, title);
@@ -508,6 +601,17 @@ void main() {
     final again = find.byKey(ValueKey('feast-plan-again-$feastId'));
     await showOnWeek(tester, day, again);
     await shoot(tester, 'week-plan-again-mark');
+
+    // The title still opens the old plan, which says it is out of date.
+    await tester.tap(title);
+    await pumpUntilFound(
+      tester,
+      find.byKey(const ValueKey('feast-timeline-plan-again')),
+    );
+    await settleBriefly(tester);
+    await shoot(tester, 'timeline-out-of-date');
+    await leaveFeastTimeline(tester);
+    await showOnWeek(tester, day, again);
 
     // ------------------------------------------------------------------
     // Planning again to the limit: Keep planning, Start over, Use it as
@@ -588,10 +692,18 @@ void main() {
       reason: 'what was kept is what the checker still says',
     );
 
-    await tester.tap(find.byKey(const ValueKey('feast-see-plan')));
-    await pumpUntilFound(tester, find.text('Eat at 14:00'));
-    await shoot(tester, 'plan-list-clashes');
-    await tapBack(tester);
+    await openFeastTimeline(tester);
+    expect(
+      find.byKey(const ValueKey('feast-timeline-clashes')),
+      findsOneWidget,
+    );
+    expect(
+      keyedCount('feast-clash-'),
+      greaterThan(0),
+      reason: 'the tasks the clashes name are edged in amber',
+    );
+    await shoot(tester, 'timeline-clashes');
+    await leaveFeastTimeline(tester);
     await tapBack(tester);
     await showOnWeek(tester, day, title);
     expect(again, findsNothing, reason: 'planned from what it is now');

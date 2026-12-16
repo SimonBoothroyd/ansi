@@ -147,9 +147,11 @@ Map<String, Object?> feastCheckIn(List<Map<String, Object?>> messages) {
 }
 
 /// A plan for the feast [turn] describes that passes every rule: the first
-/// dish roasts in the first oven while the cooks work, the last dish takes a
-/// ring, and each cook's hands-on jobs run back to back to the table. Every
-/// task keeps its breakdown task's id, so the recipe's hold is its own.
+/// dish roasts in the first oven on a timer while the cooks work, the last
+/// dish takes a ring, and each cook's hands-on jobs run back to back to the
+/// table. Every task keeps its breakdown task's id, so the recipe's hold is
+/// its own. The roast's timer is the plan's own (the seeded recipes give
+/// none for the checker to hold it to), so the timeline has one to run.
 Map<String, Object?> feastPassingPlan(
   Map<String, Object?> turn, {
   required int holdsMinutes,
@@ -184,6 +186,7 @@ Map<String, Object?> feastPassingPlan(
         'minutes': 60,
         'cook': cooks.first,
         'station': {'oven': oven, 'shelf': 1, 'temp_c': 190},
+        'timer': {'low_seconds': 3600, 'high_seconds': 3600},
       });
       continue;
     }
@@ -225,6 +228,36 @@ Map<String, Object?> feastClashingPlan(
   if (same.length > 1) same.first['start'] = same.last['start'];
   return plan;
 }
+
+/// Opens the saved plan's timeline from planning's *See the plan*.
+Future<void> openFeastTimeline(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('feast-see-plan')));
+  await pumpUntilFound(tester, find.byKey(const ValueKey('feast-timeline')));
+  await settleBriefly(tester);
+}
+
+/// Leaves the timeline: the header's back on a phone, *‹ Week* on a wide
+/// window, where the page is full screen and the rail is gone.
+Future<void> leaveFeastTimeline(WidgetTester tester) async {
+  if (isWide(tester)) {
+    await tester.tap(find.byKey(const ValueKey('feast-timeline-back')));
+    await settleBriefly(tester);
+  } else {
+    await tapBack(tester);
+  }
+  await pumpUntilGone(tester, find.byKey(const ValueKey('feast-timeline')));
+}
+
+/// How many widgets on screen carry a string key starting [prefix].
+int keyedCount(String prefix) => find
+    .byWidgetPredicate(
+      (w) => switch (w.key) {
+        ValueKey<String>(:final value) => value.startsWith(prefix),
+        _ => false,
+      },
+    )
+    .evaluate()
+    .length;
 
 /// Whether the window is wide enough for the rail and the two-pane Week.
 bool isWide(WidgetTester tester) =>

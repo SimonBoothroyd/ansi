@@ -163,6 +163,12 @@ From the planning conversation and the first runs.
   feast off with the undo toast. The title opens the timeline once there
   is a plan, carries on planning left part-way on this phone, and starts
   planning when there is none.
+- **A feast counts as one meal.** The day's and the week's *n of m meals*
+  and the Week menu's count read it once, however many dishes it has; the
+  figures still total every dish. It counts toward *n* only when every dish
+  of it is in the figures, so a feast with a dish left out reads *0 of 1
+  meal* beside its figures and the dish is named on *left out:*, never a
+  meal called counted whose figures are partial.
 - **The row's *plan again* is for changes made elsewhere.** A dish changed
   for this week (*edit for this week*) or a recipe edited since the plan
   puts an amber *plan again* mark where a meal row shows its cook marker;
@@ -730,6 +736,14 @@ before then.
     switch, hidden lanes, clashes kept, out of date, a sixty-task plan
     without overflow, the palette); `ansi_wide_shell_test.dart` holds the
     rail stepping aside.
+  - *The simulator smoke.* `integration_test/feast_test.dart` opens the
+    timeline from *See the plan*: on a phone the signed-in cook's lane, the
+    other cook's by its chip, the Timers sheet and the serving line; on a
+    tablet a lane for each cook and only the one oven place and ring the plan
+    uses. It opens the page again with `clockProvider` set to the feast's day
+    mid-cook (the now line, a timer filling, its countdown, what has ended
+    faded), the page out of date after a week line edit, and the plan kept
+    with its clashes. Green on an iPhone 17 Pro and an iPad Pro 13-inch.
 - **Slice 5, the server half — built** (on `feast-slice5-ts`).
   - *The prompt.* The collation's first turn carries the setup whole
     (`serve_at`, `kitchen`, `cooks`, `dishes`, `required_sources`, the

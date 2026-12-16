@@ -214,5 +214,9 @@ plan out of date; the loop over a scripted function
 `collate_turn`; the row, the form, the kitchen and the question sheet. The timeline's layout
 (`feast_timeline_test.dart`) and its page on a tablet and a phone
 (`feast_timeline_view_test.dart`): the cook switch, hidden lanes, clashes
-kept, out of date, a sixty-task plan, the palette.
+kept, out of date, a sixty-task plan, the palette. The simulator smoke
+(`integration_test/feast_test.dart`) drives the whole flow over the real
+stack with the function scripted, the timeline included: its lanes against
+the cooks, the cook switch and the Timers on a phone, and the page on the
+day mid-cook with `clockProvider` set.
 pgTAP: `supabase/tests/feast_breakdown.sql`, `supabase/tests/feast.sql`.
