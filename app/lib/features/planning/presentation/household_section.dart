@@ -81,8 +81,11 @@ class UsualPortions extends ConsumerWidget {
             // new meals leave them out until they move there.
             subtitle: m.isHere
                 ? null
+                // FItem ends a subtitle in `…`, which alone cuts it to one
+                // line; the sentence wraps instead.
                 : Text(
                     'away · not on new meals until they move here',
+                    maxLines: 4,
                     style: ansiMono(size: 10.5, color: AnsiColors.muted),
                   ),
             suffix: PortionStepper(

@@ -15,6 +15,7 @@ import 'package:ansi/features/planning/data/planning_providers.dart';
 import 'package:ansi/features/planning/domain/planning.dart';
 import 'package:ansi/features/planning/presentation/household_section.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -155,6 +156,10 @@ void main() {
   testWidgets('someone away says so, and nobody can switch it by hand', (
     tester,
   ) async {
+    // A phone's width: the sentence wraps rather than ending in `…`.
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(402, 874);
+    addTearDown(tester.view.reset);
     await _open(
       tester,
       roster: const [
@@ -163,9 +168,12 @@ void main() {
       ],
     );
 
+    final away = find.text('away · not on new meals until they move here');
+    expect(away, findsOneWidget);
     expect(
-      find.text('away · not on new meals until they move here'),
-      findsOneWidget,
+      tester.renderObject<RenderParagraph>(away).didExceedMaxLines,
+      isFalse,
+      reason: 'said in full',
     );
     expect(find.byType(FSwitch), findsNothing);
   });
