@@ -10,6 +10,13 @@ import 'package:meta/meta.dart';
 
 import 'feast_setup.dart';
 
+/// The most of each count the kitchen's `−`/`+` go to. Fewest: one oven, one
+/// shelf, one baking sheet, no rings.
+const kMaxOvens = 4;
+const kMaxShelves = 8;
+const kMaxSheets = 6;
+const kMaxRings = 8;
+
 /// One oven: how many shelves, and how many baking sheets fit on each.
 @immutable
 class HomeOven {
@@ -146,6 +153,12 @@ class HomeKitchen {
           ovens.last,
     ];
     return copyWith(ovens: next);
+  }
+
+  /// Without oven [index]; the last oven stays, since a kitchen has one.
+  HomeKitchen withoutOven(int index) {
+    if (ovens.length <= 1 || index < 0 || index >= ovens.length) return this;
+    return copyWith(ovens: [...ovens]..removeAt(index));
   }
 
   @override

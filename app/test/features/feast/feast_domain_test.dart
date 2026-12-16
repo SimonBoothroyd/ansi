@@ -182,6 +182,18 @@ void main() {
       expect(two.ovens, hasLength(2));
       expect(two.toSetup().ovens.map((o) => o.id).toSet(), hasLength(2));
     });
+
+    test('an oven comes out by its place; the last one stays', () {
+      const k = HomeKitchen(
+        ovens: [HomeOven(shelves: 3), HomeOven(), HomeOven(sheets: 2)],
+      );
+      expect(k.withoutOven(1).ovens, const [
+        HomeOven(shelves: 3),
+        HomeOven(sheets: 2),
+      ]);
+      expect(const HomeKitchen().withoutOven(0), const HomeKitchen());
+      expect(k.withoutOven(5), k);
+    });
   });
 
   group('out of date', () {

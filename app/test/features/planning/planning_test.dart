@@ -144,11 +144,57 @@ void main() {
       expect(isValidPortionFactor(3), isTrue);
     });
 
-    test('refuses out-of-range and off-step values', () {
+    test('accepts a typed value at two decimals, as the column keeps it', () {
+      expect(isValidPortionFactor(0.67), isTrue);
+      expect(isValidPortionFactor(1.1), isTrue);
+    });
+
+    test('refuses out-of-range values and a third decimal', () {
       expect(isValidPortionFactor(0), isFalse);
       expect(isValidPortionFactor(3.25), isFalse);
-      expect(isValidPortionFactor(0.83), isFalse);
-      expect(isValidPortionFactor(1.1), isFalse);
+      expect(isValidPortionFactor(0.833), isFalse);
+      expect(isValidPortionFactor(2 / 3), isFalse);
+    });
+  });
+
+  group('readPortionFactor', () {
+    test('reads a typed portion the way an amount reads', () {
+      expect(readPortionFactor('3/4'), 0.75);
+      expect(readPortionFactor('¾'), 0.75);
+      expect(readPortionFactor('0.75'), 0.75);
+      expect(readPortionFactor('1 1/2'), 1.5);
+      expect(readPortionFactor('×1¼'), 1.25, reason: 'the printed × is fine');
+    });
+
+    test('keeps an off-quarter value as typed, at two decimals', () {
+      expect(readPortionFactor('2/3'), 0.67);
+      expect(readPortionFactor('1.1'), 1.1);
+    });
+
+    test('refuses what is not an amount, or is out of range', () {
+      expect(readPortionFactor(''), isNull);
+      expect(readPortionFactor('lots'), isNull);
+      expect(readPortionFactor('0'), isNull);
+      expect(readPortionFactor('1/8'), isNull);
+      expect(readPortionFactor('4'), isNull);
+    });
+  });
+
+  group('portionStepUp / portionStepDown', () {
+    test('a quarter at a time on the quarters', () {
+      expect(portionStepUp(1), 1.25);
+      expect(portionStepDown(1), 0.75);
+    });
+
+    test('a value between quarters moves to the quarter beside it', () {
+      expect(portionStepUp(0.67), 0.75);
+      expect(portionStepDown(0.67), 0.5);
+    });
+
+    test('nothing past the floor or the ceiling', () {
+      expect(portionStepDown(0.25), isNull);
+      expect(portionStepUp(3), isNull);
+      expect(portionStepUp(2.9), 3);
     });
   });
 

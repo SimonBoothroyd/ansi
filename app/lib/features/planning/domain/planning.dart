@@ -12,6 +12,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../core/units/macros.dart';
 import '../../../core/units/measure.dart';
+import '../../../core/units/number_format.dart';
 import '../../../core/units/units.dart';
 import '../../recipes/domain/recipe_macros.dart' show IngredientNutrition;
 
@@ -53,22 +54,49 @@ Set<String> defaultEaterIds(List<Member> members) {
   return usual.isEmpty ? {for (final m in members) m.id} : usual;
 }
 
-/// The quick-pick portion factors; custom values run in quarter steps between
-/// [kPortionFactorMin] and [kPortionFactorMax].
+/// The quick-pick portion factors. The `−`/`+` move in quarter steps between
+/// [kPortionFactorMin] and [kPortionFactorMax]; a typed one can sit between
+/// quarters.
 const kPortionFactorPicks = [0.5, 0.75, 1.0, 1.25, 1.5];
 const kPortionFactorMin = 0.25;
 const kPortionFactorMax = 3.0;
 const kPortionFactorStep = 0.25;
 
-/// Whether [factor] is a quarter step within
-/// [kPortionFactorMin]..[kPortionFactorMax], mirroring the server's check
-/// constraint.
+/// Whether [factor] is within [kPortionFactorMin]..[kPortionFactorMax] at
+/// two decimals at most, mirroring the server's `numeric(4,2)` column and its
+/// range check.
 bool isValidPortionFactor(double factor) {
   if (factor < kPortionFactorMin - 1e-9 || factor > kPortionFactorMax + 1e-9) {
     return false;
   }
-  final steps = factor / kPortionFactorStep;
-  return (steps - steps.roundToDouble()).abs() < 1e-9;
+  final hundredths = factor * 100;
+  return (hundredths - hundredths.roundToDouble()).abs() < 1e-6;
+}
+
+/// A typed usual portion (`3/4`, `¾`, `0.75`, `1 1/2`), kept as typed at the
+/// server's two decimals (`2/3` is 0.67), or null when it is not an amount or
+/// falls outside [kPortionFactorMin]..[kPortionFactorMax].
+double? readPortionFactor(String text) {
+  final value = parseAmount(text.replaceFirst(RegExp(r'^\s*[×x]\s*'), ''));
+  if (value == null) return null;
+  final kept = (value * 100).roundToDouble() / 100;
+  return isValidPortionFactor(kept) ? kept : null;
+}
+
+/// The quarter above [factor]: a value between quarters rises to the next
+/// one (`0.67` → `¾`). Null at [kPortionFactorMax].
+double? portionStepUp(double factor) {
+  const step = kPortionFactorStep;
+  final next = ((factor + 1e-9) / step).floorToDouble() * step + step;
+  return next <= kPortionFactorMax + 1e-9 ? next : null;
+}
+
+/// The quarter below [factor]: a value between quarters drops to the one
+/// under it (`0.67` → `½`). Null at [kPortionFactorMin].
+double? portionStepDown(double factor) {
+  const step = kPortionFactorStep;
+  final prev = ((factor - 1e-9) / step).ceilToDouble() * step - step;
+  return prev >= kPortionFactorMin - 1e-9 ? prev : null;
 }
 
 /// Σ [Member.portionFactor] over [eaterIds]. An eater missing from the roster

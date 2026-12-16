@@ -1498,16 +1498,21 @@ books, their user-named sections, and the recipes filed under each.
   `free_text` since `0006`, under a check that exactly one is set, so a top-up
   is already an ingredient put on a list with no recipe near it. The stub
   badge's old dot retires — a count line says outright what the dot hinted at.
-- **`/account` holds the household, its Claude key, this home, this device
-  and the session** — the homes as rows with the household's acts on the
-  header, the key's status (opening Account → *Claude*), this home's members
-  and their usual portions, its week and its money, the quiet sync line, and
-  Sign out with its confirm. A pushed page, not a fifth tab: the four tabs are a loop (find ·
+- **`/account` holds the household's homes, what every home shares, this
+  phone, and a foot** — each home a card, the one you live in open with its
+  week, its money and its kitchen (a page of its own, `/account/kitchen`, an
+  oven card each); *Add a home* and *Invite someone* as chips under the
+  cards, *Start* and *Join* in the `⋯`. *Every home* holds the key's status
+  (opening Account → *Claude*) and each member's usual portion as a `−/+` row
+  that also takes a typed amount. *This phone* is Health Connect, on Android
+  only. The foot is *Replay the welcome tour* and Sign out with its confirm,
+  then the quiet sync line, which becomes the foot's first row when it is
+  wrong. A pushed page, not a fifth tab: the four tabs are a loop (find ·
   plan · cook · buy), and this is visited monthly. The *loud* half of sync
   health does not live here — a stall or a refused write still raises the
   shell's banner over whatever you are doing.
 - **Health Connect, on Android only (plan 0054, phase 4).** One switch under
-  Account's *Health Connect*, *Send my meals*, per phone; turning it on asks
+  Account's *This phone*, *Send my meals to Health Connect*, per phone; turning it on asks
   Health Connect's permission (write nutrition, nothing read) and stays off if
   refused. While on, each tick, untick, swap or `−` reaches Health Connect a
   moment later: the member's own meals over this week and last, one record per
