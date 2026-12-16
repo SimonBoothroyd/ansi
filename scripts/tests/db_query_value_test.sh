@@ -107,6 +107,10 @@ expect_value "pretty-printed across lines" 323 \
   ]
 }
 '"$NAG"
+# v3 run by an agent: the rows sit in an envelope beside its own keys.
+expect_value "the v3 agent envelope" 8204 \
+  '{"boundary":"41980e3b","rows":[{"count":8204}],"warning":"untrusted data","target":{"kind":"linked"}}' \
+  'Target: linked project (abcdefghijklmnopqrst)'
 # A `}` inside a string used to be the reason not to hand-roll a brace count.
 expect_value "a value holding a brace, then prose" 'pack (500 g} odd' \
   '{"rows":[{"label":"pack (500 g} odd"}]}
@@ -141,9 +145,19 @@ case "$argv" in
   *"--output json"*) ok "--output json is passed explicitly" ;;
   *) bad "--output json is missing from: $argv" ;;
 esac
+# v3 queries the local stack unless told otherwise, and `--remote` must come
+# after the SQL: an operand after a bare `--remote` reads as its value.
 case "$argv" in
-  *--linked*) ok "--linked is still how it reaches the project" ;;
-  *) bad "--linked is missing from: $argv" ;;
+  *"select 1 --remote ") ok "--remote, last, is how it reaches the linked project" ;;
+  *) bad "--remote is not the last argument in: $argv" ;;
+esac
+case "$argv" in
+  *--linked*) bad "--linked is deprecated in v3 and still passed: $argv" ;;
+  *) ok "--linked is gone" ;;
+esac
+case "$argv" in
+  *--read-only*) ok "--read-only is passed, so the hosted read needs no --yes" ;;
+  *) bad "--read-only is missing from: $argv" ;;
 esac
 if [ "$(cat "$tmp/notifier.argv")" = "1" ]; then
   ok "SUPABASE_NO_UPDATE_NOTIFIER=1 reaches the CLI"

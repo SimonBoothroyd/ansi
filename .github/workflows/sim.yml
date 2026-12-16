@@ -96,7 +96,7 @@ jobs:
       # Pinned with backend.yml and the README: local and CI move together.
       - uses: supabase/setup-cli@v1
         with:
-          version: 2.115.0
+          version: 3.6.0
 
       # Backgrounded, like the build below: the backend comes up while Gradle
       # builds. scripts/sim_ci.sh run waits on both. Its images are pulled

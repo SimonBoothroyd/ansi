@@ -5,7 +5,7 @@ APP := app
 # The Supabase CLI by path, never from PATH: `npx supabase` resolves a newer
 # CLI that pulls a different postgres image, and the local stack is shared by
 # every worktree, so one stray resolution takes the database out from under
-# every other lane. Pinned to the brew install (README: 2.115.0).
+# every other lane. Pinned to the brew install (README: 3.6.0).
 SUPABASE := $(shell brew --prefix 2>/dev/null || echo /opt/homebrew)/bin/supabase
 FNS := supabase/functions
 

@@ -564,7 +564,7 @@ exactly these; everything else stays None, including every scope under
 | Group | Scope | Level | Which step needs it |
 |---|---|---|---|
 | Project | Project Settings | Read | `link` reads the project |
-| Database | Database | Read-write | the opt-in reseed's `db query --linked` |
+| Database | Database | Read-write | the opt-in reseed's `db query --remote` |
 | Database | Database Config | Read | `link` |
 | Database | Connection Pooling | Read | `link` and `db push` find the host |
 | Database | Migrations | Read | `db push` applies over the DB password, not the token |
@@ -587,7 +587,10 @@ re-run.
 Actions → **deploy-supabase** → Run workflow. One job, in order:
 
 1. **link** — `supabase link --project-ref $SUPABASE_PROJECT_REF`
-2. **db push** — applies migrations the project has not seen (idempotent)
+2. **db push** — `db push --yes --remote`: applies migrations the project has
+   not seen (idempotent). Every hosted call in the job carries `--yes`, and
+   the database ones `--remote`: CLI v3 refuses an unattended hosted change
+   without the first and targets the local stack without the second
 3. **functions deploy** — ships `import-recipe`, `import-receipt`,
    `read-label` and `ask`, each by name
 4. **sync streams** — validates then deploys

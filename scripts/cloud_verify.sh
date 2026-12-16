@@ -122,8 +122,8 @@ print(f\"{c['complete']} of {c['ingredients']}\")
 
 cat <<SQL
 
-── human-run, read-only (agents are permission-gated from --linked on purpose) ──
-Run:  supabase db query --linked "<paste each>"
+── human-run, read-only (agents are permission-gated from --remote on purpose) ──
+Run:  supabase db query "<paste each>" --remote --read-only
   -- migrations applied (compare with: ls supabase/migrations | wc -l)
   select count(*) from supabase_migrations.schema_migrations;
   -- the load-bearing hook function exists

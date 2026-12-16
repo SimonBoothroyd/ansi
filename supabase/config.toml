@@ -48,6 +48,13 @@ uri = "pg-functions://postgres/public/add_household_claim"
 [api]
 port = 54321
 schemas = ["public"]
+# false = the hosted project's "Automatically expose new tables" toggle, which
+# cloud-setup §1 sets OFF at creation: a new public table gives anon and
+# authenticated nothing until a migration grants it (usda_food stays
+# server-only, and the pgTAP grant checks hold). Unset, CLI 2.116+ keeps the
+# full default grants instead, so a fresh local stack would differ from cloud.
+# Local stacks only: nothing in this repo runs `config push`.
+auto_expose_new_tables = false
 
 # Edge functions. The import pipeline (step 8) is auth-scoped: the gateway
 # verifies the caller's JWT before the function runs, so `import-recipe` can trust

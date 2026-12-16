@@ -53,9 +53,11 @@ Overrides/extends the root `AGENTS.md` for `supabase/`.
   See `docs/SECURITY.md` — new tables need RLS policies AND matching PowerSync
   sync rules (`docker/powersync.yaml`) before they're usable.
 - **RLS filters; GRANTs gate — you need both.** RLS only narrows rows a role can
-  already reach. Migrations here run as `postgres`, and local default privileges
-  auto-grant `authenticated`/`anon` only `Dxt` (not select/insert/update) — so a
-  new table is *inaccessible to the app* until you `grant` explicitly. Grant
+  already reach. Migrations here run as `postgres`, and default privileges
+  auto-grant `authenticated`/`anon` only `Dxtm` (not select/insert/update) — on
+  cloud by the project's "expose new tables = OFF" toggle, locally by
+  `config.toml`'s `auto_expose_new_tables = false` — so a new table is
+  *inaccessible to the app* until you `grant` explicitly. Grant
   `authenticated` exactly what its policies allow (omit `delete` — deletes are
   soft), `grant all … to service_role`, and grant server-only tables (`usda_food`)
   to no client role at all. See `migrations/0002_ingredients.sql` for the pattern.
@@ -116,7 +118,7 @@ Overrides/extends the root `AGENTS.md` for `supabase/`.
   the release notes carry a version floor and the writing door ships a release
   later.
 - **Never `npx supabase`, and never take the local stack down mid-run.** The
-  CLI is the brew-pinned 2.115.0 and the Makefile shells it by path
+  CLI is the brew-pinned 3.6.0 and the Makefile shells it by path
   (`$(SUPABASE)`); `npx` resolves a newer CLI that starts pulling a postgres
   image this project does not use. The local stack is **shared by every
   worktree on the machine**: one lane's `db reset` re-applies *its* migration

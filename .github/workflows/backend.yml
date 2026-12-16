@@ -73,7 +73,7 @@ jobs:
           # pgTAP runner, so a float here means CI and a developer's machine
           # can disagree about what "green" means. Local and CI move together —
           # bump this in the same commit as the local `supabase --version`.
-          version: 2.115.0
+          version: 3.6.0
       # The local invariant this job replicates is `make db-reset` (which
       # applies config.toml's [db.seed] sql_paths) followed by
       # `supabase test db`. `supabase start` already runs migrations + seeds;

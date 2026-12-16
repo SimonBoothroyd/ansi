@@ -20,8 +20,12 @@ err=$(mktemp)
 trap 'rm -f "$err"' EXIT
 
 # SUPABASE_NO_UPDATE_NOTIFIER is the CLI's own switch for its update nag.
-if ! out=$(SUPABASE_NO_UPDATE_NOTIFIER=1 "$SUPABASE_BIN" db query --linked \
-             --output json "$sql" 2>"$err"); then
+# `--remote` (last, after the SQL) is the linked project; without it the v3 CLI
+# queries the local stack. `--read-only` runs the read in a read-only
+# transaction, which is also what lets a hosted query run unattended without
+# `--yes`: JSON output can never prompt, so a hosted write would be refused.
+if ! out=$(SUPABASE_NO_UPDATE_NOTIFIER=1 "$SUPABASE_BIN" db query --read-only \
+             --output json "$sql" --remote 2>"$err"); then
   echo "db_query_value: supabase db query failed — $sql" >&2
   tail -n 5 "$err" >&2
   exit 1
