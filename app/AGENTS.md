@@ -218,7 +218,7 @@ It has no allow-list on purpose: the fix is to rewrite the comment.
 make gen             # build_runner
 make analyze         # flutter analyze + custom_lint (must be clean)
 make test-app        # flutter test (fetches the PowerSync core extension first)
-make test-sim        # integration smoke on a booted iOS sim (local gate; CI on demand: sim.yml); FILE=week DEVICE=<udid> narrow it
+make test-sim        # integration smoke on a booted iOS sim (local gate; CI on demand: sim.yml); FILE=week DEVICE=<udid> narrow it; SHOTS=<dir> keeps its screenshots
 make powersync-core  # fetch the PowerSync SQLite core extension for host tests
 make run             # flutter run with --dart-define from .env.local
 make ci-full         # the whole gate incl. migrations + pgTAP (needs Docker)
@@ -267,7 +267,9 @@ another flow's UI. `support/` holds the shared boot, waits, finders and drivers.
 starts Supabase without `edge-runtime`): the import files swap the import
 repository for the local canned one and read the household as keyed
 (`SmokeStack.openLibraryWithLocalImport`), since a provisioned household has
-no Claude key and its import door would otherwise open the how-to sheet.
+no Claude key and its import door would otherwise open the how-to sheet;
+the feast file puts the scripted `feast` function its host test drives
+(`test/features/feast/scripted_feast_relay.dart`) in the real one's place.
 *Not* run on push. CI runs it **on demand** — Actions → `sim` → *Run workflow*,
 optionally naming one file — on an Android emulator, one runner per file
 (`.github/workflows/sim.yml`, `scripts/sim_ci.sh`): iOS is out because the
@@ -275,12 +277,25 @@ stack is Docker and the macOS runners have none. With a Mac it is a second
 opinion, not a replacement for the local run before landing; without one (a
 cloud session) it is the gate — see the root `AGENTS.md`.
 
+**Screenshots, for looking at a flow.** A file can photograph its screens
+with `shoot(tester, 'name')` (`support/shots.dart`): the frame Flutter drew,
+sheets, dialogs and toasts included, numbered in the order the flow reached
+it. They are kept only when asked for: `make test-sim FILE=feast
+DEVICE=<udid> SHOTS=<dir>` writes `<dir>/01-….png` onwards. `SHOTS` starts a
+small receiver on the Mac (`scripts/with_shot_sink.sh` → `tool/shot_sink.dart`,
+port 8099, `SHOTS_PORT` to move it) and hands the app its address as
+`--dart-define=SMOKE_SHOTS`; without it `shoot` does nothing. Point `DEVICE`
+at an iPhone and then an iPad for the phone and the wide forms, one after the
+other, a directory each. `feast_test.dart` shoots every feast screen; the
+other files take none yet.
+
 **Reading a red `sim` run.** Each file's job prints two groups before the
 tests: *the local backend* (every line timestamped) and *the debug build*. A red
 or cancelled job uploads `sim-<file>`: `flutter-test.log`, `logcat.txt`,
 `powersync.log`, and `screens/` — a frame every 5 s for the last five minutes,
 named by UTC time, so the failure's log timestamp picks the frame it happened
-on. A run that hangs fails at 15 minutes rather than eating the job. Three
+on. A file's own `shoot` pictures are kept as `shots-<file>`, red or green.
+A run that hangs fails at 15 minutes rather than eating the job. Three
 Android differences are neutralised on purpose, because the iOS Simulator never
 has them: the emulator has **no on-screen keyboard** (its input methods are
 disabled — a keyboard covered taps the suite was written to make), its **error
@@ -290,7 +305,7 @@ race the slower emulator exposes (both recipe_editor flakes were a tap that
 did not wait for what it touched — see the next paragraph), otherwise a finding
 about the app.
 
-**It is a gate, not a step.** Thirteen files, **over half an hour** on an
+**It is a gate, not a step.** Fourteen files, **over half an hour** on an
 unloaded machine — so run `FILE=<name>` while you are fixing, and the whole
 suite once before landing. Two things that have cost real hours here: piping
 the run through `tail` reports the pipe's exit status and turns a red suite

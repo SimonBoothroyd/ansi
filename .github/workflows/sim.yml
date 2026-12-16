@@ -207,6 +207,16 @@ jobs:
           disable-animations: false
           script: scripts/sim_ci.sh run
 
+      # What a file chose to photograph (integration_test/support/shots.dart),
+      # kept whether it passed or not, so the screens can be looked at.
+      - name: Keep the file's own shots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots-${{ matrix.file }}
+          path: ${{ env.SIM_LOGS }}/shots
+          if-no-files-found: ignore
+
       # A screenshot first: an app that "goes quiet" is diagnosed by looking
       # at the device (tech-debt tracker, test-sim).
       # cancelled() too: a job that hits its time limit is cancelled, and a

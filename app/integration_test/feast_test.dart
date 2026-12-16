@@ -1,0 +1,731 @@
+/// Sim smoke — FEAST: the home's kitchen, a feast made on the Week, planned
+/// to a saved plan, edited, planned again to the round's limit, planned on
+/// another phone, failed on the key, and deleted — with a screenshot of
+/// every screen on the way (`support/shots.dart`; run with
+/// `make test-sim FILE=feast SHOTS=<dir>` to keep them).
+///
+/// Everything is real — the app, the local Supabase, live PowerSync, the
+/// Dart checker — except the `feast` function, which no smoke may call: the
+/// scripted stand-in the planning loop's host test drives
+/// (`test/features/feast/scripted_feast_relay.dart`) takes its place at
+/// [feastRelayProvider], and the household reads as keyed, as the import
+/// files do (`SmokeStack.openLibraryWithLocalImport` says why). Its
+/// breakdowns answer one task a recipe; its collation turns are queued here,
+/// and the plans they submit are built from the first turn the app sent
+/// (`support/feast.dart`), so the one saved passes the checker for real.
+///
+/// The flow, in order: Account's kitchen not set; *new feast* on the week's
+/// last day, the form empty and filled (a guest cook, four dishes through
+/// the meal picker, Scale to); *Plan the feast* meets the first-time kitchen
+/// sheet, and *Later*; the kitchen set in Account (two ovens, shelves,
+/// sheets, rings by size); planning from the row's title — the recipes part
+/// way, the timings, a clash answered by tap and one by typing, a failed
+/// check, a passing submit, Ready, the plan's list; Edit's *Plan again* and
+/// *Done*; a week line edit and the row's *plan again*; the limit (*Keep
+/// planning* sends the next round, *Start over*, *Use it as it is*); a
+/// second feast being planned on Jun's phone, *Start over here* and the
+/// key's refusal; and *Delete the feast* with the undo toast.
+///
+/// The screens are the same on a phone and a tablet; only the Week's doors
+/// differ, and `support/feast.dart` takes each its own way.
+///
+/// Local gate `make test-sim FILE=feast`; CI runs it only on demand
+/// (`sim.yml`). Needs the local backend running (`make db-up`) with the
+/// feast tables in its sync rules, and the usual `--dart-define`s.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:ansi/core/week_shape.dart';
+import 'package:ansi/features/account/data/household_providers.dart'
+    show claudeKeyProvider;
+import 'package:ansi/features/account/domain/claude_key_repository.dart'
+    show ClaudeKey, ClaudeKeyState;
+import 'package:ansi/features/feast/data/feast_providers.dart';
+import 'package:ansi/features/feast/data/feast_repository_impl.dart';
+import 'package:ansi/features/feast/data/remote_feast_relay.dart'
+    show feastFailure;
+import 'package:ansi/features/feast/domain/feast.dart';
+import 'package:ansi/features/feast/domain/feast_check.dart';
+import 'package:ansi/features/feast/domain/feast_plan.dart';
+import 'package:ansi/features/feast/domain/feast_relay.dart';
+import 'package:ansi/features/feast/domain/feast_setup.dart';
+import 'package:ansi/features/feast/domain/home_kitchen.dart';
+import 'package:ansi/features/planning/data/week_variant_repository_impl.dart';
+import 'package:ansi/features/recipes/domain/line_override.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:forui/forui.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:powersync/powersync.dart' show PowerSyncDatabase;
+
+import '../test/features/feast/scripted_feast_relay.dart';
+import 'support/drive.dart';
+import 'support/feast.dart';
+import 'support/shots.dart';
+import 'support/stack.dart';
+
+/// What every breakdown task holds for, and so every plan task may.
+const _holds = 60;
+
+const _ovenQuestion = {
+  'topic': 'oven',
+  'question':
+      'The nut roast wants 190° and the stuffing 160°, both at 12:50. '
+      'What do you want to do?',
+  'options': [
+    {
+      'label': 'Stuffing in the second oven',
+      'description': 'Each at its own temperature.',
+    },
+    {
+      'label': 'Both at 180°',
+      'description': 'One oven. Both cook a little off what they say.',
+    },
+  ],
+};
+
+const _timingQuestion = {
+  'topic': 'timing',
+  'question':
+      'The gravy is ready at 13:20 and would sit 40 minutes before you eat. '
+      'What do you want to do?',
+  'options': [
+    {'label': 'Make it last', 'description': 'It goes on at 13:40.'},
+    {
+      'label': 'Keep it warm',
+      'description': 'On a low ring, stirred now and then.',
+    },
+  ],
+};
+
+const _typed = 'Make it while the roast rests';
+
+/// The relay call's reply, as one scripted turn.
+FeastScriptedTurn _say(FeastCollateReply reply) =>
+    (_, _) => reply;
+
+/// A turn that answers only once [gate] opens, so a screen can be seen
+/// while the app waits on it.
+FeastScriptedTurn _after(Completer<void> gate, FeastScriptedTurn turn) =>
+    (messages, round) async {
+      await gate.future;
+      return turn(messages, round);
+    };
+
+FeastScriptedTurn _check(String id, {required bool passing}) => (messages, _) {
+  final turn = feastFirstTurn(messages);
+  return feastToolCall(passing ? 'submit_plan' : 'check_plan', id, {
+    'plan': passing
+        ? feastPassingPlan(turn, holdsMinutes: _holds)
+        : feastClashingPlan(turn, holdsMinutes: _holds),
+  });
+};
+
+FeastScriptedTurn get _capped =>
+    (_, _) => throw const FeastException('used up', code: 'turn_cap');
+
+Map<String, Object?>? _json(Object? text) =>
+    text == null ? null : jsonDecode(text as String) as Map<String, Object?>;
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  late SmokeStack stack;
+
+  setUpAll(() async => stack = await SmokeStack.start());
+  tearDownAll(() => stack.dispose());
+
+  testWidgets('feast: kitchen, form, planning, edits, the limit, '
+      'another phone, a refusal, delete', (tester) async {
+    ignoreForuiSemanticsAssertion();
+    final db = stack.db;
+    final relay = ScriptedFeastRelay(holdsMinutes: _holds);
+    await stack.openLibrary(
+      tester,
+      overrides: [
+        claudeKeyProvider.overrideWithValue(
+          const ClaudeKey(state: ClaudeKeyState.set),
+        ),
+        feastRelayProvider.overrideWithValue(relay),
+      ],
+    );
+    final dishes = await seedFeastRecipes(db, householdId: stack.householdId);
+    await stack.waitForSyncRoundTrip(tester);
+    final members = await db.getAll(
+      'SELECT id, display_name FROM household_member ORDER BY sort_order',
+    );
+    final adaId = members.first['id'] as String;
+    final junId = members.last['id'] as String;
+    final weekStart = WeekShape.monday.weekStartOf(DateTime.now());
+    // The week's last day is never gone by, so it always plans.
+    const dayIndex = 6;
+    final day = WeekShape.monday.labelFull(dayIndex);
+
+    // ------------------------------------------------------------------
+    // Account → this home → Kitchen, before it is set.
+    // ------------------------------------------------------------------
+    await openAccount(tester);
+    await scrollTo(tester, find.text('Set it now ›'));
+    expect(find.text('Not set yet'), findsOneWidget);
+    await shoot(tester, 'account-kitchen-not-set');
+    await tapBack(tester);
+
+    // ------------------------------------------------------------------
+    // Week → the last day's *new feast* → the form, empty then filled.
+    // ------------------------------------------------------------------
+    await tapTab(tester, FLucideIcons.calendarDays);
+    await openDay(tester, day);
+    final door = newFeastDoor(tester, day);
+    await showOnWeek(tester, day, door);
+    await shoot(tester, 'week-new-feast-door');
+    await tester.tap(door);
+    await pumpUntilFound(tester, find.text('New feast'));
+    expect(_submitLabel(tester), 'Plan the feast');
+    expect(_submitEnabled(tester), isFalse, reason: 'grey until it can plan');
+    await shoot(tester, 'feast-form-empty');
+
+    await tester.enterText(
+      fieldIn(find.byKey(const ValueKey('feast-name'))),
+      'Christmas dinner',
+    );
+    await _tapInForm(tester, find.byKey(const ValueKey('feast-guests-more')));
+    await _tapInForm(tester, find.byKey(const ValueKey('feast-guests-more')));
+    await _tapInForm(tester, find.byKey(ValueKey('feast-cook-$adaId')));
+    await _tapInForm(tester, find.byKey(const ValueKey('feast-someone-else')));
+    await pumpUntilFound(tester, find.text('Someone else'));
+    // On a wide screen the form is itself a dialog, so the field is found
+    // inside the one that asks.
+    await tester.enterText(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text('Someone else'),
+          matching: find.byType(FDialog),
+        ),
+        matching: find.byType(EditableText),
+      ),
+      'Mum',
+    );
+    await settleBriefly(tester);
+    await shoot(tester, 'feast-form-guest-cook');
+    await tester.tap(find.widgetWithText(FButton, 'Add'));
+    await settleBriefly(tester);
+
+    for (final (i, dish) in dishes.indexed) {
+      await _tapInForm(tester, find.byKey(const ValueKey('feast-add-dish')));
+      await pumpUntilFound(tester, find.text('Add a meal'));
+      await settleBriefly(tester);
+      if (i == 0) await shoot(tester, 'feast-form-meal-picker');
+      // The picker's list is lazy, and a tall dialog's is not much taller:
+      // a later dish is scrolled to. The picker is the top route, so its
+      // list is the last one in the tree.
+      await tester.scrollUntilVisible(
+        find.text(dish.title),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView).last,
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.tap(find.text(dish.title).last);
+      await settleBriefly(tester);
+    }
+    await _tapInForm(tester, find.byKey(const ValueKey('feast-scale-to')));
+    await pumpUntilFound(tester, find.text('Nut Roast (serves 6)'));
+    await shoot(tester, 'feast-form-scale-to');
+    await tester.tap(find.text('Nut Roast (serves 6)').last);
+    await settleBriefly(tester);
+    expect(
+      find.text('Every dish is made for 6, so 2 portions are left over.'),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('feast-name')));
+    await settleBriefly(tester);
+    await shoot(tester, 'feast-form-filled');
+    await tester.ensureVisible(find.byKey(const ValueKey('feast-submit')));
+    await settleBriefly(tester);
+    expect(_submitEnabled(tester), isTrue);
+    await shoot(tester, 'feast-form-filled-foot');
+
+    // *Plan the feast* saves, and planning asks for the kitchen first.
+    await tester.tap(find.byKey(const ValueKey('feast-submit')));
+    await pumpUntilFound(tester, find.text('What’s in your kitchen?'));
+    expect(relay.breakdowns, 0, reason: 'nothing is paid for before it');
+    await shoot(tester, 'planning-first-kitchen');
+    await tester.tap(find.widgetWithText(FButton, 'Later'));
+
+    final feast = await _feastNamed(tester, stack, 'Christmas dinner');
+    final feastId = feast['id']! as String;
+    expect(feast['guests'], 2);
+    expect(feast['eat_at'], '14:00');
+    expect(feast['scale_to_recipe_id'], dishes.first.id);
+    expect(jsonDecode(feast['cooks']! as String), [
+      {'member_id': adaId},
+      {'name': 'Mum'},
+    ]);
+    expect((jsonDecode(feast['eaters']! as String) as List).toSet(), {
+      adaId,
+      junId,
+    });
+    final entries = await db.getAll(
+      'SELECT recipe_id FROM plan_entry WHERE feast_id = ? '
+      'AND deleted_at IS NULL ORDER BY sort_order',
+      [feastId],
+    );
+    expect(
+      [for (final e in entries) e['recipe_id']],
+      [for (final d in dishes) d.id],
+      reason: 'one ordinary meal per dish, pointing at the feast',
+    );
+
+    final title = find.byKey(ValueKey('feast-title-$feastId'));
+    await showOnWeek(tester, day, title);
+    await shoot(tester, 'week-feast-unplanned');
+
+    // ------------------------------------------------------------------
+    // Account: the kitchen set — two ovens, shelves, sheets, rings.
+    // ------------------------------------------------------------------
+    await openAccount(tester);
+    await scrollTo(tester, find.text('Set it now ›'));
+    await tester.tap(find.text('Set it now ›'));
+    await settleBriefly(tester);
+    // Each tap saves a whole kitchen made from the one on screen, so the
+    // next waits for the last to land, as a person's slower finger would.
+    Future<HomeKitchen?> kitchen() async => HomeKitchen.tryParse(
+      _json(
+        (await db.getOptional('SELECT kitchen FROM household WHERE id = ?', [
+          feast['household_id'],
+        ]))?['kitchen'],
+      ),
+    );
+    Future<void> chip(
+      String row,
+      String label,
+      bool Function(HomeKitchen k) landed,
+    ) async {
+      await _chip(tester, row, label);
+      await waitForDb(tester, () async {
+        final k = await kitchen();
+        return k != null && landed(k);
+      }, 'the kitchen to save $row → $label');
+      await settleBriefly(tester);
+    }
+
+    await chip('kitchen-ovens', '2', (k) => k.ovens.length == 2);
+    await chip('kitchen-shelves-0', '3', (k) => k.ovens.first.shelves == 3);
+    await chip('kitchen-sheets-0', '2', (k) => k.ovens.first.sheets == 2);
+    await chip('kitchen-small', '1', (k) => k.small == 1);
+    await chip('kitchen-medium', '2', (k) => k.medium == 2);
+    await chip('kitchen-large', '2', (k) => k.large == 2);
+    expect((await kitchen())?.toJson(), {
+      'ovens': [
+        {'shelves': 3, 'sheets': 2},
+        {'shelves': 2, 'sheets': 1},
+      ],
+      'rings': {'small': 1, 'medium': 2, 'large': 2},
+    }, reason: 'every tap kept, none lost to the next');
+    await scrollTo(tester, find.text('Oven 1'));
+    await centerOn(tester, find.text('Oven 1'));
+    await shoot(tester, 'account-kitchen-ovens');
+    await scrollTo(tester, find.byKey(const ValueKey('kitchen-large')));
+    await shoot(tester, 'account-kitchen-rings');
+    await tapBack(tester);
+
+    // ------------------------------------------------------------------
+    // Planning from the row's title: the recipes, the timings, two
+    // questions, a failed check, a passing submit.
+    // ------------------------------------------------------------------
+    final gates = [for (final _ in dishes) Completer<void>()];
+    final dishOrder = <String>[];
+    relay.beforeBreakdown = (dish) {
+      dishOrder.add(dish);
+      return gates[dishOrder.length - 1].future;
+    };
+    final timings = Completer<void>();
+    final answered = Completer<void>();
+    relay.turns.addAll([
+      _after(timings, _say(feastToolCall('ask_cook', 'q1', _ovenQuestion))),
+      _after(answered, _say(feastToolCall('ask_cook', 'q2', _timingQuestion))),
+      _check('c1', passing: false),
+      _check('s1', passing: true),
+    ]);
+
+    await tapTab(tester, FLucideIcons.calendarDays);
+    await showOnWeek(tester, day, title);
+    await tester.tap(title);
+    await pumpUntilFound(tester, find.text('Going through the recipes'));
+    // Some seconds on the clock, so a recipe done shows its time.
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    gates[0].complete();
+    gates[1].complete();
+    await pumpUntilFound(tester, find.byIcon(FLucideIcons.check));
+    await shoot(tester, 'planning-recipes');
+    for (final g in gates.skip(2)) {
+      g.complete();
+    }
+    await pumpUntilFound(tester, find.text('Working out the timings'));
+    expect(
+      find.textContaining('Four dishes, two ovens, two cooks.'),
+      findsOneWidget,
+    );
+    await shoot(tester, 'planning-timings');
+    timings.complete();
+
+    await pumpUntilFound(tester, find.byKey(const ValueKey('feast-option-0')));
+    await shoot(tester, 'question-oven');
+    await tester.tap(find.byKey(const ValueKey('feast-option-0')));
+    await pumpUntilFound(tester, find.text('Stuffing in the second oven'));
+    await shoot(tester, 'planning-timings-answered');
+    answered.complete();
+
+    await pumpUntilFound(
+      tester,
+      find.byKey(const ValueKey('feast-something-else')),
+    );
+    await shoot(tester, 'question-timing');
+    await tester.tap(find.byKey(const ValueKey('feast-something-else')));
+    await pumpUntilFound(tester, find.byKey(const ValueKey('feast-other')));
+    await tester.enterText(
+      fieldIn(find.byKey(const ValueKey('feast-other'))),
+      _typed,
+    );
+    await settleBriefly(tester);
+    await shoot(tester, 'question-other-typed');
+    await tester.tap(find.byKey(const ValueKey('feast-other-send')));
+
+    await pumpUntilFound(tester, find.text('Planned'));
+    expect(find.text('2 clashes, sorted'), findsOneWidget);
+    await shoot(tester, 'planning-ready');
+
+    expect(relay.rounds, [1, 1, 1, 1]);
+    expect(relay.breakdowns, dishes.length);
+    expect(feastAnswerIn(relay.sent[1]), 'Stuffing in the second oven');
+    expect(feastAnswerIn(relay.sent[2]), _typed);
+    expect(
+      feastCheckIn(relay.sent[3])['ok'],
+      isFalse,
+      reason: 'the clashing check was answered with its violations',
+    );
+    await stack.waitForSyncRoundTrip(tester);
+    final saved = await _planRow(db, feastId);
+    expect(saved['clashes'], isNull);
+    expect(saved['planning_device'], isNull, reason: 'no longer under way');
+    expect((saved['spent_usd'] as num?) ?? 0, greaterThan(0));
+    expect(
+      checkFeast(
+        FeastSetup.fromJson(_json(saved['setup'])),
+        FeastPlan.fromJson(_json(saved['plan'])),
+      ),
+      isEmpty,
+      reason: 'the saved plan passes the checker',
+    );
+    final firstFingerprint = saved['fingerprint'];
+    expect(
+      await db.getAll(
+        'SELECT id FROM feast_breakdown WHERE deleted_at IS NULL',
+      ),
+      hasLength(dishes.length),
+      reason: 'each breakdown cached for the household',
+    );
+
+    await tester.tap(find.byKey(const ValueKey('feast-see-plan')));
+    await pumpUntilFound(tester, find.text('Eat at 14:00'));
+    await shoot(tester, 'plan-list');
+    await tapBack(tester);
+    await tapBack(tester);
+
+    await showOnWeek(tester, day, title);
+    expect(find.byKey(ValueKey('feast-plan-again-$feastId')), findsNothing);
+    await shoot(tester, 'week-feast-planned');
+
+    // ------------------------------------------------------------------
+    // Edit: a new time asks to plan again; a new name alone is Done.
+    // ------------------------------------------------------------------
+    final avatars = find.byKey(ValueKey('feast-eaters-$feastId'));
+    await tester.tap(avatars);
+    await pumpUntilFound(tester, find.byKey(const ValueKey('feast-submit')));
+    expect(_submitLabel(tester), 'Done');
+    await _tapInForm(tester, find.text('13:00'));
+    expect(_submitLabel(tester), 'Plan again');
+    await tester.ensureVisible(find.byKey(const ValueKey('feast-submit')));
+    await settleBriefly(tester);
+    await shoot(tester, 'edit-time-plan-again');
+    await tester.ensureVisible(find.text('Cancel'));
+    await tester.tap(find.text('Cancel'));
+    await settleBriefly(tester);
+
+    await tester.tap(avatars);
+    await pumpUntilFound(tester, find.byKey(const ValueKey('feast-submit')));
+    await tester.enterText(
+      fieldIn(find.byKey(const ValueKey('feast-name'))),
+      'Christmas lunch',
+    );
+    await settleBriefly(tester);
+    expect(_submitLabel(tester), 'Done');
+    await shoot(tester, 'edit-name-done');
+    await _tapInForm(tester, find.byKey(const ValueKey('feast-submit')));
+    await _feastNamed(tester, stack, 'Christmas lunch');
+    await showOnWeek(tester, day, find.text('Christmas lunch'));
+    expect((await _planRow(db, feastId))['fingerprint'], firstFingerprint);
+    expect(find.byKey(ValueKey('feast-plan-again-$feastId')), findsNothing);
+    await shoot(tester, 'week-feast-renamed');
+
+    // ------------------------------------------------------------------
+    // A change made elsewhere: the gravy's oil left out for this week.
+    // ------------------------------------------------------------------
+    final gravy = dishes.last;
+    await SqliteWeekVariantRepository(
+      db,
+      householdId: feast['household_id']! as String,
+    ).saveOverrides(
+      weekStart,
+      gravy.id,
+      overrides: [
+        LineOverride(
+          action: LineOverrideAction.exclude,
+          recipeLineItemId: gravy.lines['Olive Oil'],
+          ingredientName: 'Olive Oil',
+        ),
+      ],
+    );
+    final again = find.byKey(ValueKey('feast-plan-again-$feastId'));
+    await showOnWeek(tester, day, again);
+    await shoot(tester, 'week-plan-again-mark');
+
+    // ------------------------------------------------------------------
+    // Planning again to the limit: Keep planning, Start over, Use it as
+    // it is.
+    // ------------------------------------------------------------------
+    final gravyGate = Completer<void>();
+    relay.beforeBreakdown = (_) => gravyGate.future;
+    final asked = relay.breakdowns;
+    final calls = relay.rounds.length;
+    relay.turns.addAll([
+      _check('c2', passing: false),
+      _capped,
+      _capped,
+      _check('c3', passing: false),
+      _capped,
+    ]);
+    await tester.tap(again);
+    await pumpUntilFound(tester, find.text('done last time'));
+    expect(find.text('done last time'), findsNWidgets(dishes.length - 1));
+    await shoot(tester, 'planning-recipes-again');
+    gravyGate.complete();
+    expect(relay.breakdowns, asked + 1, reason: 'only the changed dish');
+
+    await pumpUntilFound(tester, find.text('Not quite there'));
+    expect(find.textContaining('Spent so far:'), findsOneWidget);
+    await shoot(tester, 'not-quite-there');
+    final keep = find.byKey(const ValueKey('feast-keep-planning'));
+    await tester.ensureVisible(find.byKey(const ValueKey('feast-use-as-is')));
+    await settleBriefly(tester);
+    await shoot(tester, 'not-quite-there-foot');
+    await tester.ensureVisible(keep);
+    await tester.tap(keep);
+    await waitForDb(
+      tester,
+      () async => relay.rounds.length == calls + 3,
+      'Keep planning to send its round',
+    );
+    expect(relay.rounds.sublist(calls), [
+      1,
+      1,
+      2,
+    ], reason: 'Keep planning sends the same conversation with round + 1');
+    await pumpUntilFound(tester, find.text('Not quite there'));
+
+    final over = find.byKey(const ValueKey('feast-start-over'));
+    await tester.ensureVisible(over);
+    await tester.tap(over);
+    await waitForDb(
+      tester,
+      () async => relay.rounds.length == calls + 5,
+      'Start over to begin again',
+    );
+    expect(relay.rounds.sublist(calls + 3), [1, 1]);
+    expect(
+      relay.sent[calls + 3],
+      hasLength(1),
+      reason: 'Start over sends the first turn alone',
+    );
+    expect(relay.breakdowns, asked + 1, reason: 'the recipes are kept');
+    await pumpUntilFound(tester, find.text('Not quite there'));
+
+    final asIs = find.byKey(const ValueKey('feast-use-as-is'));
+    await tester.ensureVisible(asIs);
+    await tester.tap(asIs);
+    await pumpUntilFound(tester, find.text('Planned'));
+    expect(find.textContaining('kept'), findsWidgets);
+    await shoot(tester, 'ready-clashes-kept');
+    await stack.waitForSyncRoundTrip(tester);
+    final kept = await _planRow(db, feastId);
+    expect(_jsonList(kept['clashes']), isNotEmpty);
+    expect(kept['fingerprint'], isNot(firstFingerprint));
+    expect(
+      checkFeast(
+        FeastSetup.fromJson(_json(kept['setup'])),
+        FeastPlan.fromJson(_json(kept['plan'])),
+      ),
+      hasLength(_jsonList(kept['clashes']).length),
+      reason: 'what was kept is what the checker still says',
+    );
+
+    await tester.tap(find.byKey(const ValueKey('feast-see-plan')));
+    await pumpUntilFound(tester, find.text('Eat at 14:00'));
+    await shoot(tester, 'plan-list-clashes');
+    await tapBack(tester);
+    await tapBack(tester);
+    await showOnWeek(tester, day, title);
+    expect(again, findsNothing, reason: 'planned from what it is now');
+
+    // ------------------------------------------------------------------
+    // A second feast, being planned on Jun's phone.
+    // ------------------------------------------------------------------
+    final feasts = SqliteFeastRepository(
+      db,
+      householdId: feast['household_id']! as String,
+    );
+    final lunchId = await feasts.createFeast(
+      weekStart: weekStart,
+      dayOfWeek: dayIndex,
+      draft: FeastDraft(
+        name: 'Boxing Day lunch',
+        mealSlot: 'Lunch',
+        eatAt: 13 * 60,
+        eaterIds: [adaId, junId],
+        guests: 0,
+        cooks: [FeastMemberCook(adaId)],
+        dishes: [
+          for (final d in dishes.take(2))
+            FeastDishPick(recipeId: d.id, title: d.title, servingsBase: 4),
+        ],
+      ),
+    );
+    await feasts.markUnderWay(lunchId, memberId: junId, device: 'jun-phone');
+    await stack.waitForSyncRoundTrip(tester);
+    final lunch = find.byKey(ValueKey('feast-title-$lunchId'));
+    await showOnWeek(tester, day, lunch);
+    await shoot(tester, 'week-two-feasts');
+
+    relay.beforeBreakdown = null;
+    final keyCalls = relay.rounds.length;
+    relay.turns.add(
+      (_, _) => throw feastFailure({'error': 'refused', 'code': 'no_credit'}),
+    );
+    await tester.tap(lunch);
+    await pumpUntilFound(tester, find.text('Being planned on Jun’s phone'));
+    expect(relay.rounds, hasLength(keyCalls), reason: 'nothing paid twice');
+    await shoot(tester, 'planning-elsewhere');
+
+    // ------------------------------------------------------------------
+    // Start over here, and the key says no.
+    // ------------------------------------------------------------------
+    await tester.tap(find.byKey(const ValueKey('feast-start-over-here')));
+    await pumpUntilFound(tester, find.text('Couldn’t plan the feast.'));
+    expect(find.textContaining('out of credit'), findsOneWidget);
+    await shoot(tester, 'planning-key-failed');
+    expect(relay.rounds, hasLength(keyCalls + 1));
+    await tapBack(tester);
+
+    // ------------------------------------------------------------------
+    // Delete the second feast from its form, with the undo toast.
+    // ------------------------------------------------------------------
+    await showOnWeek(tester, day, lunch);
+    await tester.tap(find.byKey(ValueKey('feast-eaters-$lunchId')));
+    await pumpUntilFound(tester, find.byKey(const ValueKey('feast-delete')));
+    await shoot(tester, 'edit-delete');
+    await _tapInForm(tester, find.byKey(const ValueKey('feast-delete')));
+    await pumpUntilFound(
+      tester,
+      find.textContaining('Removed Boxing Day lunch from $day'),
+    );
+    await shoot(tester, 'week-feast-deleted-undo');
+    await waitForDb(
+      tester,
+      () async =>
+          (await db.getAll(
+            'SELECT id FROM plan_entry WHERE feast_id = ? '
+            'AND deleted_at IS NULL',
+            [lunchId],
+          )).isEmpty &&
+          (await db.getAll(
+            'SELECT id FROM feast WHERE id = ? AND deleted_at IS NOT NULL',
+            [lunchId],
+          )).isNotEmpty,
+      'the second feast and its dishes taken off',
+    );
+    await pumpUntilGone(tester, find.text('Undo'));
+    expect(
+      await db.getAll(
+        'SELECT id FROM plan_entry WHERE feast_id = ? AND deleted_at IS NULL',
+        [feastId],
+      ),
+      hasLength(dishes.length),
+      reason: 'the first feast keeps its dishes',
+    );
+    await stack.waitForSyncRoundTrip(tester);
+  });
+}
+
+/// The form's button, as it reads now.
+String? _submitLabel(WidgetTester tester) {
+  final label = find.descendant(
+    of: find.byKey(const ValueKey('feast-submit')),
+    matching: find.byType(Text),
+  );
+  return tester.widget<Text>(label.first).data;
+}
+
+bool _submitEnabled(WidgetTester tester) =>
+    tester
+        .widget<FButton>(find.byKey(const ValueKey('feast-submit')))
+        .onPress !=
+    null;
+
+/// Taps [finder] in the open sheet or dialog: brought into its scroll first.
+Future<void> _tapInForm(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder.first);
+  await settleBriefly(tester);
+  await tester.tap(finder.first);
+  await settleBriefly(tester);
+}
+
+/// Taps the chip [label] in the kitchen row keyed [row].
+Future<void> _chip(WidgetTester tester, String row, String label) async {
+  final chip = find.descendant(
+    of: find.byKey(ValueKey(row)),
+    matching: find.text(label),
+  );
+  await scrollTo(tester, chip);
+  await tester.tap(chip.first);
+  await settleBriefly(tester);
+}
+
+/// The live feast row named [name], once it is in the local database.
+Future<Map<String, Object?>> _feastNamed(
+  WidgetTester tester,
+  SmokeStack stack,
+  String name,
+) async {
+  Map<String, Object?>? row;
+  await waitForDb(tester, () async {
+    row = await stack.db.getOptional(
+      'SELECT * FROM feast WHERE name = ? AND deleted_at IS NULL',
+      [name],
+    );
+    return row != null;
+  }, 'the feast "$name"');
+  return row!;
+}
+
+Future<Map<String, Object?>> _planRow(PowerSyncDatabase db, String feastId) =>
+    db.get('SELECT * FROM feast_plan WHERE id = ?', [feastPlanRowId(feastId)]);
+
+List<Object?> _jsonList(Object? text) =>
+    text == null ? const [] : jsonDecode(text as String) as List<Object?>;

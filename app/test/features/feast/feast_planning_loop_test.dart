@@ -23,6 +23,8 @@ import 'package:ansi/features/recipes/domain/recipe.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import 'scripted_feast_relay.dart';
+
 const _feastId = 'f-1';
 
 final _feast = Feast(
@@ -194,82 +196,22 @@ class _Store implements FeastConversationStore {
   Future<void> clear(String feastId) async => kept.remove(feastId);
 }
 
-typedef _Turn =
-    FeastCollateReply Function(List<Map<String, Object?>> messages, int round);
-
-/// The function, scripted: each collation call takes the next turn.
-class _Relay implements FeastRelay {
-  final turns = <_Turn>[];
-  final rounds = <int>[];
-  final sent = <List<Map<String, Object?>>>[];
-  int breakdowns = 0;
-
-  static const usage = {'input_tokens': 1000, 'output_tokens': 100};
-
-  @override
-  Future<FeastBreakdownReply> breakdown(Map<String, Object?> recipe) async {
-    breakdowns++;
-    return (
-      breakdown: {
-        'dish': recipe['dish'],
-        'tasks': [
-          {
-            'id': '${recipe['dish']}-1',
-            'label': 'Make it',
-            'kind': 'hands',
-            'minutes_low': 5,
-            'minutes_high': 10,
-            'place': 'none',
-            'temp_c': null,
-            'after': <String>[],
-            'sources': recipe['required_sources'],
-            'holds_minutes': 30,
-            'prep': false,
-            'timer': null,
-          },
-        ],
-      },
-      stopReason: 'end_turn',
-      usage: usage,
-    );
-  }
-
-  @override
-  Future<FeastCollateReply> collate(
-    List<Map<String, Object?>> messages, {
-    required int round,
-  }) async {
-    rounds.add(round);
-    sent.add([for (final m in messages) Map.of(m)]);
-    if (turns.isEmpty) throw StateError('no turn scripted');
-    return turns.removeAt(0)(messages, round);
-  }
-}
-
-FeastCollateReply _call(String name, String id, Map<String, Object?> input) => (
-  content: [
-    {'type': 'tool_use', 'id': id, 'name': name, 'input': input},
-  ],
-  stopReason: 'tool_use',
-  usage: _Relay.usage,
-);
-
-_Turn _say(FeastCollateReply reply) =>
+FeastScriptedTurn _say(FeastCollateReply reply) =>
     (_, _) => reply;
 
-_Turn _throw(FeastException e) =>
+FeastScriptedTurn _throw(FeastException e) =>
     (_, _) => throw e;
 
 const _capped = FeastException('used up', code: 'turn_cap');
 
 /// The setup's work, read back from the first turn the app sent.
-Map<String, Object?> _setupSent(_Relay relay) =>
+Map<String, Object?> _setupSent(ScriptedFeastRelay relay) =>
     (jsonDecode(relay.sent.first.first['content']! as String)
             as Map<String, Object?>)['setup']!
         as Map<String, Object?>;
 
 /// A plan that passes: each dish one job for Ada, back to back to the table.
-Map<String, Object?> _goodPlan(_Relay relay) {
+Map<String, Object?> _goodPlan(ScriptedFeastRelay relay) {
   final sources = (_setupSent(relay)['required_sources']! as List)
       .cast<String>();
   List<String> of(String dish) => [
@@ -305,7 +247,7 @@ Map<String, Object?> _goodPlan(_Relay relay) {
 }
 
 /// A plan that reads but clashes: both jobs at once for one cook.
-Map<String, Object?> _clashing(_Relay relay) {
+Map<String, Object?> _clashing(ScriptedFeastRelay relay) {
   final plan = _goodPlan(relay);
   final tasks = (plan['tasks']! as List).cast<Map<String, Object?>>();
   tasks.first['start'] = '13:50';
@@ -326,14 +268,14 @@ void main() {
   late _Kitchens kitchens;
   late _Cache cache;
   late _Store store;
-  late _Relay relay;
+  late ScriptedFeastRelay relay;
 
   setUp(() {
     feasts = _Feasts();
     kitchens = _Kitchens();
     cache = _Cache();
     store = _Store();
-    relay = _Relay();
+    relay = ScriptedFeastRelay();
   });
 
   ProviderContainer open({String device = 'phone-a'}) {
@@ -366,7 +308,7 @@ void main() {
 
   test('a clash asked and answered, a failed check, then saved', () async {
     relay.turns.addAll([
-      _say(_call('ask_cook', 'q1', _ovenQuestion)),
+      _say(feastToolCall('ask_cook', 'q1', _ovenQuestion)),
       (messages, _) {
         // The answer goes back as the tool's result, and nothing else.
         final result =
@@ -375,7 +317,7 @@ void main() {
         expect(jsonDecode(result['content']! as String), {
           'answer': 'All at 200°',
         });
-        return _call('check_plan', 'c1', {'plan': _clashing(relay)});
+        return feastToolCall('check_plan', 'c1', {'plan': _clashing(relay)});
       },
       (messages, _) {
         final result =
@@ -383,7 +325,7 @@ void main() {
         final said = jsonDecode(result['content']! as String) as Map;
         expect(said['ok'], isFalse);
         expect(said['violations'], isNotEmpty);
-        return _call('submit_plan', 's1', {'plan': _goodPlan(relay)});
+        return feastToolCall('submit_plan', 's1', {'plan': _goodPlan(relay)});
       },
     ]);
     final c = open();
@@ -408,14 +350,14 @@ void main() {
     expect(saved['by'], 'm-ada');
     expect(feasts.record?.underWay, isNull);
     // Two breakdowns and three turns, each 1000 in and 100 out.
-    final one = feastUsageUsd(_Relay.usage);
+    final one = feastUsageUsd(ScriptedFeastRelay.usage);
     expect(saved['spent'], closeTo(5 * one, 1e-12));
     expect(ready.spentUsd, closeTo(5 * one, 1e-12));
     expect(store.kept, isEmpty, reason: 'done with on this phone');
   });
 
   test('the first turn is the setup and breakdowns, timers left out', () async {
-    relay.turns.add(_say(_call('ask_cook', 'q1', _ovenQuestion)));
+    relay.turns.add(_say(feastToolCall('ask_cook', 'q1', _ovenQuestion)));
     final c = open();
     await controllerOf(c).begin();
     final turn =
@@ -440,9 +382,9 @@ void main() {
 
   test('at the limit: Keep planning sends the next round', () async {
     relay.turns.addAll([
-      (_, _) => _call('check_plan', 'c1', {'plan': _clashing(relay)}),
+      (_, _) => feastToolCall('check_plan', 'c1', {'plan': _clashing(relay)}),
       _throw(_capped),
-      (_, _) => _call('submit_plan', 's1', {'plan': _goodPlan(relay)}),
+      (_, _) => feastToolCall('submit_plan', 's1', {'plan': _goodPlan(relay)}),
     ]);
     final c = open();
     await controllerOf(c).begin();
@@ -459,7 +401,7 @@ void main() {
 
   test('no Keep planning after the last round', () async {
     relay.turns.addAll([
-      (_, _) => _call('check_plan', 'c1', {'plan': _clashing(relay)}),
+      (_, _) => feastToolCall('check_plan', 'c1', {'plan': _clashing(relay)}),
       for (var i = 0; i < feastMaxRounds; i++) _throw(_capped),
     ]);
     final c = open();
@@ -477,9 +419,9 @@ void main() {
 
   test('Start over: the first turn alone, round 1, the spend kept', () async {
     relay.turns.addAll([
-      (_, _) => _call('check_plan', 'c1', {'plan': _clashing(relay)}),
+      (_, _) => feastToolCall('check_plan', 'c1', {'plan': _clashing(relay)}),
       _throw(_capped),
-      _say(_call('ask_cook', 'q1', _ovenQuestion)),
+      _say(feastToolCall('ask_cook', 'q1', _ovenQuestion)),
     ]);
     final c = open();
     await controllerOf(c).begin();
@@ -491,13 +433,13 @@ void main() {
     final kept = await store.load(_feastId);
     expect(
       kept!.spentUsd,
-      closeTo(before + feastUsageUsd(_Relay.usage), 1e-12),
+      closeTo(before + feastUsageUsd(ScriptedFeastRelay.usage), 1e-12),
     );
   });
 
   test('Use it as it is saves the best go with its clashes', () async {
     relay.turns.addAll([
-      (_, _) => _call('check_plan', 'c1', {'plan': _clashing(relay)}),
+      (_, _) => feastToolCall('check_plan', 'c1', {'plan': _clashing(relay)}),
       _throw(_capped),
     ]);
     final c = open();
@@ -510,7 +452,7 @@ void main() {
   });
 
   test('a restart mid-question asks it again without a call', () async {
-    relay.turns.add(_say(_call('ask_cook', 'q1', _ovenQuestion)));
+    relay.turns.add(_say(feastToolCall('ask_cook', 'q1', _ovenQuestion)));
     await controllerOf(open()).begin();
     final calls = relay.rounds.length;
 
@@ -526,7 +468,7 @@ void main() {
   test('too long keeps the conversation; Try again carries on', () async {
     relay.turns.addAll([
       _throw(const FeastException('still working', code: feastTooLong)),
-      (_, _) => _call('submit_plan', 's1', {'plan': _goodPlan(relay)}),
+      (_, _) => feastToolCall('submit_plan', 's1', {'plan': _goodPlan(relay)}),
     ]);
     final c = open();
     await controllerOf(c).begin();
@@ -553,7 +495,7 @@ void main() {
 
   test('the kitchen is asked before anything is paid for', () async {
     kitchens.kitchen = null;
-    relay.turns.add(_say(_call('ask_cook', 'q1', _ovenQuestion)));
+    relay.turns.add(_say(feastToolCall('ask_cook', 'q1', _ovenQuestion)));
     final c = open();
     await controllerOf(c).begin();
     expect(stateOf(c), isA<FeastPlanningKitchen>());
@@ -565,7 +507,7 @@ void main() {
 
   test('planning on another phone, and Start over here', () async {
     await feasts.markUnderWay(_feastId, memberId: 'm-jun', device: 'phone-b');
-    relay.turns.add(_say(_call('ask_cook', 'q1', _ovenQuestion)));
+    relay.turns.add(_say(feastToolCall('ask_cook', 'q1', _ovenQuestion)));
     final c = open();
     await controllerOf(c).begin();
     expect(stateOf(c), isA<FeastPlanningElsewhere>());

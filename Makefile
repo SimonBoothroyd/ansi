@@ -85,9 +85,10 @@ powersync-core: ## Fetch the PowerSync SQLite core extension for host tests
 
 # One file per flow under integration_test/; each provisions its own household.
 # FILE=week runs integration_test/week_test.dart alone; DEVICE=<udid> targets a
-# specific booted simulator (parallel lanes run on separate sims).
-test-sim: ## Integration smoke on a booted iOS sim: the directory, or FILE=<name> for one file; DEVICE=<udid> picks the sim (needs the local backend up: make db-up)
-	cd $(APP) && LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 flutter test $(if $(FILE),integration_test/$(FILE)_test.dart,integration_test) $(if $(DEVICE),-d $(DEVICE)) $(DART_DEFINES)
+# specific booted simulator (parallel lanes run on separate sims); SHOTS=<dir>
+# keeps the screenshots a file takes (integration_test/support/shots.dart).
+test-sim: ## Integration smoke on a booted iOS sim: the directory, or FILE=<name> for one file; DEVICE=<udid> picks the sim; SHOTS=<dir> keeps its screenshots (needs the local backend up: make db-up)
+	cd $(APP) && LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 $(if $(SHOTS),../scripts/with_shot_sink.sh $(abspath $(SHOTS))) flutter test $(if $(FILE),integration_test/$(FILE)_test.dart,integration_test) $(if $(DEVICE),-d $(DEVICE)) $(DART_DEFINES)
 
 test-fns: ## Edge-function (Deno) tests
 	cd $(FNS) && deno task test

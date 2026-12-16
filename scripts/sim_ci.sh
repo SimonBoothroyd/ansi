@@ -109,6 +109,9 @@ run() {
   # makes it the runner's (see set_defines).
   adb reverse tcp:54321 tcp:54321
   adb reverse tcp:8080 tcp:8080
+  # The screenshot receiver (scripts/with_shot_sink.sh, below): a file that
+  # takes shots sends them here, and they are kept as shots-<file>.
+  adb reverse tcp:8099 tcp:8099
 
   # The iOS Simulator the suite is written on types through a hardware
   # keyboard, so no on-screen keyboard ever covers the form. Android's does —
@@ -147,7 +150,8 @@ run() {
   set_defines "$anon"
   cd app
   local rc=0
-  timeout "${SIM_TEST_TIMEOUT:-15m}" flutter test "integration_test/${SIM_FILE}_test.dart" \
+  timeout "${SIM_TEST_TIMEOUT:-15m}" ../scripts/with_shot_sink.sh "$SIM_LOGS/shots" \
+    flutter test "integration_test/${SIM_FILE}_test.dart" \
     -d emulator-5554 "${defines[@]}" 2>&1 | tee "$SIM_LOGS/flutter-test.log" || rc=$?
   if [ "$rc" -eq 124 ]; then
     echo "::error::flutter test made no end in ${SIM_TEST_TIMEOUT:-15m} — see screens/ in the sim-${SIM_FILE} artifact"
