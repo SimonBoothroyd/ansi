@@ -1,0 +1,259 @@
+/// Feasts, their plans, the home's kitchen and the conversation kept on the
+/// phone, on the real PowerSync schema.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:ansi/features/feast/data/feast_conversation_store_impl.dart';
+import 'package:ansi/features/feast/data/feast_repository_impl.dart';
+import 'package:ansi/features/feast/domain/feast.dart';
+import 'package:ansi/features/feast/domain/feast_collation.dart';
+import 'package:ansi/features/feast/domain/home_kitchen.dart';
+import 'package:ansi/features/planning/data/planning_repository_impl.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:powersync/powersync.dart';
+
+import '../../helpers/test_db.dart';
+
+const _home = 'home-1';
+final _week = DateTime(2026, 12, 21);
+
+FeastDraft _draft({
+  String name = 'Christmas dinner',
+  String slot = 'Dinner',
+  List<String> dishes = const ['r-roast', 'r-gravy'],
+  List<String> eaters = const ['m-ada', 'm-jun'],
+  int guests = 2,
+  String? scaleTo,
+}) => FeastDraft(
+  name: name,
+  mealSlot: slot,
+  eatAt: 14 * 60,
+  eaterIds: eaters,
+  guests: guests,
+  cooks: const [FeastMemberCook('m-ada'), FeastGuestCook('Mum')],
+  dishes: [
+    for (final id in dishes)
+      FeastDishPick(
+        recipeId: id,
+        title: id,
+        servingsBase: id == 'r-roast' ? 6 : 4,
+      ),
+  ],
+  scaleToRecipeId: scaleTo,
+);
+
+void main() {
+  late PowerSyncDatabase db;
+  late Directory dir;
+  late SqliteFeastRepository repo;
+  var tick = 0;
+
+  // Each write a moment after the last, as on a phone.
+  DateTime clock() =>
+      DateTime.utc(2026, 12, 20, 9).add(Duration(milliseconds: tick++));
+
+  setUp(() async {
+    (db, dir) = await openTestDb();
+    repo = SqliteFeastRepository(db, householdId: _home, clock: clock);
+    for (final (id, title, serves) in [
+      ('r-roast', 'Nut Roast', 6),
+      ('r-gravy', 'Gravy', 4),
+      ('r-roasties', 'Roasties', 4),
+    ]) {
+      await db.execute(
+        'INSERT INTO recipe (id, household_id, title, servings_base) '
+        'VALUES (?, ?, ?, ?)',
+        [id, _home, title, serves],
+      );
+    }
+    await db.execute(
+      'INSERT INTO household (id, name, created_at, updated_at) '
+      'VALUES (?, ?, ?, ?)',
+      [_home, 'Oak Road', '2026-01-01', '2026-01-01'],
+    );
+  });
+  tearDown(() => closeTestDb(db, dir));
+
+  Future<List<Map<String, Object?>>> dishRows(String feastId) => db.getAll(
+    'SELECT recipe_id, meal_slot, eaters, portions, deleted_at '
+    'FROM plan_entry WHERE feast_id = ? ORDER BY sort_order',
+    [feastId],
+  );
+
+  test('a feast is its row and a meal for each dish, in order', () async {
+    final id = await repo.createFeast(
+      weekStart: _week,
+      dayOfWeek: 4,
+      draft: _draft(),
+    );
+    final feast = (await repo.loadFeast(id))!;
+    expect(feast.name, 'Christmas dinner');
+    expect(feast.dayOfWeek, 4);
+    expect(feast.eatAt, 14 * 60);
+    expect(feast.cooks, const [
+      FeastMemberCook('m-ada'),
+      FeastGuestCook('Mum'),
+    ]);
+    expect(feast.dishes.map((d) => d.title), ['Nut Roast', 'Gravy']);
+    final rows = await dishRows(id);
+    expect(rows.map((r) => r['recipe_id']), ['r-roast', 'r-gravy']);
+    // Everyone eating: two members and two guests.
+    expect(rows.map((r) => r['portions']), [4, 4]);
+    expect(jsonDecode(rows.first['eaters']! as String), ['m-ada', 'm-jun']);
+
+    // The Week reads the dishes as meals of the feast.
+    final week = await SqlitePlanningRepository(
+      db,
+      householdId: _home,
+    ).watchWeek(_week).first;
+    expect(week!.entries.where((e) => e.feastId == id).map((e) => e.recipeId), [
+      'r-roast',
+      'r-gravy',
+    ]);
+    expect(await repo.watchWeekFeasts(_week).first, hasLength(1));
+  });
+
+  test('Scale to makes every dish for that dish’s servings', () async {
+    final id = await repo.createFeast(
+      weekStart: _week,
+      dayOfWeek: 4,
+      draft: _draft(scaleTo: 'r-roast'),
+    );
+    expect((await dishRows(id)).map((r) => r['portions']), [6, 6]);
+    expect((await repo.loadFeast(id))!.scaleToRecipeId, 'r-roast');
+  });
+
+  test('an edit brings the dishes in line', () async {
+    final id = await repo.createFeast(
+      weekStart: _week,
+      dayOfWeek: 4,
+      draft: _draft(),
+    );
+    await repo.updateFeast(
+      id,
+      _draft(
+        name: 'Christmas lunch',
+        slot: 'Lunch',
+        dishes: ['r-roast', 'r-roasties'],
+        guests: 0,
+      ),
+    );
+    final rows = await dishRows(id);
+    final live = [
+      for (final r in rows)
+        if (r['deleted_at'] == null) r,
+    ];
+    expect(live.map((r) => r['recipe_id']), ['r-roast', 'r-roasties']);
+    expect(live.map((r) => r['meal_slot']), ['Lunch', 'Lunch']);
+    expect(live.map((r) => r['portions']), [2, 2]);
+    expect(
+      rows.singleWhere((r) => r['recipe_id'] == 'r-gravy')['deleted_at'],
+      isNotNull,
+    );
+    expect((await repo.loadFeast(id))!.name, 'Christmas lunch');
+  });
+
+  test('removing takes the dishes too; undo puts back only those', () async {
+    final id = await repo.createFeast(
+      weekStart: _week,
+      dayOfWeek: 4,
+      draft: _draft(dishes: ['r-roast', 'r-gravy', 'r-roasties']),
+    );
+    await repo.updateFeast(id, _draft());
+    final removed = await repo.removeFeast(id);
+    expect(await repo.loadFeast(id), isNull);
+    expect((await dishRows(id)).where((r) => r['deleted_at'] == null), isEmpty);
+    await repo.restoreFeast(removed);
+    expect((await repo.loadFeast(id))!.dishes.map((d) => d.recipeId), [
+      'r-roast',
+      'r-gravy',
+    ]);
+  });
+
+  test('the plan row is named by the feast, so two phones write one row', () {
+    expect(feastPlanRowId('f-1'), feastPlanRowId('f-1'));
+    expect(feastPlanRowId('f-1'), isNot(feastPlanRowId('f-2')));
+  });
+
+  test(
+    'under way, then saved: the marker clears and the plan reads back',
+    () async {
+      final id = await repo.createFeast(
+        weekStart: _week,
+        dayOfWeek: 4,
+        draft: _draft(),
+      );
+      expect(await repo.loadPlan(id), isNull);
+      await repo.markUnderWay(id, memberId: 'm-ada', device: 'phone-a');
+      // A second phone says the same on the same row.
+      await repo.markUnderWay(id, memberId: 'm-jun', device: 'phone-b');
+      final rows = await db.getAll('SELECT id FROM feast_plan');
+      expect(rows.map((r) => r['id']), [feastPlanRowId(id)]);
+      final marked = (await repo.loadPlan(id))!;
+      expect(marked.hasPlan, isFalse);
+      expect(marked.underWay?.device, 'phone-b');
+      expect(marked.underWay?.memberId, 'm-jun');
+
+      await repo.savePlan(
+        id,
+        plan: const {'tasks': <Object?>[]},
+        setup: const {'serve_at': '14:00'},
+        fingerprint: 'f' * 64,
+        spentUsd: 0.94,
+        plannedBy: 'm-jun',
+      );
+      final saved = (await repo.loadPlan(id))!;
+      expect(saved.hasPlan, isTrue);
+      expect(saved.underWay, isNull);
+      expect(saved.fingerprint, 'f' * 64);
+      expect(saved.spentUsd, closeTo(0.94, 1e-9));
+      expect(saved.clashes, isNull);
+
+      await repo.markUnderWay(id, memberId: 'm-ada', device: 'phone-a');
+      await repo.clearUnderWay(id);
+      final cleared = (await repo.loadPlan(id))!;
+      expect(cleared.underWay, isNull);
+      expect(cleared.hasPlan, isTrue, reason: 'the plan outlives the marker');
+    },
+  );
+
+  test('the kitchen is the home’s, null until set', () async {
+    final kitchens = SqliteHomeKitchenRepository(db, householdId: _home);
+    expect(await kitchens.loadKitchen(), isNull);
+    expect(await kitchens.watchHomeName().first, 'Oak Road');
+    const set = HomeKitchen(
+      ovens: [HomeOven(shelves: 3, sheets: 2)],
+      small: 1,
+      medium: 2,
+      large: 2,
+    );
+    await kitchens.setKitchen(set);
+    expect(await kitchens.loadKitchen(), set);
+    expect(await kitchens.watchKitchen().first, set);
+    final other = SqliteHomeKitchenRepository(db, householdId: 'home-2');
+    expect(await other.loadKitchen(), isNull);
+  });
+
+  test('the conversation is kept on this phone across a restart', () async {
+    final store = SqliteFeastConversationStore(db);
+    final c = FeastConversation.start(
+      fingerprint: 'a' * 64,
+      setup: const {'serve_at': '14:00'},
+      firstTurn: '{"title":"Christmas dinner"}',
+      spentUsd: 0.12,
+    ).keepPlanning();
+    await store.save('f-1', c);
+    final again = await SqliteFeastConversationStore(db).load('f-1');
+    expect(again!.round, 2);
+    expect(again.spentUsd, closeTo(0.12, 1e-9));
+    expect(again.messages.single['content'], '{"title":"Christmas dinner"}');
+    // Never uploaded: the seed rows are queued, the conversation is not.
+    final tables = {for (final o in await queuedCrudOps(db)) o['type']};
+    expect(tables, isNot(contains('feast_conversation')));
+    expect(tables, containsAll(<String>{'recipe', 'household'}));
+    await store.clear('f-1');
+    expect(await store.load('f-1'), isNull);
+  });
+}
