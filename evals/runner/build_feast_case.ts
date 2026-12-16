@@ -10,19 +10,24 @@
 //   deno run --allow-run=supabase --allow-read --allow-write \
 //     runner/build_feast_case.ts --household <uuid> --id <case> \
 //     --title "<meal>" --day <yyyy-mm-dd> \
-//     [--set-by <recipe uuid> | --servings <n>] <recipe uuid>...
+//     [--set-by <recipe uuid> | --servings <n>] \
+//     [--serve-at <hh:mm>] [--kitchen '<json>'] [--cooks '<json>'] \
+//     <recipe uuid>...
 //
 // The recipes are listed in the order the meal shows them. `--set-by` names
-// the dish made whole: its own servings set every other dish's. Writes
-// `datasets/feast/<case>.json`. Rebuilding keeps what was written by hand in
-// the old file (rulings, facts, the cook script, and any setup field the cook
-// has already answered), and `feast_case.test.ts` then says if a fact cites a
-// step that is no longer there.
+// the dish made whole: its own servings set every other dish's. The setup is
+// whole, as the app sends it: `--serve-at` (the feast's time to eat),
+// `--kitchen` (the home's, `{"ovens": [{"id", "name", "shelves"}],
+// "hob_rings"}`) and `--cooks` (the feast's, `[{"id", "name"}]`, every one
+// named). A new case needs all three; a rebuild keeps the old file's unless
+// given. Writes `datasets/feast/<case>.json`. Rebuilding keeps what was
+// written by hand in the old file (rulings, facts, the cook script and the
+// setup), and `feast_case.test.ts` then says if a fact cites a step that is
+// no longer there.
 
 import {
   caseProblems,
   type FeastCase,
-  PLACEHOLDER,
   type RecipeRows,
   recipesFromRows,
 } from "./feast_case.ts";
@@ -34,7 +39,8 @@ function usage(why: string): never {
   console.error(`build_feast_case: ${why}`);
   console.error(
     "usage: build_feast_case.ts --household <uuid> --id <case> --title <meal> " +
-      "--day <yyyy-mm-dd> [--set-by <recipe uuid> | --servings <n>] <recipe uuid>...",
+      "--day <yyyy-mm-dd> [--set-by <recipe uuid> | --servings <n>] " +
+      "[--serve-at <hh:mm>] [--kitchen <json>] [--cooks <json>] <recipe uuid>...",
   );
   Deno.exit(2);
 }
@@ -69,7 +75,19 @@ function parseArgs(args: string[]) {
   if (setBy !== null && !ids.includes(setBy)) {
     usage("--set-by is one of the recipes");
   }
+  const json = (name: string) => {
+    const v = flags[name];
+    if (v === undefined) return undefined;
+    try {
+      return JSON.parse(v);
+    } catch {
+      usage(`--${name} is JSON`);
+    }
+  };
   return {
+    serveAt: flags["serve-at"] as string | undefined,
+    kitchen: json("kitchen") as FeastCase["setup"]["kitchen"] | undefined,
+    cooks: json("cooks") as FeastCase["setup"]["cooks"] | undefined,
     household,
     id,
     title: flags["title"] ?? usage("no --title"),
@@ -195,9 +213,12 @@ if (import.meta.main) {
 
   const out = new URL(`../datasets/feast/${a.id}.json`, import.meta.url);
   const old = await readOld(out);
-  const unknowns = old?.setup_unknowns ?? ["serve_at", "kitchen", "cooks"];
-  const known = (field: keyof typeof PLACEHOLDER) =>
-    unknowns.includes(field) || !old ? PLACEHOLDER[field] : old.setup[field];
+  const serveAt = a.serveAt ?? old?.setup.serve_at ??
+    usage("a new case needs --serve-at");
+  const kitchen = a.kitchen ?? old?.setup.kitchen ??
+    usage("a new case needs --kitchen");
+  const cooks = a.cooks ?? old?.setup.cooks ??
+    usage("a new case needs --cooks");
 
   const c: FeastCase = {
     id: a.id,
@@ -212,14 +233,13 @@ if (import.meta.main) {
     },
     recipes,
     setup: {
-      serve_at: known("serve_at") as string,
-      kitchen: known("kitchen") as FeastCase["setup"]["kitchen"],
-      cooks: known("cooks") as FeastCase["setup"]["cooks"],
+      serve_at: serveAt,
+      kitchen,
+      cooks,
       dishes: recipes.map((r) => ({ id: r.dish, title: r.title })),
       required_sources: required,
       timers,
     },
-    setup_unknowns: unknowns,
     facts: old?.facts ?? [],
     cook_script: old?.cook_script ?? [],
   };

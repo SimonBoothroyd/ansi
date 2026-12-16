@@ -41,14 +41,18 @@ What is its own:
 ```
 POST { mode: "breakdown", recipe }      recipe: the recipe as the app sends
                                          it, with `dish` and `required_sources`
-POST { mode: "collate", messages }      turns alternate from the app, and end
-                                         on the app's turn
+POST { mode: "collate", messages,       turns alternate from the app, and end
+       round }                           on the app's turn; round is a whole
+                                         number from 1 to 10, 1 when missing
+                                         or null
 
 before the stream, plain JSON:
-400  a malformed request · 403 not this household · 405 not a POST
-422  {error, code: "turn_cap"}          the agent has had its turns; no model
-                                         call is made, and the app shows its
-                                         best plan with what still clashes
+400  a malformed request (a round out of bounds included) · 403 not this
+     household · 405 not a POST
+422  {error, code: "turn_cap", round}   the round's turns are used up; no
+                                         model call is made, and the app shows
+                                         Not quite there: its best plan, what
+                                         still clashes, Keep planning
 {error, code}  the household's key: no_key / key_unreadable / key_refused
                (403) · no_credit (402) · busy (503)
 
@@ -62,8 +66,55 @@ before the stream, plain JSON:
 ```
 
 `usage` is what the call was billed: `input_tokens`, `output_tokens`,
-`cache_read_tokens`, `cache_write_tokens`. `result` or `error` is always the
-last event.
+`cache_read_tokens` (the API's `cache_read_input_tokens`) and
+`cache_write_tokens` (its `cache_creation_input_tokens`). `input_tokens`
+excludes both cache counts, so the four price a call exactly; a count the API
+left out is null. `result` or `error` is always the last event.
+
+**The first turn carries the setup whole.** The collation's first user message
+is `collateUserTurn`'s JSON, and the app's builder must match it key for key:
+
+```
+{ title, day, servings,
+  setup: { serve_at,                          "14:00", from the feast
+           kitchen: { ovens: [{ id, name, shelves }], hob_rings },
+                                              from the home
+           cooks: [{ id, name }],             from the feast, every one named
+           dishes: [{ id, title }],
+           required_sources },
+  breakdowns: [ … ] }
+```
+
+The setup's field names are `FeastSetup.fromJson`'s, and nothing in it is null;
+the checker's own extras (`timers`, `holds`) stay in the app.
+`_shared/prompts/__fixtures__/feast_example.json`'s `collate_turn` is one. The
+agent never asks about the setup.
+
+**`ask_cook` asks only about clashes.** Its `topic` is `oven` (temperatures and
+shelves), `timing` (a dish waiting longer than it holds), `hands` (more hands-on
+work at once than cooks) or `other` (any other trade-off that is the cook's).
+Its result is `{answer}`: the option's label or the cook's own words, and
+nothing else. The prompt asks for a friend's plain kitchen words, an option's
+label a few words and its description one short sentence.
+
+**Rounds: Keep planning.** A round is `FEAST_TURN_CAP` (15) agent turns. A
+collation at round `r` may have taken `r × 15` turns and carry `r × 31` messages
+(`turnCapFor`, `maxMessagesFor`); at `r × 15` the door answers 422 `turn_cap`
+with `round: r` and makes no call. _Keep planning_ sends the same conversation
+with `round: r + 1`; _Start over_ sends a fresh one with round 1.
+`FEAST_MAX_ROUNDS = 10`: round 11 is a 400, so the app offers no _Keep planning_
+after a `turn_cap` at round 10. The size cap scales with the round, 2 MB a round
+(`maxCollateBytesFor`): 20 MB at round 10, inside the Messages API's 32 MB
+request limit. The model's 1M-token context may bind before it; the API's
+refusal then arrives as an `error` event.
+
+**The spend so far.** The app adds up each `result`'s `usage` and prices it at
+the pin's rates, per million tokens: Claude Opus 5.5 (`claude-opus-5-5`) is
+$4.00 input, $20.00 output, $0.20 cache read and $5.00 cache write (the 5-minute
+rate, 1.25 × input; the adapter writes only 5-minute breakpoints). Thinking is
+billed as output. A call that fails after the model started is billed but sends
+no `usage`, so the sum can run short by that call. The rates are
+`evals/runner/pricing.ts`'s row; the function serves no prices.
 
 **Deadlines.** A breakdown has 240 s and a collation turn 300 s, retries
 included (`FEAST_BREAKDOWN_DEADLINE_MS`, `FEAST_COLLATE_DEADLINE_MS`). With 15 s
@@ -73,12 +124,12 @@ of silence (`FEAST_APP_SILENCE_MS`, several missed heartbeats) or 360 s in all
 (`FEAST_APP_TOTAL_MS`, past the door's own budget, so the door gives up first,
 with a sentence). `_shared/timeouts.test.ts` asserts the order.
 
-**Caps.** `FEAST_TURN_CAP = 15` agent turns (the paid runs took six or seven).
-The message cap is exactly the turn cap's worth (31), so a conversation at the
-cap is told `turn_cap` rather than that it is malformed. A collation may weigh 2
-MB: the breakdowns are about 18 KB, a plan about 12 KB sent twice a turn
-(`check_plan`, `submit_plan`), and each turn's thinking signature carries its
-reasoning sealed. One recipe may weigh 256 KB.
+**Caps.** `FEAST_TURN_CAP = 15` agent turns a round (the paid runs took six or
+seven). The message cap is exactly the turns' worth (31 a round), so a
+conversation at the cap is told `turn_cap` rather than that it is malformed. A
+collation may weigh 2 MB a round: the breakdowns are about 18 KB, a plan about
+12 KB sent twice a turn (`check_plan`, `submit_plan`), and each turn's thinking
+signature carries its reasoning sealed. One recipe may weigh 256 KB.
 
 The prompts, the tools and the breakdown's schema are in
 `_shared/prompts/feast.ts`; the types are `_shared/feast_types.ts`. `ask_cook`
@@ -89,8 +140,8 @@ and the flag would stop the API holding `ask_cook` to its schema.
 `FEAST_BREAKDOWN_SCHEMA_VERSION` names the breakdown's prompt and schema
 together. The app files a cached breakdown under it (and under
 `CLAUDE_FEAST_MODEL`), so it moves with any change to either: `feast.test.ts`
-holds it to a fingerprint of both and fails until it does, and the app's
-mirror (`feast_breakdown_key.dart`) is read back by a Dart test.
+holds it to a fingerprint of both and fails until it does, and the app's mirror
+(`feast_breakdown_key.dart`) is read back by a Dart test.
 
 Two cache breakpoints on a collation: one on the system block (the prompt and
 tools, which never vary) and the API's automatic one on the growing thread, so

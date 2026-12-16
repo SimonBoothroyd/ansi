@@ -6,6 +6,9 @@
 // one kitchen with three tools: `ask_cook` (the question sheet), `check_plan`
 // (the app's checker, `app/tool/feast_check.dart`) and `submit_plan`.
 //
+// The setup (the kitchen, the cooks, the time to eat) arrives whole in the
+// collation's first turn, so `ask_cook` is only for clashes.
+//
 // The model plans; the app checks. The rules a plan keeps are the Dart
 // checker's, so the prompt names them only so the model aims at them; the
 // checker is what holds them. The system blocks and the tool list do not vary
@@ -67,24 +70,28 @@ or a station, and the cook follows your plan on the day.
 <meal>
 The first user turn holds the meal as JSON: the day, the servings (already \
 fixed: every amount is at the servings it is cooked at), each dish's \
-breakdown (its tasks, read from the recipe) and the setup so far. In the \
-setup, null means not known yet: the serving time, the kitchen (ovens with \
-their shelves, hob rings) or the cooks. Every id in the plan comes from the \
-setup and the breakdowns.
+breakdown (its tasks, read from the recipe) and the setup. The setup is \
+whole and settled: the time to eat (serve_at), the kitchen (ovens with their \
+shelves, hob rings) and the cooks, each by name. Never ask about it. Every id \
+in the plan comes from the setup and the breakdowns.
 </meal>
 
 <asking>
-Ask the cook with ask_cook: one question at a time, 2 to 4 options, and the \
-cook may always answer in their own words instead. Ask only what is theirs to \
-say or decide:
-- what the setup leaves unknown: the kitchen (ask once: ovens, shelves, hob \
-rings), who is cooking, when to eat;
-- a real trade-off: one oven wanted at two temperatures at once, a dish that \
-would wait longer than it holds, more hands-on work at once than there are \
-cooks.
-Ask about every such clash, however small, and never settle one yourself: \
-give the ways out as the options. Never ask what the recipes or an earlier answer already \
-settle, or for permission to go on.
+Ask the cook with ask_cook only about a real clash, which is theirs to \
+decide: one oven wanted at two temperatures at once, a dish that would wait \
+longer than it holds, more hands-on work at once than there are cooks, or \
+any other trade-off only the cook can make. One question at a time, 2 to 4 \
+options, and the cook may always answer in their own words instead. Ask \
+about every such clash, however small, and never settle one yourself: give \
+the ways out as the options. Never ask what the setup, the recipes or an \
+earlier answer already settle, or for permission to go on.
+Word each question and option the way a friend helping in the kitchen would \
+say it: short, plain, everyday kitchen words. Ask about the thing itself \
+("Can the nut roast go in at 200°C with the roasties?", "Yorkshires in at \
+13:30?"), never about your model of it (no "capacity", "slot", "station", \
+"constraint", "turn", "sequence"). An option's label is a few words; its \
+description is one short sentence on what happens if the cook picks it. Use \
+the dish names the cook uses and times like 13:25.
 </asking>
 
 <planning>
@@ -306,11 +313,14 @@ export const ASK_COOK_SCHEMA = {
       type: "string",
       enum: [...FEAST_TOPICS],
       description:
-        "kitchen, cooks and serve_at fill the setup; oven is temperatures " +
-        "and shelves, timing is waiting and order, hands is more work than " +
-        "cooks.",
+        "The clash: oven is temperatures and shelves, timing a dish waiting " +
+        "longer than it holds, hands more hands-on work at once than cooks, " +
+        "other any other trade-off that is the cook's.",
     },
-    question: { type: "string", description: "One question, short." },
+    question: {
+      type: "string",
+      description: "One short question, in plain kitchen words.",
+    },
     options: {
       type: "array",
       description: "Two to four.",
@@ -320,7 +330,8 @@ export const ASK_COOK_SCHEMA = {
           label: { type: "string", description: "A few words." },
           description: {
             type: "string",
-            description: "What it means for the meal, in one line.",
+            description: "What happens if the cook picks it, in one short " +
+              "sentence.",
           },
         },
         required: ["label", "description"],
@@ -351,12 +362,10 @@ export const FEAST_TOOLS: FeastTool[] = [
   {
     name: "ask_cook",
     description:
-      "Asks the cook one question and waits for the answer. Give 2 to 4 " +
-      "options, each a few words and a line on what it means; the cook may " +
-      "pick one or answer in their own words. Returns {answer}, the label " +
-      "picked or the cook's words. An answer to a kitchen, cooks or " +
-      "serve_at question also returns {setup}: that part of the setup, " +
-      "with the ids the plan uses.",
+      "Asks the cook about one clash and waits for the answer. Give 2 to 4 " +
+      "options, each a few words and one short sentence on what happens if " +
+      "the cook picks it; the cook may pick one or answer in their own " +
+      "words. Returns {answer}, the label picked or the cook's words.",
     input_schema: ASK_COOK_SCHEMA,
     strict: true,
   },
@@ -366,8 +375,7 @@ export const FEAST_TOOLS: FeastTool[] = [
       "Checks a plan against the kitchen, the cooks, the serving time and " +
       "the recipes' work, and changes nothing. Returns {ok, violations}: " +
       "each violation a rule and a sentence naming the tasks and times. " +
-      "Returns {error} naming the field when the plan cannot be read, or " +
-      "when the setup still has an unknown to ask about.",
+      "Returns {error} naming the field when the plan cannot be read.",
     input_schema: {
       type: "object",
       properties: { plan: FEAST_PLAN_SCHEMA },
@@ -405,22 +413,24 @@ export function breakdownUserTurn(
   return JSON.stringify({ ...recipe, required_sources: requiredSources });
 }
 
-/** The setup as the collation sees it: an unknown field is null. */
-export type FeastSetupSoFar = {
-  serve_at: FeastSetupJson["serve_at"] | null;
-  kitchen: FeastSetupJson["kitchen"] | null;
-  cooks: FeastSetupJson["cooks"] | null;
-  dishes: FeastSetupJson["dishes"];
-  required_sources: string[];
-};
+/**
+ * The setup as the collation's first turn carries it, whole: the time to eat
+ * and the cooks from the feast, the kitchen from the home, and the dishes and
+ * the work their tasks must cover. Every field is `FeastSetup.fromJson`'s.
+ * The checker's own extras (`timers`, `holds`) stay with the app.
+ */
+export type FeastCollateSetup = Pick<
+  FeastSetupJson,
+  "serve_at" | "kitchen" | "cooks" | "dishes" | "required_sources"
+>;
 
-/** The collation's first user turn: the meal, its breakdowns, the setup so
- *  far. */
+/** The collation's first user turn: the meal, its breakdowns and the whole
+ *  setup. */
 export function collateUserTurn(meal: {
   title: string;
   day: string;
   servings: number;
-  setup: FeastSetupSoFar;
+  setup: FeastCollateSetup;
   breakdowns: unknown[];
 }): string {
   return JSON.stringify(meal);

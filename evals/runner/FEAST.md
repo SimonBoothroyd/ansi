@@ -16,10 +16,13 @@ adapter on the API, to compare the billed tokens with these.
   (`prompt_sha`). Compare only runs with the same hash.
 - **The app's own checker.** `check_plan` and `submit_plan` run
   `app/tool/feast_check.dart`, the same Dart the app checks a plan with. The
-  setup it checks against is the case's, the cook's answers, and the holds
-  from the run's own `breakdowns/` (each breakdown task's hold by its id), so
-  a plan can shorten a recipe's hold but never lengthen it. `score` builds
-  the setup the same way.
+  setup it checks against is the case's, whole, and the holds from the run's
+  own `breakdowns/` (each breakdown task's hold by its id), so a plan can
+  shorten a recipe's hold but never lengthen it. `score` builds the setup the
+  same way.
+- **The setup arrives whole.** The collation's first turn (`meal`) carries the
+  kitchen, the cooks and the time to eat, as the app sends them, so the agent
+  asks only about clashes.
 - **The helper keeps the record.** Every tool call goes through
   `runner/feast_run.ts`, which validates the input and logs the call and its
   result to `transcript.json` itself. The agent never writes its own
@@ -38,7 +41,7 @@ adapter on the API, to compare the billed tokens with these.
 - The cases are local only (`datasets/feast/*.json`). Build or rebuild them
   with `runner/build_feast_case.ts` (`datasets/feast/_SCHEMA.md`).
 - `cd app && flutter pub get` once in a fresh worktree, so `dart run
-  tool/feast_check.dart` resolves.
+  tool/feast_check.dart` resolves. Nothing else in the app is needed.
 - `bash runner/run.sh` is green: the cases keep the contract and the scorers
   pass their own tests.
 
@@ -76,16 +79,8 @@ permissions (it shells out to `dart` and `git`).
    - Record his answer:
 
      ```
-     deno task feast answer <run dir> "<the option's label, or his words>" \
-       [--setup '<json>']
+     deno task feast answer <run dir> "<the option's label, or his words>"
      ```
-
-     An answer about the kitchen, the cooks or the serving time also carries
-     that part of the setup, written from what he said: `{"kitchen":
-     {"ovens": [{"id": "oven", "name": "the oven", "shelves": 3}],
-     "hob_rings": 4}}`, `{"cooks": [{"id": "simon", "name": "Simon"}]}`,
-     `{"serve_at": "14:00"}`. Read it back to him when it is not plainly what
-     he said.
    - Resume the same subagent (SendMessage) with: `ask_cook result: <the JSON
      the answer command printed>. Carry on.`
 
@@ -124,8 +119,10 @@ work/             the agent's scratch files: its tool inputs
 The scores (`runner/score_feast.ts`, self-tested in `run.sh`): the checker
 passing and which rules broke; nothing the night before, in a task's words or
 a question's; prep grouped across dishes where two dishes' notes share a work
-word; every working line note covered, and covered as prep; the questions, by
-topic, the kitchen asked once, 2–4 options each; the case's facts that carry a
+word; every working line note covered, and covered as prep; the clash
+questions, by topic, 2–4 options each (a question on the setup, which only a
+run from before the setup came whole asked, is counted apart and flagged); the
+case's facts that carry a
 check (the rest are reported as needing a judge); turns (collation tool
 calls) and breakdowns. An oven fact yields only to a temperature the cook's
 answers name (`200°C`, `200 C`, `200 degrees`): a figure the cook never named
@@ -162,9 +159,16 @@ runs in `run.sh`. One run is a whole feast through the `feast` function's own
 adapter and prompts (`_shared/adapters/claude_feast.ts`): a breakdown per
 recipe, then the collation loop, with `ask_cook` answered from the case's
 script and `check_plan` and `submit_plan` by the Dart checker, through the
-helper's own `callTool`. A question the script cannot answer ends the run
-(`needs_person`). It stops after a submit passes, at the turn cap, or once
-the priced spend of the whole invocation passes `--max-usd`.
+helper's own `callTool`. Each collation turn is the request the app sends,
+`{mode: "collate", messages, round}`, held to the door's own parse first (its
+round bound and its caps for the round), so a turn the door would refuse ends
+the run with that reason. A question the script cannot answer ends the run
+(`needs_person`). It stops after a submit passes, at a round's turn cap with
+no *Keep planning* left, or once the priced spend of the whole invocation
+passes `--max-usd`. `--keep-planning N` taps *Keep planning* up to N times
+(at most 9, the door's ten rounds): each carries the same conversation into
+the next round, as the app does. `--turn-cap` may lower the turns a round
+below the door's 15, never raise them.
 
 ```
 cd evals
@@ -172,10 +176,11 @@ deno run --allow-read --allow-write --allow-env=ANTHROPIC_API_KEY \
   --allow-net=api.anthropic.com --allow-run=dart,git \
   runner/run_feast_live.ts --case <case> [--case <case> …] \
   [--model claude-opus-5-5] [--effort high] [--runs 1] [--max-usd 5] \
-  [--turn-cap 15]
+  [--turn-cap 15] [--keep-planning 0]
 ```
 
-The defaults are the function's own pin, effort and turn cap. Each run is
+The defaults are the function's own pin, effort and turn cap, and no *Keep
+planning*. Each run is
 saved as `runs/feast/<case>/<model>-<effort>-live-<n>/`, numbered apart from
 the subscription runs, with the same files (no `brief.md`) and:
 
@@ -183,8 +188,9 @@ the subscription runs, with the same files (no `brief.md`) and:
 calls.json        every call: its pass, dish or turn, billed usage (input,
                   output, cache read, cache write), latency, stop, price
 messages.json     the collation as the app would hold it, thinking blocks too
-run.json          also `live`, and `billed`: the outcome, the turns, the caps
-                  and the usage and price per pass
+run.json          also `live`, and `billed`: the outcome, the round it ended
+                  in, the turns, the caps, the largest request in bytes, and
+                  the usage and price per pass
 ```
 
 It prints each call as it is billed, then the run's scores, the cost per pass
@@ -196,6 +202,6 @@ counted, so the printed total can run short of the bill by that call.
 
 ## After the Christmas runs
 
-Write Christmas's `cook_script` from what the owner chose: one entry per topic
-he answered, in order, with the setup parts he gave, and no `stand_in`. Then
-Christmas can be re-run without him like the smaller cases.
+Write Christmas's `cook_script` from what the owner chose: one entry per clash
+topic he answered, in order, and no `stand_in`. Then Christmas can be re-run
+without him like the smaller cases.

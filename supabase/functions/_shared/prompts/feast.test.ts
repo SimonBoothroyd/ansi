@@ -39,18 +39,58 @@ Deno.test("the prompts name the rulings", () => {
   assert(FEAST_BREAKDOWN_PROMPT.includes("Every task cites the step"));
   assert(FEAST_BREAKDOWN_PROMPT.includes("lining a sheet, cites that step"));
   // The collation does the dry prep first and groups it, makes components
-  // when their dishes want them, asks one question at a time with options,
-  // asks about the kitchen once, and checks before it submits.
+  // when their dishes want them, takes the setup as settled, asks one
+  // question at a time with options, and checks before it submits.
   assert(FEAST_COLLATE_PROMPT.includes("Group like prep across dishes"));
   assert(FEAST_COLLATE_PROMPT.includes("cut and peeled before any heat"));
   assert(FEAST_COLLATE_PROMPT.includes("is not dry prep"));
-  assert(FEAST_COLLATE_PROMPT.includes("one question at a time, 2 to 4"));
-  assert(FEAST_COLLATE_PROMPT.includes("ask once"));
+  assert(FEAST_COLLATE_PROMPT.includes("One question at a time, 2 to 4"));
+  assert(FEAST_COLLATE_PROMPT.includes("whole and settled"));
   assert(FEAST_COLLATE_PROMPT.includes("already fixed"));
   assert(FEAST_COLLATE_PROMPT.includes("check_plan"));
   assert(FEAST_COLLATE_PROMPT.includes("submit_plan only a plan that passes"));
   assert(FEAST_COLLATE_PROMPT.includes("fan"));
   assert(FEAST_COLLATE_PROMPT.includes("every task cites the recipe work"));
+});
+
+Deno.test("the collation asks only about clashes: the setup arrives whole", () => {
+  const asking = FEAST_COLLATE_PROMPT.slice(
+    FEAST_COLLATE_PROMPT.indexOf("<asking>"),
+    FEAST_COLLATE_PROMPT.indexOf("</asking>"),
+  );
+  assert(asking.includes("only about a real clash"));
+  for (
+    const clash of ["two temperatures", "longer than it holds", "hands-on"]
+  ) {
+    assert(asking.includes(clash), clash);
+  }
+  assert(FEAST_COLLATE_PROMPT.includes("Never ask about it."));
+  // Nothing invites a question about the kitchen, the cooks or the time.
+  assert(!/null means|not known yet|ask once/i.test(FEAST_COLLATE_PROMPT));
+  assertEquals(
+    (ASK_COOK_SCHEMA.properties.topic as { enum: string[] }).enum,
+    ["oven", "timing", "hands", "other"],
+  );
+  const ask = FEAST_TOOLS.find((t) => t.name === "ask_cook")!;
+  assert(!/setup|kitchen|serve_at/.test(ask.description), ask.description);
+  const check = FEAST_TOOLS.find((t) => t.name === "check_plan")!;
+  assert(!/unknown/.test(check.description), check.description);
+});
+
+Deno.test("the wording rule: a friend's plain kitchen words, short options", () => {
+  const asking = FEAST_COLLATE_PROMPT.slice(
+    FEAST_COLLATE_PROMPT.indexOf("<asking>"),
+    FEAST_COLLATE_PROMPT.indexOf("</asking>"),
+  );
+  assert(asking.includes("the way a friend helping in the kitchen"));
+  assert(asking.includes("plain, everyday kitchen words"));
+  assert(asking.includes("never about your model of it"));
+  for (const word of ["capacity", "slot", "station", "constraint", "turn"]) {
+    assert(asking.includes(`"${word}"`), word);
+  }
+  assert(asking.includes("An option's label is a few words"));
+  assert(asking.includes("one short sentence on what happens"));
+  assert(asking.includes("times like 13:25"));
 });
 
 Deno.test("the prompts are plain text: no line-continuation slash left in", () => {
@@ -127,20 +167,35 @@ Deno.test("the user turns carry the meal as JSON", () => {
     ...recipe,
     required_sources: ["step:gravy.1"],
   });
-  const meal = {
-    title: "Sunday",
-    day: "2026-12-20",
-    servings: 6,
-    setup: {
-      serve_at: null,
-      kitchen: null,
-      cooks: null,
-      dishes: example.setup.dishes,
-      required_sources: example.setup.required_sources,
-    },
-    breakdowns: [example.breakdown],
-  };
-  assertEquals(JSON.parse(collateUserTurn(meal)), meal);
+});
+
+Deno.test("the collation's first turn carries the setup whole: the example's", () => {
+  const turn = example.collate_turn;
+  assertEquals(Object.keys(turn), [
+    "title",
+    "day",
+    "servings",
+    "setup",
+    "breakdowns",
+  ]);
+  // The setup the app checks with, less the checker's own extras: every
+  // field known, the cooks named, the kitchen given.
+  const { timers: _, ...setup } = example.setup;
+  assertEquals(turn.setup, setup);
+  assertEquals(Object.keys(turn.setup), [
+    "serve_at",
+    "kitchen",
+    "cooks",
+    "dishes",
+    "required_sources",
+  ]);
+  for (const cook of turn.setup.cooks) assert(cook.name.trim() !== "");
+  assertEquals(turn.breakdowns, [example.breakdown]);
+  for (const b of turn.breakdowns) {
+    assertEquals(schemaProblems(FEAST_BREAKDOWN_SCHEMA, b), []);
+  }
+  // `collateUserTurn` sends exactly this, key for key and in order.
+  assertEquals(collateUserTurn(turn), JSON.stringify(turn));
 });
 
 /**

@@ -7,16 +7,23 @@
 //     --allow-net=api.anthropic.com --allow-run=dart,git \
 //     runner/run_feast_live.ts --case christmas [--case …] \
 //     [--model claude-opus-5-5] [--effort high] [--runs 1] [--max-usd 5] \
-//     [--turn-cap 15]
+//     [--turn-cap 15] [--keep-planning 0]
 //
 // One run is the app's whole feast through the real adapter and prompts:
 //
 //   pass 1  a breakdown per recipe (no cache: every run starts from scratch)
-//   pass 2  the collation loop: `ask_cook` answered from the case's cook
-//           script, `check_plan` and `submit_plan` by the app's Dart checker,
-//           exactly as the subscription helper answers them (`feast_run.ts`'s
-//           `callTool`), until a plan is submitted, the turn cap is reached,
-//           or the spend guard trips
+//   pass 2  the collation loop: the setup whole in the first turn,
+//           `ask_cook` answered from the case's cook script, `check_plan` and
+//           `submit_plan` by the app's Dart checker, exactly as the
+//           subscription helper answers them (`feast_run.ts`'s `callTool`),
+//           until a plan is submitted, the round's turn cap is reached with
+//           no *Keep planning* left, or the spend guard trips
+//
+// Every collation turn is the request the app would send, `{mode: "collate",
+// messages, round}`, held to the door's own parse (its round bound and its
+// message and size caps) before the call. At a round's cap the app shows *Not
+// quite there*; `--keep-planning N` taps *Keep planning* up to N times, each
+// carrying on the same conversation in the next round.
 //
 // Each call's billed usage (input, output, cache read, cache write) is
 // recorded and priced through `pricing.ts`; the run is saved beside the
@@ -39,7 +46,10 @@ import {
 } from "../../supabase/functions/_shared/adapters/claude_feast.ts";
 import {
   assistantTurns,
+  FEAST_MAX_ROUNDS,
   FEAST_TURN_CAP,
+  parseRequestBody,
+  turnCapFor,
 } from "../../supabase/functions/feast/index.ts";
 import type {
   FeastAdapter,
@@ -97,7 +107,10 @@ export interface LiveArgs {
   effort: FeastEffort;
   runs: number;
   maxUsd: number;
+  /** Turns a round: the door's own cap, or fewer. */
   turnCap: number;
+  /** How many times the cook taps *Keep planning* at a round's cap. */
+  keepPlanning: number;
 }
 
 /** The command line, or why it cannot run. Every case named, in order. */
@@ -109,6 +122,7 @@ export function parseLiveArgs(args: string[]): LiveArgs | { error: string } {
     runs: 1,
     maxUsd: DEFAULT_MAX_USD,
     turnCap: FEAST_TURN_CAP,
+    keepPlanning: 0,
   };
   for (let i = 0; i < args.length; i++) {
     const name = args[i];
@@ -137,7 +151,24 @@ export function parseLiveArgs(args: string[]): LiveArgs | { error: string } {
           return { error: `${name} is a whole number from 1` };
         }
         if (name === "--runs") out.runs = n;
-        else out.turnCap = n;
+        else if (n > FEAST_TURN_CAP) {
+          return {
+            error: `the door holds ${FEAST_TURN_CAP} turns a round: use ` +
+              "--keep-planning for more",
+          };
+        } else out.turnCap = n;
+        break;
+      }
+      case "--keep-planning": {
+        const n = Number(value);
+        if (!Number.isInteger(n) || n < 0 || n >= FEAST_MAX_ROUNDS) {
+          return {
+            error: `--keep-planning is a whole number from 0 to ${
+              FEAST_MAX_ROUNDS - 1
+            }`,
+          };
+        }
+        out.keepPlanning = n;
         break;
       }
       case "--max-usd": {
@@ -314,10 +345,17 @@ export type LoopOutcome =
   | "needs_person";
 
 export interface LoopDeps {
-  collate(messages: FeastMessage[]): Promise<FeastReply>;
+  /** One turn: the conversation and its round, as the app sends them. */
+  collate(messages: FeastMessage[], round: number): Promise<FeastReply>;
   /** Answers one tool call as the app would. */
   runTool(name: string, input: unknown): Promise<ToolOutcome>;
+  /** Turns a round. */
   turnCap: number;
+  /** How many times *Keep planning* is tapped at a round's cap; 0 when
+   *  missing. */
+  keepPlanning?: number;
+  /** Told when *Keep planning* starts the next round. */
+  onRound?(round: number): void;
   /** True once no further call may be made. */
   overBudget(): boolean;
 }
@@ -326,32 +364,38 @@ export interface LoopDeps {
  * The app's side of the collation: send the conversation, run every tool the
  * agent called, send all their results back in one turn, and go again. It
  * stops after a plan is submitted (no call is spent on the agent's last
- * words), at the turn cap as the door counts it, when the spend guard trips,
- * on a refusal, on a turn that calls no tool, or on a question the script
- * cannot answer.
+ * words), at a round's turn cap as the door counts it once *Keep planning* is
+ * used up, when the spend guard trips, on a refusal, on a turn that calls no
+ * tool, or on a question the script cannot answer. *Keep planning* carries on
+ * the same conversation in the next round.
  */
 export async function collationLoop(
   firstTurn: string,
   deps: LoopDeps,
-): Promise<{ messages: FeastMessage[]; outcome: LoopOutcome }> {
+): Promise<
+  { messages: FeastMessage[]; outcome: LoopOutcome; round: number }
+> {
   const messages: FeastMessage[] = [{ role: "user", content: firstTurn }];
+  let round = 1;
+  const done = (outcome: LoopOutcome) => ({ messages, outcome, round });
   while (true) {
-    if (assistantTurns(messages) >= deps.turnCap) {
-      return { messages, outcome: "turn_cap" };
+    if (assistantTurns(messages) >= turnCapFor(round, deps.turnCap)) {
+      if (round > (deps.keepPlanning ?? 0)) return done("turn_cap");
+      round++;
+      deps.onRound?.(round);
+      continue;
     }
-    if (deps.overBudget()) return { messages, outcome: "spend_cap" };
-    const reply = await deps.collate(messages);
-    if (reply.stop_reason === "refusal") {
-      return { messages, outcome: "refusal" };
-    }
+    if (deps.overBudget()) return done("spend_cap");
+    const reply = await deps.collate(messages, round);
+    if (reply.stop_reason === "refusal") return done("refusal");
     messages.push({ role: "assistant", content: reply.content });
     const calls = reply.content.filter((b) => b.type === "tool_use");
-    if (calls.length === 0) return { messages, outcome: "ended" };
+    if (calls.length === 0) return done("ended");
     const results: FeastBlock[] = [];
     let submitted = false;
     for (const call of calls) {
       const out = await deps.runTool(String(call.name), call.input);
-      if ("pending" in out) return { messages, outcome: "needs_person" };
+      if ("pending" in out) return done("needs_person");
       results.push({
         type: "tool_result",
         tool_use_id: String(call.id),
@@ -361,8 +405,22 @@ export async function collationLoop(
       if (call.name === "submit_plan" && ok) submitted = true;
     }
     messages.push({ role: "user", content: results });
-    if (submitted) return { messages, outcome: "submitted" };
+    if (submitted) return done("submitted");
   }
+}
+
+/**
+ * The collate request the app would send for this turn, held to the door's
+ * own parse: its round bound, and its message and size caps for the round.
+ * Returns the request's size in bytes, or throws with the door's 400.
+ */
+export function doorRequest(messages: FeastMessage[], round: number): number {
+  const body = { mode: "collate", messages, round };
+  const parsed = parseRequestBody(body);
+  if ("error" in parsed) {
+    throw new Error(`the door would refuse this turn: ${parsed.error}`);
+  }
+  return new TextEncoder().encode(JSON.stringify(body)).length;
 }
 
 // --- One run -----------------------------------------------------------------
@@ -404,6 +462,8 @@ export async function oneRun(
 
   let outcome = "";
   let messages: FeastMessage[] = [];
+  let round = 1;
+  let largestRequest = 0;
   try {
     for (const r of recipeTurns(c)) {
       if (guard.over) {
@@ -428,16 +488,21 @@ export async function oneRun(
     if (outcome === "") {
       pass = "collate";
       const loop = await collationLoop(await mealTurn(dir), {
-        collate: (m) => {
-          label = `turn ${assistantTurns(m) + 1}`;
+        collate: (m, r) => {
+          label = `${r > 1 ? `round ${r} ` : ""}turn ${assistantTurns(m) + 1}`;
+          largestRequest = Math.max(largestRequest, doorRequest(m, r));
           return adapter.collate(m);
         },
         runTool: (name, input) => callTool(dir, name, input),
         turnCap: args.turnCap,
+        keepPlanning: args.keepPlanning,
+        onRound: (r) =>
+          console.log(`  not quite there: keep planning, round ${r}`),
         overBudget: () => guard.over,
       });
       messages = loop.messages;
       outcome = loop.outcome;
+      round = loop.round;
     }
   } catch (e) {
     outcome = `error: ${e instanceof Error ? e.message : String(e)}`;
@@ -453,14 +518,20 @@ export async function oneRun(
     billed: {
       outcome,
       turn_cap: args.turnCap,
+      keep_planning: args.keepPlanning,
+      round,
       max_usd: args.maxUsd,
       turns: assistantTurns(messages),
+      largest_request_bytes: largestRequest,
       by_pass: totals,
     },
     cost: { usd_total: totals.total.cost.usd_total, by_pass: totals },
   });
   console.log(text);
-  console.log(`outcome: ${outcome}`);
+  console.log(
+    `outcome: ${outcome} (round ${round}; largest request ` +
+      `${Math.round(largestRequest / 1024)} KB)`,
+  );
   console.log(passLine("breakdown", totals.breakdown));
   console.log(passLine("collate", totals.collate));
   console.log(passLine("total", totals.total));
@@ -507,7 +578,8 @@ async function main() {
     effort: parsed.effort,
   });
   console.log(
-    `${parsed.model} at ${parsed.effort}, turn cap ${parsed.turnCap}, ` +
+    `${parsed.model} at ${parsed.effort}, turn cap ${parsed.turnCap} a ` +
+      `round, keep planning ${parsed.keepPlanning}, ` +
       `spend cap ${usd(parsed.maxUsd)}: ${parsed.runs} run(s) of ` +
       parsed.cases.join(", "),
   );

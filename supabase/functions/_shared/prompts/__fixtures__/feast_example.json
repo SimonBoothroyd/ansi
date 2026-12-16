@@ -1,5 +1,5 @@
 {
-  "_why": "A made-up two-dish meal in the shapes the feast tools carry. prompts/feast.test.ts holds each part to its schema; app/test/features/feast/feast_schema_example_test.dart parses the setup and the plan with the app's own readers and checks the plan passes.",
+  "_why": "A made-up two-dish meal in the shapes the feast tools carry. prompts/feast.test.ts holds each part to its schema; app/test/features/feast/feast_schema_example_test.dart parses the setup and the plan with the app's own readers and checks the plan passes. `collate_turn` is the collation's first user turn: the meal with its setup whole (serve_at, kitchen, cooks, dishes, required_sources) and its breakdowns, as `collateUserTurn` sends it.",
   "setup": {
     "serve_at": "13:00",
     "kitchen": {
@@ -26,16 +26,16 @@
     }
   },
   "ask_cook": {
-    "topic": "kitchen",
-    "question": "What is the kitchen like?",
+    "topic": "timing",
+    "question": "The carrots are done at 12:55. Keep them warm till 13:00?",
     "options": [
       {
-        "label": "One oven, four rings",
-        "description": "One oven with two shelves and a four-ring hob."
+        "label": "Keep them warm",
+        "description": "They sit in the oven for 5 minutes."
       },
       {
-        "label": "Two ovens",
-        "description": "A main oven and a top oven, four rings."
+        "label": "Eat at 12:55",
+        "description": "Lunch moves 5 minutes earlier."
       }
     ]
   },
@@ -69,6 +69,67 @@
         "holds_minutes": 20,
         "prep": false,
         "timer": { "low_seconds": 600, "high_seconds": 900 }
+      }
+    ]
+  },
+  "collate_turn": {
+    "title": "Sunday lunch",
+    "day": "2026-12-20",
+    "servings": 4,
+    "setup": {
+      "serve_at": "13:00",
+      "kitchen": {
+        "ovens": [{ "id": "oven", "name": "the oven", "shelves": 2 }],
+        "hob_rings": 2
+      },
+      "cooks": [{ "id": "ana", "name": "Ana" }],
+      "dishes": [
+        { "id": "roast-veg", "title": "Roast Veg" },
+        { "id": "gravy", "title": "Gravy" }
+      ],
+      "required_sources": [
+        "line:l-carrot",
+        "line:l-onion",
+        "step:roast-veg.1",
+        "step:roast-veg.2",
+        "timer:roast-veg.2.1",
+        "step:gravy.1",
+        "timer:gravy.1.1"
+      ]
+    },
+    "breakdowns": [
+      {
+        "dish": "gravy",
+        "tasks": [
+          {
+            "id": "gravy-1",
+            "label": "Chop 1 onion",
+            "kind": "hands",
+            "minutes_low": 3,
+            "minutes_high": 5,
+            "place": "none",
+            "temp_c": null,
+            "after": [],
+            "sources": ["line:l-onion"],
+            "holds_minutes": null,
+            "prep": true,
+            "timer": null
+          },
+          {
+            "id": "gravy-2",
+            "label": "Fry the onion, add 500 ml stock, simmer",
+            "kind": "hands",
+            "minutes_low": 10,
+            "minutes_high": 15,
+            "place": "hob",
+            "temp_c": null,
+            "after": ["gravy-1"],
+            "sources": ["step:gravy.1", "timer:gravy.1.1"],
+            "holds_minutes": 20,
+            "prep": false,
+            "timer": { "low_seconds": 600, "high_seconds": 900 }
+          }
+        ]
       }
     ]
   },

@@ -1,8 +1,8 @@
 // Edge function: feast, the feast planner's relay.
 //
 //   breakdown: one recipe → one model call → its tasks
-//   collate:   the conversation so far → one model call → the agent's next
-//              blocks
+//   collate:   the conversation so far, and its round → one model call → the
+//              agent's next blocks
 //
 // The app holds the conversation and runs every tool: `ask_cook` is its
 // question sheet, `check_plan` and `submit_plan` its Dart checker. This door
@@ -53,10 +53,14 @@ export interface BreakdownRequest {
   requiredSources: string[];
 }
 
-/** One turn of the collation: the whole conversation, ending on the app. */
+/** One turn of the collation: the whole conversation, ending on the app,
+ *  and the round it is in. */
 export interface CollateRequest {
   mode: "collate";
   messages: FeastMessage[];
+  /** From 1. Each *Keep planning* sends the same conversation with the next
+   *  round, and each round buys another {@link FEAST_TURN_CAP} turns. */
+  round: number;
 }
 
 export type FeastRequest = BreakdownRequest | CollateRequest;
@@ -64,30 +68,62 @@ export type FeastRequest = BreakdownRequest | CollateRequest;
 // --- Caps --------------------------------------------------------------------
 
 /**
- * The most turns the agent may take in one feast, chosen with the pin: the
+ * The most turns the agent may take in one round, chosen with the pin: the
  * paid runs took six or seven (four questions, a check, a submit), so 15
- * leaves room for more questions and a few failed checks. At the cap the door makes no model call
- * and answers `turn_cap`, so the app shows its best plan with what still
- * clashes.
+ * leaves room for more questions and a few failed checks. At the round's cap
+ * the door makes no model call and answers `turn_cap`, so the app shows *Not
+ * quite there*: its best plan with what still clashes, and *Keep planning*,
+ * which sends the same conversation with the next round.
  */
 export const FEAST_TURN_CAP = 15;
 
 /**
- * The most messages a collation may carry: the first turn, then a question or
- * a tool round per agent turn, up to the cap. Exactly the cap's worth passes
- * the count, so a conversation that has used up its turns is told `turn_cap`,
- * not that it is malformed.
+ * The most rounds one conversation may have: ten *Keep planning*s' worth, 150
+ * turns. Every round is spent on the household's own key, and a plan that has
+ * not passed in ten rounds will not pass in eleven; past it the request is
+ * malformed (400). *Start over* is a fresh conversation at round 1.
+ */
+export const FEAST_MAX_ROUNDS = 10;
+
+/** The turns a conversation may have taken by the end of [round]. */
+export function turnCapFor(round: number, cap = FEAST_TURN_CAP): number {
+  return round * cap;
+}
+
+/**
+ * The most messages a collation may carry in one round: the first turn, then
+ * a question or a tool round per agent turn, up to the cap.
  */
 export const MAX_MESSAGES = 2 * FEAST_TURN_CAP + 1;
 
 /**
- * The most bytes a collation may weigh, as JSON. The first turn's breakdowns
- * are about 18 KB and each plan about 12 KB, sent in `check_plan` and again in
- * `submit_plan`; the rest is thinking signatures, which carry the reasoning
- * sealed and grow with it, at up to tens of KB a turn. Two MB holds the cap's
- * worth of turns with room, and bounds what one call can send.
+ * The most messages a collation may carry by [round]: {@link MAX_MESSAGES}
+ * a round. A conversation that has used up its round's turns (2 × 15 × round
+ * + 1 messages) passes the count, so it is told `turn_cap`, not that it is
+ * malformed.
+ */
+export function maxMessagesFor(round: number): number {
+  return round * MAX_MESSAGES;
+}
+
+/**
+ * The most bytes a collation may weigh in one round, as JSON. The first
+ * turn's breakdowns are about 18 KB and each plan about 12 KB, sent in
+ * `check_plan` and again in `submit_plan`; the rest is thinking signatures,
+ * which carry the reasoning sealed and grow with it, at up to tens of KB a
+ * turn. Two MB holds a round's turns with room.
  */
 export const MAX_COLLATE_BYTES = 2 * 1024 * 1024;
+
+/**
+ * The most bytes a collation may weigh by [round]: the size cap scales with
+ * the turns, {@link MAX_COLLATE_BYTES} a round, so 20 MB at the last round,
+ * inside the Messages API's 32 MB request limit. The model's context window
+ * (1M tokens) may bind first; the API's refusal then comes back as an error.
+ */
+export function maxCollateBytesFor(round: number): number {
+  return round * MAX_COLLATE_BYTES;
+}
 
 /** The most bytes one recipe may weigh, as JSON. A big recipe is ~20 KB. */
 export const MAX_BREAKDOWN_BYTES = 256 * 1024;
@@ -120,13 +156,29 @@ export function assistantTurns(messages: FeastMessage[]): number {
   return messages.filter((m) => m.role === "assistant").length;
 }
 
-/** What the app is told at the cap. */
-export const TURN_CAP_FAILURE = {
-  status: 422,
-  error: `The planner has taken its ${FEAST_TURN_CAP} turns without a plan ` +
-    "that passes. Here is its best plan, with what still clashes.",
-  code: "turn_cap",
-} as const;
+/** What the app is told at a round's cap: no model call was made. */
+export interface TurnCapFailure {
+  status: 422;
+  error: string;
+  code: "turn_cap";
+  /** The round that ran out. *Keep planning* sends `round + 1`, up to
+   *  {@link FEAST_MAX_ROUNDS}. */
+  round: number;
+}
+
+/** The `turn_cap` failure when [request] has used up its round, else null. */
+export function turnCapReached(request: CollateRequest): TurnCapFailure | null {
+  if (assistantTurns(request.messages) < turnCapFor(request.round)) {
+    return null;
+  }
+  return {
+    status: 422,
+    error: "The planner has used this round without a plan that passes. " +
+      "Here is its best plan, with what still clashes.",
+    code: "turn_cap",
+    round: request.round,
+  };
+}
 
 /** Runs one request. Pure orchestration over the injected `deps`. */
 export function feast(
@@ -207,11 +259,23 @@ function parseBreakdown(
 function parseCollate(
   body: Record<string, unknown>,
 ): { request: FeastRequest } | { error: string } {
+  const round = body.round ?? 1; // missing or null: the first round
+  if (
+    typeof round !== "number" || !Number.isInteger(round) || round < 1 ||
+    round > FEAST_MAX_ROUNDS
+  ) {
+    return {
+      error: `\`round\` must be a whole number from 1 to ${FEAST_MAX_ROUNDS}`,
+    };
+  }
   const messages = body.messages;
   if (!Array.isArray(messages) || messages.length === 0) {
     return { error: "a collation needs `messages`" };
   }
-  if (messages.length > MAX_MESSAGES || bytesOf(messages) > MAX_COLLATE_BYTES) {
+  if (
+    messages.length > maxMessagesFor(round) ||
+    bytesOf(messages) > maxCollateBytesFor(round)
+  ) {
     return { error: "this feast's conversation is too long" };
   }
   for (let i = 0; i < messages.length; i++) {
@@ -222,7 +286,7 @@ function parseCollate(
     return { error: "the conversation must end on the app's turn" };
   }
   return {
-    request: { mode: "collate", messages: messages as FeastMessage[] },
+    request: { mode: "collate", messages: messages as FeastMessage[], round },
   };
 }
 
@@ -336,15 +400,12 @@ export function makeHandler(
     const parsed = parseRequestBody(body);
     if ("error" in parsed) return jsonResponse(400, { error: parsed.error });
     const request = parsed.request;
-    if (
-      request.mode === "collate" &&
-      assistantTurns(request.messages) >= FEAST_TURN_CAP
-    ) {
-      // No model call: the app keeps its best plan and shows what clashes.
-      return jsonResponse(TURN_CAP_FAILURE.status, {
-        error: TURN_CAP_FAILURE.error,
-        code: TURN_CAP_FAILURE.code,
-      });
+    const capped = request.mode === "collate" ? turnCapReached(request) : null;
+    if (capped) {
+      // No model call: the app keeps its best plan, shows what clashes, and
+      // offers Keep planning (the next round) or Start over.
+      const { status, ...body } = capped;
+      return jsonResponse(status, body);
     }
     return streamFeast(request, deps, startedAt);
   };

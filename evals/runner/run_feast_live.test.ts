@@ -8,11 +8,16 @@ import type {
   FeastReply,
 } from "../../supabase/functions/_shared/feast_types.ts";
 import type { ProviderCall } from "../../supabase/functions/_shared/types.ts";
-import { FEAST_TURN_CAP } from "../../supabase/functions/feast/index.ts";
+import {
+  FEAST_MAX_ROUNDS,
+  FEAST_TURN_CAP,
+  MAX_COLLATE_BYTES,
+} from "../../supabase/functions/feast/index.ts";
 import {
   type CallRecord,
   collationLoop,
   DEFAULT_MAX_USD,
+  doorRequest,
   type LoopDeps,
   parseLiveArgs,
   passLine,
@@ -35,6 +40,7 @@ Deno.test("args — the defaults are the door's pin, one run and a $5 cap", () =
     runs: 1,
     maxUsd: DEFAULT_MAX_USD,
     turnCap: FEAST_TURN_CAP,
+    keepPlanning: 0,
   });
   assertEquals(DEFAULT_MAX_USD, 5);
 });
@@ -55,12 +61,14 @@ Deno.test("args — cases repeat or come as a list; every flag is read", () => {
     "8.5",
     "--turn-cap",
     "10",
+    "--keep-planning",
+    "2",
   ]);
   assert(!("error" in a));
   assertEquals(a.cases, ["christmas", "sunday-roast", "weeknight"]);
   assertEquals(
-    [a.model, a.effort, a.runs, a.maxUsd, a.turnCap],
-    ["claude-sonnet-5-5", "medium", 3, 8.5, 10],
+    [a.model, a.effort, a.runs, a.maxUsd, a.turnCap, a.keepPlanning],
+    ["claude-sonnet-5-5", "medium", 3, 8.5, 10, 2],
   );
 });
 
@@ -76,6 +84,11 @@ Deno.test("args — what cannot run is refused before any call", () => {
       ["--case", "../etc"],
       ["--case", "christmas", "--model", "claude-unpriced-9"],
       ["--case", "christmas", "--colour", "red"],
+      // More turns than the door holds a round: Keep planning is the way.
+      ["--case", "christmas", "--turn-cap", String(FEAST_TURN_CAP + 1)],
+      ["--case", "christmas", "--keep-planning", "-1"],
+      ["--case", "christmas", "--keep-planning", "1.5"],
+      ["--case", "christmas", "--keep-planning", String(FEAST_MAX_ROUNDS)],
     ]
   ) {
     assert("error" in parseLiveArgs(bad), JSON.stringify(bad));
@@ -252,13 +265,15 @@ const turn = (...content: FeastBlock[]): FeastReply => ({
 function fakes(
   turns: FeastReply[],
   answers: Record<string, ToolOutcome> = {},
-  opts: { turnCap?: number; over?: () => boolean } = {},
+  opts: { turnCap?: number; keepPlanning?: number; over?: () => boolean } = {},
 ) {
   const sent: number[] = [];
+  const rounds: number[] = [];
   const ran: string[] = [];
   const deps: LoopDeps = {
-    collate: (m) => {
+    collate: (m, round) => {
       sent.push(m.length);
+      rounds.push(round);
       const next = turns.shift();
       if (!next) throw new Error("the model was called past the script");
       return Promise.resolve(next);
@@ -268,9 +283,10 @@ function fakes(
       return Promise.resolve(answers[name] ?? { result: { ok: true } });
     },
     turnCap: opts.turnCap ?? FEAST_TURN_CAP,
+    keepPlanning: opts.keepPlanning,
     overBudget: opts.over ?? (() => false),
   };
-  return { deps, sent, ran };
+  return { deps, sent, rounds, ran };
 }
 
 Deno.test("loop — ask, check, submit: done after the submit, no call for last words", async () => {
@@ -318,11 +334,96 @@ Deno.test("loop — a refused submit keeps going; the turn cap stops it without 
     { submit_plan: refused },
     { turnCap: 2 },
   );
-  const { messages, outcome } = await collationLoop("{meal}", f.deps);
+  const { messages, outcome, round } = await collationLoop("{meal}", f.deps);
   assertEquals(outcome, "turn_cap");
+  assertEquals(round, 1);
   // Two turns spent, the third never asked for.
   assertEquals(f.sent.length, 2);
+  assertEquals(f.rounds, [1, 1]);
   assertEquals(messages.length, 5);
+});
+
+Deno.test("loop — Keep planning carries the same conversation into the next round", async () => {
+  const refused = {
+    result: { ok: false, violations: [{ rule: "r", message: "m" }] },
+  };
+  const f = fakes(
+    [
+      turn(use("submit_plan")),
+      turn(use("submit_plan")),
+      turn(use("submit_plan")),
+      turn(use("submit_plan")),
+      turn(use("submit_plan")),
+    ],
+    { submit_plan: refused },
+    { turnCap: 2, keepPlanning: 1 },
+  );
+  const started: number[] = [];
+  f.deps.onRound = (r) => started.push(r);
+  const { outcome, round } = await collationLoop("{meal}", f.deps);
+  assertEquals(outcome, "turn_cap");
+  // Round 1's two turns, then round 2's two, the whole thread sent each time.
+  assertEquals(f.rounds, [1, 1, 2, 2]);
+  assertEquals(f.sent, [1, 3, 5, 7]);
+  assertEquals(started, [2]);
+  assertEquals(round, 2);
+});
+
+Deno.test("loop — a plan that passes in a later round is submitted there", async () => {
+  const refused = {
+    result: { ok: false, violations: [{ rule: "r", message: "m" }] },
+  };
+  let submits = 0;
+  const f = fakes(
+    [turn(use("submit_plan")), turn(use("submit_plan"))],
+    {},
+    { turnCap: 1, keepPlanning: 3 },
+  );
+  f.deps.runTool = () =>
+    Promise.resolve(
+      ++submits < 2 ? refused : { result: { ok: true, saved: true } },
+    );
+  const { outcome, round } = await collationLoop("{meal}", f.deps);
+  assertEquals(outcome, "submitted");
+  assertEquals(round, 2);
+  assertEquals(f.rounds, [1, 2]);
+});
+
+Deno.test("door — each turn is held to the door's parse for its round", () => {
+  const thread = (turns: number) => {
+    const m: { role: "user" | "assistant"; content: string }[] = [{
+      role: "user",
+      content: "{meal}",
+    }];
+    for (let i = 0; i < turns; i++) {
+      m.push({ role: "assistant", content: "a" });
+      m.push({ role: "user", content: "u" });
+    }
+    return m;
+  };
+  assert(doorRequest(thread(0), 1) > 0);
+  // Past round 1's messages: refused at round 1, sent at round 2.
+  const long = thread(FEAST_TURN_CAP + 1);
+  assertEquals(
+    (() => {
+      try {
+        doorRequest(long, 1);
+        return "sent";
+      } catch (e) {
+        return (e as Error).message;
+      }
+    })(),
+    "the door would refuse this turn: this feast's conversation is too long",
+  );
+  assert(doorRequest(long, 2) > 0);
+  let refused = "";
+  try {
+    doorRequest(thread(0), FEAST_MAX_ROUNDS + 1);
+  } catch (e) {
+    refused = (e as Error).message;
+  }
+  assert(refused.includes("round"), refused);
+  assert(MAX_COLLATE_BYTES > 0);
 });
 
 Deno.test("loop — the spend guard stops it before the next call", async () => {
@@ -333,9 +434,9 @@ Deno.test("loop — the spend guard stops it before the next call", async () => 
     { over: () => spent > 1 },
   );
   const collate = f.deps.collate;
-  f.deps.collate = (m) => {
+  f.deps.collate = (m, round) => {
     spent += 1.5;
-    return collate(m);
+    return collate(m, round);
   };
   const { outcome } = await collationLoop("{meal}", f.deps);
   assertEquals(outcome, "spend_cap");

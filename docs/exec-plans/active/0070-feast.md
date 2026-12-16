@@ -174,7 +174,7 @@ From the planning conversation and the first runs.
   concrete, as someone would say it standing at the oven: *How many baking
   sheets fit on a shelf*, not *baking sheets it takes at once*. The owner:
   *"the language is also starting to sound AI slop again!!"* The agent's
-  questions follow the same rule (see *Proposed prompt change*).
+  questions follow the same rule (see *Pass 2* in *The shape*).
 - **No turns.** The cook never sees the word. When the agent stops at its
   limit, the screen says *Not quite there*, lists what still clashes, says
   *Spent so far* on the household's key, and offers **Keep planning** (the
@@ -239,14 +239,23 @@ Week meal ──recipes, scaled lines + notes, method tokens──▶ Feast shee
   lines, notes and method), its servings, the breakdown's schema version and
   the model pin. The cache is the household's `feast_breakdown` table,
   synced, so every phone and member reads a breakdown any of them paid for.
-- **Pass 2: collation.** The agent places the breakdowns against the kitchen
-  (ovens, shelves, rings), the cooks and the serving time. It gives every
-  task a clock time and a lane, puts all the dry prep before any heat,
-  groups like prep across dishes (*Peel: 1.5 kg potatoes, 2 onions (1
-  stuffing, 1 gravy), 4 carrots*), and makes each component when it makes
-  sense for its dish. It calls
-  `ask_cook` for each real trade-off: the oven's temperature, a dish that
-  waits longer than it holds, more hands-on work than there are hands.
+- **Pass 2: collation.** The first turn carries the setup whole: the
+  kitchen (ovens, shelves, rings) from the home, the cooks (every one
+  named) and the time to eat from the feast. The agent places the
+  breakdowns against it. It gives every task a clock time and a lane, puts
+  all the dry prep before any heat, groups like prep across dishes (*Peel:
+  1.5 kg potatoes, 2 onions (1 stuffing, 1 gravy), 4 carrots*), and makes
+  each component when it makes sense for its dish. It never asks about the
+  setup. It calls `ask_cook` only for a real clash: the oven wanted at two
+  temperatures, a dish that waits longer than it holds, more hands-on work
+  than there are hands, or any other trade-off that is the cook's. The
+  prompt's wording rule: each question and option is worded the way a
+  friend helping in the kitchen would say it, in short, plain, everyday
+  kitchen words, about the thing itself and never about the agent's model
+  of it (no *capacity*, *slot*, *station*, *constraint*, *turn*,
+  *sequence*). An option's label is a few words, and its description one
+  short sentence on what happens if the cook picks it, with the cook's own
+  dish names and times like 13:25.
 - **The plan is saved for that meal** and synced, so both phones and the
   tablet see the same plan, the same ticks and the same nudges.
 
@@ -436,8 +445,8 @@ before then.
     holds the breakdown prompt and its structured output (one recipe → tasks
     with kind, minutes, place and the oven figure the recipe gives, order, sources, hold, timer), the collation prompt, and the three
     tools: `ask_cook` (a topic, a question, 2–4 options; *Other* is always
-    allowed; a kitchen, cooks or serve-time answer returns that part of the
-    setup with its ids), `check_plan` and `submit_plan`. The plan schema is
+    allowed; slice 5 took out its kitchen, cooks and serve-time topics),
+    `check_plan` and `submit_plan`. The plan schema is
     what `FeastPlan.fromJson` reads: `__fixtures__/feast_example.json` is held
     to the schemas in TS and parsed and checked by the app's Dart
     (`test/features/feast/feast_schema_example_test.dart`). `ask_cook` is
@@ -678,29 +687,40 @@ before then.
     timeline (slice 6) replaces it.
   - *Held for the owner.* Migration 0065 and the cloud streams
     (`deploy-supabase`), with the function's deploy.
-
-## Proposed prompt change: how the agent asks
-
-Not applied; `prompts/feast.ts` is unchanged until the owner agrees. Two
-edits to the collation prompt's `<asking>` block:
-
-1. The setup arrives whole: the kitchen from the home, the time to eat and
-   the cooks from the feast. The list of unknowns goes, and with it the
-   `kitchen`, `cooks` and `serve_at` topics of `ask_cook`; the asking
-   block keeps only the clashes.
-2. A wording rule, added at the block's end:
-
-   > Word each question and option the way a friend helping in the kitchen
-   > would say it: short, plain, everyday kitchen words. Ask about the
-   > thing itself ("How many baking sheets fit on a shelf?", "What time do
-   > you want to eat?"), never about your model of it (no "capacity",
-   > "slot", "station", "constraint", "turn", "sequence"). An option's label
-   > is a few words; its description is one short sentence on what
-   > happens if the cook picks it. Use the dish names the cook uses and
-   > times like 13:25.
-
-The eval re-runs the Christmas case after the change, to check the
-questions still cover every clash.
+- **Slice 5, the server half — built** (on `feast-slice5-ts`).
+  - *The prompt.* The collation's first turn carries the setup whole
+    (`serve_at`, `kitchen`, `cooks`, `dishes`, `required_sources`, the
+    field names `FeastSetup.fromJson` reads), and the `<asking>` block keeps
+    only the clashes and gains the wording rule (see *Pass 2*). The example
+    questions are clashes, so nothing in the prompt invites a setup
+    question. `ask_cook`'s topics are `oven`, `timing`, `hands` and
+    `other`, and it returns `{answer}` only. The breakdown prompt and its
+    schema are unchanged, so `FEAST_BREAKDOWN_SCHEMA_VERSION` stays 1.
+    `__fixtures__/feast_example.json` gains `collate_turn`, the first turn
+    key for key, for the app's builder to be held to.
+  - *Rounds.* `POST {mode: "collate", messages, round}`, `round` from 1
+    (missing or null is 1) to `FEAST_MAX_ROUNDS` (10); above it, a 400. A
+    round is 15 turns and 31 messages, and the size cap scales with it, 2 MB
+    a round (20 MB at round 10, inside the API's 32 MB request). At
+    `round × 15` turns the door answers 422 `turn_cap` with `round`, and
+    makes no call; *Keep planning* sends the same conversation with
+    `round + 1`.
+  - *The spend.* Every `result`'s `usage` carries `cache_read_tokens` and
+    `cache_write_tokens` (the API's `cache_read_input_tokens` and
+    `cache_creation_input_tokens`); the function README gives Opus 5.5's
+    rates for the app to price them: $4 input, $20 output, $0.20 cache
+    read, $5 cache write, per million.
+  - *The evals.* The cases hold the setup whole (`setup_unknowns` is gone;
+    the cook scripts' kitchen, cooks and serve-time answers moved into it)
+    and their scripts answer only clashes. The scorer counts only clash
+    questions, and counts a saved run's setup questions apart.
+    `run_feast_live.ts` sends each turn as the door's request, held to its
+    parse, and `--keep-planning N` carries a conversation into later rounds.
+    A saved Christmas plan (paid run 3), replayed keyless through the loop,
+    is submitted and passes the checker with one question, on the oven. The
+    Christmas case's second cook is still named *Second cook*, a stand-in.
+  - *Owed.* A Christmas re-run on the new prompt, to check the questions
+    still cover every clash (paid, the owner's call).
 
 ## Acceptance criteria
 
