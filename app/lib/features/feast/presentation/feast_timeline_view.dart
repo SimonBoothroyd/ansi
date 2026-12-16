@@ -404,6 +404,8 @@ class _WideTimeline extends HookConsumerWidget {
           const SizedBox(height: 14),
           _Clashes(clashes: page.read.clashes),
         ],
+        const SizedBox(height: 18),
+        FeastDishKey(timeline: timeline),
         if (timeline.timers.isNotEmpty) ...[
           const SizedBox(height: 18),
           FeastTimersHeading(timeline: timeline, day: feast.day),
@@ -755,7 +757,7 @@ class _PhoneFoot extends HookConsumerWidget {
       ? Icon(
           FLucideIcons.hourglass,
           size: 12,
-          color: feastHueOf(timeline.lookOf(t.dish)).ink,
+          color: feastHueOf(timeline.lookOf(t.dish)).onTint,
         )
       : FeastDishDot(look: timeline.lookOf(t.dish), size: 9);
 }

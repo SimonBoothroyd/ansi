@@ -6,6 +6,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:ansi/core/sync/session.dart';
+import 'package:ansi/core/theme/ansi_tokens.dart';
 import 'package:ansi/core/week_shape.dart';
 import 'package:ansi/features/account/data/household_providers.dart';
 import 'package:ansi/features/feast/domain/feast.dart';
@@ -19,6 +20,7 @@ import 'package:ansi/features/planning/domain/planning.dart';
 import 'package:ansi/features/planning/presentation/week_view_models.dart';
 import 'package:ansi/shared/ansi_layout.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
 // Riverpod 3 keeps `Override` in the misc barrel.
@@ -215,6 +217,17 @@ Future<void> _done(WidgetTester tester) =>
 
 Finder _key(String k) => find.byKey(ValueKey(k));
 
+/// How many widgets carry a string key starting [prefix].
+int keyedLanes(String prefix) => find
+    .byWidgetPredicate(
+      (w) => switch (w.key) {
+        ValueKey<String>(:final value) => value.startsWith(prefix),
+        _ => false,
+      },
+    )
+    .evaluate()
+    .length;
+
 void main() {
   group('on a tablet (frame A)', () {
     testWidgets('fills the screen: the feast and its Timers on the left, a '
@@ -314,6 +327,74 @@ void main() {
       expect(_key('feast-lane-cook-guest-1'), findsOneWidget);
       expect(_key('feast-lane-cook-m-jun'), findsNothing);
       expect(find.text('JUN'), findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets('the side column keys each dish: its colour, its letter '
+        'and its name', (tester) async {
+      await _pump(tester, _tablet);
+      expect(find.text('DISHES'), findsOneWidget);
+      for (final (id, letter, title) in [
+        ('nut', 'N', 'Nut Roast'),
+        ('york', 'Y', 'Yorkshire Puddings'),
+        ('stuff', 'S', 'Sage & Onion Stuffing'),
+        ('roast', 'R', 'Roasties'),
+        ('gravy', 'E', 'Easy Vegan Gravy'),
+      ]) {
+        final row = _key('feast-key-$id');
+        expect(row, findsOneWidget);
+        expect(
+          find.descendant(of: row, matching: find.text(letter)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: row, matching: find.text(title)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: row, matching: find.byType(FeastDishSwatch)),
+          findsOneWidget,
+        );
+      }
+      await _done(tester);
+    });
+
+    testWidgets('an oven with one place reads in full: its head, and the '
+        'pill at its change over every lane', (tester) async {
+      // Only the nut roast in the oven: one narrow place beside the hob and
+      // three cooks.
+      final tasks = [
+        for (final t in _tasks())
+          if ((t['station'] as Map<String, Object?>?)?['shelf'] case null || 1)
+            t,
+      ];
+      await _pump(
+        tester,
+        _tablet,
+        overrides: _overrides(record: _record(tasks: tasks)),
+      );
+      expect(tester.takeException(), isNull);
+      expect(keyedLanes('feast-lane-oven-'), 1);
+      final pill = find.text('12:47 · oven on, 200°C');
+      expect(pill, findsOneWidget);
+      // Painted over the lanes, not inside one of them.
+      expect(
+        find.ancestor(of: pill, matching: _key('feast-lane-oven-oven-1')),
+        findsNothing,
+      );
+      expect(
+        find.ancestor(of: pill, matching: find.byType(IgnorePointer)),
+        findsWidgets,
+      );
+      // And clear of the next lane, the hob's.
+      expect(
+        tester.getRect(pill).right,
+        lessThanOrEqualTo(tester.getRect(_key('feast-lane-ring-1')).left),
+      );
+      final note = tester.renderObject<RenderParagraph>(
+        find.text('2 shelves, 2 sheets each'),
+      );
+      expect(note.didExceedMaxLines, isFalse);
       await _done(tester);
     });
 
@@ -445,6 +526,9 @@ void main() {
       expect(find.text('Timers'), findsOneWidget);
       expect(find.text('Close'), findsOneWidget);
       expect(_key('feast-timer-n2'), findsOneWidget);
+      // The phone has no side column: the Timers name each dish's colour.
+      expect(find.text('DISHES'), findsOneWidget);
+      expect(_key('feast-key-gravy'), findsOneWidget);
       await _done(tester);
     });
 
@@ -677,6 +761,18 @@ void main() {
       expect(patternOf('six'), FeastDishPattern.striped);
       expect(fillOf('seven'), kFeastHues[1].solid);
       expect(patternOf('seven'), FeastDishPattern.striped);
+      // A patterned job's words sit on a plate of the solid, never on the
+      // stripes; a plain one's need none.
+      Iterable<Color?> platesOf(String id) => tester
+          .widgetList<DecoratedBox>(
+            find.descendant(
+              of: _key('feast-task-$id'),
+              matching: _key('feast-word-plate'),
+            ),
+          )
+          .map((b) => (b.decoration as BoxDecoration).color);
+      expect(platesOf('six'), [kFeastHues[0].solid, kFeastHues[0].solid]);
+      expect(platesOf('n1'), isEmpty);
       await _done(tester);
     });
 
@@ -708,23 +804,48 @@ void main() {
       }
     });
 
-    test('the words stay readable: 4.5 to 1 on a solid, 3 to 1 on a tint', () {
+    test('every word on a dish reads at 4.5 to 1 or better, the patterned '
+        'dishes too', () {
       double contrast(Color a, Color b) {
         final la = a.computeLuminance();
         final lb = b.computeLuminance();
         return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
       }
 
-      for (final (i, h) in kFeastHues.indexed) {
+      // Dishes 1 to 15: the five hues plain, striped and dotted.
+      for (var i = 0; i < 3 * kFeastDishHues; i++) {
+        final look = feastDishLook(i);
+        final h = feastHueOf(look);
+        final patterned = look.pattern != FeastDishPattern.solid;
+        // A hands-on job's name and start: on the solid, or on a plate of
+        // it over the pattern.
         expect(
           contrast(h.solid, h.onSolid),
           greaterThanOrEqualTo(4.5),
-          reason: 'hue ${i + 1}',
+          reason: 'dish ${i + 1} on its solid',
         );
+        // A bar's name and end: on the tint, on the part that has run, and
+        // on the pattern over either.
+        final grounds = {
+          'tint': h.tint,
+          'running': h.running,
+          if (patterned) ...{
+            'pattern': Color.alphaBlend(h.patternOnTint, h.tint),
+            'pattern, running': Color.alphaBlend(h.patternOnTint, h.running),
+          },
+        };
+        for (final MapEntry(:key, :value) in grounds.entries) {
+          expect(
+            contrast(value, h.onTint),
+            greaterThanOrEqualTo(4.5),
+            reason: 'dish ${i + 1} on its $key',
+          );
+        }
+        // A rail's letter, and the key's, on the page.
         expect(
-          contrast(h.tint, h.ink),
-          greaterThanOrEqualTo(3),
-          reason: 'hue ${i + 1}',
+          contrast(AnsiColors.paper, h.onTint),
+          greaterThanOrEqualTo(4.5),
+          reason: 'dish ${i + 1} on the page',
         );
       }
     });

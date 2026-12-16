@@ -154,7 +154,7 @@ class _Row extends StatelessWidget {
             child: Center(
               child: stove
                   ? FeastDishDot(look: look)
-                  : Icon(FLucideIcons.hourglass, size: 12, color: hue.ink),
+                  : Icon(FLucideIcons.hourglass, size: 12, color: hue.onTint),
             ),
           ),
           const SizedBox(width: 10),
@@ -226,7 +226,8 @@ class _Row extends StatelessWidget {
   }
 }
 
-/// The phone's Timers, from the foot of the lane.
+/// The phone's Timers, from the foot of the lane, with the dish key under
+/// them.
 Future<void> showFeastTimersSheet(
   BuildContext context, {
   required FeastTimeline timeline,
@@ -238,6 +239,12 @@ Future<void> showFeastTimersSheet(
     centerTitle: false,
     dismiss: AnsiSheetDismiss.close,
     scrollable: true,
-    children: [FeastTimersList(timeline: timeline, day: day)],
+    children: [
+      FeastTimersList(timeline: timeline, day: day),
+      const SizedBox(height: 18),
+      // The phone has no side column: its colours and its rails' letters are
+      // named here.
+      FeastDishKey(timeline: timeline),
+    ],
   ),
 );

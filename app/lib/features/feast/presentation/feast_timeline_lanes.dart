@@ -12,6 +12,8 @@
 /// sixty tasks is sixty boxes and no layout pass over the rest.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
@@ -68,6 +70,10 @@ enum FeastTimelineScale {
 
 /// Lane weights on the wide screen, as the board draws them.
 const _ovenLane = 62;
+
+/// The least an oven's places take together, so its head and the pill at a
+/// change of temperature read in full beside a single sheet place.
+const _ovenLeast = 150;
 const _ringLane = 50;
 const _cookLane = 126;
 const _laneGap = 4.0;
@@ -123,7 +129,9 @@ final class _OvenGroup extends _Group {
   final int? number;
 
   @override
-  int get flex => _ovenLane * use.places.length + (_strip + _stripGap).round();
+  int get flex =>
+      math.max(_ovenLane * use.places.length, _ovenLeast) +
+      (_strip + _stripGap).round();
 }
 
 final class _HobGroup extends _Group {
@@ -212,7 +220,7 @@ class FeastWideHeads extends StatelessWidget {
   Widget build(BuildContext context) {
     final groups = _groups(timeline);
     return SizedBox(
-      height: 40,
+      height: 44,
       child: _acrossGroups(
         FeastTimelineScale.wide.ticks,
         groups,
@@ -280,9 +288,10 @@ class _Head extends StatelessWidget {
           padding: const EdgeInsets.only(top: 2),
           child: Text(
             n,
-            maxLines: 1,
+            maxLines: 2,
+            textAlign: TextAlign.center,
             overflow: TextOverflow.ellipsis,
-            style: ansiSans(size: 10, color: AnsiColors.muted),
+            style: ansiSans(size: 10, color: AnsiColors.muted, height: 1.2),
           ),
         ),
     ],
@@ -314,6 +323,23 @@ class FeastWideCanvas extends StatelessWidget {
       marks: marks,
       scale: _scale,
       nowKey: nowKey,
+      overlays: [
+        Positioned(
+          left: _scale.ticks,
+          right: 0,
+          top: 0,
+          bottom: 0,
+          child: IgnorePointer(
+            child: _acrossGroups(
+              0,
+              groups,
+              (g) => g is _OvenGroup
+                  ? _OvenPills(timeline: timeline, use: g.use)
+                  : const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      ],
       lanes: _acrossGroups(
         0,
         groups,
@@ -417,19 +443,39 @@ class _OvenColumn extends StatelessWidget {
             height: 2,
             child: const CustomPaint(painter: _DashPainter(_heatLine, 2)),
           ),
-          Positioned(
-            left: _strip + 4,
-            top: _scale.y(timeline, span.start) - 21,
-            child: _Pill(
-              text: '${formatClock(span.start)} · ${_change(span)}',
-              fill: _stripAmber,
-              ink: _stripInk,
-            ),
-          ),
         ],
       ],
     );
   }
+}
+
+/// The pills at an oven's changes of temperature, laid over every lane so
+/// none paints over one, and free to run past a narrow oven's edge.
+class _OvenPills extends StatelessWidget {
+  const _OvenPills({required this.timeline, required this.use});
+
+  final FeastTimeline timeline;
+  final FeastOvenUse use;
+
+  static const _scale = FeastTimelineScale.wide;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      for (final span in use.spans)
+        Positioned(
+          key: ValueKey('feast-oven-pill-${use.oven.id}-${span.start}'),
+          left: 0,
+          top: _scale.y(timeline, span.start) - 21,
+          child: _Pill(
+            text: '${formatClock(span.start)} · ${_change(span)}',
+            fill: _stripAmber,
+            ink: _stripInk,
+          ),
+        ),
+    ],
+  );
 
   static String _change(FeastOvenSpan span) => switch (span.fromC) {
     null => 'oven on, ${span.tempC}°C',
@@ -654,7 +700,7 @@ class FeastRailHeads extends StatelessWidget {
                 style: ansiMono(
                   size: 9,
                   weight: FontWeight.w600,
-                  color: feastHueOf(timeline.lookOf(dish)).ink,
+                  color: feastHueOf(timeline.lookOf(dish)).onTint,
                 ),
               ),
             ),
@@ -888,25 +934,35 @@ class _HandsBlock extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
-                          child: Text(
-                            task.label,
-                            maxLines: _lines(height, scale.label),
-                            overflow: TextOverflow.ellipsis,
-                            style: ansiSans(
-                              size: scale.label,
-                              weight: FontWeight.w600,
-                              color: hue.onSolid,
-                              height: 1.2,
+                          child: Align(
+                            alignment: Alignment.topLeft,
+                            child: _Plate(
+                              look: look,
+                              child: Text(
+                                task.label,
+                                maxLines: _lines(height, scale.label),
+                                overflow: TextOverflow.ellipsis,
+                                style: ansiSans(
+                                  size: scale.label,
+                                  weight: FontWeight.w600,
+                                  color: hue.onSolid,
+                                  height: 1.2,
+                                ),
+                              ),
                             ),
                           ),
                         ),
                         if (height >= 18) ...[
                           const SizedBox(width: 4),
-                          Text(
-                            formatClock(task.start),
-                            style: ansiMono(
-                              size: scale.label - 1.5,
-                              color: hue.onSolid.withValues(alpha: 0.85),
+                          _Plate(
+                            look: look,
+                            child: Text(
+                              formatClock(task.start),
+                              style: ansiMono(
+                                size: scale.label - 1.5,
+                                weight: FontWeight.w500,
+                                color: hue.onSolid,
+                              ),
                             ),
                           ),
                         ],
@@ -922,6 +978,27 @@ class _HandsBlock extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The solid behind a hands-on job's words where its pattern would run
+/// under them, so they read on the solid alone; nothing on a plain dish.
+class _Plate extends StatelessWidget {
+  const _Plate({required this.look, required this.child});
+
+  final FeastDishLook look;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => look.pattern == FeastDishPattern.solid
+      ? child
+      : DecoratedBox(
+          key: const ValueKey('feast-word-plate'),
+          decoration: BoxDecoration(
+            color: feastHueOf(look).solid,
+            borderRadius: BorderRadius.circular(3),
+          ),
+          child: child,
+        );
 }
 
 /// Something on an oven place or a hob ring: a tinted bar, solid-edged and
@@ -963,7 +1040,9 @@ class _StationBlock extends StatelessWidget {
               right: 0,
               top: 0,
               height: height * progress,
-              child: ColoredBox(color: hue.solid.withValues(alpha: 0.26)),
+              child: ColoredBox(
+                color: hue.solid.withValues(alpha: FeastHue.runningAlpha),
+              ),
             ),
           Positioned.fill(
             bottom: bell ? 16 : 0,
@@ -977,7 +1056,7 @@ class _StationBlock extends StatelessWidget {
                   style: ansiSans(
                     size: 10,
                     weight: FontWeight.w600,
-                    color: hue.ink,
+                    color: hue.onTint,
                     height: 1.15,
                   ),
                 ),
@@ -998,7 +1077,7 @@ class _StationBlock extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(FLucideIcons.bell, size: 10, color: hue.ink),
+                    Icon(FLucideIcons.bell, size: 10, color: hue.onTint),
                     const SizedBox(width: 3),
                     Text(
                       formatClock(task.end),
@@ -1007,7 +1086,7 @@ class _StationBlock extends StatelessWidget {
                       style: ansiMono(
                         size: 9.5,
                         weight: FontWeight.w500,
-                        color: hue.ink,
+                        color: hue.onTint,
                       ),
                     ),
                   ],
