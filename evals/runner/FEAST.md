@@ -129,7 +129,11 @@ answers name (`200°C`, `200 C`, `200 degrees`): a figure the cook never named
 is the agent's own call and is scored.
 
 To re-score a saved run (after a checker or scorer change), run `score` again
-with the usage its `run.json` already records, so the price stays put.
+with the usage its `run.json` already records, so the price stays put. A run
+from when cooks were named still reads: the setup comes from the case (now a
+count), and its plan tasks' `cook` is ignored by the checker and the scorer. A
+plan that kept one hands-on task per named cook keeps the count too, so its
+verdict holds; only its questions were asked with names in view.
 
 ## Reading the tokens
 

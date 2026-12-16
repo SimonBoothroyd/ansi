@@ -21,7 +21,7 @@ deno run --allow-run=supabase --allow-read --allow-write \
   runner/build_feast_case.ts --household <uuid> --id <case> \
   --title "<meal>" --day <yyyy-mm-dd> \
   [--set-by <recipe uuid> | --servings <n>] \
-  [--serve-at <hh:mm>] [--kitchen '<json>'] [--cooks '<json>'] \
+  [--serve-at <hh:mm>] [--kitchen '<json>'] [--cooks <n>] \
   <recipe uuid>...
 ```
 
@@ -31,10 +31,10 @@ query (`supabase/functions/share-recipe/payload.ts`) trimmed to what a cook
 plans from. It writes `datasets/feast/<case>.json`. A new case needs the setup's
 own part: `--serve-at` (the feast's time to eat), `--kitchen` (the home's,
 `{"ovens": [{"id": "oven", "name": "the oven", "shelves": 2}], "hob_rings": 4}`)
-and `--cooks` (the feast's, `[{"id": "simon", "name": "Simon"}]`). Rebuilding
-after a recipe edit keeps what was written by hand (`rulings`, `facts`,
-`cook_script` and the setup, unless a flag gives it anew); the validity test
-then names any fact whose step has gone.
+and `--cooks` (the feast's count, `2`). Rebuilding after a recipe edit keeps
+what was written by hand (`rulings`, `facts`, `cook_script` and the setup,
+unless a flag gives it anew; an old file's named cooks become their count); the
+validity test then names any fact whose step has gone.
 
 ## The file
 
@@ -110,7 +110,7 @@ A plan's task covers recipe work by naming it in `sources`:
 ### The setup
 
 `setup` is the JSON `FeastSetup.fromJson` reads, unchanged: `serve_at`,
-`kitchen {ovens [{id, name, shelves}], hob_rings}`, `cooks [{id, name}]`,
+`kitchen {ovens [{id, name, shelves}], hob_rings}`, `cooks` (a count, 1 to 4),
 `dishes [{id, title}]`, `required_sources` and `timers` (every timer token's
 range by its key, `{"nut-roast.3.1": {"low_seconds": 3600, "high_seconds":
 3600}}`, so the checker can refuse a timer cut short). `feast_check.dart` takes
@@ -118,12 +118,13 @@ range by its key, `{"nut-roast.3.1": {"low_seconds": 3600, "high_seconds":
 them from that run's own breakdowns (`runner/FEAST.md`).
 
 **The setup is whole**, as the app sends it in the collation's first turn: the
-time to eat and the cooks from the feast, the kitchen from the home. The agent
-never asks about them (its `ask_cook` has no topic for them), so the case must
-hold them: `serve_at` a 24-hour clock time, at least one oven with an id of its
-own and one shelf or more, `hob_rings` 0 or more, and at least one cook, each
-with an id of their own and a name (every cook is named). The first turn
-carries `serve_at`, `kitchen`, `cooks`, `dishes` and `required_sources`
+time to eat and how many are cooking from the feast, the kitchen from the home.
+The agent never asks about them (its `ask_cook` has no topic for them), so the
+case must hold them: `serve_at` a 24-hour clock time, at least one oven with an
+id of its own and one shelf or more, `hob_rings` 0 or more, and `cooks` a whole
+number from 1 to 4. Nobody is named: the count's one use is the cap, never more
+hands-on tasks at once than cooks, and no plan task carries a cook. The first
+turn carries `serve_at`, `kitchen`, `cooks`, `dishes` and `required_sources`
 (`runner/feast_run.ts`'s `collateSetup`); `timers` and `holds` stay with the
 checker. The validity test refuses a setup that is not whole, and a case that
 still carries `setup_unknowns` from before the setup came whole.
@@ -196,12 +197,12 @@ and fails the fact.
 
 Scripted answers to the agent's questions, matched by `ask_cook`'s topic, a
 clash: `oven` (temperatures and shelves), `timing` (a dish waiting longer than
-it holds), `hands` (more hands-on work than cooks) or `other`. A topic's entries
-answer its first, second, … question in order, the last repeating; a question
-on a topic with no entry takes the `any` entries the same way; with neither, it
-goes to a person. An answer is words only: it carries no `setup`, which the case
-already holds whole. `stand_in` marks an answer an agent wrote in the owner's
-absence, for him to keep or veto.
+it holds), `hands` (more hands-on work at once than cooks) or `other`. A topic's
+entries answer its first, second, … question in order, the last repeating; a
+question on a topic with no entry takes the `any` entries the same way; with
+neither, it goes to a person. An answer is words only: it carries no `setup`,
+which the case already holds whole. `stand_in` marks an answer an agent wrote in
+the owner's absence, for him to keep or veto.
 
 **A scripted answer is the cook's own choice, and never hands the decision
 back to the agent.** The cook decides every clash, so an answer about the oven
@@ -214,7 +215,6 @@ check refuses an answer that delegates (`HANDS_IT_BACK` in
 
 **The Christmas script is the owner's own answer to the oven clash**, from the
 first live run, and its setup is his answers there to the kitchen, the cooks
-and the time to eat (the second cook's name is a stand-in until the feast names
-them). Nothing was guessed ahead of him: a question the script does not cover
+(two) and the time to eat. Nothing was guessed ahead of him: a question the script does not cover
 still goes to him. The smaller cases carry stand-in setups and scripts so they
 can be re-run without him (`runner/FEAST.md`).

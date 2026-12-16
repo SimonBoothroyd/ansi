@@ -46,7 +46,6 @@ function goodPlan(): FeastPlanJson {
         kind: "hands",
         start: "11:30",
         minutes: 10,
-        cook: "me",
         sources: ["line:l1", "line:l2"],
       },
       {
@@ -56,7 +55,6 @@ function goodPlan(): FeastPlanJson {
         kind: "hands",
         start: "11:40",
         minutes: 5,
-        cook: "me",
         sources: ["line:l3"],
       },
       {
@@ -146,6 +144,19 @@ Deno.test("a good run scores clean", () => {
     why: "needs a judge: not scored",
   });
   assert(summary(s).includes("facts 6/6 scored, 1 need a judge"));
+});
+
+Deno.test("a saved run from when cooks were named scores the same: its tasks' cook is ignored", () => {
+  const named = goodPlan();
+  named.tasks = named.tasks.map((t) =>
+    t.kind === "hands" ? { ...t, cook: "me" } : { ...t, cook: null }
+  );
+  const run = passing(named);
+  (run.case.setup as Record<string, unknown>).cooks = [{
+    id: "me",
+    name: "Me",
+  }];
+  assertEquals(scoreFeast(run), scoreFeast(passing(goodPlan())));
 });
 
 Deno.test("each dimension catches its failure", () => {
@@ -390,7 +401,6 @@ Deno.test("an order fact waits on the last of the first result, not the prep bef
       kind: "hands",
       start: "11:45",
       minutes: 3,
-      cook: "me",
       after: ["p2"],
       sources: ["step:bake.2"],
     },

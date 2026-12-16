@@ -84,7 +84,7 @@ export function syntheticMeal(): FeastCase {
     setup: {
       serve_at: "13:00",
       kitchen: structuredClone(KITCHEN),
-      cooks: [{ id: "me", name: "Me" }],
+      cooks: 1,
       dishes: recipes.map((r) => ({ id: r.dish, title: r.title })),
       required_sources: required,
       timers,

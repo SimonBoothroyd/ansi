@@ -26,7 +26,7 @@ Deno.test("the agent sees the setup whole, in the app's first turn", async () =>
   const s = collateSetup(c);
   assertEquals(s.serve_at, "13:00");
   assertEquals(s.kitchen, c.setup.kitchen);
-  assertEquals(s.cooks, [{ id: "me", name: "Me" }]);
+  assertEquals(s.cooks, 1);
   assertEquals(s.dishes, c.setup.dishes);
   // The checker's own extras stay with the checker.
   assert(!("timers" in s) && !("holds" in s));

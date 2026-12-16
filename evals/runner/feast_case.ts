@@ -280,7 +280,8 @@ export type FeastSetupJson = {
     ovens: { id: string; name: string; shelves: number }[];
     hob_rings: number;
   };
-  cooks: { id: string; name: string }[];
+  /** How many are cooking, 1 to 4: nobody is named. */
+  cooks: number;
   dishes: { id: string; title: string }[];
   required_sources: string[];
   /** Every timer token's range, by its key: the checker's timer lengths. */
@@ -329,17 +330,11 @@ export function setupProblems(setup: FeastSetupJson): string[] {
   if (!whole(setup.kitchen?.hob_rings, 0)) {
     out.push(`setup.kitchen has ${setup.kitchen?.hob_rings} hob rings.`);
   }
-  const cooks = setup.cooks ?? [];
-  if (cooks.length === 0) out.push("setup.cooks names no cook.");
-  const cookIds = new Set<string>();
-  for (const k of cooks) {
-    if (!k.id || cookIds.has(k.id)) {
-      out.push("setup.cooks has a cook without an id of their own.");
-    }
-    cookIds.add(k.id);
-    if (typeof k.name !== "string" || k.name.trim() === "") {
-      out.push(`setup.cooks' ${k.id} has no name: every cook is named.`);
-    }
+  if (!whole(setup.cooks, 1) || setup.cooks > 4) {
+    out.push(
+      `setup.cooks is ${JSON.stringify(setup.cooks)}: a count from 1 to 4, ` +
+        "nobody named.",
+    );
   }
   return out;
 }

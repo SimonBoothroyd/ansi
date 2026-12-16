@@ -11,16 +11,16 @@
 //     runner/build_feast_case.ts --household <uuid> --id <case> \
 //     --title "<meal>" --day <yyyy-mm-dd> \
 //     [--set-by <recipe uuid> | --servings <n>] \
-//     [--serve-at <hh:mm>] [--kitchen '<json>'] [--cooks '<json>'] \
+//     [--serve-at <hh:mm>] [--kitchen '<json>'] [--cooks <n>] \
 //     <recipe uuid>...
 //
 // The recipes are listed in the order the meal shows them. `--set-by` names
 // the dish made whole: its own servings set every other dish's. The setup is
 // whole, as the app sends it: `--serve-at` (the feast's time to eat),
 // `--kitchen` (the home's, `{"ovens": [{"id", "name", "shelves"}],
-// "hob_rings"}`) and `--cooks` (the feast's, `[{"id", "name"}]`, every one
-// named). A new case needs all three; a rebuild keeps the old file's unless
-// given. Writes `datasets/feast/<case>.json`. Rebuilding keeps what was
+// "hob_rings"}`) and `--cooks` (the feast's count, 1 to 4; nobody is named).
+// A new case needs all three; a rebuild keeps the old file's unless given (an
+// old file's named cooks become their count). Writes `datasets/feast/<case>.json`. Rebuilding keeps what was
 // written by hand in the old file (rulings, facts, the cook script and the
 // setup), and `feast_case.test.ts` then says if a fact cites a step that is
 // no longer there.
@@ -40,7 +40,7 @@ function usage(why: string): never {
   console.error(
     "usage: build_feast_case.ts --household <uuid> --id <case> --title <meal> " +
       "--day <yyyy-mm-dd> [--set-by <recipe uuid> | --servings <n>] " +
-      "[--serve-at <hh:mm>] [--kitchen <json>] [--cooks <json>] <recipe uuid>...",
+      "[--serve-at <hh:mm>] [--kitchen <json>] [--cooks <n>] <recipe uuid>...",
   );
   Deno.exit(2);
 }
@@ -75,6 +75,14 @@ function parseArgs(args: string[]) {
   if (setBy !== null && !ids.includes(setBy)) {
     usage("--set-by is one of the recipes");
   }
+  const count = (v: string | undefined) => {
+    if (v === undefined) return undefined;
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 1 || n > 4) {
+      usage("--cooks is how many are cooking, 1 to 4");
+    }
+    return n;
+  };
   const json = (name: string) => {
     const v = flags[name];
     if (v === undefined) return undefined;
@@ -87,7 +95,7 @@ function parseArgs(args: string[]) {
   return {
     serveAt: flags["serve-at"] as string | undefined,
     kitchen: json("kitchen") as FeastCase["setup"]["kitchen"] | undefined,
-    cooks: json("cooks") as FeastCase["setup"]["cooks"] | undefined,
+    cooks: count(flags["cooks"]),
     household,
     id,
     title: flags["title"] ?? usage("no --title"),
@@ -217,7 +225,10 @@ if (import.meta.main) {
     usage("a new case needs --serve-at");
   const kitchen = a.kitchen ?? old?.setup.kitchen ??
     usage("a new case needs --kitchen");
-  const cooks = a.cooks ?? old?.setup.cooks ??
+  // A case from before cooks were a count named each one: keep how many.
+  const oldCooks: unknown = old?.setup.cooks;
+  const cooks = a.cooks ??
+    (Array.isArray(oldCooks) ? oldCooks.length : old?.setup.cooks) ??
     usage("a new case needs --cooks");
 
   const c: FeastCase = {

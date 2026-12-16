@@ -144,7 +144,7 @@ function tiny(): FeastCase {
         ovens: [{ id: "oven", name: "the oven", shelves: 2 }],
         hob_rings: 4,
       },
-      cooks: [{ id: "simon", name: "Simon" }, { id: "mum", name: "Mum" }],
+      cooks: 2,
       dishes: recipes.map((r) => ({ id: r.dish, title: r.title })),
       required_sources: required,
       timers,
@@ -280,7 +280,7 @@ Deno.test("a fact's check and the cook script are held to the case", () => {
   );
 });
 
-Deno.test("the setup is whole: a clock time, a kitchen, named cooks", () => {
+Deno.test("the setup is whole: a clock time, a kitchen, a count of cooks", () => {
   const broken = (edit: (c: FeastCase) => void) => {
     const c = tiny();
     edit(c);
@@ -296,13 +296,18 @@ Deno.test("the setup is whole: a clock time, a kitchen, named cooks", () => {
     broken((c) => c.setup.kitchen.ovens.push({ ...c.setup.kitchen.ovens[0] }))
       .length,
   );
-  assert(broken((c) => (c.setup.cooks = [])).length);
+  // Cooks are a count from 1 to 4, never names.
+  for (const cooks of [0, 5, 1.5, -1]) {
+    assert(broken((c) => (c.setup.cooks = cooks)).length, `${cooks}`);
+  }
   assert(
-    broken((c) => (c.setup.cooks[1].name = " ")).some((p) =>
-      p.includes("every cook is named")
-    ),
+    broken((c) =>
+      (c.setup as Record<string, unknown>).cooks = [{ id: "simon", name: "S" }]
+    ).some((p) => p.includes("a count from 1 to 4")),
   );
-  assert(broken((c) => (c.setup.cooks[1].id = "simon")).length);
+  for (const cooks of [1, 4]) {
+    assertEquals(broken((c) => (c.setup.cooks = cooks)), []);
+  }
   // A case written before the setup came whole is named for what it lacks.
   assert(
     broken((c) => (c as Record<string, unknown>).setup_unknowns = ["kitchen"])
