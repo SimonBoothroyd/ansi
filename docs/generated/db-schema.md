@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — do not edit. Regenerate with `make docs` (scripts/gen_docs.sh). -->
 # Database schema (generated)
 
-Parsed from `supabase/migrations/*.sql` (65 migrations, 35 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
+Parsed from `supabase/migrations/*.sql` (66 migrations, 37 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
 
 **Limitations (honest 90% parse):** indexes, RLS policy bodies, grants,
 functions, triggers, and seed data are not listed — read the migration for
@@ -24,6 +24,7 @@ introduced in `0001_household.sql` · RLS enabled · in the `powersync` publicat
 | `week_starts_on` | `smallint` | no | not null default 1 check (week_starts_on between 1 and 7) *(added in `0043_household_week_start.sql`)* |
 | `currency` | `text` | no | not null default 'USD' constraint household_currency_code check (currency ~ '^[A-Z]{3}$') *(added in `0062_households.sql`)* |
 | `cookbook_id` | `uuid` | no | references household(id) not null *(added in `0062_households.sql`)* |
+| `kitchen` | `jsonb` | yes | constraint household_kitchen_is_object check (kitchen is null or jsonb_typeof(kitchen) = 'object') *(added in `0065_feasts.sql`)* |
 
 Table constraints: `constraint household_cookbook_id_fkey foreign key (cookbook_id) references family(id)`
 
@@ -258,6 +259,7 @@ introduced in `0005_planning.sql` · RLS enabled · in the `powersync` publicati
 | `leftover_of` | `uuid` | yes | references plan_entry(id) on delete set null *(added in `0059_plan_entry_leftover_of.sql`)* |
 | `from_leftover` | `uuid` | yes | references leftover(id) on delete set null *(added in `0060_leftover.sql`)* |
 | `cooking` | `uuid` | yes | references cooking(id) on delete set null *(added in `0061_cooking.sql`)* |
+| `feast_id` | `uuid` | yes | references feast(id) *(added in `0065_feasts.sql`)* |
 
 Table constraints: `constraint plan_entry_amount_is_for_ingredients check ( ingredient_id is not null or num_nonnulls(quantity, unit, measure_id) = 0 )`; `constraint plan_entry_amount_pair check (num_nonnulls(quantity, unit) <> 1)`; `constraint plan_entry_measure_needs_amount check (measure_id is null or quantity is not null)`; `constraint plan_entry_target_xor check (num_nonnulls(recipe_id, ingredient_id, label) = 1)`; `constraint plan_entry_macros_is_for_label check (label is not null or macros is null)`; `constraint plan_entry_instead_of_not_self check (instead_of is null or instead_of <> id)`; `constraint plan_entry_leftover_of_not_self check (leftover_of is null or leftover_of <> id)`; `constraint plan_entry_leftover_of_is_a_recipe check (leftover_of is null or recipe_id is not null)`; `constraint plan_entry_from_leftover_is_a_recipe check (from_leftover is null or recipe_id is not null)`; `constraint plan_entry_one_leftover check (num_nonnulls(leftover_of, from_leftover) <= 1)`; `constraint plan_entry_cooking_is_a_recipe check (cooking is null or recipe_id is not null)`
 
@@ -644,3 +646,49 @@ introduced in `0064_feast_breakdowns.sql` · RLS enabled · in the `powersync` p
 | `created_at` | `timestamptz` | no | not null default now() |
 | `updated_at` | `timestamptz` | no | not null default now() |
 | `deleted_at` | `timestamptz` | yes |  |
+
+## `feast`
+
+introduced in `0065_feasts.sql` · RLS enabled · in the `powersync` publication
+
+| Column | Type | Nullable | Details |
+|---|---|---|---|
+| `id` | `uuid` | no | primary key default gen_random_uuid() |
+| `household_id` | `uuid` | no | not null references household(id) |
+| `week_plan_id` | `uuid` | no | not null references week_plan(id) |
+| `day_of_week` | `smallint` | no | not null constraint feast_day_of_week_range check (day_of_week between 0 and 6) |
+| `meal_slot` | `text` | no | not null constraint feast_meal_slot_nonblank check (btrim(meal_slot) <> '') |
+| `name` | `text` | no | not null constraint feast_name_nonblank check (btrim(name) <> '') |
+| `eat_at` | `text` | no | not null constraint feast_eat_at_clock check (eat_at ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$') |
+| `eaters` | `jsonb` | no | not null default '[]' constraint feast_eaters_is_array check (jsonb_typeof(eaters) = 'array') |
+| `guests` | `smallint` | no | not null default 0 constraint feast_guests_range check (guests between 0 and 99) |
+| `cooks` | `jsonb` | no | not null default '[]' constraint feast_cooks_is_array check (jsonb_typeof(cooks) = 'array') |
+| `scale_to_recipe_id` | `uuid` | yes | references recipe(id) on delete set null |
+| `created_at` | `timestamptz` | no | not null default now() |
+| `updated_at` | `timestamptz` | no | not null default now() |
+| `deleted_at` | `timestamptz` | yes |  |
+
+## `feast_plan`
+
+introduced in `0065_feasts.sql` · RLS enabled · in the `powersync` publication
+
+| Column | Type | Nullable | Details |
+|---|---|---|---|
+| `id` | `uuid` | no | primary key default gen_random_uuid() |
+| `household_id` | `uuid` | no | not null references household(id) |
+| `feast_id` | `uuid` | no | not null references feast(id) |
+| `plan` | `jsonb` | yes | constraint feast_plan_plan_is_object check (plan is null or jsonb_typeof(plan) = 'object') |
+| `setup` | `jsonb` | yes | constraint feast_plan_setup_is_object check (setup is null or jsonb_typeof(setup) = 'object') |
+| `fingerprint` | `text` | yes | constraint feast_plan_fingerprint_shape check (fingerprint is null or fingerprint ~ '^[0-9a-f]{64}$') |
+| `clashes` | `jsonb` | yes | constraint feast_plan_clashes_is_array check (clashes is null or jsonb_typeof(clashes) = 'array') |
+| `spent_usd` | `numeric` | yes | constraint feast_plan_spent_usd_nonnegative check (spent_usd is null or spent_usd >= 0) |
+| `planned_at` | `timestamptz` | yes |  |
+| `planned_by` | `uuid` | yes | references household_member(id) |
+| `planning_member_id` | `uuid` | yes | references household_member(id) |
+| `planning_device` | `text` | yes |  |
+| `planning_started_at` | `timestamptz` | yes |  |
+| `created_at` | `timestamptz` | no | not null default now() |
+| `updated_at` | `timestamptz` | no | not null default now() |
+| `deleted_at` | `timestamptz` | yes |  |
+
+Table constraints: `constraint feast_plan_whole check ( (plan is null) = (setup is null) and (plan is null) = (fingerprint is null))`; `constraint feast_plan_under_way_whole check ( (planning_member_id is null) = (planning_started_at is null))`

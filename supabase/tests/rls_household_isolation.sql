@@ -10,11 +10,11 @@
 -- `supabase test db`.
 
 begin;
--- 24 tables x (select isolation + cross-household insert rejection)
+-- 26 tables x (select isolation + cross-household insert rejection)
 -- + current_household_id + 4 recipe.favorite checks + 2 usda_food checks
 -- + 2 household column-grant checks + 4 usda_search_* denials
 -- + 9 two-homes checks.
-select plan(70);
+select plan(74);
 
 -- Two households, one member each, and one row per household in every
 -- household-scoped table (A-side ids aaaaaaaa-…, B-side bbbbbbbb-…).
@@ -81,6 +81,12 @@ insert into cooking_change (id, household_id, cooking_id, fridge) values
 insert into feast_breakdown (id, household_id, key, recipe_id, servings, schema_version, model, breakdown) values
  ('aaaaaaaa-0000-0000-0000-00000000001c','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',repeat('a',64),'aaaaaaaa-0000-0000-0000-000000000004',4,1,'claude-opus-5-5','{"dish":"bread-a","tasks":[]}'),
  ('bbbbbbbb-0000-0000-0000-00000000001c','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',repeat('b',64),'bbbbbbbb-0000-0000-0000-000000000004',4,1,'claude-opus-5-5','{"dish":"bread-b","tasks":[]}');
+insert into feast (id, household_id, week_plan_id, day_of_week, meal_slot, name, eat_at) values
+ ('aaaaaaaa-0000-0000-0000-00000000001d','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','aaaaaaaa-0000-0000-0000-000000000007',0,'Dinner','Feast A','14:00'),
+ ('bbbbbbbb-0000-0000-0000-00000000001d','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-000000000007',0,'Dinner','Feast B','14:00');
+insert into feast_plan (id, household_id, feast_id) values
+ ('aaaaaaaa-0000-0000-0000-00000000001e','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','aaaaaaaa-0000-0000-0000-00000000001d'),
+ ('bbbbbbbb-0000-0000-0000-00000000001e','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-00000000001d');
 insert into shopping_list_entry (id, household_id, ingredient_id) values
  ('aaaaaaaa-0000-0000-0000-000000000009','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','aaaaaaaa-0000-0000-0000-000000000001'),
  ('bbbbbbbb-0000-0000-0000-000000000009','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-000000000001');
@@ -198,7 +204,15 @@ insert into iso_case values
  (24, 'feast_breakdown',
       $$ insert into feast_breakdown (household_id, key, recipe_id, servings, schema_version, model, breakdown)
          values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',repeat('c',64),'bbbbbbbb-0000-0000-0000-000000000004',4,1,'claude-opus-5-5','{"dish":"x","tasks":[]}') $$,
-      'new row violates row-level security policy for table "feast_breakdown"');
+      'new row violates row-level security policy for table "feast_breakdown"'),
+ (25, 'feast',
+      $$ insert into feast (household_id, week_plan_id, day_of_week, meal_slot, name, eat_at)
+         values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-000000000007',1,'Lunch','Not mine','13:00') $$,
+      'new row violates row-level security policy for table "feast"'),
+ (26, 'feast_plan',
+      $$ insert into feast_plan (household_id, feast_id)
+         values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-00000000001d') $$,
+      'new row violates row-level security policy for table "feast_plan"');
 grant select on iso_case to authenticated;
 
 -- Row-count helper. Invoker rights, so when called as `authenticated` the

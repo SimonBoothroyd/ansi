@@ -55,6 +55,8 @@ streams:
       - SELECT * FROM cooking           WHERE household_id = auth.parameter('household_id')
       - SELECT * FROM cooking_change    WHERE household_id = auth.parameter('household_id')
       - SELECT * FROM week_recipe_line_override WHERE household_id = auth.parameter('household_id')
+      - SELECT * FROM feast             WHERE household_id = auth.parameter('household_id')
+      - SELECT * FROM feast_plan        WHERE household_id = auth.parameter('household_id')
       - SELECT * FROM shopping_list_entry        WHERE household_id = auth.parameter('household_id')
       - SELECT * FROM shopping_list_contribution WHERE household_id = auth.parameter('household_id')
       - SELECT * FROM receipt                    WHERE household_id = auth.parameter('household_id')
