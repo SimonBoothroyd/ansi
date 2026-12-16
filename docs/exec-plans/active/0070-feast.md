@@ -69,35 +69,39 @@ From the planning conversation and the first runs.
 - **The target is the whole feature, for Christmas Day 2026.**
 - **A feast is something you make.** *new feast* at the end of a Week day's
   *add a meal* line opens *New feast*: a name (*Christmas dinner*), the
-  slot, when to eat, who's eating (and how many guests), and
-  the dishes, added through the meal picker, and *Scale to*. Its button, *Plan the feast*, saves the feast and goes
+  slot, when to eat, who's eating (and how many guests), how many are
+  cooking, and the dishes, added through the meal picker, and *Scale to*. Its button, *Plan the feast*, saves the feast and goes
   straight into planning, with no stop on the Week between. An ordinary
   dinner of several recipes stays an ordinary meal. Servings and shopping
   still come from the Week: each dish is a meal.
 - **Edit is the same form, filled in, and its button follows the change.**
   The feast row's avatars open it, as they open a meal's sheet. A change
-  the plan depends on (dishes, guests, who's eating, *Scale to*, the time)
-  turns the button into **Plan again**, which saves and goes
+  the plan depends on (dishes, guests, who's eating, the cooks, *Scale to*,
+  the time) turns the button into **Plan again**, which saves and goes
   straight into planning (*"why do we have 'save' - doesn't this need to
   be replan?"*). Any other change (the name, the slot) leaves it **Done**,
   which saves and closes. A feast never planned reads *Plan the feast*. It
   holds *Delete the feast* (the Week's undo toast).
-- **No cooks.** Everyone works from the one plan, mostly on the shared
-  tablet, and only the timers follow people to their own phones: *"in
-  general we'll all be working from the same ipad (except for timers), and
-  so people swapping back and forth will be annoying. also it's probably
-  easy for people to coordinate in the kitchen"*. The form asks nothing
-  about who cooks (*"i think nothing? i don't think we do anything special
-  around cooks"*), no task carries a cook, and nothing on the timeline is
-  per cook: no lane, no switch, no Now card each. The board draws it,
-  proposed; the built slices 5 and 6 still have cooks. Two things are open
-  on the board: the tablet's lanes for the hands-on jobs (a lane per dish,
-  which the owner leans to, or one lane for every job), and how many
-  hands-on jobs may run at once now that no cook bounds them.
-- **Tablet: lanes by station. Phone: now and next.** On the canvas these
-  are frames A and C (see *The look*); frame B, a line per dish, lost.
-  Without cooks the phone shows the whole plan in one column, two jobs at
-  once side by side. The
+- **Cooks are a number, never names.** Everyone works from the one plan,
+  mostly on the shared tablet, and only the timers follow people to their
+  own devices: *"in general we'll all be working from the same ipad
+  (except for timers), and so people swapping back and forth will be
+  annoying. also it's probably easy for people to coordinate in the
+  kitchen"*. The form asks only how many are cooking, a count from 1 to 4
+  that starts at 1 (*"you can ask how many cooks specifically just for
+  this"*), and its one use is the cap: the plan never has more hands-on
+  jobs going at once than there are cooks. Nobody is named, no task
+  carries a cook, and nothing on the timeline is per cook: no lane, no
+  switch, no Now card each. The board draws it, proposed; the built slices
+  5 and 6 still name each cook.
+- **Tablet: lanes by station, then a lane per dish. Phone: now and
+  next.** On the canvas these are frames A and C (see *The look*). On the
+  tablet each dish's hands-on jobs sit in that dish's own lane, in its
+  colour, after the oven's places and the hob rings. The cost is narrow
+  lanes: at five dishes a short job's words end in `…` and the oven's
+  places show letters, and from about eight dishes a dish lane shows its
+  letter only. The phone shows the whole plan in one column, jobs at the
+  same time side by side. The
   owner's caveat on A: *"it does look a bit calendar app like... Maybe some
   softening or more text? But maybe not. I guess it is what it is, a
   planner."* The look should be fun, not *"a corpo PM tool"*.
@@ -218,10 +222,10 @@ From the planning conversation and the first runs.
   the Now card on to the next job and says how far ahead it finished;
   only a nudge moves the plan.
 - **The timers panel is called Timers.**
-- **A feast's timers ring on the phones, by push** (slice 8). *Ring on
-  this phone* is on for every phone signed in to the feast's home, the
-  tablet too, and anyone can turn it off on theirs (proposed on the board,
-  with no cooks). The phones ring whether Ansi is open or not (see
+- **A feast's timers ring on every device, by push** (slice 8): *"I think
+  whoever is signed into the app, all their devices"*. Every device of
+  everyone signed in to the feast's home rings, the tablet too. *Ring on
+  this phone* starts on, and turning it off quiets that one device only. The phones ring whether Ansi is open or not (see
   *Push*).
 - **The timeline uses only what the plan uses.** No lane for an oven
   space or hob ring the plan leaves empty.
@@ -293,7 +297,8 @@ Week meal ──recipes, scaled lines + notes, method tokens──▶ Feast shee
 - No oven is ever at two temperatures at once, and its shelves are never
   overfilled.
 - A hob ring holds one thing at a time.
-- A cook does one hands-on task at a time.
+- Never more hands-on tasks at once than the feast has cooks (built for
+  now as a named cook doing one hands-on task at a time).
 - Every task starts after the tasks it depends on have finished.
 - Every task cites the recipe work it comes from (`taskUnsourced`): a task
   with no step, timer or line in its sources loses its link to its recipe,
@@ -346,7 +351,7 @@ the Week are on `week.html`; the home's kitchen is on `account.html`.
 
 - **Time runs down the page.**
   - Tablet (A): one lane per oven shelf and per hob ring, and lanes for
-    the hands-on jobs (built per cook; proposed, per dish or one lane). The
+    the hands-on jobs (built per cook; proposed, per dish). The
     oven's temperature is a coloured strip that turns from amber to red
     when it goes up.
   - Phone (C): the whole plan in one column (built: one cook's lane), with
@@ -454,7 +459,7 @@ The cost and quality questions are answered before the in-app UI is built.
    - The Now cards.
    - Nudge ± minutes.
 8. **On several devices.** The plan, ticks and nudges sync, every phone
-   shows the whole plan, and the timers ring on every phone in the home.
+   shows the whole plan, and the timers ring on every device in the home.
    Push (below).
 9. **The tour and a release note** (golden rule), and the simulator
    gate.
@@ -860,7 +865,8 @@ before then.
       slice 6, without the *start by* points.)
 - [ ] Tick, the plan's own timers, and Nudge (shift only, offline).
 - [ ] The whole plan on the tablet and every phone; the timers ring on
-      every phone in the home.
+      every device of everyone in the home. No plan has more hands-on jobs
+      at once than the feast's cooks.
 - [ ] A Feast eval dimension (`evals/`) over cases that include this
       Christmas dinner. Subscription runs and a paid check are recorded,
       and the model, the effort and the turn cap are chosen from them.
