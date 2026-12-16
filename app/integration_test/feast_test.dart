@@ -411,7 +411,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('feast-other-send')));
 
     await pumpUntilFound(tester, find.text('Planned'));
-    expect(find.text('2 clashes, sorted'), findsOneWidget);
+    expect(find.text('2 questions, answered'), findsOneWidget);
     await shoot(tester, 'planning-ready');
 
     expect(relay.rounds, [1, 1, 1, 1]);
@@ -573,7 +573,7 @@ void main() {
     await tester.ensureVisible(asIs);
     await tester.tap(asIs);
     await pumpUntilFound(tester, find.text('Planned'));
-    expect(find.textContaining('kept'), findsWidgets);
+    expect(find.textContaining('still don’t fit'), findsOneWidget);
     await shoot(tester, 'ready-clashes-kept');
     await stack.waitForSyncRoundTrip(tester);
     final kept = await _planRow(db, feastId);

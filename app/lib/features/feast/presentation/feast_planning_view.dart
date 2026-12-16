@@ -488,18 +488,21 @@ class _ReadyBody extends StatelessWidget {
               ? null
               : feastElapsed(state.recipesTook!),
         ),
+        // Each question was a clash the cook settled by answering it.
         if (state.sorted > 0)
           _CheckRow(
             label:
-                '${state.sorted} ${state.sorted == 1 ? 'clash' : 'clashes'}'
-                ', sorted',
+                '${state.sorted} '
+                '${state.sorted == 1 ? 'question' : 'questions'}, answered',
             mark: _tick,
           ),
+        // What *Use it as it is* left in the plan, said as plainly as the
+        // amber mark beside it.
         if (state.kept > 0)
           _CheckRow(
-            label:
-                '${state.kept} ${state.kept == 1 ? 'clash' : 'clashes'}'
-                ' kept',
+            label: state.kept == 1
+                ? '1 thing still doesn’t fit'
+                : '${state.kept} things still don’t fit',
             mark: const Icon(
               FLucideIcons.triangleAlert,
               size: 15,
