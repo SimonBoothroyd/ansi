@@ -427,19 +427,19 @@ final class FeastWeekOverridesFamily extends $Family
   String toString() => r'feastWeekOverridesProvider';
 }
 
-/// [feast]'s standing from its plan record and what it is planned from now;
+/// A feast's standing from its plan record and what it is planned from now;
 /// null while any of those is still loading.
 
 @ProviderFor(feastStanding)
 const feastStandingProvider = FeastStandingFamily._();
 
-/// [feast]'s standing from its plan record and what it is planned from now;
+/// A feast's standing from its plan record and what it is planned from now;
 /// null while any of those is still loading.
 
 final class FeastStandingProvider
     extends $FunctionalProvider<FeastStanding?, FeastStanding?, FeastStanding?>
     with $Provider<FeastStanding?> {
-  /// [feast]'s standing from its plan record and what it is planned from now;
+  /// A feast's standing from its plan record and what it is planned from now;
   /// null while any of those is still loading.
   const FeastStandingProvider._({
     required FeastStandingFamily super.from,
@@ -494,7 +494,7 @@ final class FeastStandingProvider
 
 String _$feastStandingHash() => r'8e4b6a686484ad604a8cfc02929209f9711fdf9b';
 
-/// [feast]'s standing from its plan record and what it is planned from now;
+/// A feast's standing from its plan record and what it is planned from now;
 /// null while any of those is still loading.
 
 final class FeastStandingFamily extends $Family
@@ -508,7 +508,7 @@ final class FeastStandingFamily extends $Family
         isAutoDispose: true,
       );
 
-  /// [feast]'s standing from its plan record and what it is planned from now;
+  /// A feast's standing from its plan record and what it is planned from now;
   /// null while any of those is still loading.
 
   FeastStandingProvider call(String feastId) =>

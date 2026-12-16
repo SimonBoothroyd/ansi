@@ -1,0 +1,232 @@
+/// A feast on the Week: one row under its slot, like any meal. The title,
+/// with a small amber utensils icon, opens the plan or the planning; the
+/// avatars open the feast's form; `−` takes it off with the undo toast.
+/// *plan again* sits where a meal row puts its cook marker, in amber, only
+/// when the feast was changed outside its form.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:forui/forui.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+
+import '../../../core/theme/ansi_theme.dart';
+import '../../../core/theme/ansi_tokens.dart';
+import '../../../shared/ansi_tap.dart';
+import '../../../shared/ansi_toast.dart';
+import '../../../shared/guarded_navigation.dart';
+import '../../../shared/write.dart';
+import '../../account/data/household_providers.dart';
+import '../../planning/domain/planning.dart';
+import '../../planning/presentation/week_view_models.dart';
+import '../../planning/presentation/week_widgets.dart';
+import '../data/feast_providers.dart';
+import '../domain/feast.dart';
+import 'feast_form_sheet.dart';
+import 'feast_planning_controller.dart';
+import 'feast_view_models.dart';
+
+/// The plan's page: the timeline in time, a plain list for now.
+String feastPlanRoute(String feastId) => '/feasts/$feastId';
+
+/// The planning screen.
+String feastPlanningRoute(String feastId) => '/feasts/$feastId/planning';
+
+/// Where a feast's title goes: its plan once there is one (always, for a day
+/// gone by), the planning where it stopped when it is under way on this
+/// phone, and planning from the start when there's no plan yet.
+String feastTitleRoute({
+  required String feastId,
+  required FeastStanding? standing,
+  required bool past,
+  required bool underWayHere,
+}) {
+  if (past) return feastPlanRoute(feastId);
+  return switch (standing) {
+    FeastStanding.unplanned || null => feastPlanningRoute(feastId),
+    FeastStanding.replanning when underWayHere => feastPlanningRoute(feastId),
+    _ => feastPlanRoute(feastId),
+  };
+}
+
+/// The phone Week's row for [feastId]; [wide] lays it out as the day pane's
+/// meals are, with [slot] over it.
+class FeastWeekRow extends ConsumerWidget {
+  const FeastWeekRow({
+    required this.feastId,
+    required this.roster,
+    this.dimmed = false,
+    this.wide = false,
+    this.slot,
+    super.key,
+  });
+
+  final String feastId;
+  final List<Member> roster;
+  final bool dimmed;
+  final bool wide;
+
+  /// The slot label, in the wide pane, on the first meal of its slot.
+  final String? slot;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final feast = ref.watch(feastByIdProvider(feastId)).asData?.value;
+    if (feast == null) return const SizedBox.shrink();
+    final standing = ref.watch(feastStandingProvider(feastId));
+    final record = ref.watch(feastPlanRecordProvider(feastId)).asData?.value;
+    final device = ref.watch(feastDeviceProvider).asData?.value;
+    final past = feast.day.isBefore(ref.watch(todayProvider));
+    final mark = !past && standing == FeastStanding.changedElsewhere;
+    final route = feastTitleRoute(
+      feastId: feastId,
+      standing: standing,
+      past: past,
+      underWayHere: device != null && record?.underWay?.device == device,
+    );
+
+    final title = AnsiTap(
+      key: ValueKey('feast-title-$feastId'),
+      onTap: () => context.pushOnce(route),
+      radius: 4,
+      padding: EdgeInsets.symmetric(vertical: wide ? 4 : 10),
+      child: Row(
+        children: [
+          const Icon(FLucideIcons.utensils, size: 14, color: AnsiColors.aging),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              feast.name,
+              overflow: wide ? null : TextOverflow.ellipsis,
+              style: wide
+                  ? ansiSerif(size: AnsiType.row, weight: FontWeight.w500)
+                  : ansiSans(
+                      size: 15,
+                      color: AnsiColors.herbDeep,
+                      weight: FontWeight.w600,
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+    final avatars = AnsiTap(
+      key: ValueKey('feast-eaters-$feastId'),
+      onTap: () => showFeastFormSheet(context, feast: feast),
+      semanticsLabel: 'Edit the feast',
+      padding: const EdgeInsets.fromLTRB(8, 10, 4, 10),
+      child: EaterAvatarStack(roster: roster, eaterIds: feast.eaterIds.toSet()),
+    );
+    final remove = AnsiTap(
+      key: ValueKey('feast-remove-$feastId'),
+      onTap: () => unawaited(removeFeastWithUndo(context, ref, feast)),
+      semanticsLabel: 'Remove the feast',
+      color: AnsiColors.muted,
+      padding: const EdgeInsets.fromLTRB(8, 10, 4, 10),
+      child: const Icon(FLucideIcons.minus, size: 16),
+    );
+    final again = mark
+        ? Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: AnsiTap(
+              key: ValueKey('feast-plan-again-$feastId'),
+              onTap: () => _planAgain(context, ref),
+              radius: 4,
+              child: Text(
+                'plan again',
+                style: ansiMono(size: 10.5, color: AnsiColors.cautionInk),
+              ),
+            ),
+          )
+        : null;
+
+    final body = wide
+        ? Container(
+            margin: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.only(top: 10),
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: AnsiColors.line)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    if (slot != null)
+                      Text(
+                        slot!.toUpperCase(),
+                        style: ansiMono(
+                          size: 9.5,
+                          color: AnsiColors.muted,
+                          weight: FontWeight.w500,
+                          letterSpacing: 1.5,
+                        ),
+                      ),
+                    const Spacer(),
+                    avatars,
+                    remove,
+                  ],
+                ),
+                Align(alignment: Alignment.centerLeft, child: title),
+                ?again,
+              ],
+            ),
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: title),
+                  avatars,
+                  remove,
+                ],
+              ),
+              ?again,
+            ],
+          );
+    return Opacity(opacity: dimmed ? 0.38 : 1, child: body);
+  }
+
+  /// *plan again*: planning from the recipes, those gone through before
+  /// read from the cache.
+  void _planAgain(BuildContext context, WidgetRef ref) {
+    ref.invalidate(feastPlanningControllerProvider(feastId));
+    context.pushOnce(feastPlanningRoute(feastId));
+  }
+}
+
+/// Takes [feast] and its dishes off the Week, with the Week's undo toast.
+Future<void> removeFeastWithUndo(
+  BuildContext context,
+  WidgetRef ref,
+  Feast feast,
+) async {
+  final repo = ref.read(feastRepositoryProvider);
+  // Captured before the write: the undo fires from a toast after this row
+  // is gone (`shared/write.dart`).
+  final container = ProviderScope.containerOf(context, listen: false);
+  final host = hostContextOf(context);
+  final day = ref.read(weekShapeProvider).labelFull(feast.dayOfWeek);
+  final removed = await container.write(
+    host,
+    'remove the feast',
+    () => repo.removeFeast(feast.id),
+  );
+  if (removed == null) return;
+  showAnsiUndoToast(
+    // The host outlives the row, and the row is the one just removed.
+    // ignore: use_build_context_synchronously
+    host.context,
+    what: 'Removed ${feast.name} from $day.',
+    detail: '${feast.mealSlot.toLowerCase()} · ${feast.dishes.length} dishes',
+    onUndo: () => unawaited(
+      container.write(
+        host,
+        'put the feast back',
+        () => repo.restoreFeast(removed),
+      ),
+    ),
+  );
+}

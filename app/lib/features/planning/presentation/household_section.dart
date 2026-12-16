@@ -24,6 +24,7 @@ import '../../../shared/ansi_micro_label.dart';
 import '../../../shared/ansi_modals.dart';
 import '../../../shared/write.dart';
 import '../../account/data/household_providers.dart';
+import '../../feast/presentation/feast_kitchen_form.dart';
 import '../data/planning_providers.dart';
 import '../domain/planning.dart';
 import 'week_view_models.dart';
@@ -96,6 +97,9 @@ class HouseholdSection extends ConsumerWidget {
         const AnsiMicroLabel('Money in'),
         const SizedBox(height: 6),
         const CurrencyLine(),
+        const SizedBox(height: 14),
+        // What's in this home's kitchen, for planning a feast here.
+        const HomeKitchenSection(),
       ],
     );
   }

@@ -507,10 +507,18 @@ class WeekLensRow extends StatelessWidget {
 
 /// A day's one add door: the last row of its meals, above the day's total. It
 /// reads `nothing planned` on an empty day.
+/// Whether [group]'s meal at [index] is the first dish of its feast there:
+/// the one a feast's row is drawn at.
+bool firstOfFeast(List<PlanEntry> group, int index) {
+  final id = group[index].feastId;
+  return id != null && group.indexWhere((e) => e.feastId == id) == index;
+}
+
 class AddMealLine extends StatelessWidget {
   const AddMealLine({
     required this.empty,
     required this.onTap,
+    this.onFeast,
     this.anchor = false,
     this.padding = const EdgeInsets.fromLTRB(16, 10, 16, 12),
     this.divider = true,
@@ -520,6 +528,9 @@ class AddMealLine extends StatelessWidget {
   /// Whether the day has no meals — the wording, and nothing else, changes.
   final bool empty;
   final VoidCallback onTap;
+
+  /// *new feast*, at the end of the line: a feast is made, never guessed.
+  final VoidCallback? onFeast;
 
   /// The inset around the line.
   final EdgeInsets padding;
@@ -541,17 +552,13 @@ class AddMealLine extends StatelessWidget {
   }
 
   Widget _line() {
-    return AnsiTap(
+    final add = AnsiTap(
       onTap: onTap,
       // The whole line is the target, so the whole line highlights.
       radius: 0,
       child: Container(
-        padding: padding,
-        decoration: BoxDecoration(
-          border: divider
-              ? const Border(top: BorderSide(color: AnsiColors.line))
-              : null,
-        ),
+        padding: onFeast == null ? padding : padding.copyWith(right: 0),
+        decoration: onFeast == null ? _rule() : null,
         child: Row(
           children: [
             Icon(
@@ -571,7 +578,38 @@ class AddMealLine extends StatelessWidget {
         ),
       ),
     );
+    final feast = onFeast;
+    if (feast == null) return add;
+    return Container(
+      decoration: _rule(),
+      child: Row(
+        children: [
+          Expanded(child: add),
+          AnsiTap(
+            key: const ValueKey('week-new-feast'),
+            onTap: feast,
+            radius: 0,
+            padding: EdgeInsets.fromLTRB(
+              12,
+              padding.top,
+              padding.right,
+              padding.bottom,
+            ),
+            child: Text(
+              'new feast',
+              style: ansiMono(size: 11, color: AnsiColors.herb),
+            ),
+          ),
+        ],
+      ),
+    );
   }
+
+  BoxDecoration? _rule() => divider
+      ? const BoxDecoration(
+          border: Border(top: BorderSide(color: AnsiColors.line)),
+        )
+      : null;
 }
 
 /// The dish row's second line: the cook marker, under the title so it can carry

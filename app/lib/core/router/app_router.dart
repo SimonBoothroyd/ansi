@@ -19,6 +19,8 @@ import '../../features/books/presentation/book_page_view.dart';
 import '../../features/books/presentation/library_view.dart';
 import '../../features/cook_plan/presentation/cook_view.dart';
 import '../../features/cook_plan/presentation/leftovers_view.dart';
+import '../../features/feast/presentation/feast_plan_view.dart';
+import '../../features/feast/presentation/feast_planning_view.dart';
 import '../../features/import/presentation/import_view.dart';
 import '../../features/ingredients/presentation/ingredient_detail_view.dart';
 import '../../features/ingredients/presentation/ingredient_list_view.dart';
@@ -281,6 +283,20 @@ GoRouter router(Ref ref) {
             path: '/leftovers',
             name: 'leftovers',
             builder: (state) => const LeftoversView(),
+          ),
+          // A feast's plan, and planning it. The plan's page is a plain list
+          // until the timeline replaces it.
+          _page(
+            path: '/feasts/:id',
+            name: 'feast',
+            builder: (state) =>
+                FeastPlanView(feastId: state.pathParameters['id']!),
+          ),
+          _page(
+            path: '/feasts/:id/planning',
+            name: 'feast-planning',
+            builder: (state) =>
+                FeastPlanningView(feastId: state.pathParameters['id']!),
           ),
           // `/receipts/review` is declared before `/receipts/:id` so `review`
           // is not read as an id. The scan is one route: nothing is written

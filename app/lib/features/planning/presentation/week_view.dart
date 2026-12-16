@@ -29,6 +29,8 @@ import '../../ask/presentation/ask_door.dart';
 import '../../cook_plan/domain/cook_plan.dart';
 import '../../cook_plan/presentation/cook_view_models.dart';
 import '../../cook_plan/presentation/leftovers_view.dart' show LeftoversDoor;
+import '../../feast/presentation/feast_form_sheet.dart';
+import '../../feast/presentation/feast_week_row.dart';
 import '../../receipts/data/receipt_providers.dart';
 import '../../recipes/domain/line_override.dart';
 import '../domain/planning.dart';
@@ -401,6 +403,13 @@ class _DayCard extends ConsumerWidget {
             weekStart: weekStart,
             dayOfWeek: dayOfWeek,
           ),
+          onFeast: () => unawaited(
+            showNewFeastSheet(
+              context,
+              weekStart: weekStart,
+              dayOfWeek: dayOfWeek,
+            ),
+          ),
         ),
         // The day's total with its denominator; absent on an empty day.
         if (visible.isNotEmpty)
@@ -465,15 +474,27 @@ class _SlotGroup extends StatelessWidget {
           Expanded(
             child: Column(
               children: [
-                for (final e in group)
-                  _DishRow(
-                    entry: e,
-                    roster: roster,
-                    // A meal this person is not eating is dimmed, not gone.
-                    dimmed: lens != null && !e.eaterIds.contains(lens),
-                    cookPlan: cookPlan,
-                    todayDayOfWeek: todayDayOfWeek,
-                  ),
+                for (final (i, e) in group.indexed)
+                  if (e.feastId case final feastId?)
+                    // A feast is one row, at its first dish; the dishes are
+                    // on its form and in its plan.
+                    if (firstOfFeast(group, i))
+                      FeastWeekRow(
+                        feastId: feastId,
+                        roster: roster,
+                        dimmed: lens != null && !e.eaterIds.contains(lens),
+                      )
+                    else
+                      const SizedBox.shrink()
+                  else
+                    _DishRow(
+                      entry: e,
+                      roster: roster,
+                      // A meal this person is not eating is dimmed, not gone.
+                      dimmed: lens != null && !e.eaterIds.contains(lens),
+                      cookPlan: cookPlan,
+                      todayDayOfWeek: todayDayOfWeek,
+                    ),
               ],
             ),
           ),

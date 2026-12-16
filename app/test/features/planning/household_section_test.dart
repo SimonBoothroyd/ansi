@@ -10,6 +10,7 @@ import 'package:ansi/core/theme/ansi_theme.dart';
 import 'package:ansi/core/week_shape.dart';
 import 'package:ansi/features/account/data/household_providers.dart';
 import 'package:ansi/features/account/domain/household_repository.dart';
+import 'package:ansi/features/feast/presentation/feast_view_models.dart';
 import 'package:ansi/features/planning/data/planning_providers.dart';
 import 'package:ansi/features/planning/domain/planning.dart';
 import 'package:ansi/features/planning/presentation/household_section.dart';
@@ -74,7 +75,11 @@ Future<_FakeHouseholdRepository> _openWeekControl(
 /// The section on its own — `/account` renders it under an eyebrow, and this
 /// exercises the roster without the page's chrome around it.
 Widget _host(List<Override> overrides) => ProviderScope(
-  overrides: overrides,
+  overrides: [
+    // The kitchen below Money in has its own test.
+    homeKitchenProvider.overrideWith((ref) => Stream.value(null)),
+    ...overrides,
+  ],
   child: MaterialApp(
     home: const FScaffold(
       child: SingleChildScrollView(child: HouseholdSection()),

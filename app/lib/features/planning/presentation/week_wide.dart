@@ -9,6 +9,8 @@
 /// targets.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -21,6 +23,8 @@ import '../../../shared/ansi_tap.dart';
 import '../../../shared/guarded_navigation.dart';
 import '../../account/data/household_providers.dart';
 import '../../cook_plan/domain/cook_plan.dart';
+import '../../feast/presentation/feast_form_sheet.dart';
+import '../../feast/presentation/feast_week_row.dart';
 import '../../ingredients/presentation/macro_line_text.dart';
 import '../../recipes/domain/line_override.dart';
 import '../domain/planning.dart';
@@ -319,18 +323,34 @@ class _DayPane extends ConsumerWidget {
                   children: [
                     for (final group in slotGroupsOf(entries))
                       for (final (i, entry) in group.indexed)
-                        _PaneMeal(
-                          entry: entry,
-                          slot: i == 0 ? group.first.mealSlot : null,
-                          roster: roster,
-                          lens: lens,
-                          // A meal this person is not eating is dimmed, not
-                          // removed.
-                          dimmed:
-                              lens != null && !entry.eaterIds.contains(lens),
-                          cookPlan: cookPlan,
-                          todayDayOfWeek: todayDayOfWeek,
-                        ),
+                        if (entry.feastId case final feastId?)
+                          // A feast sits in the pane as one row, at its
+                          // first dish.
+                          if (firstOfFeast(group, i))
+                            FeastWeekRow(
+                              feastId: feastId,
+                              roster: roster,
+                              wide: true,
+                              slot: i == 0 ? group.first.mealSlot : null,
+                              dimmed:
+                                  lens != null &&
+                                  !entry.eaterIds.contains(lens),
+                            )
+                          else
+                            const SizedBox.shrink()
+                        else
+                          _PaneMeal(
+                            entry: entry,
+                            slot: i == 0 ? group.first.mealSlot : null,
+                            roster: roster,
+                            lens: lens,
+                            // A meal this person is not eating is dimmed, not
+                            // removed.
+                            dimmed:
+                                lens != null && !entry.eaterIds.contains(lens),
+                            cookPlan: cookPlan,
+                            todayDayOfWeek: todayDayOfWeek,
+                          ),
                     // The wide Week's one add door; it says `nothing planned`
                     // on an empty day.
                     Padding(
@@ -338,6 +358,13 @@ class _DayPane extends ConsumerWidget {
                       child: AddMealLine(
                         empty: entries.isEmpty,
                         onTap: onAddMeal,
+                        onFeast: () => unawaited(
+                          showNewFeastSheet(
+                            context,
+                            weekStart: weekStart,
+                            dayOfWeek: dayOfWeek,
+                          ),
+                        ),
                         // So it is the tour's `week.add`.
                         anchor: true,
                         padding: const EdgeInsets.symmetric(vertical: 11),
