@@ -22,6 +22,7 @@ import '../../../shared/ansi_error_state.dart';
 import '../../../shared/ansi_layout.dart';
 import '../../../shared/ansi_scroll.dart';
 import '../../../shared/ansi_search_field.dart';
+import '../../../shared/ansi_spinner.dart';
 import '../../../shared/ansi_tap.dart';
 import '../../../shared/claude_how_to.dart';
 import '../../../shared/dashed_border_box.dart';
@@ -57,7 +58,7 @@ class LibraryView extends HookConsumerWidget {
     final ledger = AnsiLayout.of(context) == AnsiLayout.expanded;
 
     final body = library.when(
-      loading: () => const Center(child: FCircularProgress()),
+      loading: () => const Center(child: AnsiSpinner()),
       error: (e, st) => AnsiErrorState(
         what: 'the library',
         error: e,

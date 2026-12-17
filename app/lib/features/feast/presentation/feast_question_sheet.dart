@@ -26,6 +26,7 @@ import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
 import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_sheet_shell.dart';
+import '../../../shared/ansi_spinner.dart';
 import '../../../shared/ansi_tap.dart';
 import 'feast_planning_controller.dart';
 import 'feast_planning_view.dart';
@@ -102,7 +103,7 @@ class FeastQuestionSheet extends HookConsumerWidget {
         padding: const EdgeInsets.only(top: 6),
         child: Row(
           children: [
-            const SizedBox(width: 12, height: 12, child: FCircularProgress()),
+            const AnsiSpinner(size: FCircularProgressSizeVariant.xs),
             const SizedBox(width: 8),
             Text(
               'Sending…',

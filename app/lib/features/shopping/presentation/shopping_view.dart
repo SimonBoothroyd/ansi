@@ -18,6 +18,7 @@ import '../../../shared/ansi_error_state.dart';
 import '../../../shared/ansi_layout.dart';
 import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_scroll.dart';
+import '../../../shared/ansi_spinner.dart';
 import '../../../shared/cost_words.dart';
 import '../../../shared/guarded_navigation.dart';
 import '../../../shared/sync_status_line.dart';
@@ -167,7 +168,7 @@ Widget _shoppingList(
   AsyncValue<ShoppingList> list, {
   _Selection? selection,
 }) => list.when(
-  loading: () => const Center(child: FCircularProgress()),
+  loading: () => const Center(child: AnsiSpinner()),
   error: (e, st) => AnsiErrorState(
     what: 'the shopping list',
     error: e,

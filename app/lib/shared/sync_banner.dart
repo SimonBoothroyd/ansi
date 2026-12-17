@@ -17,6 +17,7 @@ import '../core/sync/sync_health.dart';
 import '../core/theme/ansi_theme.dart';
 import '../core/theme/ansi_tokens.dart';
 import '../core/words.dart';
+import '../features/release/presentation/release_watch.dart';
 import 'ansi_callout.dart';
 import 'ansi_modals.dart';
 import 'ansi_sheet_shell.dart';
@@ -38,7 +39,9 @@ class AnsiSyncBannerOver extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final shows = syncBannerShows(ref.watch(syncHealthProvider).asData?.value);
+    final shows =
+        syncBannerShows(ref.watch(syncHealthProvider).asData?.value) ||
+        ref.watch(releaseWatchProvider).outdated;
     return Column(
       children: [
         const AnsiSyncBanner(),
@@ -66,8 +69,12 @@ class AnsiSyncBanner extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final health = ref.watch(syncHealthProvider).asData?.value;
+    final release = ref.watch(releaseWatchProvider);
     return switch (health) {
-      // Settled and waiting are healthy.
+      // Settled and waiting are healthy; a new release still says so.
+      null ||
+      SyncSettled() ||
+      SyncWaiting() when release.outdated => _ReleaseStrip(release: release),
       null || SyncSettled() || SyncWaiting() => const SizedBox.shrink(),
       SyncStalled(:final queued, :final since) => _Banner(
         tone: SyncTone.warn,
@@ -78,6 +85,16 @@ class AnsiSyncBanner extends ConsumerWidget {
         action: 'Try now',
         onAction: () =>
             unawaited(ref.read(sessionControllerProvider.notifier).reconnect()),
+      ),
+      // Refused, and a newer Ansi is live: this build is the likely reason,
+      // and the reload is the fix. The drops stay, so the new build's banner
+      // still says what to do again.
+      SyncRefused(:final drops) when release.outdated => _Banner(
+        tone: SyncTone.bad,
+        title: '${drops.length} ${plural(drops.length, 'change')} didn’t sync.',
+        body: ansiUpdatedLine,
+        action: 'Reload',
+        onAction: () => _reload(ref),
       ),
       // One save writes a feast and its dishes: refused while Claude plans
       // it, every row names the same feast, and it reads as one change.
@@ -94,6 +111,35 @@ class AnsiSyncBanner extends ConsumerWidget {
       ),
     };
   }
+}
+
+/// The refused banner's line when a newer Ansi is live.
+const ansiUpdatedLine = 'Ansi has been updated. Reload, then do it again.';
+
+/// A focused field gives up its focus first, so the reload is not left
+/// waiting on it; whatever it commits on the way out is saved first.
+void _reload(WidgetRef ref) {
+  FocusManager.instance.primaryFocus?.unfocus();
+  ref.read(releaseWatchProvider.notifier).reloadWhenSafe();
+}
+
+/// A new Ansi is ready: the strip, in the banner's place, until *Reload*.
+class _ReleaseStrip extends ConsumerWidget {
+  const _ReleaseStrip({required this.release});
+
+  final ReleaseNotice release;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => AnsiCallout.banner(
+    tone: AnsiTone.herb,
+    icon: FLucideIcons.refreshCw,
+    title: 'A new Ansi is ready.',
+    body: release.waiting
+        ? 'Reloading once this is saved…'
+        : 'Reload to get it. Everything you’ve saved stays.',
+    action: release.waiting ? null : 'Reload',
+    onAction: () => _reload(ref),
+  );
 }
 
 /// "Didn’t sync": each refused write named by the thing it changed, opening

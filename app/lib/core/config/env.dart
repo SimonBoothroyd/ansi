@@ -20,6 +20,11 @@ abstract final class Env {
   /// browser is never reached by push.
   static const vapidPublicKey = String.fromEnvironment('VAPID_PUBLIC_KEY');
 
+  /// The release this build was cut from (`0.48.0`), stamped by the release
+  /// workflow. Blank in a local build: the web app then never checks for a
+  /// new release (`features/release`).
+  static const release = String.fromEnvironment('ANSI_RELEASE');
+
   /// True when the core config is present. Fail fast in bootstrap if false.
   static bool get isConfigured =>
       supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;

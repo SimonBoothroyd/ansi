@@ -779,7 +779,7 @@ stranger holding the endpoints and the anon key can create no account, so
 reaches no household's rows. Turning Pages on is the owner's call to accept
 that; nothing in the repo makes it for them.
 
-### 6.3 Two facts about the build
+### 6.3 Three facts about the build
 
 - **Cross-origin isolation is not required.** PowerSync's web build opens,
   writes and persists in Chrome with *and* without the COOP/COEP headers, which
@@ -797,6 +797,22 @@ that; nothing in the repo makes it for them.
   rewrite. What each route puts *in* that hash, and why the bar follows a pushed
   page at all, is
   [`navigation.md` §7](./design-docs/navigation.md#7-the-url-is-the-route).
+
+- **The build is stamped with its release, and a tab reloads onto a new
+  one.** The `web` job builds with `--build-name X.Y.Z` (so `version.json`
+  names the release; the tag's, as for Android) and
+  `--dart-define=ANSI_RELEASE=X.Y.Z` (so the running build knows itself),
+  then runs [`scripts/web_cache_bust.sh`](../scripts/web_cache_bust.sh),
+  which makes `index.html` load `flutter_bootstrap.js?v=X.Y.Z` and the
+  bootstrap load `main.dart.js?v=X.Y.Z`, failing the job if either rewrite
+  misses. Pages serves every file for ten minutes and `main.dart.js` has
+  one name in every release, so without the query a reload could run the
+  old code. A tab asks for `version.json` (no cache) when it comes back to
+  the front, every 30 minutes in front and when a write is refused; on a
+  different release it reloads to `?v=X.Y.Z` at a safe moment, or shows
+  *A new Ansi is ready*
+  ([plan 0073](./exec-plans/active/0073-web-new-release-reload.md),
+  `features/release`). A build with no `ANSI_RELEASE` never checks.
 
 ### 6.4 What a browser does not get
 

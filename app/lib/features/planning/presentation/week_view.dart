@@ -21,6 +21,7 @@ import '../../../core/theme/ansi_tokens.dart';
 import '../../../core/week_shape.dart';
 import '../../../shared/ansi_error_state.dart';
 import '../../../shared/ansi_layout.dart';
+import '../../../shared/ansi_spinner.dart';
 import '../../../shared/guarded_navigation.dart';
 import '../../../shared/write.dart';
 import '../../account/data/household_providers.dart';
@@ -181,7 +182,7 @@ class WeekView extends HookConsumerWidget {
           ],
         ),
         child: week.when(
-          loading: () => const Center(child: FCircularProgress()),
+          loading: () => const Center(child: AnsiSpinner()),
           error: (e, st) => AnsiErrorState(
             what: 'the week',
             error: e,

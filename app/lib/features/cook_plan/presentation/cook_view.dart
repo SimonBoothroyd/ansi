@@ -15,6 +15,7 @@ import '../../../core/week_shape.dart';
 import '../../../shared/ansi_error_state.dart';
 import '../../../shared/ansi_layout.dart';
 import '../../../shared/ansi_scroll.dart';
+import '../../../shared/ansi_spinner.dart';
 import '../../../shared/ansi_tap.dart';
 import '../../../shared/guarded_navigation.dart';
 import '../../../shared/week_strip.dart';
@@ -78,7 +79,7 @@ class CookView extends ConsumerWidget {
           suffixes: const [AskDoor(tab: AskWeekTab.cook)],
         ),
         child: plan.when(
-          loading: () => const Center(child: FCircularProgress()),
+          loading: () => const Center(child: AnsiSpinner()),
           error: (e, st) => AnsiErrorState(
             what: 'the cook plan',
             error: e,

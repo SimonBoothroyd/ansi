@@ -132,6 +132,11 @@ the router hands the shells, so the shells never import the feature.
   else. Inset reads (`viewInsetsOf`, `paddingOf`) are not viewport reads and are
   fine. The whole picture:
   [`../docs/design-docs/wide-screen.md`](../docs/design-docs/wide-screen.md).
+- **Every spinner is `AnsiSpinner(size: …)`** (`shared/ansi_spinner.dart`),
+  never a bare `FCircularProgress` and never a box around one: the glyph turns
+  about its box's centre, so a box smaller than the glyph puts the ring off the
+  pivot and it wobbles. Enforced by `test/structure/one_spinner_test.dart`;
+  the geometry by `test/shared/ansi_spinner_test.dart`.
 - **A feature people would not find alone ships with its tour stop.** A new
   screen, a new door, or something moved or hidden (behind a `⋯`, a
   long-press, a header icon, Account) gets a `TourAnchor(id: '…')` on the

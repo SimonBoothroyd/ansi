@@ -35,6 +35,7 @@ import '../../../shared/ansi_chip.dart';
 import '../../../shared/ansi_micro_label.dart';
 import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_sheet_shell.dart';
+import '../../../shared/ansi_spinner.dart';
 import '../../../shared/ansi_tap.dart';
 import '../../../shared/claude_how_to.dart';
 import '../../../shared/write.dart' show hostContextOf;
@@ -453,11 +454,7 @@ class FeastFormSheet extends HookConsumerWidget {
           key: const ValueKey('feast-submit'),
           onPress: ready && !saving.value ? () => unawaited(submit()) : null,
           prefix: saving.value
-              ? const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: FCircularProgress(),
-                )
+              ? const AnsiSpinner(size: FCircularProgressSizeVariant.xs)
               : null,
           child: Text(switch (action) {
             FeastFormAction.planTheFeast => 'Plan the feast',

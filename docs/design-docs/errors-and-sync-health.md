@@ -34,6 +34,7 @@ when a *specific* failure was designed for. What was missing was the
 | uploads stalled past the threshold | **banner**, plus the quiet lines turn amber |
 | a write was refused and discarded | **banner**, red, with the detail behind it |
 | an unhandled exception | **toast**, quiet, primary, with Copy details |
+| a new release is live (web) | **the strip**, herb, in the banner's place, with Reload — or a reload on its own back in front at a safe moment |
 | offline | **nothing.** See "What we don't say". |
 
 Every toast sits bottom-centre, stays six seconds, and swipes away left, right
@@ -146,6 +147,17 @@ code, the same string the console line carries, sit behind *Copy details*, and
 once the queue is empty, PowerSync keeps only what a bucket holds, so the
 phone reverts to the server's row (or drops a row the server never had),
 and the notice is all that is left of the change.
+
+**A refusal from an old build.** On the web a tab can outlive a release,
+and the old build's writes are then the likeliest to be refused. Every
+refusal asks which release is live (`features/release`); while it is not
+this build's, the red banner keeps its first line and says *Ansi has been
+updated. Reload, then do it again.*, with *Reload* in place of *Show me*.
+The drops stay recorded, so the new build's banner still names what to do
+again. With no refusal, a new release is the herb strip in the same place,
+*A new Ansi is ready.*, which the banner outranks; the tab reloads on its
+own when it comes back to the front with nothing open
+([plan 0073](../exec-plans/active/0073-web-new-release-reload.md)).
 
 **A natural key is not a refusal.** Two phones that each make the row for
 one natural key offline give it two ids, and the second PUT (an upsert by
@@ -309,11 +321,12 @@ app/lib/
     ansi_error_state.dart           what · why · Try again · Copy details
     describe_failure.dart           one honest sentence per failure family
     sync_words.dart                 the copy, written once
-    sync_banner.dart                the persistent state, hosted by the shell
+    sync_banner.dart                the persistent state and the release strip, hosted by the shell
     sync_health_row.dart            the /account screen's line
     sync_status_line.dart           the Shop list's line
 app/test/
   structure/no_bare_repo_write_test.dart   the invariant, mechanically
   structure/one_auth_stream_test.dart      one reader of the auth stream
   shared/sync_readouts_test.dart           the words, pinned
+  shared/sync_banner_release_test.dart     the strip and the refused banner's reload line
 ```
