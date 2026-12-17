@@ -16,8 +16,10 @@ import '../domain/feast_plan.dart';
 import '../domain/feast_recipe_payload.dart';
 import '../domain/feast_setup.dart';
 
-/// `{setup, plan}` → `{ok, violations}`, or `{ok: false, error}` naming what
-/// could not be read: what `check_plan` and `submit_plan` answer.
+/// `{setup, plan}` → `{ok, violations, clashes}`, or `{ok: false, error}`
+/// naming what could not be read: what `check_plan` and `submit_plan`
+/// answer. The clashes are the violations the cook decides, gathered into
+/// stretches of the day ([feastClashStretches]), earliest first.
 String feastServerCheck(String input) => _guard(input, (decoded) {
   final plan = decoded['plan'];
   if (plan == null) return {'ok': false, 'error': 'input.plan: required'};
@@ -33,6 +35,10 @@ String feastServerCheck(String input) => _guard(input, (decoded) {
   return {
     'ok': violations.isEmpty,
     'violations': [for (final v in violations) v.toJson()],
+    'clashes': [
+      for (final c in feastClashStretches(setup, parsed, violations))
+        c.toJson(),
+    ],
   };
 });
 

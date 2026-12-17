@@ -14,12 +14,18 @@ import {
   type TranscriptEntry,
 } from "./score_feast.ts";
 
-/** One question on [topic], with two options, as the run helper logs it. */
-function ask(topic: string, answer = "a"): TranscriptEntry {
+/** One question on [topic] for the stretch [when], with two options, as
+ *  the run helper logs it. */
+function ask(
+  topic: string,
+  answer = "a",
+  when = "12:00–12:30",
+): TranscriptEntry {
   return {
     tool: "ask_cook" as const,
     input: {
       topic,
+      when,
       question: `${topic}?`,
       options: [{ label: "a", description: "" }, {
         label: "b",
@@ -210,6 +216,62 @@ Deno.test("each dimension catches its failure", () => {
   assertEquals(facts["soup-last"].pass, false);
   assertEquals(facts["bake-early"].pass, false);
   assertEquals(facts["bake-count"].pass, false);
+});
+
+Deno.test("questions asked whole: in pairs, out of time order and without a stretch are counted", () => {
+  const run = passing(goodPlan());
+  const rest = run.transcript.filter((e) => e.tool !== "ask_cook");
+  // Earliest first, one question a stretch: nothing to count.
+  run.transcript = [
+    ...rest,
+    ask("hands", "a", "11:45–12:15"),
+    ask("oven", "a", "12:50–14:00"),
+  ];
+  let s = scoreFeast(run);
+  assertEquals(
+    [s.questions.in_pairs, s.questions.out_of_order, s.questions.no_when],
+    [0, 0, 0],
+  );
+  // The oven asked a pair at a time, the morning last, and one with no when.
+  run.transcript = [
+    ...rest,
+    ask("oven", "a", "13:00–14:00"),
+    ask("oven", "a", "13:30–14:00"),
+    ask("hands", "a", "11:45–12:15"),
+    { ...ask("timing"), input: { topic: "timing", options: [] } },
+  ];
+  s = scoreFeast(run);
+  assertEquals(
+    [s.questions.in_pairs, s.questions.out_of_order, s.questions.no_when],
+    [1, 1, 1],
+  );
+  assert(summary(s).includes("1 ASKED IN PAIRS"));
+  assert(summary(s).includes("1 OUT OF TIME ORDER"));
+});
+
+Deno.test("an oven answer names the figures of the whole plan it picks", () => {
+  const picked: TranscriptEntry = {
+    tool: "ask_cook",
+    input: {
+      topic: "oven",
+      when: "12:50–14:00",
+      question: "Which plan for the oven?",
+      options: [
+        {
+          label: "All at 200°",
+          description: "Oven on 200° from 12:40.",
+          lines: ["Stuffing · 13:35–14:00 · 200° for 25 min"],
+        },
+        {
+          label: "200°, then 220° for the last 10 min",
+          description: "Turn it up at 13:50.",
+          lines: ["Yorkshires · 13:19–14:00 · 220° for the last 10"],
+        },
+      ],
+    },
+    result: { answer: "200°, then 220° for the last 10 min" },
+  };
+  assertEquals([...cookTemperatures([picked])].sort(), [200, 220]);
 });
 
 Deno.test("an unreadable plan, or none, never scores as a pass", () => {

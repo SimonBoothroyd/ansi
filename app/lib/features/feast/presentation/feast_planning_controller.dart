@@ -53,9 +53,13 @@ class FeastAnswerRow {
     required this.topic,
     required this.answer,
     required this.who,
+    this.when = '',
   });
 
   final String topic;
+
+  /// The stretch of the day the question settled, `12:50–14:00`, or empty.
+  final String when;
   final String answer;
 
   /// `you chose`, `Ada chose`.
@@ -950,7 +954,12 @@ class FeastPlanningController extends _$FeastPlanningController {
               .subtract(_offset),
           answers: [
             for (final a in run.answers)
-              FeastAnswerRow(topic: a.topic, answer: a.answer, who: _who(a)),
+              FeastAnswerRow(
+                topic: a.topic,
+                when: a.when,
+                answer: a.answer,
+                who: _who(a),
+              ),
           ],
           recipesTook: run.recipesTook,
           question: question,

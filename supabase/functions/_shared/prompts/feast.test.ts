@@ -40,11 +40,11 @@ Deno.test("the prompts name the rulings", () => {
   assert(FEAST_BREAKDOWN_PROMPT.includes("lining a sheet, cites that step"));
   // The collation does the dry prep first and groups it, makes components
   // when their dishes want them, takes the setup as settled, asks one
-  // question at a time with options, and checks before it submits.
+  // question a stretch with whole plans, and checks before it submits.
   assert(FEAST_COLLATE_PROMPT.includes("Group like prep across dishes"));
   assert(FEAST_COLLATE_PROMPT.includes("cut and peeled before any heat"));
   assert(FEAST_COLLATE_PROMPT.includes("is not dry prep"));
-  assert(FEAST_COLLATE_PROMPT.includes("One question at a time, 2 to 4"));
+  assert(FEAST_COLLATE_PROMPT.includes("Ask one question per stretch"));
   assert(FEAST_COLLATE_PROMPT.includes("whole and settled"));
   assert(FEAST_COLLATE_PROMPT.includes("already fixed"));
   assert(FEAST_COLLATE_PROMPT.includes("check_plan"));
@@ -113,8 +113,51 @@ Deno.test("the wording rule: a friend's plain kitchen words, short options", () 
     assert(asking.includes(`"${word}"`), word);
   }
   assert(asking.includes("An option's label is a few words"));
-  assert(asking.includes("one short sentence on what happens"));
+  assert(asking.includes("one short sentence"));
+  assert(asking.includes("Its lines are one for each dish"));
   assert(asking.includes("times like 13:25"));
+});
+
+Deno.test("clashes are asked whole: a question a stretch, earliest first, earlier answers kept", () => {
+  const asking = FEAST_COLLATE_PROMPT.slice(
+    FEAST_COLLATE_PROMPT.indexOf("<asking>"),
+    FEAST_COLLATE_PROMPT.indexOf("</asking>"),
+  );
+  assert(asking.includes("Ask one question per stretch, never one per pair"));
+  assert(asking.includes("offer whole plans for it"));
+  assert(asking.includes("one answer settles them all"));
+  assert(asking.includes("in the order check_plan lists them, earliest first"));
+  assert(asking.includes("An answer holds for the rest of the planning"));
+  assert(asking.includes("keep every earlier answer as the cook gave it"));
+  assert(asking.includes("never offer an option that would undo one"));
+  assert(asking.includes("Give 2 or 3 options"));
+  // Time and temperature are the cook's call: Claude says what it would
+  // give a moved dish, and no rule of thumb is written in.
+  assert(asking.includes("say in its line how long you would give it"));
+  assert(asking.includes("the cook decides"));
+  assert(!/per degree|rule of thumb|%/.test(FEAST_COLLATE_PROMPT));
+  // Same time, always: nothing cooked early to wait.
+  assert(asking.includes("comes off the heat at the serving time"));
+  assert(asking.includes("Never offer to cook a dish early"));
+  // ask_cook carries the stretch and a line per dish.
+  assertEquals(ASK_COOK_SCHEMA.required, [
+    "topic",
+    "when",
+    "question",
+    "options",
+  ]);
+  const option = (ASK_COOK_SCHEMA.properties.options as {
+    items: { required: string[] };
+  }).items;
+  assertEquals(option.required, ["label", "description", "lines"]);
+  assertEquals(typeof example.ask_cook.when, "string");
+  assert(
+    example.ask_cook.options.every((o: { lines: unknown }) =>
+      Array.isArray(o.lines)
+    ),
+  );
+  const check = FEAST_TOOLS.find((t) => t.name === "check_plan")!;
+  assert(check.description.includes("clashes"), check.description);
 });
 
 Deno.test("the prompts are plain text: no line-continuation slash left in", () => {

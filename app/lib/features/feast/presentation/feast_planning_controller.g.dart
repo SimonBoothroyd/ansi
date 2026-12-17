@@ -69,7 +69,7 @@ final class FeastPlanningControllerProvider
 }
 
 String _$feastPlanningControllerHash() =>
-    r'6d7f7e456a699fe77982bad99577a245f08bdecc';
+    r'2418e104ac9df97c1cb7f1dc59f58622332dc712';
 
 /// The planning of one feast, read from the server for as long as a screen
 /// shows it. Shared by the planning screen, the feast form and the

@@ -96,12 +96,25 @@ there are cooks, and no plan task carries a cook.
 `_shared/prompts/__fixtures__/feast_example.json`'s `collate_turn` is one. The
 agent never asks about the setup.
 
-**`ask_cook` asks only about clashes.** Its `topic` is `oven` (temperatures and
-shelves), `timing` (a dish waiting longer than it holds), `hands` (more hands-on
-work at once than there are cooks) or `other` (any other trade-off that is the
-cook's). Its result is `{answer}`: the option's label or the cook's own words,
-and nothing else. The prompt asks for a friend's plain kitchen words, an
-option's label a few words and its description one short sentence.
+**`ask_cook` asks only about clashes, one question a stretch.** `check_plan`
+returns the clashes gathered into stretches of the day, earliest first
+(`clashes`, each with its `when`). The agent drafts the day at every recipe's
+own figures, then asks one question per stretch in that order, each option a
+whole plan for the stretch, and replans around every answer before the next; an
+earlier answer is never reopened. Every hot dish comes off the heat at serving,
+after only its own rest, so no option cooks a dish early to wait. How long a
+dish cooks at a temperature its recipe does not give is the cook's: the agent
+says what it would give it, and no rule in the prompt or the checker ties time
+to temperature.
+
+Its `topic` is `oven` (temperatures and shelves), `timing` (a dish waiting
+longer than it holds), `hands` (more hands-on work at once than there are cooks)
+or `other` (any other trade-off that is the cook's); `when` is the stretch
+(`12:50–14:00`); each of the 2 or 3 options has a label of a few words, a
+one-sentence description and `lines`, one plain string per dish in the stretch
+(`Stuffing · 13:35–14:00 · 200° for 25 min (recipe: 160° for 25–30)`). Its
+result is `{answer}`: the option's label or the cook's own words, and nothing
+else. The prompt asks for a friend's plain kitchen words.
 
 **Rounds: Keep planning.** A round is `FEAST_TURN_CAP` (15) agent turns. A
 collation at round `r` may have taken `r × 15` turns and carry `r × 31` messages

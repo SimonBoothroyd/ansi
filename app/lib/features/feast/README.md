@@ -32,7 +32,9 @@ feast/
                        its result holds, the recipe work it covers, its timer)
                        · nudged()
     feast_check.dart   checkFeast() — every rule, one message each ·
-                       feastCheckReport() — the command's whole job
+                       feastClashStretches() — the cook's clashes in
+                       stretches of the day · feastCheckReport() — the
+                       command's whole job
     feast_recipe_payload.dart  feastRecipePayload() — one recipe at its
                        servings as a breakdown is asked for it, with its
                        required_sources (the eval's builder, byte for
@@ -77,7 +79,9 @@ feast/
                        planning
     feast_planning_controller.dart · feast_planning_view.dart   planning:
                        the newest run, shown
-    feast_question_sheet.dart  Claude's question, and Stop planning
+    feast_question_sheet.dart  Claude's question: its stretch, each option's
+                       line per dish, what earlier answers settled, and
+                       Stop planning
     feast_timeline_view.dart   the plan's page: frame A from 1024 (full
                        screen), frame C below it in one column
     feast_timeline_lanes.dart  the drawing: dish lanes, blocks, free time,
@@ -109,12 +113,26 @@ temperature.* The rules:
 - a task starts after everything it waits on has finished
 - a result waits no longer than it holds: for whatever follows it, or for
   the table when nothing does
+- every hot dish comes off the heat at serving, after only its own rest and
+  finishing (`offHeatTooLong`): its last oven or hob task ends no earlier
+  than serving less the hands-on or timed tasks of the dish that follow it.
+  A passive wait with no timer counts for nothing, so a dish cooked early to
+  wait is refused; a sauce or a mash kept on a low ring is still on the heat
 - an oven has one temperature at a time
 - one shelf or ring holds one thing at a time
 - no more hands-on tasks at once than there are cooks (`tooManyHands`; a
   passive task takes nobody's hands)
 - every piece of recipe work the setup names (`step:…`, `timer:…`,
   `line:…`) is covered by some task
+
+The clashes that are the cook's to decide (one oven at two temperatures, a
+shelf or ring wanted twice, more hands-on work than cooks, a wait past its
+hold) are gathered by `feastClashStretches` into stretches of the day: two
+on the same oven, the hob or the hands are one stretch when their times
+overlap or touch, directly or through others, and two that share a task are
+one whatever they are on (`mixed`). Stretches come earliest first, each with
+its `when` (`12:50–14:00`), its tasks and its violations. The planner asks
+one question per stretch, in that order.
 
 A plan is JSON in the model's own terms: clock times as `"13:30"`, lengths in
 whole minutes, stations as `{"oven": "main", "shelf": 1, "temp_c": 200}` or
@@ -333,7 +351,7 @@ copying at once write one feast.
 ```
 cd app
 dart run tool/feast_check.dart input.json          # ok, or one rule per line
-dart run tool/feast_check.dart --json input.json   # the same as JSON
+dart run tool/feast_check.dart --json input.json   # {violations, clashes}
 ```
 
 The input is `{"setup": …, "plan": …}`. Exit 0 passes, 1 breaks a rule, 2 is

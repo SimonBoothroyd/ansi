@@ -3,8 +3,11 @@ import 'dart:convert';
 import 'package:ansi/features/feast/domain/feast_plan.dart';
 import 'package:ansi/features/feast/domain/feast_setup.dart';
 
-/// A small Sunday dinner that passes every rule: one oven with three
-/// shelves, four rings, two cooks, serving at 14:00. None of its tasks is
+/// A small Sunday dinner: one oven with three shelves, four rings, two
+/// cooks, serving at 14:00. As [taskJson] times it, its hot dishes come off
+/// the heat before the table, which the timeline and the live plan read
+/// as they are; [tableTaskJson] times them to the table, and passes every
+/// rule. None of its tasks is
 /// dry prep: the batter is a component, made when the Yorkshires want it.
 /// Every task cites the recipe work it comes from.
 Map<String, Object?> setupJson() => {
@@ -96,6 +99,20 @@ Map<String, Map<String, Object?>> taskJson() => {
   },
 };
 
+/// [taskJson] with every hot dish off the heat at the table: the roast
+/// cooks until 13:40 and is carved until 14:00, the Yorkshires bake until
+/// 14:00, the gravy simmers until 14:00. The heat still goes on at 12:05.
+Map<String, Map<String, Object?>> tableTaskJson() {
+  final tasks = taskJson();
+  tasks['r2']!['minutes'] = 95;
+  tasks['r3']!
+    ..['start'] = '13:40'
+    ..['minutes'] = 20;
+  tasks['y2']!['start'] = '13:40';
+  tasks['g1']!['minutes'] = 60;
+  return tasks;
+}
+
 FeastSetup setup([void Function(Map<String, Object?> json)? edit]) {
   final json = setupJson();
   edit?.call(json);
@@ -108,6 +125,22 @@ FeastPlan plan([void Function(Map<String, Map<String, Object?>> tasks)? edit]) {
   edit?.call(tasks);
   return FeastPlan.fromJson({'tasks': tasks.values.toList()});
 }
+
+/// [tableTaskJson]'s plan, after [edit] has changed the tasks' JSON.
+FeastPlan tablePlan([
+  void Function(Map<String, Map<String, Object?>> tasks)? edit,
+]) {
+  final tasks = tableTaskJson();
+  edit?.call(tasks);
+  return FeastPlan.fromJson({'tasks': tasks.values.toList()});
+}
+
+/// The checker's input: the setup and [tableTaskJson]'s plan, unless
+/// overridden.
+String tableInput({Object? setupOverride, Object? planOverride}) => jsonEncode({
+  'setup': setupOverride ?? setupJson(),
+  'plan': planOverride ?? {'tasks': tableTaskJson().values.toList()},
+});
 
 String input({Object? setupOverride, Object? planOverride}) => jsonEncode({
   'setup': setupOverride ?? setupJson(),

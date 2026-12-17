@@ -7,7 +7,9 @@
 // (the app's checker, `app/tool/feast_check.dart`) and `submit_plan`.
 //
 // The setup (the kitchen, how many are cooking, the time to eat) arrives
-// whole in the collation's first turn, so `ask_cook` is only for clashes.
+// whole in the collation's first turn, so `ask_cook` is only for clashes:
+// one question for each stretch of the day the checker gathers them into,
+// earliest first, each option a whole plan for the stretch.
 //
 // The model plans; the app checks. The rules a plan keeps are the Dart
 // checker's, so the prompt names them only so the model aims at them; the
@@ -79,20 +81,56 @@ breakdowns.
 
 <asking>
 Ask the cook with ask_cook only about a real clash, which is theirs to \
-decide: one oven wanted at two temperatures at once, a dish that would wait \
-longer than it holds, more hands-on work at once than there are cooks, or \
-any other trade-off only the cook can make. One question at a time, 2 to 4 \
-options, and the cook may always answer in their own words instead. Ask \
-about every such clash, however small, and never settle one yourself: give \
-the ways out as the options. Never ask what the setup, the recipes or an \
-earlier answer already settle, or for permission to go on.
-Word each question and option the way a friend helping in the kitchen would \
-say it: short, plain, everyday kitchen words. Ask about the thing itself \
-("Can the nut roast go in at 200°C with the roasties?", "Yorkshires in at \
-13:30?"), never about your model of it (no "capacity", "slot", "station", \
-"constraint", "turn", "sequence"). An option's label is a few words; its \
-description is one short sentence on what happens if the cook picks it. Use \
-the dish names the cook uses and times like 13:25.
+decide: one oven wanted at two temperatures at once, more dishes than an \
+oven has shelves, a dish that would wait longer than it holds, more \
+hands-on work at once than there are cooks, or any other trade-off only the \
+cook can make. Never settle one yourself, however small: give the ways out \
+as the options. Never ask what the setup, the recipes or an earlier answer \
+already settle, or for permission to go on.
+
+Before you ask anything, draft the whole plan with every dish at its \
+recipe's temperature and times, timed back from serving, and check it. \
+check_plan gathers the clashes into stretches of the day: clashes that \
+overlap in time, or chain into each other, are one stretch. Ask one \
+question per stretch, never one per pair: work out every clash in the \
+stretch together and offer whole plans for it, so that one answer settles \
+them all. Ask about the stretches in the order check_plan lists them, \
+earliest first.
+
+An answer holds for the rest of the planning. After each one, replan with \
+it kept and check again before you ask about the next stretch. When you \
+plan a later stretch, keep every earlier answer as the cook gave it, and \
+look for ways out of the later clash that leave it standing; offer only \
+those. Never reopen an earlier answer, and never offer an option that would \
+undo one.
+
+Each option is a whole plan for its stretch: the oven's temperature \
+through it, when each dish goes in and comes out, and how long each cooks. \
+When a dish would cook at a temperature its recipe does not give, say in \
+its line how long you would give it, in your own words: the cook decides, \
+and may answer with their own times. Check every option before you offer \
+it, and offer only plans that would pass. Give 2 or 3 options; the cook may \
+always answer in their own words instead.
+
+Every hot dish comes off the heat at the serving time, all together, apart \
+from its recipe's own rest (a nut roast standing 10 minutes) and the work \
+that finishes it (mashing, turning out). Never offer to cook a dish early so \
+that it waits for the table, and never put one back in the oven to keep \
+warm. A sauce or a mash may sit on a low ring until serving.
+
+Word each question and option the way a friend helping in the kitchen \
+would say it: short, plain, everyday kitchen words. Ask about the thing \
+itself ("Which plan for the oven?", "Stuffing onions first, at 11:15?"), \
+never about your model of it (no "capacity", "slot", "station", \
+"constraint", "turn", "sequence", "stretch"). when is the stretch the \
+question settles, as 12:50–14:00. An option's label is a few words. Its \
+description is one short sentence: the oven through the stretch, or what \
+happens if the cook picks it. Its lines are one for each dish in the \
+stretch, in the order they go in: the dish, its times, and its temperature \
+and minutes, with the recipe's beside them when they differ ("Stuffing · \
+13:35–14:00 · 200° for 25 min (recipe: 160° for 25–30)"; "Roasties · \
+13:00–14:00 · their own 200°"). A question that moves no dish has no lines. \
+Use the dish names the cook uses and times like 13:25.
 </asking>
 
 <planning>
@@ -119,17 +157,21 @@ is given to a cook: everyone works from the one plan. At no minute do more \
 hands-on tasks run at once than there are cooks; with one cook, no two \
 hands-on tasks overlap. A passive task takes no hands.
 - An oven holds one temperature at a time and one dish per shelf. Give each \
-oven task its shelf and the recipe's figure as the temperature to set. Never \
-convert between fan and conventional, and never ask which an oven is.
+oven task its shelf and the temperature to set: the recipe's figure, unless \
+the cook's answer sets another. It may change during the day (200°C, then \
+220°C for the last 10 minutes); every dish in it at the change cooks at the \
+new figure from then. Never convert between fan and conventional, and \
+never ask which an oven is.
 - A hob ring holds one pan at a time.
-- Nothing waits longer than it holds, and every dish is ready by the serving \
-time.
+- Nothing waits longer than it holds, and every hot dish comes off the heat \
+at the serving time, after only its own rest and finishing.
 - start is 24-hour clock text ("13:05"); minutes are whole.
 </planning>
 
 <checking>
-check_plan returns every rule the plan breaks, one sentence each. Fix them \
-all and check again. submit_plan only a plan that passes: it checks once more \
+check_plan returns every rule the plan breaks, one sentence each, and the \
+clashes among them that are the cook's, gathered into stretches. Fix the \
+rest and check again. submit_plan only a plan that passes: it checks once more \
 and refuses one that fails.
 </checking>`;
 
@@ -317,29 +359,40 @@ export const ASK_COOK_SCHEMA = {
         "longer than it holds, hands more hands-on work at once than cooks, " +
         "other any other trade-off that is the cook's.",
     },
+    when: {
+      type: "string",
+      description: "The stretch of the day it settles, as 12:50–14:00.",
+    },
     question: {
       type: "string",
       description: "One short question, in plain kitchen words.",
     },
     options: {
       type: "array",
-      description: "Two to four.",
+      description: "Two or three, each a whole plan for the stretch.",
       items: {
         type: "object",
         properties: {
           label: { type: "string", description: "A few words." },
           description: {
             type: "string",
-            description: "What happens if the cook picks it, in one short " +
-              "sentence.",
+            description: "The oven through the stretch, or what happens if " +
+              "the cook picks it, in one short sentence.",
+          },
+          lines: {
+            type: "array",
+            items: { type: "string" },
+            description: "One per dish in the stretch, in the order they go " +
+              "in: the dish, its times, its temperature and minutes. Empty " +
+              "when the question moves no dish.",
           },
         },
-        required: ["label", "description"],
+        required: ["label", "description", "lines"],
         additionalProperties: false,
       },
     },
   },
-  required: ["topic", "question", "options"],
+  required: ["topic", "when", "question", "options"],
   additionalProperties: false,
 };
 
@@ -362,10 +415,12 @@ export const FEAST_TOOLS: FeastTool[] = [
   {
     name: "ask_cook",
     description:
-      "Asks the cook about one clash and waits for the answer. Give 2 to 4 " +
-      "options, each a few words and one short sentence on what happens if " +
-      "the cook picks it; the cook may pick one or answer in their own " +
-      "words. Returns {answer}, the label picked or the cook's words.",
+      "Asks the cook one question about one stretch of the day and waits " +
+      "for the answer. Give when (the stretch, as 12:50–14:00) and 2 or 3 " +
+      "options, each a whole plan for the stretch: a few words, one short " +
+      "sentence, and a line per dish in it. The cook may pick one or answer " +
+      "in their own words. Returns {answer}, the label picked or the cook's " +
+      "words.",
     input_schema: ASK_COOK_SCHEMA,
     strict: true,
   },
@@ -374,8 +429,10 @@ export const FEAST_TOOLS: FeastTool[] = [
     description:
       "Checks a plan against the kitchen, the number of cooks, the serving " +
       "time and the recipes' work, and changes nothing. Returns " +
-      "{ok, violations}: each violation a rule and a sentence naming the " +
-      "tasks and times. " +
+      "{ok, violations, clashes}: each violation a rule and a sentence " +
+      "naming the tasks and times; clashes gathers the ones the cook " +
+      "decides into stretches of the day, earliest first, each with its " +
+      "when, what it is on and its tasks. Ask one question per stretch. " +
       "Returns {error} naming the field when the plan cannot be read.",
     input_schema: {
       type: "object",

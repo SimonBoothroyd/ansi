@@ -536,16 +536,28 @@ void main() {
       topic: 'oven',
       question: 'One oven, four temperatures. What do you want to do?',
       options: [
-        (label: 'All at 200°', description: 'Everything goes in together.'),
-        (label: 'One after another', description: 'Each at its own.'),
+        (
+          label: 'All at 200°',
+          description: 'Everything goes in together.',
+          lines: [],
+        ),
+        (
+          label: 'One after another',
+          description: 'Each at its own.',
+          lines: [],
+        ),
       ],
     );
 
     late _Planning planning;
 
-    Future<List<String?>> open(WidgetTester tester) async {
+    Future<List<String?>> open(
+      WidgetTester tester, {
+      FeastQuestion shown = question,
+      FeastPlanningState initial = const FeastPlanningOpening(),
+    }) async {
       filterForuiSemanticsAssertions();
-      planning = _Planning();
+      planning = _Planning(initial);
       final closed = <String?>[];
       final router = GoRouter(
         routes: [
@@ -553,15 +565,12 @@ void main() {
             path: '/',
             builder: (context, _) => Center(
               child: FButton(
-                onPress: () async =>
-                    closed.add(switch (await showFeastQuestionSheet(
-                      context,
-                      'f-1',
-                      question,
-                    )) {
-                      FeastStopPressed() => 'stop',
-                      null => null,
-                    }),
+                onPress: () async => closed.add(
+                  switch (await showFeastQuestionSheet(context, 'f-1', shown)) {
+                    FeastStopPressed() => 'stop',
+                    null => null,
+                  },
+                ),
                 child: const Text('ask'),
               ),
             ),
@@ -631,6 +640,64 @@ void main() {
       expect(planning.answers, ['All at 200°', 'All at 200°']);
       expect(planning.replyIds.toSet(), hasLength(1));
       expect(find.byKey(const ValueKey('feast-answer-send')), findsNothing);
+    });
+
+    const whole = FeastQuestion(
+      toolUseId: 'tu-2',
+      topic: 'oven',
+      when: '12:50–14:00',
+      question: 'One oven, four temperatures. Which plan for the oven?',
+      options: [
+        (
+          label: 'All at 200°',
+          description: 'Oven on 200° at 12:40 and left there.',
+          lines: [
+            'Nut roast · 12:50–13:50 · 200° for 60 min, foil on',
+            'Roasties · 13:00–14:00 · their own 200°',
+          ],
+        ),
+        (label: 'Up to 220° at 13:50', description: 'Turn it up.', lines: []),
+      ],
+    );
+
+    testWidgets('a whole-plan question says its stretch and a line per '
+        'dish', (tester) async {
+      await open(tester, shown: whole);
+      expect(find.text('12:50 to 14:00'), findsOneWidget);
+      expect(find.text('Nut roast'), findsOneWidget);
+      expect(find.text('12:50–13:50'), findsOneWidget);
+      expect(find.text('200° for 60 min, foil on'), findsOneWidget);
+      expect(find.text('their own 200°'), findsOneWidget);
+      expect(find.byKey(const ValueKey('feast-settled')), findsNothing);
+      // A tap anywhere on the plan sends its label.
+      await tester.tap(find.text('their own 200°'));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(planning.answers, ['All at 200°']);
+    });
+
+    testWidgets('a later question shows what the earlier answers settled', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        shown: whole,
+        initial: FeastPlanningTimings(
+          const FeastPlanningFacts(name: 'Christmas dinner', dishes: 6),
+          since: DateTime(2026, 12, 25, 9),
+          answers: const [
+            FeastAnswerRow(
+              topic: 'hands',
+              when: '11:15–11:45',
+              answer: 'Onions first, on their own',
+              who: 'you chose',
+            ),
+          ],
+          question: whole,
+        ),
+      );
+      expect(find.byKey(const ValueKey('feast-settled')), findsOneWidget);
+      expect(find.text('Onions first, on their own'), findsOneWidget);
+      expect(find.text('Hands · 11:15 to 11:45 · you chose'), findsOneWidget);
     });
 
     testWidgets('Something else is typed and sent', (tester) async {

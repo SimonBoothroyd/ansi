@@ -247,6 +247,7 @@ function replyDecision(
             {
               tool_use_id: reply.tool_use_id,
               topic: run.question.topic,
+              ...(run.question.when ? { when: run.question.when } : {}),
               answer: reply.answer,
               member_id: reply.member_id,
             },
@@ -388,25 +389,29 @@ export function readQuestion(
   if (!Array.isArray(options) || options.length < 2 || options.length > 4) {
     return { error: "input.options: give 2 to 4" };
   }
-  const read: { label: string; description: string }[] = [];
+  const read: RunQuestion["options"] = [];
   for (const [n, o] of options.entries()) {
-    const label = o && typeof o === "object"
-      ? (o as Record<string, unknown>).label
-      : undefined;
-    const description = o && typeof o === "object"
-      ? (o as Record<string, unknown>).description
-      : undefined;
+    const option = o && typeof o === "object"
+      ? o as Record<string, unknown>
+      : {};
+    const { label, description, lines } = option;
     if (typeof label !== "string" || label.trim() === "") {
       return { error: `input.options[${n}].label: required` };
     }
     read.push({
       label: label.trim(),
       description: typeof description === "string" ? description.trim() : "",
+      lines: Array.isArray(lines)
+        ? lines.flatMap((l) =>
+          typeof l === "string" && l.trim() !== "" ? [l.trim()] : []
+        )
+        : [],
     });
   }
   return {
     question: {
       topic: typeof i.topic === "string" ? i.topic : "other",
+      when: typeof i.when === "string" ? i.when.trim() : "",
       question: i.question.trim(),
       options: read,
     },

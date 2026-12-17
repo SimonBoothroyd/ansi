@@ -1,11 +1,17 @@
-/// A clash: the only thing Claude asks. Tap an answer and it's sent; there's
-/// no OK. The tapped option shows *Sending…* until the server has it, and
-/// the sheet closes then. A send that fails keeps the sheet open and the
-/// answer chosen, says *Couldn't reach Ansi. Your answer is still here.*
-/// under it, and *Send* sends the same reply again. *Something else* takes
-/// typing, so it has its own send. *Later* shuts the sheet and keeps
-/// everything; *Stop planning* stops it. The same sheet shows on every
-/// device of the home, and the first answer is kept.
+/// A clash: the only thing Claude asks, one question for a stretch of the
+/// day, said under the sheet's title (*12:50 to 14:00*). Each option is a
+/// whole plan for the stretch: a few words, a sentence, and a line per dish
+/// in it (*Nut roast · 12:50–13:50 · 200° for 60 min*). What earlier answers
+/// settled is above the question, so a later one is read with them.
+///
+/// Tap an answer and it's sent; there's no OK. The tapped option shows
+/// *Sending…* until the server has it, and the sheet closes then. A send
+/// that fails keeps the sheet open and the answer chosen, says *Couldn't
+/// reach Ansi. Your answer is still here.* under it, and *Send* sends the
+/// same reply again. *Something else* takes typing, so it has its own send.
+/// *Later* shuts the sheet and keeps everything; *Stop planning* stops it.
+/// The same sheet shows on every device of the home, and the first answer
+/// is kept.
 library;
 
 import 'dart:async';
@@ -68,6 +74,11 @@ class FeastQuestionSheet extends HookConsumerWidget {
     final text = useValueListenable(other).text.trim();
     final provider = feastPlanningControllerProvider(feastId);
     final screen = ref.watch(provider);
+    // What earlier answers settled, shown above a later question.
+    final settled = switch (screen.state) {
+      FeastPlanningTimings(:final answers) => answers,
+      _ => const <FeastAnswerRow>[],
+    };
     final pending = switch (screen.send) {
       final FeastSend s when s.kind == FeastReplyKind.answer => s,
       _ => null,
@@ -118,6 +129,16 @@ class FeastQuestionSheet extends HookConsumerWidget {
       dismiss: AnsiSheetDismiss.none,
       scrollable: true,
       children: [
+        if (question.when.isNotEmpty)
+          Text(
+            feastWhenWords(question.when),
+            key: const ValueKey('feast-question-when'),
+            style: ansiMono(size: 11, color: AnsiColors.cautionInk),
+          ),
+        if (settled.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          FeastSettledCard(settled),
+        ],
         const SizedBox(height: 8),
         Text(question.question, style: ansiSans(size: 15)),
         const SizedBox(height: 14),
@@ -162,6 +183,7 @@ class FeastQuestionSheet extends HookConsumerWidget {
                           style: ansiSans(size: 13, color: AnsiColors.muted),
                         ),
                       ],
+                      if (o.lines.isNotEmpty) FeastOptionLines(o.lines),
                       ?sendingFor(o.label),
                     ],
                   ),
@@ -240,3 +262,140 @@ class FeastQuestionSheet extends HookConsumerWidget {
 
 /// Said under an answer that could not be sent.
 const feastAnswerUnsent = 'Couldn’t reach Ansi. Your answer is still here.';
+
+/// `12:50 to 14:00`, from the stretch as the question gives it.
+String feastWhenWords(String when) =>
+    when.replaceAll(RegExp(r'\s*[–-]\s*'), ' to ');
+
+/// An option's lines, one per dish in the stretch. A line is the agent's
+/// words, `Nut roast · 12:50–13:50 · 200° for 60 min`: the part before the
+/// first ` · ` is drawn as the dish, the next as its times, the rest as said.
+class FeastOptionLines extends StatelessWidget {
+  const FeastOptionLines(this.lines, {super.key});
+
+  final List<String> lines;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(top: 8),
+    padding: const EdgeInsets.only(top: 6),
+    decoration: const BoxDecoration(
+      border: Border(top: BorderSide(color: AnsiColors.line)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [for (final line in lines) _line(line)],
+    ),
+  );
+
+  Widget _line(String line) {
+    final parts = line.split(' · ');
+    if (parts.length < 2) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Text(line, style: ansiSans(size: 12.5)),
+      );
+    }
+    final rest = parts.length > 2 ? parts.sublist(2).join(' · ') : '';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 92,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  parts[0],
+                  style: ansiSans(
+                    size: 12.5,
+                    weight: FontWeight.w600,
+                    color: AnsiColors.herbDeep,
+                  ),
+                ),
+                Text(
+                  parts[1],
+                  style: ansiMono(size: 10.5, color: AnsiColors.muted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(child: Text(rest, style: ansiSans(size: 12.5))),
+        ],
+      ),
+    );
+  }
+}
+
+/// What the cook's earlier answers settled, above a later question: each
+/// answer with its question's stretch and who chose it.
+class FeastSettledCard extends StatelessWidget {
+  const FeastSettledCard(this.answers, {super.key});
+
+  final List<FeastAnswerRow> answers;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const ValueKey('feast-settled'),
+    width: double.infinity,
+    padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+    decoration: BoxDecoration(
+      color: AnsiColors.paper,
+      border: Border.all(color: AnsiColors.line),
+      borderRadius: BorderRadius.circular(AnsiRadii.box),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'SETTLED',
+          style: ansiMono(
+            size: 10,
+            color: AnsiColors.muted,
+            letterSpacing: 1.2,
+          ),
+        ),
+        for (final a in answers)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Icon(
+                    FLucideIcons.check,
+                    size: 14,
+                    color: AnsiColors.herb,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        a.answer,
+                        style: ansiSans(size: 13.5, weight: FontWeight.w600),
+                      ),
+                      Text(
+                        [
+                          feastTopicLabel(a.topic),
+                          if (a.when.isNotEmpty) feastWhenWords(a.when),
+                          a.who,
+                        ].join(' · '),
+                        style: ansiSans(size: 12, color: AnsiColors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
+}

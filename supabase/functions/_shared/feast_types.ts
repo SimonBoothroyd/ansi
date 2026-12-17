@@ -125,9 +125,12 @@ export interface FeastPlanJson {
 
 export interface AskCookInput {
   topic: FeastTopic;
+  /** The stretch of the day it settles, `12:50–14:00`. */
+  when: string;
   question: string;
-  /** Two to four. The cook may always answer in their own words instead. */
-  options: { label: string; description: string }[];
+  /** Two or three, each a whole plan for the stretch with a line per dish in
+   *  it. The cook may always answer in their own words instead. */
+  options: { label: string; description: string; lines: string[] }[];
 }
 
 export interface AskCookResult {
@@ -142,10 +145,27 @@ export interface FeastViolationJson {
   tasks?: string[];
 }
 
+/** The clashes of one stretch of the day, as `feast_check --json` gathers
+ *  them: the cook decides them with one question. */
+export interface FeastClashJson {
+  /** `12:50–14:00`. */
+  when: string;
+  /** `oven`, `hob`, `hands`, `timing`, or `mixed`. */
+  on: string;
+  tasks: string[];
+  /** Indexes into the violations. */
+  violations: number[];
+}
+
 /** What `check_plan` and `submit_plan` return. */
 export type FeastCheckResult =
-  | { ok: true; violations: []; saved?: boolean }
-  | { ok: false; violations: FeastViolationJson[]; saved?: false }
+  | { ok: true; violations: []; clashes?: []; saved?: boolean }
+  | {
+    ok: false;
+    violations: FeastViolationJson[];
+    clashes?: FeastClashJson[];
+    saved?: false;
+  }
   | { ok: false; error: string };
 
 // --- The door's wire ----------------------------------------------------------

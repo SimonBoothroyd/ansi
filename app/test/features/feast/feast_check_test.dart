@@ -10,7 +10,7 @@ void main() {
   List<FeastViolation> check([
     void Function(Map<String, Map<String, Object?>>)? editPlan,
     void Function(Map<String, Object?>)? editSetup,
-  ]) => checkFeast(setup(editSetup), plan(editPlan));
+  ]) => checkFeast(setup(editSetup), tablePlan(editPlan));
 
   /// The one violation [editPlan] causes, which must be of [rule].
   FeastViolation only(
@@ -62,7 +62,7 @@ void main() {
 
     test('no task names a cook, and a stray one is ignored', () {
       expect(check((t) => t['y1']!['cook'] = 'mum'), isEmpty);
-      expect(plan().tasks.first.toJson().containsKey('cook'), isFalse);
+      expect(tablePlan().tasks.first.toJson().containsKey('cook'), isFalse);
     });
 
     test('a task waits only on tasks in the plan, never on itself', () {
@@ -124,7 +124,7 @@ void main() {
     test('a nudge before midnight is the night before', () {
       final found = checkFeast(
         setup(),
-        plan().nudged(-12 * 60 - 1, started: const {}),
+        tablePlan().nudged(-12 * 60 - 1, started: const {}),
       );
       expect(found.map((v) => v.rule), contains(FeastRule.beforeTheDay));
       expect(
@@ -154,27 +154,33 @@ void main() {
       expect(
         v.message,
         '"Rest and carve" (Vegan roast) starts at 13:00, but "Roast cooks" '
-        '(Vegan roast) only finishes at 13:05.',
+        '(Vegan roast) only finishes at 13:40.',
       );
       expect(v.taskIds, ['r2', 'r3']);
     });
 
     test('a result waits no longer than it holds for what follows', () {
       final v = only(FeastRule.waitsTooLong, (t) {
-        t['r2']!['holds_minutes'] = 10;
+        t['y1']!['holds_minutes'] = 10;
       });
-      expect(v.message, contains('waits 25 min for "Rest and carve"'));
+      expect(v.message, contains('waits 105 min for "Yorkshires bake"'));
       expect(v.message, endsWith('It holds 10.'));
     });
 
     test('nor for the table, when nothing follows it', () {
-      final v = only(FeastRule.waitsTooLong, (t) {
-        t['y2']!['holds_minutes'] = 0;
+      // Done early, it is also off the heat before the table.
+      final found = check((t) {
+        t['g1']!['minutes'] = 40;
+        t['g1']!['holds_minutes'] = 0;
       });
+      expect(found.map((v) => v.rule), [
+        FeastRule.waitsTooLong,
+        FeastRule.offHeatTooLong,
+      ]);
       expect(
-        v.message,
-        '"Yorkshires bake" (Yorkshires) is done at 13:30 and waits 30 min '
-        'for the table at 14:00. It holds 0.',
+        found.first.message,
+        '"Gravy simmers" (Gravy) is done at 13:40 and waits 20 min for the '
+        'table at 14:00. It holds 0.',
       );
     });
   });
@@ -186,11 +192,12 @@ void main() {
     ) =>
         (s) => s['holds'] = byId;
 
+    // The batter is whisked at 11:45 and waits 105 min for its bake.
     test('a plan may not lengthen the hold its recipe gives', () {
       final found = check(
-        null,
+        (t) => t['y1']!['holds_minutes'] = 120,
         holds({
-          'r2': {'holds_minutes': 10},
+          'y1': {'holds_minutes': 10},
         }),
       );
       expect(found.map((v) => v.rule), [
@@ -199,21 +206,21 @@ void main() {
       ]);
       expect(
         found.first.message,
-        '"Roast cooks" (Vegan roast) holds 30 min in the plan, but its '
+        '"Whisk the batter" (Yorkshires) holds 120 min in the plan, but its '
         'recipe gives it 10 min. A plan may shorten a hold, never lengthen '
         'it.',
       );
-      expect(found.first.taskIds, ['r2']);
-      // The wait is held to the recipe's 10, not the plan's 30.
-      expect(found.last.message, contains('waits 25 min'));
+      expect(found.first.taskIds, ['y1']);
+      // The wait is held to the recipe's 10, not the plan's 120.
+      expect(found.last.message, contains('waits 105 min'));
       expect(found.last.message, endsWith('It holds 10.'));
     });
 
     test('nor clear it where the recipe gives a number', () {
       final found = check(
-        (t) => t['r2']!.remove('holds_minutes'),
+        null,
         holds({
-          'r2': {'holds_minutes': 10},
+          'y1': {'holds_minutes': 10},
         }),
       );
       expect(found.map((v) => v.rule), [
@@ -223,7 +230,7 @@ void main() {
       expect(
         found.first.message,
         startsWith(
-          '"Roast cooks" (Vegan roast) waits as long as it likes in the '
+          '"Whisk the batter" (Yorkshires) waits as long as it likes in the '
           'plan, but its recipe gives it 10 min.',
         ),
       );
@@ -231,12 +238,12 @@ void main() {
 
     test('a plan may shorten a hold, and is held to its own', () {
       final roomy = holds({
-        'r2': {'holds_minutes': 60},
+        'y1': {'holds_minutes': 600},
       });
-      expect(check(null, roomy), isEmpty);
+      expect(check((t) => t['y1']!['holds_minutes'] = 120, roomy), isEmpty);
       final v = only(
         FeastRule.waitsTooLong,
-        (t) => t['r2']!['holds_minutes'] = 10,
+        (t) => t['y1']!['holds_minutes'] = 10,
         roomy,
       );
       expect(v.message, endsWith('It holds 10.'));
@@ -256,7 +263,10 @@ void main() {
 
     test('a task with an id of its own is held to the loosest recipe task '
         'it covers', () {
-      // The gravy simmers until 13:40 and waits 20 min for the table.
+      // Cut short, the gravy simmers until 13:40 and waits 20 min for the
+      // table.
+      void early(Map<String, Map<String, Object?>> t) =>
+          t['g1']!['minutes'] = 40;
       final twoJobs = holds({
         'gravy-1': {
           'holds_minutes': 5,
@@ -272,10 +282,11 @@ void main() {
           'sources': ['line:g1', 'step:g9'],
         },
       });
-      final found = check(null, twoJobs);
+      final found = check(early, twoJobs);
       expect(found.map((v) => v.rule), [
         FeastRule.holdLoosened,
         FeastRule.waitsTooLong,
+        FeastRule.offHeatTooLong,
       ]);
       expect(
         found.first.message,
@@ -284,7 +295,7 @@ void main() {
           'but the recipe tasks it covers hold at most 10 min.',
         ),
       );
-      expect(found.last.message, endsWith('It holds 10.'));
+      expect(found[1].message, endsWith('It holds 10.'));
       // One of them waits as long as it likes, so the merge may too.
       expect(
         check(
@@ -459,6 +470,7 @@ void main() {
         'named', () {
       final found = check((t) {
         t['g1']!['start'] = '11:30';
+        t['g1']!['minutes'] = 150;
         onion('11:30')(t);
         t['o2'] = task(
           'o2',
@@ -482,17 +494,16 @@ void main() {
     test('prep that waits on something heated comes when that is ready', () {
       // Slicing waits on the carving, which waits on the roast.
       expect(
-        check(
-          (t) => t['r4'] = task(
+        check((t) {
+          t['r3']!['minutes'] = 10;
+          t['r4'] = task(
             'r4',
             'Slice the roast',
             dish: 'roast',
-            start: '13:45',
-            minutes: 5,
+            start: '13:50',
             after: ['r3'],
-          ),
-          work([], {'r4': true}),
-        ),
+          );
+        }, work([], {'r4': true})),
         isEmpty,
       );
     });
@@ -654,14 +665,14 @@ void main() {
   group('the kitchen and the hands', () {
     test('an oven has one temperature at a time', () {
       final v = only(FeastRule.ovenTwoTemperatures, (t) {
-        t['y2']!['start'] = '12:50';
+        t['y2']!['start'] = '13:30';
+        t['y2']!['minutes'] = 30;
         t['y2']!['station'] = {'oven': 'main', 'shelf': 2, 'temp_c': 220};
-        t['y2']!['holds_minutes'] = 70;
       });
       expect(
         v.message,
         'The oven is at 200°C for "Roast cooks" (Vegan roast) and 220°C for '
-        '"Yorkshires bake" (Yorkshires) at 12:50. An oven has one '
+        '"Yorkshires bake" (Yorkshires) at 13:30. An oven has one '
         'temperature.',
       );
     });
@@ -669,9 +680,9 @@ void main() {
     test('two dishes may share the oven at one temperature', () {
       expect(
         check((t) {
-          t['y2']!['start'] = '12:50';
+          t['y2']!['start'] = '13:30';
+          t['y2']!['minutes'] = 30;
           t['y2']!['station'] = {'oven': 'main', 'shelf': 2, 'temp_c': 200};
-          t['y2']!['holds_minutes'] = 70;
         }),
         isEmpty,
       );
@@ -679,11 +690,11 @@ void main() {
 
     test('one shelf holds one thing at a time', () {
       final v = only(FeastRule.stationDoubleBooked, (t) {
-        t['y2']!['start'] = '12:50';
+        t['y2']!['start'] = '13:30';
+        t['y2']!['minutes'] = 30;
         t['y2']!['station'] = {'oven': 'main', 'shelf': 1, 'temp_c': 200};
-        t['y2']!['holds_minutes'] = 70;
       });
-      expect(v.message, contains('both need shelf 1 of the oven at 12:50'));
+      expect(v.message, contains('both need shelf 1 of the oven at 13:30'));
     });
 
     test('one ring holds one pan at a time', () {
@@ -779,9 +790,9 @@ void main() {
       expect(v.message, startsWith('No task covers line:g1'));
     });
 
-    /// The Yorkshires' bake, [minutes] long, still ending at 13:30.
+    /// The Yorkshires' bake, [minutes] long, still ending at 14:00.
     void bakeFor(Map<String, Map<String, Object?>> t, int minutes) {
-      t['y2']!['start'] = formatClock(13 * 60 + 30 - minutes);
+      t['y2']!['start'] = formatClock(14 * 60 - minutes);
       t['y2']!['minutes'] = minutes;
     }
 
@@ -803,14 +814,14 @@ void main() {
       expect(check((t) => bakeFor(t, 3), (s) => s.remove('timers')), isEmpty);
     });
 
-    /// The bake split in two: [first] from 13:10, [second] ending at 13:30.
+    /// The bake split in two: [first] from 13:40, [second] ending at 14:00.
     void splitBake(Map<String, Map<String, Object?>> t, int first, int second) {
       t['y2']!['minutes'] = first;
       t['y3'] = {
         ...t['y2']!,
         'id': 'y3',
         'label': 'Yorkshires finish',
-        'start': formatClock(13 * 60 + 30 - second),
+        'start': formatClock(14 * 60 - second),
         'minutes': second,
         'after': ['y2'],
       };
@@ -832,6 +843,136 @@ void main() {
     });
   });
 
+  group('every hot dish off the heat at the table', () {
+    test('a dish done early fails, saying when', () {
+      final v = only(FeastRule.offHeatTooLong, (t) => t['g1']!['minutes'] = 40);
+      expect(
+        v.message,
+        '"Gravy simmers" (Gravy) comes off the heat at 13:40, 20 min before '
+        'serving at 14:00. Every hot dish comes off the heat at serving, '
+        'after only its own rest and finishing.',
+      );
+      expect(v.taskIds, ['g1']);
+    });
+
+    test('its own finishing counts: hands-on work, or a recipe timer', () {
+      // The roast is out at 13:40 and carved until 14:00: the fixture passes.
+      void rest(Map<String, Map<String, Object?>> t) =>
+          t['r3']!['kind'] = 'passive';
+      final waiting = only(FeastRule.offHeatTooLong, rest);
+      expect(waiting.message, contains('comes off the heat at 13:40, 20 min'));
+      expect(
+        check((t) {
+          rest(t);
+          t['r3']!['timer'] = {'low_seconds': 1200, 'high_seconds': 1200};
+        }),
+        isEmpty,
+      );
+    });
+
+    test('a gap before the finishing is a wait', () {
+      final v = only(FeastRule.offHeatTooLong, (t) {
+        t['r3']!['start'] = '13:45';
+        t['r3']!['minutes'] = 15;
+      });
+      expect(
+        v.message,
+        '"Roast cooks" (Vegan roast) comes off the heat at 13:40, 20 min '
+        'before serving at 14:00, and what follows it in the dish takes 15 '
+        'min. Every hot dish comes off the heat at serving, after only its '
+        'own rest and finishing.',
+      );
+    });
+
+    test('a dish with nothing on the heat is not held to it', () {
+      expect(
+        check((t) {
+          t['y2']!.remove('station');
+          t['y2']!.remove('holds_minutes');
+          t['y2']!['start'] = '12:40';
+        }),
+        isEmpty,
+      );
+    });
+  });
+
+  group('clashes gathered into stretches', () {
+    List<FeastClashStretch> stretches([
+      void Function(Map<String, Map<String, Object?>>)? editPlan,
+      void Function(Map<String, Object?>)? editSetup,
+    ]) {
+      final s = setup(editSetup);
+      final p = tablePlan(editPlan);
+      return feastClashStretches(s, p, checkFeast(s, p));
+    }
+
+    /// The Yorkshires at 220°C beside the roast's last ten minutes, and a
+    /// stuffing at 160°C beside both.
+    void ovenClashes(Map<String, Map<String, Object?>> t) {
+      t['y2']!['start'] = '13:30';
+      t['y2']!['minutes'] = 30;
+      t['y2']!['station'] = {'oven': 'main', 'shelf': 2, 'temp_c': 220};
+      t['s1'] = {
+        'id': 's1',
+        'dish': 'gravy',
+        'label': 'Stuffing bakes',
+        'kind': 'passive',
+        'start': '13:35',
+        'minutes': 25,
+        'station': {'oven': 'main', 'shelf': 3, 'temp_c': 160},
+        'sources': ['line:g1'],
+      };
+    }
+
+    test('a plan that passes has none', () {
+      expect(stretches(), isEmpty);
+    });
+
+    test('oven clashes that overlap or chain are one stretch', () {
+      final found = stretches(ovenClashes);
+      expect(found.map((c) => c.toJson()), [
+        {
+          'when': '12:05–14:00',
+          'on': 'oven',
+          'tasks': ['r2', 'y2', 's1'],
+          'violations': [0, 1, 2],
+        },
+      ]);
+    });
+
+    test('clashes far apart in the day are apart, the earliest first', () {
+      final found = stretches((t) {
+        ovenClashes(t);
+        t['r1']!['start'] = '11:50';
+      }, (s) => s['cooks'] = 1);
+      expect(found.map((c) => (c.on, c.toJson()['when'])), [
+        ('hands', '11:45–11:55'),
+        ('oven', '12:05–14:00'),
+      ]);
+    });
+
+    test('clashes on different things that share a task are one', () {
+      // One cook whisks while the roast goes in, and the batter then waits
+      // past its hold for the bake.
+      final found = stretches((t) {
+        t['r1']!['start'] = '11:50';
+        t['y1']!['holds_minutes'] = 10;
+      }, (s) => s['cooks'] = 1);
+      expect(found.map((c) => c.toJson()), [
+        {
+          'when': '11:45–13:40',
+          'on': 'mixed',
+          'tasks': ['r1', 'y1', 'y2'],
+          'violations': [0, 1],
+        },
+      ]);
+    });
+
+    test("the plan's own mistakes are not the cook's to decide", () {
+      expect(stretches((t) => t['g1']!['minutes'] = 65), isEmpty);
+    });
+  });
+
   test('violations come in rule order, then plan order', () {
     final found = check((t) {
       t['g1']!['minutes'] = 65;
@@ -847,26 +988,26 @@ void main() {
 
   group('feastCheckReport', () {
     test('a passing plan is ok, exit 0', () {
-      expect(feastCheckReport(input()), (exitCode: 0, output: 'ok'));
+      expect(feastCheckReport(tableInput()), (exitCode: 0, output: 'ok'));
     });
 
     test('a failing plan prints one rule per line, exit 1', () {
-      final tasks = taskJson();
+      final tasks = tableTaskJson();
       tasks['g1']!['minutes'] = 65;
       tasks['r1']!['start'] = '11:50';
       final report = feastCheckReport(
-        input(planOverride: {'tasks': tasks.values.toList()}),
+        tableInput(planOverride: {'tasks': tasks.values.toList()}),
       );
       expect(report.exitCode, 1);
       expect(report.output.split('\n'), hasLength(1));
     });
 
     test('reads the cooks as a count, or a list of cooks as its length', () {
-      final tasks = taskJson();
+      final tasks = tableTaskJson();
       tasks['r1']!['start'] = '11:50';
       final plan = {'tasks': tasks.values.toList()};
       String run(Object? cooks) => feastCheckReport(
-        input(
+        tableInput(
           setupOverride: {...setupJson(), 'cooks': cooks},
           planOverride: plan,
         ),
@@ -882,39 +1023,49 @@ void main() {
       );
       expect(
         feastCheckReport(
-          input(setupOverride: {...setupJson(), 'cooks': 5}),
+          tableInput(setupOverride: {...setupJson(), 'cooks': 5}),
         ).exitCode,
         2,
       );
     });
 
     test('as JSON, the rule, the sentence and the tasks', () {
-      final tasks = taskJson();
+      final tasks = tableTaskJson();
       tasks['r1']!['start'] = '11:50';
       final report = feastCheckReport(
-        input(
+        tableInput(
           setupOverride: {...setupJson(), 'cooks': 1},
           planOverride: {'tasks': tasks.values.toList()},
         ),
         asJson: true,
       );
-      expect(jsonDecode(report.output), [
-        {
-          'rule': 'tooManyHands',
-          'message':
-              '"Roast in" (Vegan roast) and "Whisk the batter" (Yorkshires) '
-              'both need hands at 11:50, but there is 1 cook.',
-          'tasks': ['r1', 'y1'],
-        },
-      ]);
+      expect(jsonDecode(report.output), {
+        'violations': [
+          {
+            'rule': 'tooManyHands',
+            'message':
+                '"Roast in" (Vegan roast) and "Whisk the batter" (Yorkshires) '
+                'both need hands at 11:50, but there is 1 cook.',
+            'tasks': ['r1', 'y1'],
+          },
+        ],
+        'clashes': [
+          {
+            'when': '11:45–11:55',
+            'on': 'hands',
+            'tasks': ['r1', 'y1'],
+            'violations': [0],
+          },
+        ],
+      });
     });
 
     test("reads the setup's timers", () {
-      final tasks = taskJson();
-      tasks['y2']!['start'] = '13:27';
+      final tasks = tableTaskJson();
+      tasks['y2']!['start'] = '13:57';
       tasks['y2']!['minutes'] = 3;
       final report = feastCheckReport(
-        input(planOverride: {'tasks': tasks.values.toList()}),
+        tableInput(planOverride: {'tasks': tasks.values.toList()}),
       );
       expect(report.exitCode, 1);
       expect(report.output, contains('at least 20 min'));
@@ -922,7 +1073,9 @@ void main() {
 
     test('input that is not a setup and a plan is exit 2, naming the path', () {
       expect(feastCheckReport('[]').exitCode, 2);
-      final report = feastCheckReport(input(planOverride: {'tasks': 'none'}));
+      final report = feastCheckReport(
+        tableInput(planOverride: {'tasks': 'none'}),
+      );
       expect(report, (
         exitCode: 2,
         output: 'invalid: plan.tasks: expected a list',

@@ -13,9 +13,18 @@ export interface FeastViolation {
   tasks?: string[];
 }
 
+/** The clashes of one stretch of the day: what the cook decides, gathered
+ *  so one question settles them all. `violations` index the check's own. */
+export interface FeastClash {
+  when: string;
+  on: string;
+  tasks: string[];
+  violations: number[];
+}
+
 /** What `check_plan` and `submit_plan` answer. */
 export type FeastCheck =
-  | { ok: boolean; violations: FeastViolation[] }
+  | { ok: boolean; violations: FeastViolation[]; clashes: FeastClash[] }
   | { ok: false; error: string };
 
 /** The four answers, each from JSON the run carries. */

@@ -26,16 +26,25 @@
     }
   },
   "ask_cook": {
-    "topic": "timing",
-    "question": "The carrots are done at 12:55. Keep them warm till 13:00?",
+    "topic": "oven",
+    "when": "12:15–13:00",
+    "question": "The carrots want 200° and the parsnips 180°, both in the last 45 minutes. Which plan for the oven?",
     "options": [
       {
-        "label": "Keep them warm",
-        "description": "They sit in the oven for 5 minutes."
+        "label": "All at 200°",
+        "description": "Oven on 200° from 11:55 and left there.",
+        "lines": [
+          "Carrots · 12:15–13:00 · their own 200°",
+          "Parsnips · 12:20–13:00 · 200° for 40 min (recipe: 180° for 40–45)"
+        ]
       },
       {
-        "label": "Eat at 12:55",
-        "description": "Lunch moves 5 minutes earlier."
+        "label": "All at 180°",
+        "description": "Oven on 180° from 11:55 and left there.",
+        "lines": [
+          "Carrots · 12:05–13:00 · 180° for 55 min (recipe: 200° for 40–45)",
+          "Parsnips · 12:15–13:00 · their own 180°"
+        ]
       }
     ]
   },
@@ -140,7 +149,7 @@
         "dish": "roast-veg",
         "label": "Peel and chop: 4 carrots (roast veg), 1 onion (gravy)",
         "kind": "hands",
-        "start": "11:50",
+        "start": "11:55",
         "minutes": 15,
         "station": null,
         "after": [],
@@ -153,7 +162,7 @@
         "dish": "roast-veg",
         "label": "Heat the oven to 200°C",
         "kind": "passive",
-        "start": "11:50",
+        "start": "11:55",
         "minutes": 15,
         "station": { "oven": "oven", "shelf": 1, "temp_c": 200 },
         "after": [],
@@ -166,7 +175,7 @@
         "dish": "roast-veg",
         "label": "Toss the carrots in oil, into the oven",
         "kind": "hands",
-        "start": "12:05",
+        "start": "12:10",
         "minutes": 5,
         "after": ["prep-1", "rv-1"],
         "sources": ["step:roast-veg.2"]
@@ -176,7 +185,7 @@
         "dish": "roast-veg",
         "label": "Roast the carrots",
         "kind": "passive",
-        "start": "12:10",
+        "start": "12:15",
         "minutes": 45,
         "station": { "oven": "oven", "shelf": 1, "temp_c": 200 },
         "after": ["rv-2"],
@@ -189,7 +198,7 @@
         "dish": "gravy",
         "label": "Fry the onion, add 500 ml stock, simmer",
         "kind": "hands",
-        "start": "12:40",
+        "start": "12:45",
         "minutes": 15,
         "station": { "hob": 1 },
         "after": ["prep-1"],

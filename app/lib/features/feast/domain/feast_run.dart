@@ -62,8 +62,10 @@ enum FeastRunStatus {
       this == queued || this == recipes || this == planning || this == asking;
 }
 
-/// One of the agent's questions: what it is about, the question, and two to
-/// four ways to answer. The cook may always answer in their own words.
+/// One of the agent's questions: what it is about, the stretch of the day
+/// it settles, the question, and two or three ways to answer, each a whole
+/// plan for the stretch with a line per dish in it. The cook may always
+/// answer in their own words.
 @immutable
 class FeastQuestion {
   const FeastQuestion({
@@ -71,6 +73,7 @@ class FeastQuestion {
     required this.question,
     required this.options,
     this.toolUseId = '',
+    this.when = '',
   });
 
   /// The agent's own id for the question, which an answer names.
@@ -78,8 +81,12 @@ class FeastQuestion {
 
   /// `oven`, `timing`, `hands` or `other`.
   final String topic;
+
+  /// The stretch of the day it settles, `12:50–14:00`; empty when the agent
+  /// gave none.
+  final String when;
   final String question;
-  final List<({String label, String description})> options;
+  final List<({String label, String description, List<String> lines})> options;
 
   static FeastQuestion? tryParse(Object? json) {
     if (json is! Map) return null;
@@ -88,6 +95,7 @@ class FeastQuestion {
     return FeastQuestion(
       toolUseId: '${json['tool_use_id'] ?? ''}',
       topic: '${json['topic'] ?? 'other'}',
+      when: json['when'] is String ? (json['when'] as String).trim() : '',
       question: json['question'] as String,
       options: [
         for (final o in options)
@@ -95,6 +103,11 @@ class FeastQuestion {
             (
               label: o['label'] as String,
               description: '${o['description'] ?? ''}',
+              lines: [
+                if (o['lines'] case final List<Object?> lines)
+                  for (final l in lines)
+                    if (l is String && l.trim().isNotEmpty) l.trim(),
+              ],
             ),
       ],
     );
@@ -109,10 +122,15 @@ class FeastRunAnswer {
     required this.answer,
     this.toolUseId,
     this.memberId,
+    this.when = '',
   });
 
   final String? toolUseId;
   final String topic;
+
+  /// The stretch of the day its question settled, `12:50–14:00`; empty for
+  /// an answer from before questions carried one.
+  final String when;
   final String answer;
 
   /// Who answered it; null when not known.
@@ -216,6 +234,7 @@ class FeastRun {
                 FeastRunAnswer(
                   toolUseId: a['tool_use_id'] as String?,
                   topic: '${a['topic'] ?? 'other'}',
+                  when: a['when'] is String ? a['when'] as String : '',
                   answer: a['answer'] as String,
                   memberId: a['member_id'] as String?,
                 ),

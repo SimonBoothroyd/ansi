@@ -120,13 +120,16 @@ The scores (`runner/score_feast.ts`, self-tested in `run.sh`): the checker
 passing and which rules broke; nothing the night before, in a task's words or
 a question's; prep grouped across dishes where two dishes' notes share a work
 word; every working line note covered, and covered as prep; the clash
-questions, by topic, 2–4 options each (a question on the setup, which only a
-run from before the setup came whole asked, is counted apart and flagged); the
-case's facts that carry a
-check (the rest are reported as needing a judge); turns (collation tool
-calls) and breakdowns. An oven fact yields only to a temperature the cook's
-answers name (`200°C`, `200 C`, `200 degrees`): a figure the cook never named
-is the agent's own call and is scored.
+questions, by topic, 2 or 3 options each, and asked whole: two on one topic
+whose stretches overlap (`ASKED IN PAIRS`), one starting before the question
+asked before it (`OUT OF TIME ORDER`) and one with no `when` are counted (a
+question on the setup, which only a run from before the setup came whole
+asked, is counted apart and flagged); the case's facts that carry a check
+(the rest are reported as needing a judge); turns (collation tool calls) and
+breakdowns. An oven fact yields only to a temperature the cook's answers
+name (`200°C`, `200 C`, `200 degrees`), the picked option's description and
+lines included: a figure the cook never named is the agent's own call and is
+scored.
 
 To re-score a saved run (after a checker or scorer change), run `score` again
 with the usage its `run.json` already records, so the price stays put. A run

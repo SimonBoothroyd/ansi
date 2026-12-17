@@ -16,6 +16,7 @@
 
 import {
   FEAST_TOPICS,
+  type FeastClashJson,
   type FeastPlanJson,
   type FeastSetupJson,
   type FeastTaskJson,
@@ -33,7 +34,7 @@ export interface TranscriptEntry {
 
 /** What the checker said: its violations, or why it could not read. */
 export type CheckOutput =
-  | { violations: FeastViolationJson[] }
+  | { violations: FeastViolationJson[]; clashes?: FeastClashJson[] }
   | { error: string };
 
 export interface FactScore {
@@ -71,7 +72,16 @@ export interface FeastScores {
      *  eat, which an earlier prompt asked and the first turn now carries. A
      *  saved run from before has them; a run now should have none. */
     setup_asked: number;
+    /** Questions without 2 or 3 options. */
     bad_options: number;
+    /** Pairs of questions on one topic whose stretches (`when`) overlap:
+     *  clashes asked apart that were one stretch. */
+    in_pairs: number;
+    /** Questions whose stretch starts before the one asked before it: the
+     *  stretches go earliest first. */
+    out_of_order: number;
+    /** Questions with no `when`. */
+    no_when: number;
   };
   facts: FactScore[];
   turns: number;
@@ -233,13 +243,37 @@ export function scoreFeast(run: {
   const byTopic: Record<string, number> = {};
   let badOptions = 0;
   let clashes = 0;
+  const stretches: { topic: string; from: number; to: number }[] = [];
+  let noWhen = 0;
+  let outOfOrder = 0;
   for (const e of asks) {
-    const input = e.input as { topic?: string; options?: unknown[] };
+    const input = e.input as {
+      topic?: string;
+      when?: string;
+      options?: unknown[];
+    };
     const topic = input.topic ?? "(none)";
     byTopic[topic] = (byTopic[topic] ?? 0) + 1;
     if ((FEAST_TOPICS as readonly string[]).includes(topic)) clashes++;
     const n = input.options?.length ?? 0;
-    if (n < 2 || n > 4) badOptions++;
+    if (n < 2 || n > 3) badOptions++;
+    const span = /^(\d{1,2}:\d{2})\s*[–-]\s*(\d{1,2}:\d{2})$/.exec(
+      input.when?.trim() ?? "",
+    );
+    if (!span) {
+      noWhen++;
+      continue;
+    }
+    const here = { topic, from: clock(span[1]), to: clock(span[2]) };
+    const before = stretches.at(-1);
+    if (before && here.from < before.from) outOfOrder++;
+    stretches.push(here);
+  }
+  let inPairs = 0;
+  for (const [i, a] of stretches.entries()) {
+    for (const b of stretches.slice(i + 1)) {
+      if (a.topic === b.topic && a.from < b.to && b.from < a.to) inPairs++;
+    }
   }
 
   const cookNamed = cookTemperatures(run.transcript);
@@ -259,6 +293,9 @@ export function scoreFeast(run: {
       by_topic: byTopic,
       setup_asked: asks.length - clashes,
       bad_options: badOptions,
+      in_pairs: inPairs,
+      out_of_order: outOfOrder,
+      no_when: noWhen,
     },
     facts,
     turns: run.transcript.filter((e) => e.tool !== "breakdown").length,
@@ -283,7 +320,17 @@ export function cookTemperatures(transcript: TranscriptEntry[]): Set<number> {
     if (e.tool !== "ask_cook" || !e.result) continue;
     const answer = (e.result as { answer?: unknown }).answer;
     if (typeof answer !== "string") continue;
-    for (const m of answer.matchAll(OVEN_FIGURE)) out.add(Number(m[1]));
+    // The option picked is the whole plan it names: its sentence and lines.
+    const options = (e.input as {
+      options?: { label?: string; description?: string; lines?: string[] }[];
+    })?.options ?? [];
+    const picked = options.find((o) => o.label === answer);
+    const words = [
+      answer,
+      picked?.description ?? "",
+      ...(picked?.lines ?? []),
+    ].join("\n");
+    for (const m of words.matchAll(OVEN_FIGURE)) out.add(Number(m[1]));
   }
   return out;
 }
@@ -470,9 +517,15 @@ export function summary(s: FeastScores): string {
         : ""
     }${
       s.questions.bad_options
-        ? ` · ${s.questions.bad_options} without 2–4 options`
+        ? ` · ${s.questions.bad_options} without 2–3 options`
         : ""
-    }`,
+    }${
+      s.questions.in_pairs ? ` · ${s.questions.in_pairs} ASKED IN PAIRS` : ""
+    }${
+      s.questions.out_of_order
+        ? ` · ${s.questions.out_of_order} OUT OF TIME ORDER`
+        : ""
+    }${s.questions.no_when ? ` · ${s.questions.no_when} without when` : ""}`,
     `facts ${facts.filter((f) => f.pass).length}/${facts.length} scored, ${
       s.facts.length - facts.length
     } need a judge${

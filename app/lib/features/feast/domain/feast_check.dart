@@ -48,6 +48,10 @@ enum FeastRule {
   /// A result waits longer than it holds.
   waitsTooLong,
 
+  /// A hot dish comes off the heat before the table, beyond its own rest
+  /// and finishing.
+  offHeatTooLong,
+
   /// Dry prep still running once the heat is on.
   dryPrepAfterHeat,
 
@@ -327,6 +331,34 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
     }
   }
 
+  // Every hot dish comes off the heat at the table: nothing is cooked early
+  // to wait. Only the dish's own work after the heat (its recipe's rest, a
+  // mash, a turn-out) stands between them.
+  for (final d in setup.dishes) {
+    FeastTask? last;
+    for (final t in tasks) {
+      if (t.dish != d.id || !t.isHeated) continue;
+      if (last == null || t.end > last.end) last = t;
+    }
+    if (last == null) continue;
+    final after = _afterWork(last, followers);
+    final gap = setup.serveAt - last.end - after;
+    if (gap <= 0) continue;
+    final then = after == 0
+        ? ''
+        : ', and what follows it in the dish takes $after min';
+    out.add(
+      FeastViolation(
+        FeastRule.offHeatTooLong,
+        '${name(last)} comes off the heat at ${at(last.end)}, '
+        '${setup.serveAt - last.end} min before serving at '
+        '${at(setup.serveAt)}$then. Every hot dish comes off the heat at '
+        'serving, after only its own rest and finishing.',
+        taskIds: [last.id],
+      ),
+    );
+  }
+
   // Dry prep first: the cook is never on the clock with ingredients still to
   // get ready. Making a component is not prep: it comes when its dish wants
   // it.
@@ -481,6 +513,197 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
     });
   return [for (final (_, v) in indexed) v];
 }
+
+/// The minutes of a dish's own work after [heat]: the longest chain of the
+/// tasks of its dish that wait on it, directly or through each other, that
+/// are hands-on or on a recipe timer (a rest, a mash, a turn-out). A passive
+/// task with no timer is waiting, and counts for nothing.
+int _afterWork(FeastTask heat, Map<String, List<FeastTask>> followers) {
+  final memo = <String, int>{};
+  final visiting = <String>{};
+  int longest(FeastTask t) {
+    final known = memo[t.id];
+    if (known != null) return known;
+    if (!visiting.add(t.id)) return 0;
+    var best = 0;
+    for (final n in followers[t.id] ?? const <FeastTask>[]) {
+      if (n.dish != heat.dish) continue;
+      final timed =
+          n.timer != null || n.sources.any((s) => s.startsWith('timer:'));
+      final counts = n.kind == FeastTaskKind.hands || timed ? n.minutes : 0;
+      final through = counts + longest(n);
+      if (through > best) best = through;
+    }
+    visiting.remove(t.id);
+    return memo[t.id] = best;
+  }
+
+  return longest(heat);
+}
+
+/// The clashes of one stretch of the day: what the cook decides, gathered so
+/// that one question settles them all.
+@immutable
+class FeastClashStretch {
+  const FeastClashStretch({
+    required this.from,
+    required this.to,
+    required this.on,
+    required this.taskIds,
+    required this.violations,
+  });
+
+  /// Minutes since midnight: the earliest start and the latest end of its
+  /// clashes.
+  final int from;
+  final int to;
+
+  /// What it is on: `oven`, `hob`, `hands`, `timing`, or `mixed` when
+  /// clashes on different things share a task.
+  final String on;
+
+  /// The tasks its clashes name, in plan order.
+  final List<String> taskIds;
+
+  /// Its clashes, as indexes into the violations it was gathered from.
+  final List<int> violations;
+
+  Map<String, Object?> toJson() => {
+    'when': '${formatClock(from)}–${formatClock(to)}',
+    'on': on,
+    'tasks': taskIds,
+    'violations': violations,
+  };
+}
+
+/// The clashes among [violations] (one oven at two temperatures, a shelf or
+/// ring wanted twice, too many hands, a wait past a hold) gathered into
+/// stretches of the day, earliest first.
+///
+/// Each clash spans its tasks' times (a wait, from the result's end to what
+/// it waits for). Two clashes on the same thing (one oven, the hob, the
+/// hands) are one stretch when their spans overlap or touch, directly or
+/// through clashes between them; clashes that share a task are one stretch
+/// whatever they are on. Every other rule is the plan's to fix, not the
+/// cook's, and gathers into none.
+List<FeastClashStretch> feastClashStretches(
+  FeastSetup setup,
+  FeastPlan plan,
+  List<FeastViolation> violations,
+) {
+  final byId = <String, FeastTask>{};
+  for (final t in plan.tasks) {
+    byId.putIfAbsent(t.id, () => t);
+  }
+  final clashes = <({int index, String thing, int from, int to})>[];
+  for (final (i, v) in violations.indexed) {
+    final named = [for (final id in v.taskIds) ?byId[id]];
+    if (named.isEmpty) continue;
+    final thing = _clashThing(v.rule, named.first.station);
+    if (thing == null) continue;
+    final int from;
+    final int to;
+    if (v.rule == FeastRule.waitsTooLong) {
+      from = named.first.end;
+      to = named.length > 1 ? named[1].start : setup.serveAt;
+    } else {
+      from = named.map((t) => t.start).reduce((a, b) => a < b ? a : b);
+      to = named.map((t) => t.end).reduce((a, b) => a > b ? a : b);
+    }
+    clashes.add((index: i, thing: thing, from: from, to: to));
+  }
+
+  // Union-find over the clashes.
+  final parent = [for (var i = 0; i < clashes.length; i++) i];
+  int root(int i) {
+    var at = i;
+    while (parent[at] != at) {
+      at = parent[at] = parent[parent[at]];
+    }
+    return at;
+  }
+
+  void join(int a, int b) {
+    final ra = root(a);
+    final rb = root(b);
+    if (ra != rb) parent[rb > ra ? rb : ra] = rb > ra ? ra : rb;
+  }
+
+  Set<String> tasksOf(int i) => violations[clashes[i].index].taskIds.toSet();
+  for (var a = 0; a < clashes.length; a++) {
+    for (var b = a + 1; b < clashes.length; b++) {
+      final x = clashes[a];
+      final y = clashes[b];
+      final touch = x.from <= y.to && y.from <= x.to;
+      if ((x.thing == y.thing && touch) ||
+          tasksOf(a).intersection(tasksOf(b)).isNotEmpty) {
+        join(a, b);
+      }
+    }
+  }
+
+  final groups = <int, List<int>>{};
+  for (var i = 0; i < clashes.length; i++) {
+    (groups[root(i)] ??= []).add(i);
+  }
+  final order = {for (final (i, t) in plan.tasks.indexed) t.id: i};
+  final stretches = [
+    for (final members in groups.values)
+      () {
+        final things = {
+          for (final m in members) clashes[m].thing.split(':').first,
+        };
+        final ids = {
+          for (final m in members) ...violations[clashes[m].index].taskIds,
+        }.toList()..sort((a, b) => (order[a] ?? 0).compareTo(order[b] ?? 0));
+        return FeastClashStretch(
+          from: members
+              .map((m) => clashes[m].from)
+              .reduce((a, b) => a < b ? a : b),
+          to: members.map((m) => clashes[m].to).reduce((a, b) => a > b ? a : b),
+          on: things.length == 1 ? things.single : 'mixed',
+          taskIds: ids,
+          violations: [for (final m in members) clashes[m].index]..sort(),
+        );
+      }(),
+  ];
+  const rank = ['oven', 'hob', 'hands', 'timing', 'mixed'];
+  stretches.sort((a, b) {
+    final byFrom = a.from.compareTo(b.from);
+    if (byFrom != 0) return byFrom;
+    final byTo = a.to.compareTo(b.to);
+    if (byTo != 0) return byTo;
+    return rank.indexOf(a.on).compareTo(rank.indexOf(b.on));
+  });
+  return stretches;
+}
+
+/// What a clash of [rule] is on, or `null` for a rule that is the plan's to
+/// fix: `oven:<id>` or `hob` for a station, `hands`, `timing` for a wait.
+String? _clashThing(FeastRule rule, FeastStation? station) => switch (rule) {
+  FeastRule.ovenTwoTemperatures ||
+  FeastRule.stationDoubleBooked => switch (station) {
+    OvenStation(:final ovenId) => 'oven:$ovenId',
+    _ => 'hob',
+  },
+  FeastRule.tooManyHands => 'hands',
+  FeastRule.waitsTooLong => 'timing',
+  FeastRule.duplicateId ||
+  FeastRule.unknownDish ||
+  FeastRule.dishWithoutTasks ||
+  FeastRule.unknownDependency ||
+  FeastRule.dependencyCycle ||
+  FeastRule.unknownStation ||
+  FeastRule.beforeTheDay ||
+  FeastRule.notReadyByServing ||
+  FeastRule.startsTooEarly ||
+  FeastRule.holdLoosened ||
+  FeastRule.offHeatTooLong ||
+  FeastRule.dryPrepAfterHeat ||
+  FeastRule.taskUnsourced ||
+  FeastRule.notCovered ||
+  FeastRule.timerCutShort => null,
+};
 
 /// The heated task that starts first (the earlier in the plan on a tie), or
 /// `null` when nothing is heated.
@@ -672,8 +895,9 @@ List<String>? _findCycle(List<FeastTask> tasks, Map<String, FeastTask> byId) {
 /// `{"setup": …, "plan": …}` as JSON.
 ///
 /// Exit 0 with `ok` for a plan that passes; exit 1 with one violation per
-/// line (or a JSON list with [asJson]) for one that does not; exit 2 when the
-/// input is not a setup and a plan.
+/// line (or, with [asJson], `{violations, clashes}`, the clashes gathered
+/// into stretches by [feastClashStretches]) for one that does not; exit 2
+/// when the input is not a setup and a plan.
 ({int exitCode, String output}) feastCheckReport(
   String input, {
   bool asJson = false,
@@ -696,9 +920,13 @@ List<String>? _findCycle(List<FeastTask> tasks, Map<String, FeastTask> byId) {
   if (asJson) {
     return (
       exitCode: violations.isEmpty ? 0 : 1,
-      output: const JsonEncoder.withIndent(
-        '  ',
-      ).convert([for (final v in violations) v.toJson()]),
+      output: const JsonEncoder.withIndent('  ').convert({
+        'violations': [for (final v in violations) v.toJson()],
+        'clashes': [
+          for (final c in feastClashStretches(setup, plan, violations))
+            c.toJson(),
+        ],
+      }),
     );
   }
   return violations.isEmpty

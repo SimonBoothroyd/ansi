@@ -4,9 +4,10 @@
 // line. `scripts/feast_bundle.sh` runs it, then runs the compiled bundle in
 // Deno over the same lines and fails on any answer that differs.
 //
-//   dart run tool/feast_parity.dart <feast_example.json> <feast_recipe_turn.json>
+//   dart run tool/feast_parity.dart <feast_example.json> \
+//     <feast_recipe_turn.json> <feast_christmas.json>
 //
-// The corpus is synthetic: the two committed fixtures, and mutants of them
+// The corpus is synthetic: the three committed fixtures, and mutants of them
 // that break each of the checker's rules, a breakdown's checks, the key's
 // inputs and the setup's. The owner's household never goes in it.
 import 'dart:convert';
@@ -15,16 +16,17 @@ import 'dart:io';
 import 'package:ansi/features/feast/server/feast_server.dart';
 
 void main(List<String> args) {
-  if (args.length != 2) {
+  if (args.length != 3) {
     stderr.writeln(
       'usage: dart run tool/feast_parity.dart '
-      '<feast_example.json> <feast_recipe_turn.json>',
+      '<feast_example.json> <feast_recipe_turn.json> <feast_christmas.json>',
     );
     exitCode = 2;
     return;
   }
   final example = _object(File(args[0]).readAsStringSync());
   final recipeTurn = _object(File(args[1]).readAsStringSync());
+  final christmas = _object(File(args[2]).readAsStringSync());
   final out = StringBuffer();
   void emit(String fn, Object? input) {
     final text = jsonEncode(input);
@@ -40,6 +42,10 @@ void main(List<String> args) {
   final setup = _object(jsonEncode(example['setup']));
   final plan = _object(jsonEncode(example['plan']));
   for (final mutant in _planMutants(setup, plan)) {
+    emit('check', mutant);
+  }
+
+  for (final mutant in _christmasMutants(christmas)) {
     emit('check', mutant);
   }
 
@@ -121,6 +127,48 @@ Map<String, Object?> _object(String text) =>
 List<Map<String, Object?>> _tasks(Map<String, Object?> plan) => [
   for (final t in plan['tasks']! as List) Map<String, Object?>.from(t as Map),
 ];
+
+/// Christmas's four plans (the draft at every recipe's figure, two whole
+/// oven plans and one baked early), then the whole plans changed so their
+/// clashes and the table rule move: two cooks (no hands clash), the
+/// Yorkshires cut short, the stuffing taken out at the change of
+/// temperature, and the nut roast left standing with nobody on it.
+List<Object?> _christmasMutants(Map<String, Object?> christmas) {
+  final setup = Map<String, Object?>.from(christmas['setup']! as Map);
+  final plans = Map<String, Object?>.from(christmas['plans']! as Map);
+  Map<String, Object?> planOf(String name) => _object(jsonEncode(plans[name]));
+  Map<String, Object?> changed(
+    String name,
+    void Function(List<Map<String, Object?>> tasks) change, {
+    Map<String, Object?>? setupOverride,
+  }) {
+    final tasks = _tasks(planOf(name));
+    change(tasks);
+    return {
+      'setup': setupOverride ?? setup,
+      'plan': {'tasks': tasks},
+    };
+  }
+
+  Map<String, Object?> task(List<Map<String, Object?>> tasks, String id) =>
+      tasks.firstWhere((t) => t['id'] == id);
+  return [
+    for (final name in plans.keys) {'setup': setup, 'plan': planOf(name)},
+    {
+      'setup': {...setup, 'cooks': 2},
+      'plan': planOf('at_recipe'),
+    },
+    changed('all_200', (t) => task(t, 'yo-bake')['minutes'] = 15),
+    changed('then_220', (t) => t.removeWhere((x) => x['id'] == 'st-finish')),
+    changed('all_200', (t) {
+      task(t, 'nr-stand')
+        ..remove('timer')
+        ..['sources'] = ['step:nut-roast.3', 'timer:nut-roast.3.2']
+        ..['start'] = '13:55'
+        ..['minutes'] = 5;
+    }),
+  ];
+}
 
 /// The fixture's plan and setup, then each broken one way.
 List<Object?> _planMutants(

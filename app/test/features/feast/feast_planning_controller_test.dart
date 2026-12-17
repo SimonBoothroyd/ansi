@@ -246,8 +246,8 @@ const _oven = FeastQuestion(
   topic: 'oven',
   question: 'One oven, two temperatures. What do you want to do?',
   options: [
-    (label: 'All at 200°', description: 'Together.'),
-    (label: 'One after another', description: 'Apart.'),
+    (label: 'All at 200°', description: 'Together.', lines: []),
+    (label: 'One after another', description: 'Apart.', lines: []),
   ],
 );
 

@@ -50,14 +50,22 @@ export const GOING: readonly RunStatus[] = [
 export interface RunQuestion {
   tool_use_id: string;
   topic: string;
+  /** The stretch of the day it settles, `12:50–14:00`; empty when the
+   *  model gave none. */
+  when: string;
   question: string;
-  options: { label: string; description: string }[];
+  /** Each a whole plan for the stretch: a label, a sentence, and a line per
+   *  dish in it (none when the question moves no dish). */
+  options: { label: string; description: string; lines: string[] }[];
 }
 
 /** One question answered, and who answered it. */
 export interface RunAnswer {
   tool_use_id: string;
   topic: string;
+  /** The question's stretch, carried so a later question's sheet can show
+   *  what is settled; absent on answers from before it was asked for. */
+  when?: string;
   answer: string;
   member_id: string | null;
 }

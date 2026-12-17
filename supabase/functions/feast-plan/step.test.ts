@@ -47,6 +47,7 @@ const domain: FeastDomain = {
     const value = {
       ok,
       violations: ok ? [] : [{ rule: "ovenClash", message: "Two temps." }],
+      clashes: [],
     };
     return { text: JSON.stringify(value), value };
   },
@@ -106,10 +107,15 @@ const ask = (id: string): FeastReply => ({
     name: "ask_cook",
     input: {
       topic: "oven",
+      when: "12:50–14:00",
       question: "The oven can't be at two temperatures. Which way?",
       options: [
-        { label: "All at 200°", description: "Everything shares 200°." },
-        { label: "Potatoes first", description: "Then the rest." },
+        {
+          label: "All at 200°",
+          description: "Everything shares 200°.",
+          lines: ["Stuffing · 13:35–14:00 · 200° for 25 min"],
+        },
+        { label: "Potatoes first", description: "Then the rest.", lines: [] },
       ],
     },
   }] as never,
@@ -219,9 +225,12 @@ Deno.test("a run goes through its recipes, asks, is answered and is planned", as
 
   const done = h.store.run("run-1");
   assertEquals(done.status, "ready");
+  // The answer carries its question's stretch, for the next sheet's
+  // Settled card.
   assertEquals(done.answers, [{
     tool_use_id: "tu-1",
     topic: "oven",
+    when: "12:50–14:00",
     answer: "All at 200°",
     member_id: "member-2",
   }]);
@@ -754,6 +763,35 @@ Deno.test("usage is priced at the pinned model's rates", () => {
     4 + 20 + 0.2 + 5,
   );
   assertEquals(usageUsd({ input_tokens: null }), 0);
+});
+
+Deno.test("a question keeps its stretch and each option's lines", () => {
+  assertEquals(
+    readQuestion({
+      topic: "oven",
+      when: " 12:50–14:00 ",
+      question: "Which plan for the oven?",
+      options: [
+        {
+          label: "All at 200°",
+          description: "On at 12:40.",
+          lines: [" a ", ""],
+        },
+        { label: "Up to 220° at 13:50", description: "" },
+      ],
+    }),
+    {
+      question: {
+        topic: "oven",
+        when: "12:50–14:00",
+        question: "Which plan for the oven?",
+        options: [
+          { label: "All at 200°", description: "On at 12:40.", lines: ["a"] },
+          { label: "Up to 220° at 13:50", description: "", lines: [] },
+        ],
+      },
+    },
+  );
 });
 
 Deno.test("a question with too few options is sent back, not asked", () => {

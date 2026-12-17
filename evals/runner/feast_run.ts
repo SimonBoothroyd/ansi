@@ -29,9 +29,11 @@ import type {
   AskCookResult,
   Breakdown,
   FeastCheckResult,
+  FeastClashJson,
   FeastHoldJson,
   FeastPlanJson,
   FeastSetupJson,
+  FeastViolationJson,
 } from "../../supabase/functions/_shared/feast_types.ts";
 import { type FeastCase, scriptAnswer } from "./feast_case.ts";
 import { priceRow, usd } from "./pricing.ts";
@@ -324,7 +326,11 @@ export async function runChecker(
       `feast_check failed: ${new TextDecoder().decode(out.stderr)}`,
     );
   }
-  return { violations: JSON.parse(text) };
+  const read = JSON.parse(text) as {
+    violations: FeastViolationJson[];
+    clashes: FeastClashJson[];
+  };
+  return { violations: read.violations, clashes: read.clashes };
 }
 
 /** check_plan and submit_plan, as the app answers them. */
@@ -339,8 +345,8 @@ async function checkTool(
   const out = await runChecker(setup, plan);
   if ("error" in out) return { ok: false, error: out.error };
   return out.violations.length === 0
-    ? { ok: true, violations: [] }
-    : { ok: false, violations: out.violations };
+    ? { ok: true, violations: [], clashes: [] }
+    : { ok: false, violations: out.violations, clashes: out.clashes ?? [] };
 }
 
 /** What one tool call came to: its result, or a question for a person. */

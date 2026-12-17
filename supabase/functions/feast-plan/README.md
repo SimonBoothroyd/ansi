@@ -26,9 +26,13 @@ A step (`step.ts`, `feastPlanStep`) is at most one model call:
 - **the start** (no call): the setup and the first turn, by the bundle's
   `feastBegin`.
 - **a turn**: one collation call, then its tools in the same commit:
-  `check_plan` and `submit_plan` by the bundle's checker, `ask_cook` by pausing
-  the run at `asking` with its question. A passing submit writes the feast's
-  plan and ends the run `ready`.
+  `check_plan` and `submit_plan` by the bundle's checker
+  (`{ok, violations,
+  clashes}`, the cook's clashes gathered into stretches of
+  the day), `ask_cook` by pausing the run at `asking` with its question (its
+  stretch, `when`, and each option's `lines`). A passing submit writes the
+  feast's plan and ends the run `ready`. An answer keeps its question's `when`,
+  so a later question's sheet can show what is settled.
 - **a reply** (no call): the first fitting `feast_run_reply` applied (`answer`,
   `keep_planning`, `use_as_is`, `stop`, `allow_more`, `try_again`), the rest
   marked applied.
