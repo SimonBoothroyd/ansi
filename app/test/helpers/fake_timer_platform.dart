@@ -37,6 +37,12 @@ class FakeTimerPlatform implements TimerPlatform {
   @override
   Future<void> askOnce() async => asked++;
 
+  /// How many times notifications alone were asked for.
+  int askedNotifications = 0;
+
+  @override
+  Future<void> askNotificationsOnce() async => askedNotifications++;
+
   @override
   Future<void> sync(List<CookTimer> timers, DateTime now) async =>
       synced = timers;

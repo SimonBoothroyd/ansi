@@ -31,5 +31,14 @@ class WebPushPlatform implements PushPlatform {
   Future<String?> timeZone() async => null;
 
   @override
+  bool get opensNotificationSettings => false;
+
+  @override
+  Future<bool?> notificationsAllowed() async => null;
+
+  @override
+  Future<void> openNotificationSettings() async {}
+
+  @override
   Future<void> forget() async {}
 }

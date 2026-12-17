@@ -39,8 +39,15 @@ abstract interface class TimerPlatform {
   Future<void> init({required void Function(TimerAction action) onAction});
 
   /// Asks for what a timer needs to ring with the phone asleep. Asked on the
-  /// first timer started, and never again on this device.
+  /// first timer started, and never again on this device: notifications,
+  /// unless [askNotificationsOnce] already asked, and Android's exact alarms.
   Future<void> askOnce();
+
+  /// Asks for notifications alone, once per install, with the system's own
+  /// dialog: Android, right after signing in, so a feast's pushes can show
+  /// before any timer is started. Nothing on the web, which asks only from a
+  /// tap.
+  Future<void> askNotificationsOnce();
 
   /// Brings the device's alarms in line with [timers]: each running timer
   /// rings at its end, and every other one is withdrawn — a stopped timer's

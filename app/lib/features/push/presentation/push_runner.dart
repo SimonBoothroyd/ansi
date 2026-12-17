@@ -94,6 +94,14 @@ class PushRunner extends _$PushRunner {
     );
     ref.onDispose(lifecycle.dispose);
     scheduleMicrotask(() => unawaited(_register(ask: false, force: true)));
+    // On Android, notifications are asked for once, right after signing in,
+    // with the system's own dialog: a feast's pushes need them before any
+    // timer is started. A browser asks only from a tap.
+    if (!kIsWeb) {
+      scheduleMicrotask(
+        () => unawaited(ref.read(timerPlatformProvider).askNotificationsOnce()),
+      );
+    }
     return PushHere(available: true, form: _form());
   }
 
@@ -172,12 +180,23 @@ class PushRunner extends _$PushRunner {
             taskId: taskId,
           );
         case PushActionKind.addMinute:
-          await addPushedFeastMinute(
+          final signals = ref.read(feastSyncSignalsProvider);
+          final added = await addPushedFeastMinute(
             feasts: feasts,
             now: ref.read(clockProvider)(),
             feastId: feastId,
             taskId: taskId,
+            caughtUp: () => signals.catchUp(kPushedMinuteWait),
           );
+          if (!added && ref.mounted) {
+            await ref
+                .read(timerPlatformProvider)
+                .prompt(
+                  key: 'feast-minute:$feastId:$taskId',
+                  title: 'Couldn’t add a minute.',
+                  body: 'Open the feast.',
+                );
+          }
       }
     } on Exception catch (e) {
       debugPrint('push: the timer was not changed ($e)');
@@ -207,30 +226,54 @@ Future<void> stopPushedFeastTimer({
   await feasts.setTick(feastId, taskId, done: true, at: now);
 }
 
+/// Whether notifications may show on this device, read again each time the
+/// app comes back (the cook may have just changed it in the settings).
+@riverpod
+Future<bool?> pushNotificationsAllowed(Ref ref) {
+  final listener = AppLifecycleListener(onResume: ref.invalidateSelf);
+  ref.onDispose(listener.dispose);
+  return ref.watch(pushPlatformProvider).notificationsAllowed();
+}
+
+/// How long a pushed **+1 min** waits for this device to catch up when the
+/// feast or its plan is not here yet (a cold start from the notification).
+const kPushedMinuteWait = Duration(seconds: 30);
+
 /// A pushed timer's **+1 min**: the job's timer a minute longer everywhere
 /// (a `feast_extension` row), so its end moves on every device, on the
 /// timeline and in the server's ring. On a timer already over it is a whole
 /// minute from now. This device then behaves like any other: a timer it
 /// holds follows the plan, and the server pushes the new end.
-Future<void> addPushedFeastMinute({
+///
+/// A feast or plan missing here means *not here yet*: it waits for
+/// [caughtUp] and reads again. False when they never came, so the press
+/// was not kept; true otherwise, a job already ticked or gone included.
+Future<bool> addPushedFeastMinute({
   required FeastRepository feasts,
   required DateTime now,
   required String feastId,
   required String taskId,
+  Future<bool> Function()? caughtUp,
 }) async {
-  final feast = await feasts.watchFeast(feastId).first;
-  final record = await feasts.loadPlan(feastId);
-  if (feast == null || record == null || !record.hasPlan) return;
+  var feast = await feasts.watchFeast(feastId).first;
+  var record = await feasts.loadPlan(feastId);
+  if ((feast == null || record == null || !record.hasPlan) &&
+      caughtUp != null &&
+      await caughtUp()) {
+    feast = await feasts.watchFeast(feastId).first;
+    record = await feasts.loadPlan(feastId);
+  }
+  if (feast == null || record == null || !record.hasPlan) return false;
   final live = await feasts.watchLive(feastId).first;
-  if (live.isTicked(taskId)) return;
+  if (live.isTicked(taskId)) return true;
   final FeastPlan plan;
   try {
     plan = live.apply(FeastPlan.fromJson(record.plan));
   } on FormatException {
-    return;
+    return false;
   }
   final task = plan.tasks.where((t) => t.id == taskId).firstOrNull;
-  if (task == null) return;
+  if (task == null) return true;
   final day = feast.day;
   final end = DateTime(
     day.year,
@@ -243,4 +286,5 @@ Future<void> addPushedFeastMinute({
     minutes: feastExtraMinutes(end: end, now: now),
     at: now,
   );
+  return true;
 }

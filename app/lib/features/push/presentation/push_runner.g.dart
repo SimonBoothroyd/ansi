@@ -40,7 +40,7 @@ final class PushRunnerProvider extends $NotifierProvider<PushRunner, PushHere> {
   }
 }
 
-String _$pushRunnerHash() => r'19cb277cbd2584e8e87ff3bb477ebc09d5606b99';
+String _$pushRunnerHash() => r'd2c234ed46e35c53e57f070f7d17079e9d4fb1e6';
 
 abstract class _$PushRunner extends $Notifier<PushHere> {
   PushHere build();
@@ -60,3 +60,45 @@ abstract class _$PushRunner extends $Notifier<PushHere> {
     element.handleValue(ref, created);
   }
 }
+
+/// Whether notifications may show on this device, read again each time the
+/// app comes back (the cook may have just changed it in the settings).
+
+@ProviderFor(pushNotificationsAllowed)
+const pushNotificationsAllowedProvider = PushNotificationsAllowedProvider._();
+
+/// Whether notifications may show on this device, read again each time the
+/// app comes back (the cook may have just changed it in the settings).
+
+final class PushNotificationsAllowedProvider
+    extends $FunctionalProvider<AsyncValue<bool?>, bool?, FutureOr<bool?>>
+    with $FutureModifier<bool?>, $FutureProvider<bool?> {
+  /// Whether notifications may show on this device, read again each time the
+  /// app comes back (the cook may have just changed it in the settings).
+  const PushNotificationsAllowedProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'pushNotificationsAllowedProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$pushNotificationsAllowedHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<bool?> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<bool?> create(Ref ref) {
+    return pushNotificationsAllowed(ref);
+  }
+}
+
+String _$pushNotificationsAllowedHash() =>
+    r'ffe9598203210eb0644077ba95a78e8577adea7f';

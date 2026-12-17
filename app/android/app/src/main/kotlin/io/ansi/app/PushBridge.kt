@@ -3,6 +3,7 @@ package io.ansi.app
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.provider.Settings
 import com.google.firebase.messaging.FirebaseMessaging
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
@@ -10,9 +11,10 @@ import java.util.TimeZone
 
 /**
  * The `io.ansi.app/push` channel: Ansi's whole use of Firebase
- * (`features/push`). Dart asks for this phone's FCM token, its time zone and
- * the push that launched the app; this side tells Dart of a tap or a button
- * on a pushed notification, and of a new token.
+ * (`features/push`). Dart asks for this phone's FCM token, its time zone,
+ * the push that launched the app and whether notifications are on (and
+ * opens their settings); this side tells Dart of a tap or a button on a
+ * pushed notification, and of a new token.
  *
  * With no `google-services.json` in the build there is no Firebase app:
  * `token` answers null and the app skips push quietly.
@@ -37,6 +39,18 @@ object PushBridge {
                             .addOnCompleteListener { result.success(null) }
                     }
                     "timeZone" -> result.success(TimeZone.getDefault().id)
+                    "notificationsAllowed" -> result.success(
+                        context.getSystemService(NotificationManager::class.java)
+                            .areNotificationsEnabled(),
+                    )
+                    "openNotificationSettings" -> {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                        result.success(null)
+                    }
                     "takeLaunch" -> {
                         result.success(pending)
                         pending = null

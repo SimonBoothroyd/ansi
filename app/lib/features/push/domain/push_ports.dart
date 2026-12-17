@@ -29,6 +29,19 @@ abstract interface class PushPlatform {
   /// The device's IANA time zone, the kitchen's clock.
   Future<String?> timeZone();
 
+  /// Whether notifications may show here: false when they are turned off
+  /// for Ansi (Android's settings) or refused for the site (a browser);
+  /// null when that is not known or not yet asked.
+  Future<bool?> notificationsAllowed();
+
+  /// Whether [openNotificationSettings] opens anything: Android's settings
+  /// do; a browser's site settings cannot be opened from a page.
+  bool get opensNotificationSettings;
+
+  /// Opens the system's notification settings for Ansi, where there is one
+  /// (Android).
+  Future<void> openNotificationSettings();
+
   /// Drops this device's address at the push service, so nothing sent to it
   /// arrives: signing out.
   Future<void> forget();

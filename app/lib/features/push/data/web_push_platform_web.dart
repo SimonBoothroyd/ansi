@@ -155,6 +155,29 @@ class WebPushPlatform implements PushPlatform {
   }
 
   @override
+  bool get opensNotificationSettings => false;
+
+  @override
+  Future<bool?> notificationsAllowed() async {
+    if (!available) return null;
+    try {
+      return switch (web.Notification.permission) {
+        'granted' => true,
+        'denied' => false,
+        _ => null,
+      };
+      // A browser without notifications at all: not known.
+      // ignore: avoid_catches_without_on_clauses
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// A browser's site settings cannot be opened from a page.
+  @override
+  Future<void> openNotificationSettings() async {}
+
+  @override
   Future<void> forget() async {
     if (!available) return;
     try {

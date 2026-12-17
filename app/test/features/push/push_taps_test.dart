@@ -66,11 +66,16 @@ class _Feasts implements FeastRepository {
   @override
   Stream<FeastLive> watchLive(String feastId) => Stream.value(live);
 
-  @override
-  Future<FeastPlanRecord?> loadPlan(String feastId) async => _record;
+  /// False until the feast and its plan have reached this device.
+  bool here = true;
 
   @override
-  Stream<Feast?> watchFeast(String feastId) => Stream.value(_feast);
+  Future<FeastPlanRecord?> loadPlan(String feastId) async =>
+      here ? _record : null;
+
+  @override
+  Stream<Feast?> watchFeast(String feastId) =>
+      Stream.value(here ? _feast : null);
 
   final extended = <String>[];
 
@@ -196,4 +201,37 @@ void main() {
       expect(feasts.extended, isEmpty);
     },
   );
+
+  test('+1 min from a cold start waits to catch up, then adds the minute; '
+      'if the feast never comes, it says so', () async {
+    feasts.here = false;
+    var waited = 0;
+    final added = await addPushedFeastMinute(
+      feasts: feasts,
+      now: DateTime(2026, 12, 25, 13, 10),
+      feastId: 'f-1',
+      taskId: 'in',
+      caughtUp: () async {
+        waited++;
+        feasts.here = true;
+        return true;
+      },
+    );
+    expect(waited, 1);
+    expect(added, isTrue);
+    expect(feasts.extended, ['f-1:in:1']);
+
+    feasts
+      ..here = false
+      ..extended.clear();
+    final never = await addPushedFeastMinute(
+      feasts: feasts,
+      now: DateTime(2026, 12, 25, 13, 10),
+      feastId: 'f-1',
+      taskId: 'in',
+      caughtUp: () async => false,
+    );
+    expect(never, isFalse, reason: 'the notification says so');
+    expect(feasts.extended, isEmpty);
+  });
 }

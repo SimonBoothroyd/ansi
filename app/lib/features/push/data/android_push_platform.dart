@@ -56,6 +56,18 @@ class AndroidPushPlatform implements PushPlatform {
       _android ? _call<String>('timeZone') : null;
 
   @override
+  bool get opensNotificationSettings => _android;
+
+  @override
+  Future<bool?> notificationsAllowed() async =>
+      _android ? _call<bool>('notificationsAllowed') : null;
+
+  @override
+  Future<void> openNotificationSettings() async {
+    if (_android) await _call<void>('openNotificationSettings');
+  }
+
+  @override
   Future<void> forget() async {
     if (_android) await _call<void>('forget');
   }

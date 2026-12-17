@@ -128,29 +128,55 @@ class LocalTimerPlatform implements TimerPlatform {
     });
   }
 
+  static const _notificationsAsked =
+      '${DevicePrefs.timerAlarmPrefix}notifications_asked';
+  static const _exactAlarmsAsked =
+      '${DevicePrefs.timerAlarmPrefix}exact_alarms_asked';
+
+  @override
+  Future<void> askNotificationsOnce() async {
+    if (!_android) return;
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_notificationsAsked) ?? false) return;
+    await prefs.setBool(_notificationsAsked, true);
+    await _guard(() async {
+      await _notifications
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
+          ?.requestNotificationsPermission();
+      await _refreshGranted();
+    });
+  }
+
   @override
   Future<void> askOnce() async {
     final prefs = await SharedPreferences.getInstance();
-    const key = '${DevicePrefs.timerAlarmPrefix}notifications_asked';
-    if (prefs.getBool(key) ?? false) return;
-    await prefs.setBool(key, true);
-    if (kIsWeb) {
-      await askBrowserNotifications();
-      return;
-    }
-    await _guard(() async {
-      if (_android) {
+    if (_android) {
+      await askNotificationsOnce();
+      if (prefs.getBool(_exactAlarmsAsked) ?? false) return;
+      await prefs.setBool(_exactAlarmsAsked, true);
+      await _guard(() async {
         final android = _notifications
             .resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin
             >();
-        await android?.requestNotificationsPermission();
         // Without it Android may hold a timer's ring back by minutes.
         if (!(await android?.canScheduleExactNotifications() ?? true)) {
           await android?.requestExactAlarmsPermission();
         }
         await _refreshGranted();
-      } else if (_ios) {
+      });
+      return;
+    }
+    if (prefs.getBool(_notificationsAsked) ?? false) return;
+    await prefs.setBool(_notificationsAsked, true);
+    if (kIsWeb) {
+      await askBrowserNotifications();
+      return;
+    }
+    await _guard(() async {
+      if (_ios) {
         await _notifications
             .resolvePlatformSpecificImplementation<
               IOSFlutterLocalNotificationsPlugin
