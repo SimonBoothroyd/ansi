@@ -8,7 +8,9 @@
 -- when it fits the run as it stands. A partial unique index keeps one going
 -- run per feast. While one goes, triggers refuse a change to what it plans
 -- from (`23514`, constraint `feast_planning_under_way`, which the app drops
--- and names). `feast_run` joins `supabase_realtime`, its RLS the channel's
+-- and names). The feast form saves through `feast_save`, one transaction the
+-- server validates, so a refused save is an answer on the form, not a change
+-- undone later. `feast_run` joins `supabase_realtime`, its RLS the channel's
 -- authorisation. **The previous release** inserted runs, dishes and replies
 -- itself: those inserts are refused here (`42501`, a change that did not
 -- sync), so a v0.46.0 phone must update before it plans a feast; it reads
@@ -540,6 +542,167 @@ comment on function plan_entry_guard_planning() is
 comment on function household_guard_planning() is
   'While any feast of the home plans: refuses a change to its kitchen.';
 
+-- --- The feast form's save ---------------------------------------------------------
+
+create function feast_save(
+  p_feast uuid,
+  p_household uuid,
+  p_week_start date,
+  p_day integer,
+  p_draft jsonb)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_uuid constant text := '^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$';
+  v_feast record;
+  v_week uuid;
+  v_week_gone timestamptz;
+  v_day integer;
+  v_household uuid;
+  v_now timestamptz := clock_timestamp();
+  v_name text;
+  v_slot text;
+  v_eat text;
+  v_eaters jsonb;
+  v_dishes jsonb;
+  v_guests integer;
+  v_cooks integer;
+  v_portions integer;
+  v_scale uuid;
+  v_recipe uuid;
+  v_entry uuid;
+  v_claimed uuid[] := array[]::uuid[];
+  v_saved timestamptz;
+begin
+  if auth.uid() is null then
+    raise exception 'not signed in' using errcode = '42501';
+  end if;
+  if p_feast is null or jsonb_typeof(p_draft) is distinct from 'object' then
+    raise exception 'unreadable: the feast' using errcode = '22023';
+  end if;
+  v_name := btrim(p_draft ->> 'name');
+  v_slot := btrim(p_draft ->> 'meal_slot');
+  v_eat := p_draft ->> 'eat_at';
+  v_eaters := p_draft -> 'eaters';
+  v_dishes := p_draft -> 'dishes';
+  if coalesce(v_name, '') = '' or length(v_name) > 200
+     or coalesce(v_slot, '') = '' or length(v_slot) > 100
+     or coalesce(v_eat, '') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+     or coalesce(p_draft ->> 'guests', '') !~ '^[0-9]{1,2}$'
+     or coalesce(p_draft ->> 'cooks', '') !~ '^[1-4]$'
+     or coalesce(p_draft ->> 'servings', '') !~ '^[1-9][0-9]{0,3}$'
+     or coalesce(p_draft ->> 'scale_to_recipe_id', '00000000-0000-0000-0000-000000000000')
+          !~ v_uuid
+     or jsonb_typeof(v_eaters) is distinct from 'array'
+     or jsonb_typeof(v_dishes) is distinct from 'array' then
+    raise exception 'unreadable: the feast' using errcode = '22023';
+  end if;
+  if jsonb_array_length(v_dishes) not between 1 and 40
+     or exists (select 1 from jsonb_array_elements(v_eaters) e
+                 where jsonb_typeof(e) <> 'string' or e #>> '{}' !~ v_uuid)
+     or exists (select 1 from jsonb_array_elements(v_dishes) d
+                 where jsonb_typeof(d) <> 'string' or d #>> '{}' !~ v_uuid) then
+    raise exception 'unreadable: the feast' using errcode = '22023';
+  end if;
+  v_guests := (p_draft ->> 'guests')::integer;
+  v_cooks := (p_draft ->> 'cooks')::integer;
+  v_portions := (p_draft ->> 'servings')::integer;
+  v_scale := (p_draft ->> 'scale_to_recipe_id')::uuid;
+
+  select f.household_id, f.week_plan_id, f.day_of_week, f.deleted_at
+    into v_feast
+    from public.feast f
+   where f.id = p_feast
+     for update;
+  if found then
+    if v_feast.deleted_at is not null then
+      raise exception 'that feast is gone' using errcode = 'P0002';
+    end if;
+    v_household := v_feast.household_id;
+    v_week := v_feast.week_plan_id;
+    v_day := v_feast.day_of_week;
+    update public.feast
+       set meal_slot = v_slot, name = v_name, eat_at = v_eat, eaters = v_eaters,
+           guests = v_guests, cooks = v_cooks, scale_to_recipe_id = v_scale,
+           updated_at = v_now
+     where id = p_feast;
+  else
+    if p_household is null or p_week_start is null
+       or coalesce(p_day, -1) not between 0 and 6 then
+      raise exception 'unreadable: the feast' using errcode = '22023';
+    end if;
+    if p_household not in (select public.my_home_ids()) then
+      raise exception 'not your home' using errcode = '42501';
+    end if;
+    v_household := p_household;
+    v_day := p_day;
+    select w.id, w.deleted_at into v_week, v_week_gone
+      from public.week_plan w
+     where w.household_id = p_household and w.week_start_date = p_week_start;
+    if v_week is null then
+      insert into public.week_plan (household_id, week_start_date, created_at, updated_at)
+      values (p_household, p_week_start, v_now, v_now)
+      returning id into v_week;
+    elsif v_week_gone is not null then
+      update public.week_plan set deleted_at = null, updated_at = v_now where id = v_week;
+    end if;
+    insert into public.feast (id, household_id, week_plan_id, day_of_week, meal_slot,
+                              name, eat_at, eaters, guests, cooks, scale_to_recipe_id,
+                              created_at, updated_at)
+    values (p_feast, v_household, v_week, v_day, v_slot, v_name, v_eat, v_eaters,
+            v_guests, v_cooks, v_scale, v_now, v_now);
+  end if;
+
+  -- Each wanted recipe keeps one live meal of the feast (a dish on twice is
+  -- two meals); a new one is added at the day's end; the rest are taken off.
+  for v_recipe in
+    select (d #>> '{}')::uuid
+      from jsonb_array_elements(v_dishes) with ordinality as o(d, n)
+     order by o.n
+  loop
+    select e.id into v_entry
+      from public.plan_entry e
+     where e.feast_id = p_feast and e.deleted_at is null and e.recipe_id = v_recipe
+       and e.id <> all(v_claimed)
+     order by e.sort_order, e.created_at
+     limit 1;
+    if v_entry is not null then
+      update public.plan_entry
+         set meal_slot = v_slot, eaters = v_eaters, portions = v_portions,
+             updated_at = v_now
+       where id = v_entry;
+    else
+      insert into public.plan_entry (household_id, week_plan_id, day_of_week, meal_slot,
+                                     recipe_id, eaters, portions, feast_id, sort_order,
+                                     created_at, updated_at)
+      values (v_household, v_week, v_day, v_slot, v_recipe, v_eaters, v_portions, p_feast,
+              (select coalesce(max(e.sort_order), -1) + 1
+                 from public.plan_entry e
+                where e.week_plan_id = v_week and e.day_of_week = v_day),
+              v_now, v_now)
+      returning id into v_entry;
+    end if;
+    v_claimed := v_claimed || v_entry;
+  end loop;
+  update public.plan_entry
+     set deleted_at = v_now, updated_at = v_now
+   where feast_id = p_feast and deleted_at is null and id <> all(v_claimed);
+
+  select f.updated_at into v_saved from public.feast f where f.id = p_feast;
+  return jsonb_build_object('feast_id', p_feast, 'updated_at', v_saved);
+end;
+$$;
+
+comment on function feast_save(uuid, uuid, date, integer, jsonb) is
+  'The feast form''s save: the feast and its dishes in one transaction, as the '
+  'caller (RLS and the planning guard apply). Makes the feast on the week of '
+  'p_week_start when p_feast is new. Raises 22023 for a draft it cannot read, '
+  'P0002 for a feast taken off the Week, 42501 for a home not the caller''s, '
+  'and 23514 feast_planning_under_way while Claude plans it.';
+
 -- --- Who may call what ------------------------------------------------------------
 
 revoke execute on function feast_planning(uuid, boolean) from public, anon;
@@ -548,6 +711,7 @@ revoke execute on function feast_plan_start(uuid, uuid, text, text, jsonb, jsonb
   from public, anon;
 revoke execute on function feast_plan_reply(uuid, uuid, text, text, text, integer, text)
   from public, anon;
+revoke execute on function feast_save(uuid, uuid, date, integer, jsonb) from public, anon;
 revoke execute on function feast_planning_refuse(uuid[]) from public, anon, authenticated;
 revoke execute on function feast_guard_planning() from public, anon, authenticated;
 revoke execute on function plan_entry_guard_planning() from public, anon, authenticated;
@@ -558,6 +722,7 @@ grant execute on function feast_plan_start(uuid, uuid, text, text, jsonb, jsonb,
   to authenticated, service_role;
 grant execute on function feast_plan_reply(uuid, uuid, text, text, text, integer, text)
   to authenticated, service_role;
+grant execute on function feast_save(uuid, uuid, date, integer, jsonb) to authenticated;
 
 -- --- The doorbell -------------------------------------------------------------------
 

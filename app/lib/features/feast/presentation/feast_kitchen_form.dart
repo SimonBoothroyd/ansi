@@ -15,7 +15,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
 import '../../../shared/ansi_back.dart';
-import '../../../shared/ansi_callout.dart';
 import '../../../shared/ansi_chip.dart';
 import '../../../shared/ansi_micro_label.dart';
 import '../../../shared/ansi_more_trigger.dart';
@@ -24,10 +23,8 @@ import '../../../shared/guarded_navigation.dart';
 import '../../../shared/tour_anchor.dart';
 import '../../../shared/write.dart';
 import '../data/feast_providers.dart';
-import '../domain/feast_run.dart' show FeastPlanIntent;
 import '../domain/home_kitchen.dart';
 import 'feast_view_models.dart';
-import 'feast_week_row.dart' show openFeastPlanning;
 
 /// The page the home card's *Kitchen* row opens.
 const kHomeKitchenRoute = '/account/kitchen';
@@ -316,10 +313,6 @@ class HomeKitchenView extends ConsumerWidget {
     }
 
     final place = home ?? 'This home';
-    // A hint from what has synced: while a feast of this home is being
-    // planned, the kitchen it plans with waits. The server refuses the
-    // change anyway.
-    final planning = ref.watch(feastPlanningAnywhereProvider).asData?.value;
     return FScaffold(
       header: FHeader.nested(
         title: Text('Kitchen', style: ansiHeaderTitle()),
@@ -337,33 +330,10 @@ class HomeKitchenView extends ConsumerWidget {
                       : '$place · for planning a feast here',
                   style: ansiMono(size: 10.5, color: AnsiColors.muted),
                 ),
-                if (planning != null) ...[
-                  const SizedBox(height: 12),
-                  AnsiCallout(
-                    key: const ValueKey('kitchen-locked'),
-                    tone: AnsiTone.caution,
-                    icon: FLucideIcons.lock,
-                    body:
-                        '${planning.name} is being planned with this '
-                        'kitchen. Change it once planning has finished.',
-                    action: 'Open planning',
-                    onAction: () => openFeastPlanning(
-                      context,
-                      planning.feastId,
-                      FeastPlanIntent.show,
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 16),
-                IgnorePointer(
-                  ignoring: planning != null,
-                  child: Opacity(
-                    opacity: planning != null ? 0.45 : 1,
-                    child: HomeKitchenEditor(
-                      kitchen: kitchen ?? HomeKitchen.firstGuess,
-                      onChanged: save,
-                    ),
-                  ),
+                HomeKitchenEditor(
+                  kitchen: kitchen ?? HomeKitchen.firstGuess,
+                  onChanged: save,
                 ),
               ],
             ),

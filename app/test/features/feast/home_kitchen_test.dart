@@ -5,8 +5,6 @@ library;
 
 import 'package:ansi/features/feast/data/feast_providers.dart';
 import 'package:ansi/features/feast/domain/feast_repository.dart';
-import 'package:ansi/features/feast/domain/feast_run.dart'
-    show FeastPlanningHint;
 import 'package:ansi/features/feast/domain/home_kitchen.dart';
 import 'package:ansi/features/feast/presentation/feast_kitchen_form.dart';
 import 'package:ansi/features/feast/presentation/feast_view_models.dart';
@@ -35,12 +33,7 @@ void _tall(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-List<Override> _home(
-  HomeKitchen? kitchen,
-  _Kitchens repo, {
-  FeastPlanningHint? planning,
-}) => [
-  feastPlanningAnywhereProvider.overrideWith((ref) => Stream.value(planning)),
+List<Override> _home(HomeKitchen? kitchen, _Kitchens repo) => [
   homeKitchenProvider.overrideWith((ref) => Stream.value(kitchen)),
   homeNameProvider.overrideWith((ref) => Stream.value('Lisbon')),
   homeKitchenRepositoryProvider.overrideWithValue(repo),
@@ -70,38 +63,6 @@ const _two = HomeKitchen(
 
 void main() {
   group('the page', () {
-    testWidgets('while a feast is planned with it, the kitchen waits, and '
-        'says which feast', (tester) async {
-      _tall(tester);
-      final repo = _Kitchens();
-      await tester.pumpAnsiApp(
-        const HomeKitchenView(),
-        overrides: _home(
-          _two,
-          repo,
-          planning: const FeastPlanningHint(
-            feastId: 'f-1',
-            name: 'Christmas dinner',
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.text(
-          'Christmas dinner is being planned with this kitchen. Change it '
-          'once planning has finished.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Open planning'), findsOneWidget);
-      await tester.tap(
-        _step('kitchen-shelves-0', FLucideIcons.plus),
-        warnIfMissed: false,
-      );
-      await tester.pumpAndSettle();
-      expect(repo.set, isEmpty);
-    });
-
     testWidgets('not set, it opens on the first guess and the first tap '
         'saves the lot', (tester) async {
       final repo = await _page(tester, null);
