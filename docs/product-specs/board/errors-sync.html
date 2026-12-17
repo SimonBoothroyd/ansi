@@ -15,7 +15,7 @@
 <header class="view-head">
     <p class="kicker"><a href="./index.html">Ansi · the board</a></p>
     <h1 class="view-title">Errors &amp; sync health</h1>
-    <p class="view-status">built · matches code 2026-10-28 · <code>shared/</code> · <code>core/sync</code> · <a href="../../design-docs/errors-and-sync-health.md">errors-and-sync-health.md</a> · wide: same — the banner in the measure, the toast capped at 640</p>
+    <p class="view-status">built · matches code 2026-10-28 · <code>shared/</code> · <code>core/sync</code> · <a href="../../design-docs/errors-and-sync-health.md">errors-and-sync-health.md</a> · wide: same — the banner in the measure, the toast capped at 640 · a new Ansi is ready (web): <span class="prop">proposed</span>, three options to pick from · <a href="../../exec-plans/active/0073-web-new-release-reload.md">plan 0073</a></p>
     <p class="view-blurb">A toast reports an act · a banner reports a state · the Shop list says where you stand. Nothing ever announces being offline — a queue is the app working.</p>
 </header>
 
@@ -127,6 +127,94 @@
                 <span class="ni"><span class="ic">▤</span>Shop</span>
             </div>
         </div></div>
+    </div>
+
+</div>
+
+<h2 class="wide-rule">A new Ansi is ready &middot; web &middot; proposed</h2>
+<div class="board">
+
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">option A</span><b>The strip</b> &middot; a quiet line under the header until it&rsquo;s tapped; nothing reloads on its own (<a href="../../exec-plans/active/0073-web-new-release-reload.md">plan 0073</a>)</p>
+        <div class="phone"><div class="notch"></div><div class="screen">
+            <div class="wkhdr"><span class="chev">‹</span><span class="wt"><span class="now"></span>This week<span class="dt">14 Dec</span><span class="caret">▾</span></span><span class="chev">›</span></div>
+            <div class="up-strip"><span class="ui">↻</span><span class="ut">A new Ansi is ready</span><span class="ua">Reload</span></div>
+            <div class="lensrow"><span class="lbl">for</span><span class="pchip on">Everyone</span><span class="pchip"><span class="av a">A</span>Ada</span><span class="pchip"><span class="av j">J</span>Jun</span></div>
+            <div class="day2">
+                <div class="day2-name">Friday</div>
+                <div class="srow"><span class="slab">Dinner</span><span class="sname">Christmas dinner</span><div class="avs"><span class="av a">S</span><span class="av j">J</span></div></div>
+                <div class="srow empty"><span class="slab">Lunch</span><span class="sname">nothing yet</span><span class="plus">＋</span></div>
+            </div>
+            <div class="day2">
+                <div class="day2-name">Saturday</div>
+                <div class="srow"><span class="slab">Dinner</span><span class="sname">Sausage Sliders</span><div class="avs"><span class="av a">S</span></div></div>
+            </div>
+            <div class="nav">
+                <span class="ni"><span class="ic">▤</span>Library</span>
+                <span class="ni on"><span class="ic">▦</span>Week</span>
+                <span class="ni"><span class="ic">◍</span>Cook</span>
+                <span class="ni"><span class="ic">▤</span>Shop</span>
+            </div>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0"><b>Every screen, one place</b>: the strip sits where the sync banner sits, and gives way to it, since a stuck change matters more. It stays until <i>Reload</i>; there is no close. On a form, a sheet or a sending answer it still shows, but <i>Reload</i> waits: it reads <i>Reload when this is saved</i> until the form closes.</p>
+    </div>
+
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">option B</span><b>The sheet</b> &middot; asked once, on the next screen with nothing open; <i>Later</i> falls back to the strip</p>
+        <div class="phone"><div class="notch"></div><div class="screen sheet">
+            <div class="grab"></div>
+            <p class="fx-kick" style="margin:4px 20px 0">Ansi 0.48</p>
+            <p class="fx-ask">A new Ansi is ready.</p>
+            <p style="margin:0 20px 16px;font-size:13px;line-height:1.45;color:var(--ink)">Reload to get it. Everything you&rsquo;ve saved stays; it takes a few seconds.</p>
+            <div style="display:flex;gap:8px;margin:0 20px">
+                <div class="ghostbtn" style="flex:1;justify-content:center;margin-top:0">Later</div>
+                <div class="ghostbtn" style="flex:1;justify-content:center;margin-top:0;background:var(--herb);border-color:var(--herb);color:#fff">Reload</div>
+            </div>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0"><b>Interrupts once.</b> It opens only on a tab root (Library, Week, Cook, Shop) with no sheet, dialog or form open and nothing sending. <i>Later</i> leaves option A&rsquo;s strip in its place, and the sheet does not come back for the same release.</p>
+    </div>
+
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">option C</span><b>On its own, at a safe moment</b> &middot; when Ansi comes back to the front and nothing is open, it reloads before you touch it</p>
+        <div class="phone"><div class="notch"></div><div class="screen">
+            <div class="wkhdr"><span class="chev">‹</span><span class="wt"><span class="now"></span>This week<span class="dt">14 Dec</span><span class="caret">▾</span></span><span class="chev">›</span></div>
+            <div class="fx-calm" style="margin-top:60px;background:var(--frame);border:1px solid var(--line)">
+                <div class="ring" style="border-color:var(--line);border-top-color:var(--muted)"></div>
+                <div class="h" style="color:var(--ink)">Updating Ansi&hellip;</div>
+                <div class="s" style="color:var(--muted)">0.47 → 0.48</div>
+            </div>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0"><b>The safe moment</b> is the tab coming back to the front (or the app opening) on a tab root, with no sheet, dialog or form open, no answer or save in flight, and no timer ringing. Then it reloads at once, so the old build never gets a tap. Any other moment shows option A&rsquo;s strip instead, and the reload waits for the next safe one. The frame is the second or two the reload takes; the page then opens where it was.</p>
+    </div>
+
+    <div class="frame prop">
+        <p class="frame-name"><b>A refused change, from an old build</b> &middot; the server refused it and a newer Ansi is live: the banner says why, and the reload is the fix</p>
+        <div class="phone"><div class="notch"></div><div class="screen">
+            <div class="wkhdr"><span class="chev">‹</span><span class="wt"><span class="now"></span>This week<span class="dt">14 Dec</span><span class="caret">▾</span></span><span class="chev">›</span></div>
+            <div class="er-banner lost">
+                <span class="bi">⚠</span>
+                <div class="bb"><div class="bt">1 change didn’t sync.</div>
+                    <div class="bd">Ansi has been updated. Reload, then do it again.</div></div>
+                <span class="ba">Reload</span>
+            </div>
+            <div class="lensrow"><span class="lbl">for</span><span class="pchip on">Everyone</span><span class="pchip"><span class="av a">A</span>Ada</span><span class="pchip"><span class="av j">J</span>Jun</span></div>
+            <div class="day2">
+                <div class="day2-name">Friday</div>
+                <div class="srow"><span class="slab">Dinner</span><span class="sname">Christmas dinner</span><div class="avs"><span class="av a">S</span><span class="av j">J</span></div></div>
+                <div class="srow empty"><span class="slab">Lunch</span><span class="sname">nothing yet</span><span class="plus">＋</span></div>
+            </div>
+            <div class="day2">
+                <div class="day2-name">Saturday</div>
+                <div class="srow"><span class="slab">Dinner</span><span class="sname">Sausage Sliders</span><div class="avs"><span class="av a">S</span></div></div>
+            </div>
+            <div class="nav">
+                <span class="ni"><span class="ic">▤</span>Library</span>
+                <span class="ni on"><span class="ic">▦</span>Week</span>
+                <span class="ni"><span class="ic">◍</span>Cook</span>
+                <span class="ni"><span class="ic">▤</span>Shop</span>
+            </div>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0"><b>Any refusal checks the version first</b>: a dropped write, or a server call such as the feast form&rsquo;s save that comes back refused. If a newer Ansi is live, the red banner&rsquo;s second line names it and its button reloads; <i>Show me</i> is behind the banner as before. If none is, the banner is today&rsquo;s. Reloading does not bring the change back: the refused row is already gone, so the line says <i>do it again</i>.</p>
     </div>
 
 </div>
