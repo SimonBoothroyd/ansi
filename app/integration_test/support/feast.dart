@@ -175,7 +175,8 @@ Map<String, Object?> feastCheckIn(List<Map<String, Object?>> messages) {
 /// real plan reads: the dry prep first, grouped across dishes; the nut
 /// roast and the roasties in the first oven at 190°C on timers, the
 /// stuffing in the second at 160°C (the oven question's answer); the gravy
-/// on the hob; and never more than two jobs needing hands at once. The
+/// on the hob; never more than two jobs needing hands at once; and every hot
+/// dish off the heat at serving, the nut roast's turning out aside. The
 /// timers are the plan's own (the seeded recipes give none for the checker
 /// to hold them to), so the timeline has some to run. The plan reads the
 /// dishes in the order [seedFeastRecipes] writes them.
@@ -282,7 +283,7 @@ Map<String, Object?> feastPassingPlan(
     'nut-roast',
     nut,
     'Roast the nut roast',
-    before: 75,
+    before: 70,
     minutes: 60,
     station: oven(0, 1, 190),
     after: ['nut-soften'],
@@ -293,7 +294,7 @@ Map<String, Object?> feastPassingPlan(
     'nut-turn-out',
     nut,
     'Turn out the nut roast and slice it',
-    before: 15,
+    before: 10,
     minutes: 10,
     hands: true,
     after: ['nut-roast'],
@@ -304,7 +305,7 @@ Map<String, Object?> feastPassingPlan(
     'stuffing-onion',
     stuffing,
     'Cook the onion for the stuffing until soft',
-    before: 75,
+    before: 65,
     minutes: 15,
     hands: true,
     station: {'hob': 2},
@@ -315,7 +316,7 @@ Map<String, Object?> feastPassingPlan(
     'stuffing-balls',
     stuffing,
     'Mix the stuffing and roll it into balls',
-    before: 60,
+    before: 50,
     minutes: 10,
     hands: true,
     after: ['stuffing-onion'],
@@ -325,7 +326,7 @@ Map<String, Object?> feastPassingPlan(
     'stuffing-bake',
     stuffing,
     'Bake the stuffing balls',
-    before: 50,
+    before: 40,
     minutes: 40,
     station: oven(1, 1, 160),
     after: ['stuffing-balls'],
@@ -347,7 +348,7 @@ Map<String, Object?> feastPassingPlan(
     'roasties-roast',
     roasties,
     'Roast the roasties with the rosemary and garlic',
-    before: 45,
+    before: 40,
     minutes: 40,
     station: oven(0, 2, 190),
     after: ['roasties-parboil', 'onions-prep'],
@@ -359,7 +360,7 @@ Map<String, Object?> feastPassingPlan(
     'gravy-onions',
     gravy,
     'Brown the onions for the gravy, slowly',
-    before: 50,
+    before: 45,
     minutes: 25,
     hands: true,
     station: {'hob': 2},
@@ -370,7 +371,7 @@ Map<String, Object?> feastPassingPlan(
     'gravy-simmer',
     gravy,
     'Add the stock and simmer the gravy',
-    before: 25,
+    before: 20,
     minutes: 20,
     hands: true,
     station: {'hob': 2},

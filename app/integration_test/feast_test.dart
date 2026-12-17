@@ -587,14 +587,14 @@ void main() {
     await leaveFeastTimeline(tester);
 
     // ------------------------------------------------------------------
-    // The same page on the day, mid-cook: the clock set to 13:42, the nut
+    // The same page on the day, mid-cook: the clock set to 13:47, the nut
     // roast three minutes from done, the stuffing and the roasties still in,
     // the gravy simmering, and the prep long ended.
     // ------------------------------------------------------------------
     final feastDay = WeekShape.monday.dateFor(weekStart, dayIndex);
     DateTime onTheDay(int hour, int minute) =>
         DateTime(feastDay.year, feastDay.month, feastDay.day, hour, minute);
-    clockAt = onTheDay(13, 42);
+    clockAt = onTheDay(13, 47);
     await openFeastTimeline(tester);
     expect(find.text('3 min'), findsWidgets, reason: 'the roast’s time left');
     final container = ProviderScope.containerOf(
@@ -618,7 +618,7 @@ void main() {
       unorderedEquals(ovenTimers),
     );
     expect(timers.asked, greaterThan(0), reason: 'asked as the feast arms');
-    // Nothing ticked by 13:42: the card holds the longest over, in amber.
+    // Nothing ticked by 13:47: the card holds the longest over, in amber.
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('feast-now')),
@@ -832,7 +832,11 @@ void main() {
     expect(find.text(r'Allow another $5'), findsOneWidget);
     expect(find.textContaining(r'up to $10 for this feast'), findsOneWidget);
     await shoot(tester, 'not-quite-capped');
-    await tester.tap(find.byKey(const ValueKey('feast-allow-more')));
+    // The clashes listed above it can push it below the fold.
+    final allow = find.byKey(const ValueKey('feast-allow-more'));
+    await tester.ensureVisible(allow);
+    await settleBriefly(tester);
+    await tester.tap(allow);
     await _pumpUntil(
       tester,
       () => server.replies.last.kind == FeastReplyKind.allowMore,

@@ -216,7 +216,10 @@ void main() {
     await shoot(tester, 'online-answer-unsent');
     expect(server.replies, isEmpty);
     server.unreachable = false;
-    await tester.tap(find.byKey(const ValueKey('feast-answer-send')));
+    final send = find.byKey(const ValueKey('feast-answer-send'));
+    await tester.ensureVisible(send);
+    await settleBriefly(tester);
+    await tester.tap(send);
     await pumpUntilFound(
       tester,
       find.text('Stuffing in the second oven · you chose'),
