@@ -9,6 +9,7 @@ import 'package:forui/forui.dart';
 
 import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
+import '../../../shared/ansi_spinner.dart';
 import '../domain/import_stage.dart';
 
 class StageChecklist extends StatelessWidget {
@@ -30,7 +31,7 @@ class StageChecklist extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const FCircularProgress(),
+            const AnsiSpinner(),
             const SizedBox(height: 12),
             Text(
               'Sending…',
@@ -80,12 +81,7 @@ class StageRow extends StatelessWidget {
                       color: AnsiColors.herb,
                     )
                   : active
-                  // Sized by its own variant, never by a box around it: the
-                  // spinner rotates about its centre, so a box smaller than the
-                  // glyph puts the ink off the pivot and it wobbles.
-                  ? const FCircularProgress(
-                      size: FCircularProgressSizeVariant.xs,
-                    )
+                  ? const AnsiSpinner(size: FCircularProgressSizeVariant.xs)
                   : Container(
                       width: 7,
                       height: 7,

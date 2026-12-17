@@ -29,6 +29,7 @@ import '../../../shared/ansi_back.dart';
 import '../../../shared/ansi_error_state.dart';
 import '../../../shared/ansi_layout.dart';
 import '../../../shared/ansi_modals.dart';
+import '../../../shared/ansi_spinner.dart';
 import '../../../shared/ansi_stepper_row.dart';
 import '../../../shared/ansi_tap.dart';
 import '../../../shared/cost_words.dart';
@@ -108,7 +109,7 @@ class RecipeView extends ConsumerWidget {
     final async = ref.watch(recipeByIdProvider(recipeId));
 
     return async.when(
-      loading: () => const FScaffold(child: Center(child: FCircularProgress())),
+      loading: () => const FScaffold(child: Center(child: AnsiSpinner())),
       error: (e, st) => FScaffold(
         child: AnsiErrorState(
           what: 'this recipe',

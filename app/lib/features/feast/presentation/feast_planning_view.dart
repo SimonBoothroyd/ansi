@@ -20,6 +20,7 @@ import '../../../shared/ansi_back.dart';
 import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_server_strip.dart';
 import '../../../shared/ansi_sheet_shell.dart';
+import '../../../shared/ansi_spinner.dart';
 import '../../../shared/describe_failure.dart';
 import '../../../shared/guarded_navigation.dart';
 import '../domain/feast.dart';
@@ -318,7 +319,7 @@ class _Waiting extends StatelessWidget {
     padding: const EdgeInsets.only(top: 60),
     child: Column(
       children: [
-        const Center(child: FCircularProgress()),
+        const Center(child: AnsiSpinner()),
         if (text case final text?) ...[
           const SizedBox(height: 14),
           Text(
@@ -462,7 +463,7 @@ class _CheckRow extends StatelessWidget {
 
 const _tick = Icon(FLucideIcons.check, size: 16, color: AnsiColors.herb);
 const _dot = Icon(FLucideIcons.dot, size: 16, color: AnsiColors.muted);
-const _spin = SizedBox(width: 14, height: 14, child: FCircularProgress());
+const _spin = AnsiSpinner(size: FCircularProgressSizeVariant.xs);
 const _cross = Icon(FLucideIcons.x, size: 15, color: AnsiColors.gone);
 
 /// Said on every wait screen: the server carries on whatever this phone does.

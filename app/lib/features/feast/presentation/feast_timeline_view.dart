@@ -33,6 +33,7 @@ import '../../../shared/ansi_callout.dart';
 import '../../../shared/ansi_layout.dart';
 import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_sheet_shell.dart';
+import '../../../shared/ansi_spinner.dart';
 import '../../../shared/ansi_tap.dart';
 import '../../../shared/write.dart';
 import '../../account/data/household_providers.dart';
@@ -429,7 +430,7 @@ class _Missing extends HookConsumerWidget {
       FeastPlanningOpening() ||
       FeastPlanningCatchingUp() ||
       FeastPlanningKitchen() => (
-        said('Catching up with Ansi…', action: const FCircularProgress()),
+        said('Catching up with Ansi…', action: const AnsiSpinner()),
         false,
       ),
       FeastPlanningUnreachable() => (
@@ -453,7 +454,7 @@ class _Missing extends HookConsumerWidget {
               ? 'It’s on its way to this phone.'
               : 'Planned at ${_clockOf(plannedAt)}. It’s on its way to this '
                     'phone.',
-          action: const FCircularProgress(),
+          action: const AnsiSpinner(),
         ),
         true,
       ),

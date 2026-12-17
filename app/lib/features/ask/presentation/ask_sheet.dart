@@ -21,6 +21,7 @@ import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
 import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_sheet_shell.dart';
+import '../../../shared/ansi_spinner.dart';
 import '../../../shared/ansi_tap.dart';
 import '../../../shared/ansi_toast.dart';
 import '../../../shared/claude_how_to.dart';
@@ -367,10 +368,7 @@ class _ExchangeView extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           if (answer == null && waiting)
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: FCircularProgress(),
-            )
+            const Align(alignment: Alignment.centerLeft, child: AnsiSpinner())
           else if (answer != null)
             Text(
               answer,

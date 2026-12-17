@@ -20,6 +20,7 @@ import '../../../core/words.dart';
 import '../../../shared/ansi_back.dart';
 import '../../../shared/ansi_error_state.dart';
 import '../../../shared/ansi_scroll.dart';
+import '../../../shared/ansi_spinner.dart';
 import '../../../shared/claude_how_to.dart';
 import '../../../shared/cost_words.dart';
 import '../../../shared/guarded_navigation.dart';
@@ -58,7 +59,7 @@ class ReceiptLedgerView extends ConsumerWidget {
         ],
       ),
       child: receipts.when(
-        loading: () => const Center(child: FCircularProgress()),
+        loading: () => const Center(child: AnsiSpinner()),
         error: (e, st) => AnsiErrorState(
           what: 'the receipts',
           error: e,
@@ -361,7 +362,7 @@ class _StoredReceiptViewState extends ConsumerState<StoredReceiptView> {
             style: ansiSans(size: 13, color: AnsiColors.gone),
           ),
         ),
-        _ => const Center(child: FCircularProgress()),
+        _ => const Center(child: AnsiSpinner()),
       },
     );
   }

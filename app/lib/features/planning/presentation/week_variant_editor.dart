@@ -22,6 +22,7 @@ import '../../../core/units/units.dart';
 import '../../../shared/ansi_back.dart';
 import '../../../shared/ansi_error_state.dart';
 import '../../../shared/ansi_layout.dart';
+import '../../../shared/ansi_spinner.dart';
 import '../../../shared/format.dart';
 import '../../../shared/week_strip.dart';
 import '../../../shared/write.dart';
@@ -92,7 +93,7 @@ class WeekVariantEditorView extends ConsumerWidget {
         ],
       ),
       child: async.when(
-        loading: () => const Center(child: FCircularProgress()),
+        loading: () => const Center(child: AnsiSpinner()),
         error: (e, st) => AnsiErrorState(
           what: 'this week’s changes',
           error: e,

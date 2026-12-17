@@ -13,6 +13,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../core/sync/session.dart';
 import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
+import '../../../shared/ansi_spinner.dart';
 
 class ConnectingView extends ConsumerWidget {
   const ConnectingView({super.key});
@@ -42,7 +43,7 @@ class ConnectingView extends ConsumerWidget {
                 ),
                 const SizedBox(height: 20),
                 if (error == null) ...[
-                  const Center(child: FCircularProgress()),
+                  const Center(child: AnsiSpinner()),
                   const SizedBox(height: 20),
                   Text(
                     'Setting up your kitchen…',

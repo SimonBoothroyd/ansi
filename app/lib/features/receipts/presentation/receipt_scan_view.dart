@@ -12,6 +12,7 @@ import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
 import '../../../shared/ansi_back.dart';
 import '../../../shared/ansi_modals.dart';
+import '../../../shared/ansi_spinner.dart';
 import '../../import/data/photo_intake.dart';
 import '../../import/presentation/import_stage_rows.dart';
 import '../../import/presentation/photo_doors.dart';
@@ -103,7 +104,7 @@ class _Busy extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const FCircularProgress(),
+        const AnsiSpinner(),
         const SizedBox(height: 12),
         Text(label, style: ansiMono(size: 12, color: AnsiColors.muted)),
       ],

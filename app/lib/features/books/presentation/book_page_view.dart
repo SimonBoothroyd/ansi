@@ -19,6 +19,7 @@ import '../../../shared/ansi_back.dart';
 import '../../../shared/ansi_error_state.dart';
 import '../../../shared/ansi_layout.dart';
 import '../../../shared/ansi_scroll.dart';
+import '../../../shared/ansi_spinner.dart';
 import '../domain/book.dart';
 import 'book_rows.dart';
 import 'book_view_models.dart';
@@ -37,7 +38,7 @@ class BookPageView extends ConsumerWidget {
     return library.when(
       loading: () => const FScaffold(
         header: _BackOnly(),
-        child: Center(child: FCircularProgress()),
+        child: Center(child: AnsiSpinner()),
       ),
       error: (e, st) => FScaffold(
         header: const _BackOnly(),

@@ -27,6 +27,7 @@ import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_scroll.dart';
 import '../../../shared/ansi_search_field.dart';
 import '../../../shared/ansi_sheet_shell.dart';
+import '../../../shared/ansi_spinner.dart';
 import '../../../shared/ansi_stepper_row.dart';
 import '../../../shared/ansi_tap.dart';
 import '../../../shared/ansi_toast.dart';
@@ -66,7 +67,7 @@ class LeftoversView extends ConsumerWidget {
         ],
       ),
       child: rows.when(
-        loading: () => const Center(child: FCircularProgress()),
+        loading: () => const Center(child: AnsiSpinner()),
         error: (e, st) => AnsiErrorState(
           what: 'the leftovers',
           error: e,
