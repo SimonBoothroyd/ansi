@@ -69,9 +69,11 @@ The detail is in the plan; the landing dates are in the
     ask on first launch. Shipped as `v0.47.0`.
 
 14. [Plan 0073](./active/0073-web-new-release-reload.md), *The web app
-    notices a new release*: the web build stamped with its version, a check
-    on returning to the front, a reload that fetches the new code, and three
-    ways to say so drawn for the owner to pick. Proposed, nothing built.
+    notices a new release*: the web build stamped with its release, a check
+    on returning to the front, every half hour and on a refused write, a
+    reload on its own at a safe moment (else a strip), and script addresses
+    that carry the release so the reload runs the new code. Built with the
+    spinner fix, on branch `web-update`; not yet tagged.
 
 The web app is served from GitHub Pages ([release.md §6.1](../release.md#61-the-host));
 one browser sign-in on it is still to be walked.

@@ -170,9 +170,10 @@ seed-test: ## Seed-generator tests (collision detection, the miner)
 # These scripts read the Supabase CLI's output back, and the CLI is free to
 # change how it talks to a human between releases; the deploy's readback is the
 # one place where a misread answer decides whether to seed.
-scripts-test: ## Shell-script tests (the deploy's CLI readback helper, the release bump)
+scripts-test: ## Shell-script tests (the deploy's CLI readback helper, the release bump, the web cache-bust)
 	./scripts/tests/db_query_value_test.sh
 	./scripts/tests/ship_test.sh
+	./scripts/tests/web_cache_bust_test.sh
 
 share-bundle: ## Rebuild the share page's JS bundle beside share-recipe, and render the fixture with it in Deno
 	./scripts/share_bundle.sh

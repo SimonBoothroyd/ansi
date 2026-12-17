@@ -41,6 +41,11 @@ Future<T?> guardedWrite<T>(
   );
 }
 
+/// How many [guardedWrite]s are on their way right now: a reload onto a new
+/// release waits for none (`features/release`).
+int get guardedWritesInFlight => _inFlight;
+var _inFlight = 0;
+
 Future<T?> _attempt<T>(
   BuildContext context,
   CrashSink crashes, {
@@ -48,9 +53,12 @@ Future<T?> _attempt<T>(
   required Future<T> Function() action,
   bool retryable = true,
 }) async {
+  final T value;
+  _inFlight++;
   try {
-    return await action();
+    value = await action();
   } on Object catch (error, stack) {
+    _inFlight--;
     // `note`, not `report`: the toast below already tells the user.
     crashes.note(error, stack);
     if (!context.mounted) return null;
@@ -65,6 +73,8 @@ Future<T?> _attempt<T>(
     );
     return null;
   }
+  _inFlight--;
+  return value;
 }
 
 /// [guardedWrite] for a `Future<void>` write whose caller branches on

@@ -13,6 +13,7 @@ abstract final class AnsiColors {
   static const herb = Color(0xFF2C6A3A);
   static const herbDeep = Color(0xFF21502C);
   static const herbSoft = Color(0xFFE6EFE6);
+  static const herbLine = Color(0xFFCFE0CF);
 
   // The freshness scale: fresh → aging → gone.
   static const fresh = Color(0xFF4E9E5B);
@@ -71,11 +72,13 @@ abstract final class AnsiRadii {
   static const box = 10.0;
 }
 
-/// The voice a callout speaks in: a caution, a hold, or a refusal.
+/// The voice a callout speaks in: a caution, a hold, a refusal, or news.
 enum AnsiTone {
   caution(AnsiColors.caution, AnsiColors.cautionLine, AnsiColors.cautionInk),
   chill(AnsiColors.chill, AnsiColors.chillLine, AnsiColors.chillInk),
-  alarm(AnsiColors.alarm, AnsiColors.alarmLine, AnsiColors.gone);
+  alarm(AnsiColors.alarm, AnsiColors.alarmLine, AnsiColors.gone),
+  // Good news: a new release is ready.
+  herb(AnsiColors.herbSoft, AnsiColors.herbLine, AnsiColors.herbDeep);
 
   const AnsiTone(this.fill, this.line, this.ink);
 

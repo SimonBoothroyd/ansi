@@ -507,6 +507,25 @@ jobs:
           echo "base=$base" >> "$GITHUB_OUTPUT"
           echo "base href: $base"
 
+      # The android job's rule: the tag names the release (v0.48.0 → 0.48.0),
+      # pubspec's on a dispatch rehearsal. The build is stamped with it three
+      # ways: version.json (--build-name, what a running tab reads to learn a
+      # new release is live), ANSI_RELEASE (compiled in, what the tab knows it
+      # is) and the script addresses (scripts/web_cache_bust.sh, so the reload
+      # runs the new main.dart.js). See docs/release.md §6.3.
+      - name: Derive version
+        id: version
+        run: |
+          code="${GITHUB_RUN_NUMBER}"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            name="${GITHUB_REF_NAME#v}"
+          else
+            name="$(grep -m1 '^version:' pubspec.yaml | sed 's/^version: *//; s/+.*//')"
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "release=$name  build=$code"
+
       # The committed PowerSync workers + sqlite3.wasm in app/web are copied in
       # by this build; app/test/structure/web_workers_match_powersync_test.dart
       # is what stops a stale pair shipping.
@@ -520,14 +539,21 @@ jobs:
           # design. Unset, a browser is never reached by push (§3e).
           VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
           BASE_HREF: ${{ steps.pages.outputs.base }}
+          BUILD_NAME: ${{ steps.version.outputs.name }}
+          BUILD_NUMBER: ${{ steps.version.outputs.code }}
         run: |
           flutter build web --release \
             --base-href "$BASE_HREF" \
+            --build-name="$BUILD_NAME" \
+            --build-number="$BUILD_NUMBER" \
+            --dart-define=ANSI_RELEASE="$BUILD_NAME" \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
             --dart-define=POWERSYNC_URL="$POWERSYNC_URL" \
             --dart-define=SHARE_BASE_URL="$SHARE_BASE_URL" \
             --dart-define=VAPID_PUBLIC_KEY="$VAPID_PUBLIC_KEY"
+          ../scripts/web_cache_bust.sh build/web "$BUILD_NAME"
+          cat build/web/version.json
           du -sh build/web
           ls -l build/web
 

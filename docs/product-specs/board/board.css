@@ -2543,9 +2543,11 @@
     .frame.wide.ac-wide{width:1000px;}
 
 /* ===== a new Ansi is ready (web) ===== */
-    /* the quiet strip: the sync banner's place and shape, in herb, because a
-       new release is good news rather than a fault */
-    .up-strip{display:flex;align-items:center;gap:10px;padding:9px 20px;border-bottom:1px solid #CFE0CF;background:var(--herb-soft);}
-    .up-strip .ui{font-size:13px;color:var(--herb);flex:none;}
-    .up-strip .ut{flex:1;font-size:12.5px;font-weight:600;color:var(--herb-deep);}
-    .up-strip .ua{flex:none;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--herb-deep);border:1px solid #CFE0CF;border-radius:8px;padding:5px 9px;background:var(--frame);}
+    /* the strip: the sync banner's place and shape, in herb, because a new
+       release is good news rather than a fault (AnsiTone.herb) */
+    .up-strip{display:flex;align-items:flex-start;gap:10px;padding:11px 20px 12px;border-bottom:1px solid #CFE0CF;background:var(--herb-soft);}
+    .up-strip .ui{font-size:13px;color:var(--herb-deep);flex:none;margin-top:1px;}
+    .up-strip .ub{flex:1;min-width:0;}
+    .up-strip .ut{font-size:12.5px;font-weight:600;color:var(--herb-deep);line-height:1.3;}
+    .up-strip .ud{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);margin-top:3px;line-height:1.4;}
+    .up-strip .ua{flex:none;align-self:center;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--herb-deep);}

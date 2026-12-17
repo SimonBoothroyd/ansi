@@ -361,7 +361,7 @@ So the bar reads, per screen:
 
 Hash URLs, not paths: GitHub Pages cannot rewrite an unknown path back to
 `index.html`, so a path URL would 404 on every refresh and every shared link
-([`release.md` §6.3](../release.md#63-two-facts-about-the-build)).
+([`release.md` §6.3](../release.md#63-three-facts-about-the-build)).
 
 ### What view state is in the URL, and what is not
 
