@@ -1,10 +1,10 @@
 # Exec plan: Feast planning talks to the server, not to its local copy
 
-- **Status:** built on `feast-online`, not yet released — drawn in `feast.html`; every question ruled (see *Rulings*)
+- **Status:** shipped as `v0.47.0` (2026-12-17) — drawn in `feast.html`; every question ruled (see *Rulings*). Not yet seen on a real phone
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask, after the first real use of `v0.46.0`)
 - **Created:** 2026-12-17
-- **Ships as:** `v0.46.1`
+- **Shipped as:** `v0.47.0`
 
 ## Goal
 
@@ -420,7 +420,7 @@ above.
 
 Every place that reads a missing local row, and what it does instead:
 
-| Where | Today | v0.46.1 |
+| Where | Before | Now |
 |---|---|---|
 | `FeastPlanner.open` (`domain/feast_planner.dart`) | no local feast → `FeastOpenGone` | the server's read decides gone; the local feast is needed only to build inputs, after *Caught up* |
 | `FeastPlanner.open`, the kitchen | no local kitchen → the first-time kitchen sheet | asked only when caught up and still unset |

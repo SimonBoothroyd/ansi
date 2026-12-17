@@ -66,8 +66,7 @@ The detail is in the plan; the landing dates are in the
     the server, never from its synced copy, so a cold open cannot start or
     replace a run, and the server keeps one run going per feast and
     refuses edits to a feast while it plans; with Android's notification
-    ask on first launch. Drawn as proposed, the owner's rulings folded in,
-    one question open; then `v0.46.1`.
+    ask on first launch. Shipped as `v0.47.0`.
 
 The web app is served from GitHub Pages ([release.md §6.1](../release.md#61-the-host));
 one browser sign-in on it is still to be walked.
@@ -181,6 +180,7 @@ rows below, in that order.)
 | — | The 0.45 note — What's new names Feast, with three stops on doors every phone has | `v0.45.0` | [0069](./active/0069-tour-and-whats-new.md) |
 | — | Feast plans on the server — the planning loop runs as steps in `feast-plan`, kicked by Postgres, so a locked phone loses nothing; every phone sees the same progress and question; a $5 cap per feast with *Allow another $5*; *Stop planning* (migration `0069`) | `v0.46.0` | [0070](./active/0070-feast.md) |
 | — | Feast timers by push — every device of the home rings with Ansi closed (Firebase on Android, Web Push on the iPad), *+1 min* everywhere and *Stop*; the question and the plan pushed too (migration `0070`) | `v0.46.0` | [0070](./active/0070-feast.md) |
+| — | Feast planning online — the phone starts, reads and answers a planning run through the server, never its synced copy, so a cold open from a push cannot start or replace a run; one going run per feast, enforced by the server; a connection strip while it can't reach Ansi; the feast form's save is checked by the server and a refusal shows on the form; Android asks for notifications after sign-in (migration `0071`) | `v0.47.0` | [0072](./active/0072-feast-planning-online.md) |
 
 ## Stretch
 
