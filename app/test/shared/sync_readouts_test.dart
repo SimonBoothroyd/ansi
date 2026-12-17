@@ -216,7 +216,7 @@ void main() {
     });
 
     testWidgets('a change refused because Claude was planning says so, in '
-        'the feast’s name, and opens it', (tester) async {
+        'the feast’s name, as one change, and opens it', (tester) async {
       final drop = DroppedWrite(
         table: 'feast',
         op: 'patch',
@@ -227,12 +227,22 @@ void main() {
         at: _since,
       );
       expect(drop.planningFeastId, 'aa000000-0000-0000-0000-0000000000f1');
+      // One save writes the feast and its dishes: one change, not two.
+      final dish = DroppedWrite(
+        table: 'plan_entry',
+        op: 'delete',
+        rowId: 'e-1',
+        code: '23514',
+        message: 'Claude is planning this feast',
+        detail: drop.detail,
+        at: _since,
+      );
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             // ignore: scoped_providers_should_specify_dependencies, root test scope
             syncHealthProvider.overrideWith(
-              (ref) => Stream.value(SyncRefused([drop])),
+              (ref) => Stream.value(SyncRefused([drop, dish])),
             ),
             // ignore: scoped_providers_should_specify_dependencies, root test scope
             droppedWriteSubjectProvider(drop).overrideWith(

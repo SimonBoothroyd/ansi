@@ -79,9 +79,10 @@ class AnsiSyncBanner extends ConsumerWidget {
         onAction: () =>
             unawaited(ref.read(sessionControllerProvider.notifier).reconnect()),
       ),
-      SyncRefused(:final drops)
-          when drops.length == 1 && drops.single.planningFeastId != null =>
-        _PlanningRefusedBanner(drop: drops.single),
+      // One save writes a feast and its dishes: refused while Claude plans
+      // it, every row names the same feast, and it reads as one change.
+      SyncRefused(:final drops) when _oneFeastPlanning(drops) =>
+        _PlanningRefusedBanner(drop: drops.first),
       SyncRefused(:final drops) => _Banner(
         tone: SyncTone.bad,
         title: '${drops.length} ${plural(drops.length, 'change')} didn’t sync.',
@@ -240,6 +241,13 @@ class _DroppedWriteRow extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Whether every refused write in [drops] is one feast's, refused because
+/// Claude was planning it.
+bool _oneFeastPlanning(List<DroppedWrite> drops) {
+  final feast = drops.firstOrNull?.planningFeastId;
+  return feast != null && drops.every((d) => d.planningFeastId == feast);
 }
 
 /// One change the server refused because Claude was planning the feast:
