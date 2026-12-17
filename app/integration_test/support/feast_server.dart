@@ -89,6 +89,21 @@ class SmokeFeastServer implements FeastRunRepository {
 
   bool _unreachable = false;
 
+  /// Whether the run's row has reached this phone: false is a cold start,
+  /// the badge and the edit doors with nothing to go on.
+  bool get badgeArrived => _badgeArrived;
+  set badgeArrived(bool here) {
+    _badgeArrived = here;
+    for (final run in _runs.values) {
+      _changed.add(run.feastId);
+    }
+  }
+
+  bool _badgeArrived = true;
+
+  /// What has synced about [feastId]'s run.
+  FeastRun? _local(String feastId) => _badgeArrived ? latestOf(feastId) : null;
+
   /// The network, gone or back.
   bool get unreachable => _unreachable;
   set unreachable(bool gone) {
@@ -333,10 +348,10 @@ class SmokeFeastServer implements FeastRunRepository {
   @override
   Stream<FeastRunStatus?> watchBadge(String feastId) =>
       Stream<FeastRunStatus?>.multi((out) {
-        out.add(latestOf(feastId)?.status);
+        out.add(_local(feastId)?.status);
         final sub = _changed.stream
             .where((f) => f == feastId)
-            .listen((_) => out.add(latestOf(feastId)?.status));
+            .listen((_) => out.add(_local(feastId)?.status));
         out.onCancel = sub.cancel;
       }).distinct();
 
@@ -345,7 +360,7 @@ class SmokeFeastServer implements FeastRunRepository {
     Future<void> send() async {
       for (final id in asked.reversed) {
         final run = _runs[id]!;
-        if (!run.status.going) continue;
+        if (!run.status.going || !_badgeArrived) continue;
         final row = await _db.getOptional(
           'SELECT name FROM feast WHERE id = ?',
           [run.feastId],
