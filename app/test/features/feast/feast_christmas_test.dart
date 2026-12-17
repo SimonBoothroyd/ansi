@@ -50,6 +50,47 @@ void main() {
     }
   });
 
+  test('a dish moved off its recipe figure cooks as long as the cook says: '
+      'shorter at 200° passes, the same minutes at its own 160° do not', () {
+    expect(checkFeast(setup, plan('moved_short')), isEmpty);
+    final found = checkFeast(setup, plan('short_at_recipe'));
+    final cut = found.where((v) => v.rule == FeastRule.timerCutShort);
+    expect(cut.single.taskIds, ['st-bake']);
+    expect(
+      cut.single.message,
+      '"Stuffing balls in at 160° for 20 min" (Sage & Onion Stuffing) runs '
+      '20 min, but the recipe gives timer:sage-onion-stuffing.2.1 at least '
+      '25 min.',
+    );
+  });
+
+  test('a cold dish, with nothing on the oven or hob, is never held to the '
+      'table', () {
+    final json =
+        jsonDecode(jsonEncode(fixture['setup'])) as Map<String, Object?>;
+    (json['dishes']! as List).add({'id': 'trifle', 'title': 'Trifle'});
+    (json['required_sources']! as List).add('step:trifle.1');
+    final tasks = [
+      ...((jsonDecode(jsonEncode(plans['all_200'])) as Map)['tasks'] as List),
+      {
+        'id': 'tr-make',
+        'dish': 'trifle',
+        'label': 'Layer the trifle, into the fridge',
+        'kind': 'hands',
+        'start': '09:30',
+        'minutes': 30,
+        'sources': ['step:trifle.1'],
+      },
+    ];
+    expect(
+      checkFeast(
+        FeastSetup.fromJson(json),
+        FeastPlan.fromJson({'tasks': tasks}),
+      ),
+      isEmpty,
+    );
+  });
+
   test('stuffing baked early to wait is refused', () {
     final found = checkFeast(setup, plan('baked_early'));
     expect(found.map((v) => v.rule), [FeastRule.offHeatTooLong]);

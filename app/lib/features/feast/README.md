@@ -117,7 +117,12 @@ temperature.* The rules:
   finishing (`offHeatTooLong`): its last oven or hob task ends no earlier
   than serving less the hands-on or timed tasks of the dish that follow it.
   A passive wait with no timer counts for nothing, so a dish cooked early to
-  wait is refused; a sauce or a mash kept on a low ring is still on the heat
+  wait is refused; a sauce or a mash kept on a low ring is still on the heat.
+  A cold dish, with no oven or hob task, is never held to it
+- a recipe timer runs at least its low end (`timerCutShort`) at the
+  recipe's own oven figure. A dish moved to a figure its recipe does not give
+  (the setup's holds carry the breakdown's `temp_c`) runs as long as the cook
+  says, shorter or longer; there is no time–temperature rule
 - an oven has one temperature at a time
 - one shelf or ring holds one thing at a time
 - no more hands-on tasks at once than there are cooks (`tooManyHands`; a

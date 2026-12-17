@@ -167,6 +167,44 @@ List<Object?> _christmasMutants(Map<String, Object?> christmas) {
         ..['start'] = '13:55'
         ..['minutes'] = 5;
     }),
+    // A setup from before the recipe's oven figures: no dish is moved, so
+    // the stuffing's 20 minutes are short of its timer.
+    changed(
+      'moved_short',
+      (_) {},
+      setupOverride: {
+        ...setup,
+        'holds': {
+          for (final MapEntry(:key, :value)
+              in (setup['holds']! as Map<String, Object?>).entries)
+            key: {...value! as Map<String, Object?>}..remove('temp_c'),
+        },
+      },
+    ),
+    // A cold dish, made in the morning and never on the heat.
+    changed(
+      'all_200',
+      (t) => t.add({
+        'id': 'tr-make',
+        'dish': 'trifle',
+        'label': 'Layer the trifle, into the fridge',
+        'kind': 'hands',
+        'start': '09:30',
+        'minutes': 30,
+        'sources': ['step:trifle.1'],
+      }),
+      setupOverride: {
+        ...setup,
+        'dishes': [
+          ...setup['dishes']! as List,
+          {'id': 'trifle', 'title': 'Trifle'},
+        ],
+        'required_sources': [
+          ...setup['required_sources']! as List,
+          'step:trifle.1',
+        ],
+      },
+    ),
   ];
 }
 

@@ -121,15 +121,16 @@ class FeastBreakdown {
   final String dish;
   final List<FeastBreakdownTask> tasks;
 
-  /// Each task's hold and prep mark by its id, with the refs it cites: what
-  /// a feast's setup carries so the checker holds a plan to the recipe's own
-  /// holds rather than the plan's.
+  /// Each task's hold, prep mark and oven figure by its id, with the refs it
+  /// cites: what a feast's setup carries so the checker holds a plan to the
+  /// recipe's own holds rather than the plan's, and knows a moved dish.
   Map<String, FeastHold> get holds => {
     for (final t in tasks)
       t.id: FeastHold(
         minutes: t.holdsMinutes,
         sources: t.sources.toSet(),
         prep: t.prep,
+        tempC: t.place == FeastPlace.oven ? t.tempC : null,
       ),
   };
 }

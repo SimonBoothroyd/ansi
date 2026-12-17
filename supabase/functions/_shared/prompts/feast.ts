@@ -107,8 +107,8 @@ undo one.
 Each option is a whole plan for its stretch: the oven's temperature \
 through it, when each dish goes in and comes out, and how long each cooks. \
 When a dish would cook at a temperature its recipe does not give, say in \
-its line how long you would give it, in your own words: the cook decides, \
-and may answer with their own times. Check every option before you offer \
+its line how long you would give it, shorter or longer, in your own words: \
+the cook decides, and may answer with their own times. Check every option before you offer \
 it, and offer only plans that would pass. Give 2 or 3 options; the cook may \
 always answer in their own words instead.
 
@@ -149,8 +149,10 @@ make each when it makes sense for its dish, early or late.
 - Group like prep across dishes into one task that says what goes where: \
 "Peel: 1.5 kg potatoes, 2 onions (1 stuffing, 1 gravy)". A grouped task \
 belongs to the dish it serves first and cites every line it covers.
-- Keep each breakdown's order and its timers' lengths. You may split, merge \
-or reword tasks, but every source a breakdown cites is cited by some task, \
+- Keep each breakdown's order, and its timers' lengths at the recipe's own \
+oven figure. A dish moved to a figure its recipe does not give cooks as long \
+as the cook's answer says, or as long as you suggest, shorter or longer. You \
+may split, merge or reword tasks, but every source a breakdown cites is cited by some task, \
 and every task cites the recipe work it comes from.
 - cooks is how many pairs of hands there are. Nobody is named, and no task \
 is given to a cook: everyone works from the one plan. At no minute do more \

@@ -134,6 +134,13 @@ Deno.test("clashes are asked whole: a question a stretch, earliest first, earlie
   // Time and temperature are the cook's call: Claude says what it would
   // give a moved dish, and no rule of thumb is written in.
   assert(asking.includes("say in its line how long you would give it"));
+  assert(asking.includes("shorter or longer"));
+  // A moved dish's time is the cook's; at the recipe's figure its timers hold.
+  assert(
+    FEAST_COLLATE_PROMPT.includes(
+      "its timers' lengths at the recipe's own oven figure",
+    ),
+  );
   assert(asking.includes("the cook decides"));
   assert(!/per degree|rule of thumb|%/.test(FEAST_COLLATE_PROMPT));
   // Same time, always: nothing cooked early to wait.

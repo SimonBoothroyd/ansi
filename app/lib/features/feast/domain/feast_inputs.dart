@@ -110,10 +110,12 @@ FeastSetup feastSetupFor({
       if (id is! String) continue;
       final minutes = t['holds_minutes'];
       final sources = t['sources'];
+      final temp = t['temp_c'];
       holds[id] = FeastHold(
         minutes: minutes is num ? minutes.toInt() : null,
         sources: sources is List ? {for (final s in sources) '$s'} : const {},
         prep: t['prep'] == true,
+        tempC: t['place'] == 'oven' && temp is num ? temp.toInt() : null,
       );
     }
   }

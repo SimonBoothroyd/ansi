@@ -483,6 +483,10 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
         if (t.sources.contains(ref)) t,
     ];
     if (covering.isEmpty) continue;
+    // A dish moved off its recipe's oven figure cooks as long as the cook
+    // says, shorter or longer: only at the recipe's own figure is the
+    // timer's low end the least it runs.
+    if (covering.any((t) => _movedOffRecipe(t, setup))) continue;
     final low = setup.timers[key]!.lowSeconds;
     final given = _minutesRunning(covering);
     if (given * 60 >= low) continue;
@@ -781,6 +785,21 @@ bool _isPrep(FeastTask t, FeastSetup setup) {
     ],
     exact: false,
   );
+}
+
+/// Whether [t] is in an oven at a figure its recipe does not give it: the
+/// breakdown tasks it covers name an oven figure, and its station's is none
+/// of them. A task whose breakdown names no figure (or a setup from before
+/// the figures) is not moved.
+bool _movedOffRecipe(FeastTask t, FeastSetup setup) {
+  final station = t.station;
+  if (station is! OvenStation) return false;
+  final set = station.tempC;
+  final figures = {
+    for (final h in _breakdownTasks(t, setup).tasks)
+      if (h.tempC != null) h.tempC!,
+  };
+  return figures.isNotEmpty && !figures.contains(set);
 }
 
 /// The longest [t]'s result may hold by its recipe's breakdown, or `null`

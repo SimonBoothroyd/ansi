@@ -841,6 +841,55 @@ void main() {
       final empty = only(FeastRule.timerCutShort, (t) => splitBake(t, 0, 0));
       expect(empty.message, contains('for 0 min between them'));
     });
+
+    /// The setup's holds, as the Yorkshires' breakdown gives its bake: at
+    /// [tempC] by the recipe, or with no oven figure when null.
+    void Function(Map<String, Object?>) recipeAt(int? tempC) =>
+        (s) => s['holds'] = {
+          'y2': {
+            'holds_minutes': 30,
+            'sources': ['timer:y1'],
+            if (tempC != null) 'temp_c': tempC,
+          },
+        };
+
+    void setAt(Map<String, Map<String, Object?>> t, String id, int temp) =>
+        t[id]!['station'] = {...t[id]!['station']! as Map, 'temp_c': temp};
+
+    test('a dish moved off its recipe figure runs as long as the cook says, '
+        'shorter or longer', () {
+      // Hotter than the recipe's 220°, for less than its 20 minutes.
+      expect(
+        check((t) {
+          bakeFor(t, 12);
+          setAt(t, 'y2', 240);
+        }, recipeAt(220)),
+        isEmpty,
+      );
+      // A part of the bake moved is enough: its time is the cook's.
+      expect(
+        check((t) {
+          splitBake(t, 5, 5);
+          setAt(t, 'y3', 240);
+        }, recipeAt(220)),
+        isEmpty,
+      );
+    });
+
+    test('at the recipe figure, or with no figure to compare, the timer’s '
+        'low end still holds', () {
+      final own = only(
+        FeastRule.timerCutShort,
+        (t) => bakeFor(t, 12),
+        recipeAt(220),
+      );
+      expect(own.taskIds, ['y2']);
+      // A setup from before the figures knows no dish is moved.
+      only(FeastRule.timerCutShort, (t) {
+        bakeFor(t, 12);
+        setAt(t, 'y2', 240);
+      }, recipeAt(null));
+    });
   });
 
   group('every hot dish off the heat at the table', () {

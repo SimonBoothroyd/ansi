@@ -113,15 +113,17 @@ class FeastTimer {
 }
 
 /// What one breakdown task says of itself, as the breakdown gave it: how
-/// long its result holds, whether it is prep, and the recipe work it cites.
-/// The breakdown read the recipe alone, so these are the recipe's: a plan may
-/// shorten a hold, never lengthen it, and cannot unmark prep.
+/// long its result holds, whether it is prep, the recipe work it cites, and
+/// the oven figure the recipe gives it. The breakdown read the recipe alone,
+/// so these are the recipe's: a plan may shorten a hold, never lengthen it,
+/// and cannot unmark prep.
 @immutable
 class FeastHold {
   const FeastHold({
     required this.minutes,
     this.sources = const {},
     this.prep = false,
+    this.tempC,
   });
 
   factory FeastHold.fromJson(Object? json, String path) {
@@ -134,6 +136,7 @@ class FeastHold {
           ? const {}
           : readStringList(map, 'sources', path).toSet(),
       prep: readOptionalBool(map, 'prep', path),
+      tempC: readOptionalInt(map, 'temp_c', path),
     );
   }
 
@@ -148,10 +151,16 @@ class FeastHold {
   /// a component. A breakdown saved before the field reads as `false`.
   final bool prep;
 
+  /// The oven figure the recipe gives the task, in °C; `null` off the oven,
+  /// or for a setup from before the field. A plan task set to another figure
+  /// is a moved dish, whose time is the cook's: see `timerCutShort`.
+  final int? tempC;
+
   Map<String, Object?> toJson() => {
     'holds_minutes': minutes,
     'sources': sources.toList()..sort(),
     if (prep) 'prep': true,
+    if (tempC != null) 'temp_c': tempC,
   };
 }
 

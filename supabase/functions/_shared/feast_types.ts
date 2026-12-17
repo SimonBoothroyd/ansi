@@ -61,6 +61,10 @@ export interface FeastHoldJson {
   sources: string[];
   /** The breakdown marked it dry prep. Missing reads as false. */
   prep?: boolean;
+  /** The oven figure the recipe gives it, in °C; missing off the oven. A
+   *  plan task at another figure is a moved dish, not held to its timer's
+   *  low end. */
+  temp_c?: number;
 }
 
 // --- Pass 1: the breakdown ---------------------------------------------------

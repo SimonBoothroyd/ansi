@@ -103,9 +103,10 @@ own figures, then asks one question per stretch in that order, each option a
 whole plan for the stretch, and replans around every answer before the next; an
 earlier answer is never reopened. Every hot dish comes off the heat at serving,
 after only its own rest, so no option cooks a dish early to wait. How long a
-dish cooks at a temperature its recipe does not give is the cook's: the agent
-says what it would give it, and no rule in the prompt or the checker ties time
-to temperature.
+dish cooks at a temperature its recipe does not give is the cook's, shorter or
+longer: the agent says what it would give it, no rule in the prompt or the
+checker ties time to temperature, and the checker holds a timer's low end only
+at the recipe's own oven figure.
 
 Its `topic` is `oven` (temperatures and shelves), `timing` (a dish waiting
 longer than it holds), `hands` (more hands-on work at once than there are cooks)

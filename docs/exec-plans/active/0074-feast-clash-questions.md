@@ -1,6 +1,6 @@
 # Exec plan: Feast clash questions, asked whole
 
-- **Status:** active — built on branch `feast-clash-design`, not landed; the paid Christmas proof is the owner's to run (*Test plan*). One question is open: a moved dish's shorter time (*Open questions*, 1).
+- **Status:** active — built on branch `feast-clash-design`, not landed; the paid Christmas proof is the owner's to run (*Test plan*).
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask, after the first real Christmas run on `v0.47.0`)
 - **Created:** 2026-12-17
@@ -68,6 +68,14 @@ On the first draft of this plan:
 8. **Christmas only** for the paid proof: three runs, about $4.50, capped at
    $6, run by the owner on his key.
 
+On the build:
+
+9. **A moved dish's time is the cook's, shorter or longer.** A dish set to
+   an oven figure its recipe does not give is not held to its timer's low
+   end. At the recipe's own figure the low end still holds.
+10. **Cold dishes are exempt.** A dish with no oven or hob task is never
+    held to the table.
+
 ## What was built
 
 ### Stretches, found by the checker
@@ -104,19 +112,31 @@ earlier than serving less its after-work. The after-work is the longest
 chain of the dish's own tasks that wait on it and are hands-on or on a
 recipe timer (a stand, a mash, a turn-out); a passive task with no timer is
 waiting and counts for nothing, and so does a gap between them. A sauce or
-a mash kept on a low ring until serving is heat, so it passes. A dish with
-nothing on the heat is not held to it.
+a mash kept on a low ring until serving is heat, so it passes. A cold dish,
+with no oven or hob task (a trifle made in the morning), is never held to
+it.
 
 *"Stuffing balls in at 200°" (Sage & Onion Stuffing) comes off the heat at
 12:55, 65 min before serving at 14:00. Every hot dish comes off the heat at
 serving, after only its own rest and finishing.*
 
-### No time–temperature rule
+### A moved dish's time is the cook's
 
-`timerCutShort` is as it was: the tasks covering a recipe timer run at
-least its low end, whatever the oven is set to. There is no rule on a
-dish's temperature against its recipe's, and no upper bound on a timer.
-Open question 1 is what this means for a shorter time at a hotter oven.
+There is no time–temperature rule: nothing ties a dish's minutes to its
+temperature, and no timer has an upper bound. `timerCutShort` holds the
+tasks covering a recipe timer to at least its low end only at the recipe's
+own oven figure. When any of them is in an oven set to a figure its recipe
+does not give, the dish is moved and its time is the cook's (or Claude's
+suggestion), shorter or longer.
+
+The recipe's figure comes from the breakdown: the setup's holds carry each
+breakdown oven task's `temp_c` (`FeastHold.tempC`), filled by
+`feastSetupFor` and `FeastBreakdown.holds` in the app and by
+`holdsFromBreakdowns` in the eval runner. A plan task's figures are those of
+the breakdown tasks it covers (its own id, or every one whose refs it
+cites). A task whose breakdown names no figure, or a setup from before the
+field, is not moved, so the low end holds. The breakdown's prompt and schema
+already had `temp_c`, so no cached breakdown is paid for again.
 
 ### `ask_cook`
 
@@ -175,10 +195,10 @@ reopen an earlier answer, and never offer an option that would undo one.
 Each option is a whole plan for its stretch: the oven's temperature through
 it, when each dish goes in and comes out, and how long each cooks. When a
 dish would cook at a temperature its recipe does not give, say in its line
-how long you would give it, in your own words: the cook decides, and may
-answer with their own times. Check every option before you offer it, and
-offer only plans that would pass. Give 2 or 3 options; the cook may always
-answer in their own words instead.
+how long you would give it, shorter or longer, in your own words: the cook
+decides, and may answer with their own times. Check every option before you
+offer it, and offer only plans that would pass. Give 2 or 3 options; the
+cook may always answer in their own words instead.
 
 Every hot dish comes off the heat at the serving time, all together, apart
 from its recipe's own rest (a nut roast standing 10 minutes) and the work
@@ -232,27 +252,34 @@ clash chaining into the next. Two stretches, asked in that order.
 | Yorkshires | 220°, fat 5, 20 + 10 min | fat in 13:16, batter 13:22–13:47 at 200°, back in 13:47–14:00 | fat in 13:19, batter 13:25–13:50 at 200°, last 10 at their own 220° |
 | Stuffing | 160°, 25–30 min | 13:35–14:00 at 200° | 13:35–13:50 at 200°, last 10 at 220° |
 
-Both plans pass the checker (`all_200`, `then_220`). Baking the stuffing at
-12:30 to wait (`baked_early`) fails `offHeatTooLong`. The board draws both
-questions.
+Both plans pass the checker (`all_200`, `then_220`). The stuffing at 200°
+for 20 min, under its recipe's 25 (`moved_short`), passes: it is moved. The
+same 20 min at its own 160° (`short_at_recipe`) fails `timerCutShort`.
+Baking the stuffing at 12:30 to wait (`baked_early`) fails
+`offHeatTooLong`. The board draws both questions.
 
 ## Tests
 
 - `feast_check_test.dart`: `offHeatTooLong` (a dish done early; hands-on or
   timed finishing counts and a passive wait does not; a gap before the
-  finishing; a dish with no heat), `feastClashStretches` (none on a passing
+  finishing; a dish with no heat), `timerCutShort` on a moved dish (shorter
+  passes, whole or in part; at the recipe's figure, or with no figure in the
+  setup, the low end holds), `feastClashStretches` (none on a passing
   plan; oven clashes that chain are one; far-apart stretches earliest
   first; different things sharing a task are one; the plan's own mistakes
   are none), the JSON report's `clashes`. The shared fixture is timed so
   every hot dish ends at the table.
 - `feast_christmas_test.dart` over the new committed fixture
   `__fixtures__/feast_christmas.json` (six dishes, our own labels, no recipe
-  text): the draft's two stretches, both whole plans passing, the early
-  stuffing refused.
-- `tool/feast_parity.dart` takes the Christmas fixture: its four plans, the
-  draft with two cooks (no hands stretch), the Yorkshires cut short, the
-  stuffing taken out at the change of temperature, and the nut roast's
-  stand left untimed. `make feast-bundle`: the bundle answers as the VM on
+  text; its setup's holds carry the recipes' oven figures): the draft's two
+  stretches, both whole plans passing, the stuffing moved and shorter
+  passing, the same minutes at its own figure refused, a cold trifle
+  passing, the early stuffing refused.
+- `tool/feast_parity.dart` takes the Christmas fixture: its six plans, the
+  draft with two cooks (no hands stretch), the Yorkshires shorter at 200°
+  (moved, so they pass), the stuffing taken out at the change of
+  temperature, the nut roast's stand left untimed, the moved stuffing on a
+  setup with no oven figures (refused), and a cold trifle (passes). `make feast-bundle`: the bundle answers as the VM on
   every line.
 - `feast_widgets_test.dart`: the stretch and the lines on the sheet, a tap on
   a line sends its plan, and the *Settled* card on a later question.
@@ -285,23 +312,6 @@ transcript), and a plan that passes. A run that misbehaves is fixed in the
 prompt and the case run again, never patched with a code-side rule over the
 model's words.
 
-## Open questions
-
-1. **A shorter time at a hotter oven.** `timerCutShort` refuses any dish
-   that cooks for less than its recipe timer's low end, at any temperature,
-   and the prompt's *keep its timers' lengths* says the same. So Claude can
-   suggest a moved dish goes in **longer**, never shorter, and a cook's
-   *stuffing at 200° for 20 min* (recipe: 25–30 at 160°) fails the check.
-   Ruling 2 asked for shorter too. **Recommend:** a covering oven task set
-   to a figure other than its recipe's is not held to the timer's low end
-   (the time is then the cook's), which needs the breakdown's figure in the
-   setup's holds. That is not a formula; it only stops the checker holding
-   a moved dish to the recipe's minutes. Not built, pending the owner.
-2. **A cold-served dish** (a trifle, a cake cooled on the side) with no
-   cooling time in its recipe would be refused by `offHeatTooLong`.
-   **Recommend:** no exemption until such a dish is planned, then a
-   breakdown mark for it.
-
 ## Decision log
 
 - 2026-12-17 — First draft proposed a time–temperature rule (1% a degree
@@ -312,11 +322,14 @@ model's words.
   off the heat early; the prompt asks one question a stretch, earliest
   first, with whole plans; the sheet draws the stretch, the lines and what
   is settled.
+- 2026-12-17 — The owner ruled on the build's two open questions: a dish
+  moved off its recipe's oven figure is not held to its timer's low end
+  (the recipe's figure carried in the setup's holds), and a cold dish, with
+  no oven or hob task, is never held to the table.
 
 ## Step-done checklist
 
 - [ ] The owner's three Christmas runs read, and the result recorded here.
-- [ ] Open question 1 ruled.
 - [ ] Landed on `main`; the Supabase functions deployed (`feast-plan`
       carries the bundle and the prompt).
 - [ ] Roadmap row updated: status flipped, one line on what shipped and what

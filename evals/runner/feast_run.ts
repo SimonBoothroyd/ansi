@@ -258,8 +258,9 @@ export async function loadRun(dir: URL) {
 }
 
 /**
- * Each breakdown task's hold and prep mark, by its id, with the refs it
- * cites: what the checker holds a plan's holds and dry prep to. The
+ * Each breakdown task's hold, prep mark and oven figure, by its id, with the
+ * refs it cites: what the checker holds a plan's holds and dry prep to, and
+ * how it knows a dish moved off its recipe's figure. The
  * breakdown read one recipe blind to the meal, so these are the recipe's,
  * never the collation's to change. A breakdown saved before the prep mark
  * reads as not prep, leaving only the line notes held as prep.
@@ -274,6 +275,7 @@ export function holdsFromBreakdowns(
         holds_minutes: t.holds_minutes,
         sources: [...t.sources],
         prep: t.prep === true,
+        ...(t.place === "oven" && t.temp_c != null ? { temp_c: t.temp_c } : {}),
       };
     }
   }
