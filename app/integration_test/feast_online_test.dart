@@ -7,19 +7,20 @@
 /// - **A cold open.** Another phone's run waits on a question and nothing
 ///   about it has reached this phone, so the Week row reads *not planned*.
 ///   Its title opens planning, which reads the server, shows the question,
-///   and starts nothing.
+///   and starts nothing. An answer that cannot be sent stays chosen on the
+///   open sheet, and *Send* sends it once Ansi answers again.
 /// - **Offline, then back.** The network goes under the planning page: the
 ///   grey *Reconnecting* strip, then the amber *Offline*, then back, the
 ///   run's newer question read and shown, the strip gone.
-/// - **The doors while Claude plans.** The feast's form opens locked with
-///   *Stop planning*. And a delete made before this phone heard of a run
-///   (the real one, started through the database's own `feast_plan_start`)
-///   is refused by the server's edit guard: the banner names the feast, and
-///   the feast comes back.
+/// - **The form while Claude plans.** The feast's form opens locked with
+///   *Stop planning*. And a save made before this phone heard of a run (the
+///   real one, started through the database's own `feast_plan_start`) is
+///   refused by the server's `feast_save`: the form stays open with the
+///   edit in it and says why under its button.
 ///
 /// The `feast-plan` server is played as in the feast smoke
-/// (`support/feast_server.dart`): no smoke may call Claude. The edit guard
-/// is real, so the stack must be at migration 0071 or later.
+/// (`support/feast_server.dart`): no smoke may call Claude. The save and the
+/// edit guard are real, so the stack must be at migration 0071 or later.
 library;
 
 import 'package:ansi/core/week_shape.dart';
@@ -128,26 +129,24 @@ void main() {
     ).setKitchen(HomeKitchen.firstGuess);
     const dayIndex = 6;
     final day = WeekShape.monday.labelFull(dayIndex);
-    final feastId =
-        await SqliteFeastRepository(
-          db,
-          householdId: stack.householdId,
-        ).createFeast(
-          weekStart: WeekShape.monday.weekStartOf(DateTime.now()),
-          dayOfWeek: dayIndex,
-          draft: FeastDraft(
-            name: _name,
-            mealSlot: 'Dinner',
-            eatAt: 14 * 60,
-            eaterIds: [adaId],
-            guests: 2,
-            cooks: 2,
-            dishes: [
-              for (final d in dishes)
-                FeastDishPick(recipeId: d.id, title: d.title, servingsBase: 4),
-            ],
-          ),
-        );
+    final feastId = await saveFeastOnServer(
+      db,
+      householdId: stack.householdId,
+      weekStart: WeekShape.monday.weekStartOf(DateTime.now()),
+      dayOfWeek: dayIndex,
+      draft: FeastDraft(
+        name: _name,
+        mealSlot: 'Dinner',
+        eatAt: 14 * 60,
+        eaterIds: [adaId],
+        guests: 2,
+        cooks: 2,
+        dishes: [
+          for (final d in dishes)
+            FeastDishPick(recipeId: d.id, title: d.title, servingsBase: 4),
+        ],
+      ),
+    );
     await stack.waitForSyncRoundTrip(tester);
 
     // ------------------------------------------------------------------
@@ -206,7 +205,18 @@ void main() {
       hasLength(startsBefore),
       reason: 'opening reads; it never starts a run',
     );
+    // An answer that cannot be sent stays chosen, on the open sheet.
+    server.unreachable = true;
     await tester.tap(find.byKey(const ValueKey('feast-option-0')));
+    await pumpUntilFound(
+      tester,
+      find.text('Couldn’t reach Ansi. Your answer is still here.'),
+    );
+    await settleBriefly(tester);
+    await shoot(tester, 'online-answer-unsent');
+    expect(server.replies, isEmpty);
+    server.unreachable = false;
+    await tester.tap(find.byKey(const ValueKey('feast-answer-send')));
     await pumpUntilFound(
       tester,
       find.text('Stuffing in the second oven · you chose'),
@@ -283,8 +293,8 @@ void main() {
     await settleBriefly(tester);
 
     // ------------------------------------------------------------------
-    // A change the server refuses: the real database has a run going that
-    // this phone has not heard of, and the delete is turned back.
+    // A save the server refuses: the real database has a run going that
+    // this phone has not heard of, and the form says so, the edit kept.
     // ------------------------------------------------------------------
     // The stand-in's run stopped, so nothing here says Claude is planning.
     final started = await Supabase.instance.client.rpc<Object?>(
@@ -308,21 +318,37 @@ void main() {
     expect((started! as Map)['outcome'], 'started');
 
     await showOnWeek(tester, day, title);
-    await tester.tap(find.byKey(ValueKey('feast-remove-$feastId')));
+    await tester.tap(find.byKey(ValueKey('feast-eaters-$feastId')));
+    await pumpUntilFound(tester, find.byKey(const ValueKey('feast-submit')));
+    await settleBriefly(tester);
+    String guests() =>
+        tester.widget<Text>(find.byKey(const ValueKey('feast-guests'))).data!;
+    final before = guests();
+    await tester.ensureVisible(find.byKey(const ValueKey('feast-guests-more')));
+    await tester.tap(find.byKey(const ValueKey('feast-guests-more')));
+    await settleBriefly(tester);
+    final edited = guests();
+    expect(edited, isNot(before));
+    await tester.ensureVisible(find.byKey(const ValueKey('feast-submit')));
+    await tester.tap(find.byKey(const ValueKey('feast-submit')));
     await pumpUntilFound(
       tester,
-      find.text('Your change to $_name wasn’t saved.'),
+      find.text(
+        'Claude is planning this feast, so it wasn’t saved. Your edits are '
+        'still here.',
+      ),
+      timeout: const Duration(seconds: 20),
+    );
+    expect(guests(), edited, reason: 'the edit stays in the form');
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('feast-save-refused')),
     );
     await settleBriefly(tester);
-    await shoot(tester, 'online-refused-banner');
-    await waitForDb(tester, () async {
-      final row = await db.getOptional(
-        'SELECT deleted_at FROM feast WHERE id = ?',
-        [feastId],
-      );
-      return row != null && row['deleted_at'] == null;
-    }, 'the feast back as it was');
-    await showOnWeek(tester, day, title);
-    expect(title, findsOneWidget);
+    await shoot(tester, 'online-form-refused');
+    // Nothing of it was kept.
+    final row = await db.get('SELECT guests FROM feast WHERE id = ?', [
+      feastId,
+    ]);
+    expect('${row['guests']}', isNot(edited));
   });
 }

@@ -90,7 +90,7 @@ class SmokeFeastServer implements FeastRunRepository {
   bool _unreachable = false;
 
   /// Whether the run's row has reached this phone: false is a cold start,
-  /// the badge and the edit doors with nothing to go on.
+  /// the badge and the feast form's lock with nothing to go on.
   bool get badgeArrived => _badgeArrived;
   set badgeArrived(bool here) {
     _badgeArrived = here;
@@ -354,32 +354,6 @@ class SmokeFeastServer implements FeastRunRepository {
             .listen((_) => out.add(_local(feastId)?.status));
         out.onCancel = sub.cancel;
       }).distinct();
-
-  @override
-  Stream<FeastPlanningHint?> watchAnyPlanning() => Stream.multi((out) {
-    Future<void> send() async {
-      for (final id in asked.reversed) {
-        final run = _runs[id]!;
-        if (!run.status.going || !_badgeArrived) continue;
-        final row = await _db.getOptional(
-          'SELECT name FROM feast WHERE id = ?',
-          [run.feastId],
-        );
-        out.add(
-          FeastPlanningHint(
-            feastId: run.feastId,
-            name: row?['name'] as String? ?? '',
-          ),
-        );
-        return;
-      }
-      out.add(null);
-    }
-
-    unawaited(send());
-    final sub = _changed.stream.listen((_) => unawaited(send()));
-    out.onCancel = sub.cancel;
-  });
 
   // ---- The server's steps, as the flow calls them. ----
 

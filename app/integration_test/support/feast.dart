@@ -11,6 +11,8 @@ library;
 import 'dart:convert';
 
 import 'package:ansi/core/units/units.dart' show Unit, g, pieces, tbsp;
+import 'package:ansi/features/feast/data/feast_saver_impl.dart';
+import 'package:ansi/features/feast/domain/feast.dart';
 import 'package:ansi/features/feast/domain/feast_clock.dart';
 import 'package:ansi/features/planning/presentation/week_view.dart'
     show WeekView;
@@ -20,6 +22,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
 import 'package:powersync/powersync.dart' hide Column;
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'package:uuid/uuid.dart';
 
 import 'drive.dart';
@@ -126,6 +129,24 @@ Future<List<FeastDishSeed>> seedFeastRecipes(
     ['Cook the onions slowly until deep brown.', 'Add stock and simmer.'],
   );
   return seeds;
+}
+
+/// Saves [draft] as a new feast through the server's `feast_save`, as the
+/// form does, and returns once it has come down to [db].
+Future<String> saveFeastOnServer(
+  PowerSyncDatabase db, {
+  required String householdId,
+  required DateTime weekStart,
+  required int dayOfWeek,
+  required FeastDraft draft,
+}) async {
+  final id = const Uuid().v4();
+  await RemoteFeastSaver.supabase(
+    Supabase.instance.client,
+    db: db,
+    householdId: householdId,
+  ).save(feastId: id, weekStart: weekStart, dayOfWeek: dayOfWeek, draft: draft);
+  return id;
 }
 
 /// The collation's first user turn, read back from [messages].

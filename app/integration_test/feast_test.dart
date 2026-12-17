@@ -915,11 +915,9 @@ void main() {
     // ------------------------------------------------------------------
     // A second feast, being planned on Jun's phone.
     // ------------------------------------------------------------------
-    final feasts = SqliteFeastRepository(
+    final lunchId = await saveFeastOnServer(
       db,
       householdId: feast['household_id']! as String,
-    );
-    final lunchId = await feasts.createFeast(
       weekStart: weekStart,
       dayOfWeek: dayIndex,
       draft: FeastDraft(
