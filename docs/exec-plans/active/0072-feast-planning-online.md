@@ -1,6 +1,6 @@
 # Exec plan: Feast planning talks to the server, not to its local copy
 
-- **Status:** draft — designed and drawn as proposed (`feast.html`); the owner has ruled the six first questions (see *Rulings*); one question open; nothing built
+- **Status:** signed off, being built — drawn in `feast.html`; every question ruled (see *Rulings*)
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask, after the first real use of `v0.46.0`)
 - **Created:** 2026-12-17
@@ -52,7 +52,7 @@ plan* or *no feast*.
 
 ## Rulings
 
-The owner's answers to this plan's first six questions:
+The owner's answers to this plan's questions:
 
 1. **Updates:** Realtime as the doorbell, with a slow safety read; and an
    indication whenever there is no connection to the server.
@@ -67,6 +67,10 @@ The owner's answers to this plan's first six questions:
    *Offline · as of 01:44*, and nothing can be sent until it is back.
 6. **Android's ask:** the system's own dialog, straight after sign-in;
    Android's exact-alarm page stays on the first timer.
+7. **Recipe and week-line edits while a feast plans:** not refused. The
+   run plans from its own copy of every dish (`feast_run_dish.payload`);
+   once planned, a recipe changed meanwhile shows the existing amber *plan
+   again* on the Week row and the timeline.
 
 ## The rule
 
@@ -233,7 +237,8 @@ run is planning from. The inputs, by table:
 Taking a planning feast off the Week is refused rather than stopping the
 run, so the cook stops planning on purpose first. Not refused: recipe edits
 and the week's line edits, which the run already holds as its snapshot
-(`feast_run_dish.payload`); see *Open questions*.
+(`feast_run_dish.payload`); a recipe changed meanwhile shows *plan again*
+once the plan is kept (ruling 7).
 
 **How.** A `before insert or update or delete` trigger on each of the three
 tables, `security definer`, `search_path` pinned. It compares the guarded
@@ -551,19 +556,6 @@ tour` for the release (nothing moves).
   Run once locally on the iOS Simulator, and on Android through the `sim`
   dispatch, which needs the owner's OK.
 
-## Open questions
-
-1. **Are recipe edits and the week's line edits refused too while a feast
-   plans?** They change a dish's payload (and so the fingerprint), but a
-   recipe is cooked elsewhere too, and the run already holds its own copy
-   of every dish.
-   - A. Not refused. The run plans from its copy; once planned, if a recipe
-     changed meanwhile, the Week row and the timeline show the existing
-     amber *plan again*. *(recommended: a recipe is the Library's, and
-     locking it for a feast nobody is looking at would surprise)*
-   - B. Refused for the recipes of a planning feast, with the same banner.
-   - C. Week line edits refused (they are this feast's), recipe edits not.
-
 ## Decision log
 
 - 2026-12-17 — After the first real use of `v0.46.0` replaced a live run,
@@ -593,6 +585,9 @@ tour` for the release (nothing moves).
   Broadcast fallback only if it ever carried a column the cook can't read;
   **the safety read is every 20 s**, under a silent socket's worst case;
   **the strip waits 3 s** so a rejoin never flickers it.
+- 2026-12-17 — The owner ruled the last question, **recipe and week-line
+  edits are not refused** while a feast plans (ruling 7), and signed the
+  plan off to build as drawn.
 
 ## Step-done checklist
 
