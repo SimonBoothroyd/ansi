@@ -15,7 +15,7 @@
 <header class="view-head">
     <p class="kicker"><a href="./index.html">Ansi &middot; the board</a></p>
     <h1 class="view-title">Feast</h1>
-    <p class="view-status">planning, on the server: built &middot; matches code 2026-12-16 &middot; not yet seen on a phone &middot; differs 2026-12-16: a cook&rsquo;s <i>Stop planning</i> ends on <i>Planning stopped.</i> with <i>Start over</i>, which no frame draws &middot; the timeline (frames C and A, the Timers, the dish colours): built &middot; differs 2026-12-16, as each frame&rsquo;s differs line says &middot; not yet seen on a tablet or a phone &middot; cooks as a number: built &middot; matches code 2026-12-16: the feast says only how many are cooking, which caps how many hands-on jobs run at once; nobody is named, the tablet has a lane per dish and the phone the whole plan &middot; the tablet in dish lanes only: built &middot; matches code 2026-12-16 &middot; ticking, the Now cards, <i>Nudge</i>, and the plan&rsquo;s timers and prompts on this device: built &middot; differs 2026-12-16: <i>Nudge</i> is not drawn, and the over card&rsquo;s words, as the frames&rsquo; differs lines say &middot; the timers ringing on every device, by push: built &middot; differs 2026-12-16: the notification&rsquo;s line is the next job&rsquo;s own words, as the frame&rsquo;s differs line says &middot; not yet seen on a phone or the tablet &middot; the question and the plan told on the lock screen: built &middot; differs 2026-12-16: not yet seen on a phone &middot; <code>features/feast</code> &middot; <a href="../../exec-plans/active/0070-feast.md">plan 0070</a>, slices 5 to 9 &middot; <a href="../../decisions/0020-one-household-many-homes.md">ADR-0020</a> &middot; the feast&rsquo;s row and its form (<i>New feast</i>, <i>Edit</i>) are drawn on <a href="./week.html">the Week</a>; the home&rsquo;s kitchen on <a href="./account.html">Account</a> &middot; wide: planning and the questions are the phone&rsquo;s, the sheets as a dialog from 640; the timeline is frame A, full screen, matches code 2026-12-16: a lane per dish and only dishes, each holding everything that dish needs; from 640 to 1023 the phone&rsquo;s frame C, centred at 640</p>
+    <p class="view-status">planning, on the server: built &middot; matches code 2026-12-16 &middot; not yet seen on a phone &middot; differs 2026-12-16: a cook&rsquo;s <i>Stop planning</i> ends on <i>Planning stopped.</i> with <i>Start over</i>, which only plan 0072&rsquo;s proposed frame draws &middot; the timeline (frames C and A, the Timers, the dish colours): built &middot; differs 2026-12-16, as each frame&rsquo;s differs line says &middot; not yet seen on a tablet or a phone &middot; cooks as a number: built &middot; matches code 2026-12-16: the feast says only how many are cooking, which caps how many hands-on jobs run at once; nobody is named, the tablet has a lane per dish and the phone the whole plan &middot; the tablet in dish lanes only: built &middot; matches code 2026-12-16 &middot; ticking, the Now cards, <i>Nudge</i>, and the plan&rsquo;s timers and prompts on this device: built &middot; differs 2026-12-16: <i>Nudge</i> is not drawn, and the over card&rsquo;s words, as the frames&rsquo; differs lines say &middot; the timers ringing on every device, by push: built &middot; differs 2026-12-16: the notification&rsquo;s line is the next job&rsquo;s own words, as the frame&rsquo;s differs line says &middot; not yet seen on a phone or the tablet &middot; the question and the plan told on the lock screen: built &middot; differs 2026-12-16: not yet seen on a phone &middot; planning online (the screen reads and answers the server, never its synced copy; <i>Catching up</i>, <i>Can&rsquo;t reach Ansi</i>, sending and <i>Couldn&rsquo;t send</i>, <i>Planning stopped</i>, the timeline fetching its plan) and Android&rsquo;s notification ask and <i>Ring on this phone</i> with notifications off: <span class="prop">proposed</span> &middot; <a href="../../exec-plans/active/0072-feast-planning-online.md">plan 0072</a> &middot; <code>features/feast</code> &middot; <a href="../../exec-plans/active/0070-feast.md">plan 0070</a>, slices 5 to 9 &middot; <a href="../../decisions/0020-one-household-many-homes.md">ADR-0020</a> &middot; the feast&rsquo;s row and its form (<i>New feast</i>, <i>Edit</i>) are drawn on <a href="./week.html">the Week</a>; the home&rsquo;s kitchen on <a href="./account.html">Account</a> &middot; wide: planning and the questions are the phone&rsquo;s, the sheets as a dialog from 640; the timeline is frame A, full screen, matches code 2026-12-16: a lane per dish and only dishes, each holding everything that dish needs; from 640 to 1023 the phone&rsquo;s frame C, centred at 640; planning online is the phone&rsquo;s, centred, with no frame of its own</p>
     <p class="view-blurb">A feast is made on <a href="./week.html">the Week</a> with one form: a name, the dishes, when you eat and how many are cooking. Its button goes straight into planning: Claude works out the timings for the whole meal, asking you only about real clashes. The app checks the plan, and everyone cooks from the same plan, the whole of it, mostly on the tablet on the counter, ticking things off as they go, while the timers ring on every device of everyone signed in to the home. Nobody is named and nobody has a lane of their own: whoever is free picks up the next job, and the number of cooks only caps how many jobs run at once. Planning runs on the server, so the phone can be locked while Claude works. <b>Planning, the timeline, ticking, the Now cards and <i>Nudge</i> are built</b>, and the plan&rsquo;s timers start themselves on the device that has it open and ring on every device of the home by push. The Christmas frames use the dishes and times of a real saved plan, at Oak Road; it was planned for two cooks, so a few of its jobs overlap.</p>
 </header>
 
@@ -230,6 +230,192 @@
             </div>
         </div></div>
         <p class="conv-note" style="margin:10px 4px 0">Each opens the planning screen: the question&rsquo;s at its sheet, the plan&rsquo;s at <i>Ready</i>. They go to every device of everyone in the home that rings, through slice 8&rsquo;s push, and the same two arrive for <i>Not quite there</i> and a stop. Without the push, the question and the outcome show on any phone that opens Ansi.</p>
+    </div>
+
+</div>
+
+<h2 class="wide-rule">Planning online &middot; proposed</h2>
+<div class="board">
+
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Catching up</b> &middot; opened from the question&rsquo;s push, before Ansi has answered: nothing is started and nothing is concluded (<a href="../../exec-plans/active/0072-feast-planning-online.md">plan 0072</a>)</p>
+        <div class="phone"><div class="notch"></div><div class="screen">
+            <div class="fx-phead"><span class="back"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">Christmas dinner</span><span style="width:16px"></span></div>
+            <p class="fx-kick" style="margin:6px 20px 4px">Planning</p>
+            <div class="fx-calm" style="background:var(--frame);border:1px solid var(--line)">
+                <div class="ring" style="border-color:var(--line);border-top-color:var(--muted)"></div>
+                <div class="h" style="color:var(--ink)">Catching up with Ansi&hellip;</div>
+            </div>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0"><b>The screen asks the server first</b>, every time it opens, and draws nothing else until it answers: no recipe rows, no question, no <i>Stop planning</i>. A push, a refresh, a link or the back button only read; only a <i>Plan</i> tap can start a run, and the server decides even then. This phone&rsquo;s own synced copy is never asked whether a run, a plan or the feast exists. The title comes from the push or the route; when it isn&rsquo;t known yet, the header says <i>Feast</i>.</p>
+    </div>
+
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Can&rsquo;t reach Ansi</b> &middot; opened with no signal: it says so, starts nothing, and keeps trying</p>
+        <div class="phone"><div class="notch"></div><div class="screen">
+            <div class="fx-phead"><span class="back"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">Christmas dinner</span><span style="width:16px"></span></div>
+            <div class="er-state" style="margin-top:40px">
+                <div class="eh">Can&rsquo;t reach Ansi.</div>
+                <p style="margin:0 auto 16px;max-width:30ch;font-size:13px;line-height:1.45;color:var(--ink)">Planning happens on Ansi&rsquo;s server, so nothing has been started or lost here. This page carries on when the phone is back online.</p>
+                <div class="er">Trying again in 8 s</div>
+                <div class="eb">Try now</div>
+            </div>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0"><b>Not <i>gone</i>, not <i>not planned</i>.</b> It tries again at 2, 4 and 8 seconds, then every 15, and at once when the phone comes back to Ansi or the network returns. Back leaves; nothing waits on this page.</p>
+    </div>
+
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Offline, as of 01:44</b> &middot; the signal drops mid-plan: what this phone last saw stays, greyed, and nothing can be sent</p>
+        <div class="phone"><div class="notch"></div><div class="screen">
+            <div class="fx-phead"><span class="back"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">Christmas dinner</span><span style="width:16px"></span></div>
+            <div style="margin:4px 20px 6px;display:flex;gap:8px;align-items:center;background:#FDF8EC;border:1px solid #F0DCB0;border-radius:10px;padding:7px 10px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#5C4410"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px;stroke:var(--aging);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none"><path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/></svg><span>Offline &middot; as of 01:44 &middot; trying again</span></div>
+            <div style="opacity:.5">
+                <p class="fx-kick" style="margin:6px 20px 4px">Planning</p>
+                <div class="fx-stages">
+                    <div class="ir-stage"><span class="mk"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="lb">5 recipes</span><span class="el">0:31</span></div>
+                </div>
+                <div class="fx-calm">
+                    <div class="ring"></div>
+                    <div class="h">Claude has a question</div>
+                    <div class="s">The oven: the recipes want four temperatures.</div>
+                </div>
+            </div>
+            <span style="display:block;text-align:center;margin:18px 20px 0;font-size:12.5px;color:var(--muted);opacity:.5">Stop planning</span>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0"><b>The question stays readable</b>, but the sheet doesn&rsquo;t open and <i>Stop planning</i> is greyed until Ansi answers again, because a tap that can&rsquo;t reach the server can&rsquo;t be honest about what it did. The strip&rsquo;s time is when this phone last heard from Ansi. Claude carries on regardless; the next read shows wherever it got to.</p>
+    </div>
+
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>An answer sending</b> &middot; the tapped answer says it&rsquo;s on its way; the sheet closes only when Ansi has it</p>
+        <div class="phone"><div class="notch"></div><div class="screen sheet">
+            <div class="grab"></div>
+            <p class="fx-kick" style="margin:4px 20px 0;color:#7A5A16">The oven</p>
+            <p class="fx-ask">You&rsquo;ve one oven, but the recipes want four temperatures. What do you want to do?</p>
+            <div class="fx-opt on"><span class="ow"><b>All at 200°</b><small>Everything goes in together.</small></span><span class="go" style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--herb-deep)"><span class="ir-spin"></span>Sending&hellip;</span></div>
+            <div class="fx-opt" style="opacity:.45"><span class="ow"><b>Nut roast first, eaten cold</b><small>It bakes at 180° early.</small></span><span class="go"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></div>
+            <div class="fx-opt" style="opacity:.45"><span class="ow"><b>One after another</b><small>Each at its own temperature.</small></span><span class="go"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></div>
+            <div class="fx-opt" style="opacity:.45"><span class="ow"><b>Something else</b></span></div>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0"><b>Three endings.</b> <i>Sent</i>: the sheet closes and the timings say <i>Claude has your answer.</i> <i>Somebody answered first</i>: the sheet closes and the timings say <i>Ada answered first: All at 200°. Claude is carrying on.</i> <i>Couldn&rsquo;t send</i>: next frame. While one is sending, nothing else on the sheet sends. <i>Stop planning</i>, <i>Keep planning</i>, <i>Use it as it is</i>, <i>Allow another $5</i> and <i>Try again</i> show the same spinner on their own button.</p>
+    </div>
+
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Couldn&rsquo;t send</b> &middot; the answer didn&rsquo;t reach Ansi; the same tap tries again, and can&rsquo;t send it twice</p>
+        <div class="phone"><div class="notch"></div><div class="screen sheet">
+            <div class="grab"></div>
+            <p class="fx-kick" style="margin:4px 20px 0;color:#7A5A16">The oven</p>
+            <p class="fx-ask">You&rsquo;ve one oven, but the recipes want four temperatures. What do you want to do?</p>
+            <div class="fx-opt" style="border-color:#F0DCB0;background:#FDF8EC"><span class="ow"><b>All at 200°</b><small style="color:#7A5A16">Couldn&rsquo;t send. Tap to try again.</small></span><span class="go"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true" style="stroke:var(--aging)"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></span></div>
+            <div class="fx-opt"><span class="ow"><b>Nut roast first, eaten cold</b><small>It bakes at 180° early.</small></span><span class="go"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></div>
+            <div class="fx-opt"><span class="ow"><b>One after another</b><small>Each at its own temperature.</small></span><span class="go"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></div>
+            <div class="fx-sheetfoot"><span class="later" style="margin:0 auto">Later</span></div>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0"><b>Nothing is lost and nothing is doubled.</b> Each tap carries an id the phone made once, so a retry the server already had gets the same answer back. A different answer can be tapped instead. The sheet stays until Ansi has one.</p>
+    </div>
+
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Planning from before a change</b> &middot; the feast was edited on another phone while Claude plans: it carries on, and says so</p>
+        <div class="phone"><div class="notch"></div><div class="screen">
+            <div class="fx-phead"><span class="back"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">Christmas dinner</span><span style="width:16px"></span></div>
+            <p class="fx-kick" style="margin:6px 20px 4px">Planning</p>
+            <div class="fx-stages">
+                <div class="ir-stage"><span class="mk"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="lb">5 recipes</span><span class="el">0:31</span></div>
+            </div>
+            <div class="fx-calm">
+                <div class="ring"></div>
+                <div class="h">Working out the timings</div>
+                <div class="el">1:12</div>
+            </div>
+            <div class="fx-clash" style="margin-top:12px"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span>Claude is planning the feast as it was before the last change. <b>Start over</b> to plan what it is now.</span></div>
+            <span style="display:block;text-align:center;margin:14px 20px 0;font-size:12.5px;color:var(--muted)">Stop planning</span>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0"><b>A changed feast never replaces a run by itself</b>, because a phone whose copy is behind would look changed too. Only <b>Start over</b>, naming the run on this screen, replaces it; if someone started over first, this phone follows theirs.</p>
+    </div>
+
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Planning stopped</b> &middot; a cook&rsquo;s <i>Stop planning</i>, on every phone</p>
+        <div class="phone"><div class="notch"></div><div class="screen">
+            <div class="fx-phead"><span class="back"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">Christmas dinner</span><span style="width:16px"></span></div>
+            <div class="er-state" style="margin-top:40px">
+                <div class="eh">Planning stopped.</div>
+                <p style="margin:0 auto 6px;max-width:30ch;font-size:13px;line-height:1.45;color:var(--ink)">Ada stopped it at 01:52. Nothing more is spent.</p>
+                <div class="er">Spent so far: $0.57 on your Claude key</div>
+                <div class="eb">Start over</div>
+                <div class="ed">Back to the Week</div>
+            </div>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0"><b>Start over</b> keeps the recipes already gone through, and what was spent still counts toward the feast&rsquo;s $5. Opening the feast again later, from the Week or a push, comes back here rather than starting anything.</p>
+    </div>
+
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Not planned yet</b> &middot; opened from an old push or a link, and the server has nothing going and no plan</p>
+        <div class="phone"><div class="notch"></div><div class="screen">
+            <div class="fx-phead"><span class="back"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">Christmas dinner</span><span style="width:16px"></span></div>
+            <div class="er-state" style="margin-top:56px">
+                <div class="eh">Not planned yet.</div>
+                <p style="margin:0 auto 18px;max-width:30ch;font-size:13px;line-height:1.45;color:var(--muted)">Claude works out the timings for every dish, and asks you about any clash.</p>
+            </div>
+            <div class="addbtn">Plan the feast</div>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0"><b>Said only on the server&rsquo;s word.</b> The same holds for <i>This feast isn&rsquo;t on the Week any more</i>, which shows only when Ansi says the feast was deleted or isn&rsquo;t in your homes. The button starts planning (the server still checks first). If this phone hasn&rsquo;t caught up with the recipes yet, it says <i>Catching up with your recipes&hellip;</i> on the button and goes once it has.</p>
+    </div>
+
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>The plan, fetching</b> &middot; the <i>Planned</i> push tapped before the plan has synced: the timeline waits for it instead of saying there&rsquo;s none</p>
+        <div class="phone"><div class="notch"></div><div class="screen">
+            <div class="fx-phead"><span class="back"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><span class="ttl">Christmas dinner</span><span style="width:16px"></span></div>
+            <div class="er-state" style="margin-top:56px">
+                <div style="margin:0 auto 14px;width:26px;height:26px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--herb);box-sizing:border-box"></div>
+                <div class="eh">Fetching your plan&hellip;</div>
+                <div class="er">Planned at 01:57. It&rsquo;s on its way to this phone.</div>
+            </div>
+            <p class="clabel" style="margin-top:34px">the same page, other answers</p>
+            <div class="fx-said">
+                <div class="r"><span>Going</span>Being planned. <i style="color:var(--herb-deep)">Open planning</i></div>
+                <div class="r"><span>None</span>No plan yet. <i style="color:var(--herb-deep)">Plan the feast</i></div>
+                <div class="r"><span>Offline</span>Can&rsquo;t check for a plan offline.</div>
+            </div>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0"><b>The timeline is still read from this phone</b>, so cooking works offline; only when the feast or its plan is missing here does it ask the server what&rsquo;s true. A plan already on the phone opens at once, as now. On a tablet the page is the same, full screen.</p>
+    </div>
+
+</div>
+
+<h2 class="wide-rule">Notifications on Android &middot; proposed</h2>
+<div class="board">
+
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Asked on first launch</b> &middot; Android&rsquo;s own dialog, once, right after signing in</p>
+        <div class="phone"><div class="notch"></div><div class="screen" style="position:relative;min-height:470px">
+            <div style="opacity:.35">
+                <div class="fx-phead"><span style="width:16px"></span><span class="ttl">This week</span><span style="width:16px"></span></div>
+                <p class="clabel">Friday 25</p>
+                <div style="margin:0 20px;height:44px;border-radius:12px;background:var(--frame);border:1px solid var(--line)"></div>
+                <div style="margin:8px 20px 0;height:44px;border-radius:12px;background:var(--frame);border:1px solid var(--line)"></div>
+            </div>
+            <div style="position:absolute;left:22px;right:22px;top:130px;background:#fff;border-radius:22px;padding:20px 18px 12px;box-shadow:0 8px 30px rgba(0,0,0,.18);text-align:center">
+                <svg viewBox="0 0 24 24" aria-hidden="true" style="width:22px;height:22px;stroke:var(--herb);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>
+                <p style="margin:10px 0 16px;font-size:15px;line-height:1.35">Allow <b>Ansi</b> to send you notifications?</p>
+                <div style="padding:10px;border-radius:20px;background:var(--herb-soft);color:var(--herb-deep);font-size:13.5px;font-weight:600">Allow</div>
+                <div style="padding:10px;font-size:13.5px;color:var(--herb-deep)">Don&rsquo;t allow</div>
+            </div>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0"><b>The Android app only</b>, once per install: the first launch after signing in, over the Week. It&rsquo;s the same ask the first timer makes today, moved earlier, so a feast&rsquo;s timers and Claude&rsquo;s question can ring before anyone has started a timer. Android&rsquo;s exact-alarm page stays on the first timer. The web app asks only when <i>Ring on this phone</i> is tapped, as now.</p>
+    </div>
+
+    <div class="frame prop">
+        <p class="frame-name"><span class="proposed-tag">proposed</span><b>Ring on this phone, with notifications off</b> &middot; the switch can&rsquo;t ring what Android blocks, so it says where to fix it</p>
+        <div class="phone"><div class="notch"></div><div class="screen sheet">
+            <div class="grab"></div>
+            <div style="display:flex;align-items:baseline;gap:10px;margin:0 20px 8px"><div class="c-h" style="margin:0;flex:1">Timers</div><span style="color:var(--herb-deep);font-size:13px">Close</span></div>
+            <div style="margin:0 20px">
+                <div class="fx-run d-nut"><span class="dot"></span><span class="nm">Nut roast in the oven<div class="tb"><i style="width:60%"></i></div></span><span class="left">24 min<small>till 13:47</small></span></div>
+                <div class="fx-run d-roast"><span class="dot"></span><span class="nm">Roasties in the oven<div class="tb"><i style="width:47%"></i></div></span><span class="left">32 min<small>till 13:55</small></span></div>
+            </div>
+            <div style="margin:16px 20px 0;border-top:1px solid var(--line);padding-top:14px" class="fx-swrow"><span class="w" style="color:var(--muted)">Ring on this phone<small>Every timer in this feast rings here, even with Ansi closed.</small></span><span class="fx-sw" style="opacity:.5"></span></div>
+            <div class="fx-clash" style="margin:10px 20px 0"><svg class="fx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742"/><path d="m2 2 20 20"/><path d="M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05"/></svg><span>Notifications are off for Ansi in Android&rsquo;s settings, so nothing rings here. <b style="color:var(--herb-deep)">Open settings</b></span></div>
+        </div></div>
+        <p class="conv-note" style="margin:10px 4px 0"><b>Read again whenever Ansi comes back to the front</b>, so turning them on in Settings and returning shows the switch on at once. In a browser that refused, the line says <i>Notifications are blocked for this site in the browser&rsquo;s settings.</i> with no button, since a page can&rsquo;t open them. The same line sits under <i>Also ringing on</i> on a wide screen.</p>
     </div>
 
 </div>

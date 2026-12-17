@@ -1128,6 +1128,10 @@ every device of the home by push, so they ring with Ansi closed:
 
 ## Slice 9 — the server plans
 
+How a device starts, reads and answers a run is redesigned in
+[plan 0072](./0072-feast-planning-online.md) (a draft): online calls to the
+server instead of the device's synced copy. This section is what is built.
+
 Today the whole planning loop runs on the phone: `FeastBreakdowns` fans out
 the breakdowns, `FeastPlanner` and `FeastCollation` run the rounds, the Dart
 checker answers `check_plan` and `submit_plan`, and the conversation is kept

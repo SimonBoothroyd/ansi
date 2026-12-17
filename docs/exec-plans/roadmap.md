@@ -61,6 +61,12 @@ The detail is in the plan; the landing dates are in the
     the app and cooked from a timeline. Slices 1–7 shipped as `v0.45.0`;
     slices 8 (timers by push) and 9 (planning on the server) as `v0.46.0`.
 
+13. [Plan 0072](./active/0072-feast-planning-online.md), *Feast planning
+    online*: the device starts, reads and answers a planning run by calling
+    the server, never from its synced copy, so a cold open cannot start or
+    replace a run; with Android's notification ask on first launch. Drawn
+    as proposed; awaiting the owner's sign-off, then `v0.46.1`.
+
 The web app is served from GitHub Pages ([release.md §6.1](../release.md#61-the-host));
 one browser sign-in on it is still to be walked.
 The seed is the owner's own vocabulary and a reseed follows his rows, so no
