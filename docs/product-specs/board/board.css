@@ -2358,6 +2358,18 @@
     .fx-opt.on{border-color:var(--herb);background:var(--herb-soft);}
     .fx-opt.on .rd{border:5px solid var(--herb);background:#fff;}
     .fx-opt .fx-field{margin-top:8px;}
+    /* An option that is a whole plan: a line per dish, the moved figures in amber */
+    .fx-olines{list-style:none;margin:7px 0 0;padding:5px 0 0;border-top:1px dashed var(--line);}
+    .fx-olines li{display:grid;grid-template-columns:66px 1fr;gap:0 8px;padding:3px 0;font-size:11px;line-height:1.35;color:var(--ink);}
+    .fx-olines .dn{font-weight:600;color:var(--herb-deep);}
+    .fx-olines .dn i{display:block;font-style:normal;font-weight:400;font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--muted);}
+    .fx-olines .mv{color:#7A5A16;font-weight:600;}
+    /* What earlier answers settled, above a later question */
+    .fx-settled{margin:2px 20px 10px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--frame);}
+    .fx-settled .k{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);}
+    .fx-settled .r{display:flex;gap:8px;align-items:flex-start;margin-top:4px;font-size:12px;line-height:1.35;}
+    .fx-settled .r svg{width:13px;height:13px;stroke:var(--herb);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none;margin-top:2px;}
+    .fx-settled .r small{display:block;font-size:11px;color:var(--muted);}
     .fx-field{border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:12.5px;color:var(--muted);background:var(--frame);}
     .fx-field.typed{color:var(--ink);}
     .fx-form{margin-top:8px;display:flex;flex-direction:column;gap:6px;}
