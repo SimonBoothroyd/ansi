@@ -336,7 +336,7 @@ banner (*Changes aren't reaching the other phone*), not this strip.
 | **Working out the timings** | `planning` | as built | *Stop planning* |
 | **A question** | `asking` | the clash sheet, as built | answer, *Later*, *Stop planning* |
 | **Sending** | a tap is with the server | the tapped option's arrow becomes a spinner, *Sending…*; the others dim | nothing else sends |
-| **Couldn't send** | the call failed | the option turns amber: *Couldn't send. Tap to try again.* | the same tap, same reply id |
+| **Couldn't send** | the call failed | the option turns amber: *Couldn't send. Try again.* | the same tap, same reply id |
 | **Answered elsewhere** | `answered` | *Ada answered first: All at 200°. Claude is carrying on.* | — |
 | **Ready** | `ready`, `kept`, or `planned` | as built, read with `p_with_plan` | *See the plan* |
 | **Not quite there / the cap** | `not_quite`, `capped` | as built | as built |
