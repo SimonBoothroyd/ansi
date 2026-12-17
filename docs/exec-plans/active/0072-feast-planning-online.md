@@ -1,6 +1,6 @@
 # Exec plan: Feast planning talks to the server, not to its local copy
 
-- **Status:** signed off, being built — drawn in `feast.html`; every question ruled (see *Rulings*)
+- **Status:** built on `feast-online`, not yet released — drawn in `feast.html`; every question ruled (see *Rulings*)
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask, after the first real use of `v0.46.0`)
 - **Created:** 2026-12-17
@@ -541,7 +541,8 @@ tour` for the release (nothing moves).
   `feast_week_row.dart`, `feast_form_sheet.dart` and
   `feast_kitchen_form.dart` reads the local run, and nothing calls
   `FeastRunRepository.start` except the controller's tap paths.
-- **Simulator** (`integration_test/feast_test.dart`): the server played by
+- **Simulator** (`integration_test/feast_test.dart` and
+  `integration_test/feast_online_test.dart`): the server played by
   `support/feast_server.dart`, now a fake of `RemoteFeastRunRepository`
   (reads, starts, replies, a doorbell, and a switch for *unreachable*). The
   existing walk keeps its steps, and three new cases:
@@ -589,15 +590,36 @@ tour` for the release (nothing moves).
   edits are not refused** while a feast plans (ruling 7), and signed the
   plan off to build as drawn.
 
+- 2026-12-17 — **Built.** Decisions the drawing left open:
+  **Realtime proven** on an isolated stack at 0071: a member of the home
+  heard every change to the run's row, a stranger heard none, and the
+  event's columns are only those a member may select (no inputs, setup,
+  best plan or lease). **A refused delete** of a feast writes the feast and
+  each dish: the banner reads every refusal naming one feast as one change.
+  **A tap that waits to catch up** shows a spinner page (*Catching up with
+  Ansi…*), not a busy button. **The form opens the server's read** only
+  when what has synced says a run is going, and stays locked until the
+  read says it stopped. **The `−` door** reads the same hint, and while it
+  says going shows the refusal sheet. **The kitchen's lock** names
+  whichever feast of the device's homes is planning. **The device's
+  insert-only upload path is gone**, since no table uses it now. **Android
+  asks for notifications after sign-in** under its own key, and the
+  exact-alarm ask follows under another. **A failed send says *Couldn't
+  send. Try again.***: the drawn *Tap to try again* breaks the copy rules'
+  no-tap-hint rule. **The three simulator cases are their own file**
+  (`integration_test/feast_online_test.dart`), self-seeded, so they run in
+  minutes without the full walk.
+
 ## Step-done checklist
 
 - [ ] Roadmap row updated: status flipped, one line on what shipped and what
       was deliberately deferred.
-- [ ] `ARCHITECTURE.md`'s standing table matches reality for every area
+- [x] `ARCHITECTURE.md`'s standing table matches reality for every area
       touched.
 - [ ] `app/AGENTS.md` "Current focus" and command list still true.
-- [ ] `make test-sim FILE=feast` run on a booted simulator, the three new
-      cases included, and the result recorded here.
+- [x] `make test-sim FILE=feast` and `FILE=feast_online` run on the iPhone
+      17 Pro simulator against the local stack at 0071: both pass (the walk
+      in 3:04, the three cases in 0:56).
 - [ ] Tech-debt rows added for corners knowingly cut.
 - [ ] Migration `0071`'s cloud push recorded in the roadmap row and the
       `docs/cloud-setup.md` ledger.

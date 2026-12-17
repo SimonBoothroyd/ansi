@@ -287,8 +287,9 @@ small receiver on the Mac (`scripts/with_shot_sink.sh` → `tool/shot_sink.dart`
 port 8099, `SHOTS_PORT` to move it) and hands the app its address as
 `--dart-define=SMOKE_SHOTS`; without it `shoot` does nothing. Point `DEVICE`
 at an iPhone and then an iPad for the phone and the wide forms, one after the
-other, a directory each. `feast_test.dart` shoots every feast screen; the
-other files take none yet.
+other, a directory each. `feast_test.dart` shoots every feast screen and
+`feast_online_test.dart` the planning page's online states; the other files
+take none yet.
 
 **Reading a red `sim` run.** Each file's job prints two groups before the
 tests: *the local backend* (every line timestamped) and *the debug build*. A red
