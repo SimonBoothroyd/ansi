@@ -215,6 +215,79 @@ void main() {
       expect(find.textContaining('ticks'), findsNothing);
     });
 
+    testWidgets('a change refused because Claude was planning says so, in '
+        'the feast’s name, and opens it', (tester) async {
+      final drop = DroppedWrite(
+        table: 'feast',
+        op: 'patch',
+        rowId: 'f-1',
+        code: '23514',
+        message: 'Claude is planning this feast',
+        detail: 'feast_planning_under_way:aa000000-0000-0000-0000-0000000000f1',
+        at: _since,
+      );
+      expect(drop.planningFeastId, 'aa000000-0000-0000-0000-0000000000f1');
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            // ignore: scoped_providers_should_specify_dependencies, root test scope
+            syncHealthProvider.overrideWith(
+              (ref) => Stream.value(SyncRefused([drop])),
+            ),
+            // ignore: scoped_providers_should_specify_dependencies, root test scope
+            droppedWriteSubjectProvider(drop).overrideWith(
+              (ref) async => const DroppedWriteSubject(
+                name: 'Christmas dinner',
+                kind: 'feast change',
+                route: '/feasts/aa000000-0000-0000-0000-0000000000f1/planning',
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            home: FTheme(data: ansiThemeData(), child: const AnsiSyncBanner()),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(
+        find.text('Your change to Christmas dinner wasn’t saved.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Claude was planning it, so it’s back as it was. Stop planning '
+          'first, then change it again.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Open it'), findsOneWidget);
+      expect(find.textContaining('only on this phone'), findsNothing);
+    });
+
+    test('only the edit guard’s refusal names a feast being planned', () {
+      DroppedWrite drop(String code, String? detail) => DroppedWrite(
+        table: 'feast',
+        op: 'patch',
+        rowId: 'f-1',
+        code: code,
+        message: '',
+        detail: detail,
+        at: _since,
+      );
+      const id = 'aa000000-0000-0000-0000-0000000000f1';
+      expect(drop('23514', 'feast_planning_under_way:$id').planningFeastId, id);
+      expect(drop('23514', 'some_other_check').planningFeastId, isNull);
+      expect(
+        drop('42501', 'feast_planning_under_way:$id').planningFeastId,
+        isNull,
+      );
+      final back = DroppedWrite.fromJson(
+        drop('23514', 'feast_planning_under_way:$id').toJson(),
+      );
+      expect(back.planningFeastId, id, reason: 'kept across a relaunch');
+    });
+
     testWidgets('several refused writes are counted', (tester) async {
       await tester.pumpWidget(
         _bothReadouts(SyncRefused([_drop(), _drop(rowId: 'r2')])),

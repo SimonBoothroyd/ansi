@@ -30,6 +30,9 @@ const _cannotCollide = {
   // phone write.
   'ingredient(match_text)',
   'ingredient_alias(ingredient_id,match_text)',
+  // One going run a feast: runs are made only by `feast_plan_start`, and a
+  // phone's grants reach no column of `feast_run`.
+  'feast_run(feast_id)',
 };
 
 /// `table(col,col)` for every unique key the migrations still declare.

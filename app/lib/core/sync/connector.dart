@@ -39,6 +39,8 @@ const Map<String, Set<String>> jsonbColumnsByTable = {
   'feast': {'eaters'},
   'feast_plan': {'plan', 'setup', 'clashes'},
   'feast_nudge': {'kept'},
+  // A feast's run and its dishes are written only by the server's
+  // functions (0071); named so the map stays the migrations' whole list.
   'feast_run': {
     'inputs',
     'setup',
@@ -82,15 +84,7 @@ const Set<String> insertOnceTables = {
   'cooking',
   'cooking_change',
   'feast_breakdown',
-  'feast_run',
-  'feast_run_dish',
 };
-
-/// Tables a phone only ever inserts into and can never read back: a feast
-/// run's replies (0069). An upsert, even one that ignores duplicates, needs
-/// to read the row it would collide with, so a PUT is a plain insert, and
-/// a second upload of one id (`23505`) is taken as sent.
-const Set<String> insertOnlyTables = {'feast_run_reply'};
 
 /// The PostgREST upsert payload for a PUT op: the row image with jsonb columns
 /// decoded, the row id, and `deleted_at` defaulted to null.
@@ -150,9 +144,6 @@ abstract interface class UploadTarget {
     required bool ignoreDuplicates,
   });
 
-  /// A plain insert: no upsert, so no read of the row it collides with.
-  Future<void> insert(String table, Map<String, dynamic> row);
-
   /// Updates the row [id] of [table] with [values].
   Future<void> update(String table, String id, Map<String, dynamic> values);
 
@@ -172,10 +163,6 @@ class _PostgrestTarget implements UploadTarget {
     Map<String, dynamic> row, {
     required bool ignoreDuplicates,
   }) => _supabase.from(table).upsert(row, ignoreDuplicates: ignoreDuplicates);
-
-  @override
-  Future<void> insert(String table, Map<String, dynamic> row) =>
-      _supabase.from(table).insert(row);
 
   @override
   Future<void> update(String table, String id, Map<String, dynamic> values) =>
@@ -258,6 +245,7 @@ class AnsiConnector extends PowerSyncBackendConnector {
             rowId: current?.id ?? '?',
             code: e.code ?? '?',
             message: e.message,
+            detail: e.details?.toString(),
             at: DateTime.now(),
           ),
         );
@@ -274,12 +262,6 @@ class AnsiConnector extends PowerSyncBackendConnector {
   Future<void> _upload(PowerSyncDatabase database, CrudEntry op) async {
     final id = _merged[op.id] ?? op.id;
     switch (op.op) {
-      case UpdateType.put when insertOnlyTables.contains(op.table):
-        try {
-          await _target.insert(op.table, {...putPayload(op), 'id': id});
-        } on PostgrestException catch (e) {
-          if (e.code != '23505') rethrow;
-        }
       case UpdateType.put:
         var row = _repointed({...putPayload(op), 'id': id});
         for (var attempt = 0; ; attempt++) {

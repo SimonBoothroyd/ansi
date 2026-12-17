@@ -202,15 +202,14 @@ const schema = Schema([
     Column.text('ticked_at'),
     ..._audit,
   ]),
-  // A go at planning a feast on the server (0069): a phone inserts the
-  // columns it asks with, and reads back what the server wrote. The server's
-  // conversation and its leases never reach a phone.
+  // A feast's run on the server, as it syncs: only a hint here, for the
+  // Week's badge and the edit doors. The planning screen reads the server
+  // itself (0071), and only the server writes a run; its conversation, its
+  // dishes and its leases never reach a device.
   Table('feast_run', [
     Column.text('household_id'),
     Column.text('feast_id'),
     Column.text('fingerprint'), // sha-256 hex of what the plan depends on
-    Column.text('inputs'), // JSON, sent once: title, day, servings, eat_at,
-    // cooks, kitchen and how many dishes; never synced back
     Column.text('requested_by'), // → household_member.id
     Column.text('requested_device'), // where it was asked, in words
     Column.text('status'), // queued … ready | not_quite | kept | capped | …
@@ -228,35 +227,6 @@ const schema = Schema([
     Column.text('finished_at'),
     Column.text('asked_at'),
     ..._audit,
-  ]),
-  // One dish of a run, and how its recipe's breakdown is going.
-  Table('feast_run_dish', [
-    Column.text('household_id'),
-    Column.text('run_id'), // → feast_run.id
-    Column.integer('idx'),
-    Column.text('dish'),
-    Column.text('title'),
-    Column.text('recipe_id'),
-    Column.text('payload'), // JSON, sent once: the recipe as planned from
-    Column.text('breakdown_key'),
-    Column.text('status'), // waiting | going | done | done_before | failed
-    Column.integer('took_ms'),
-    Column.real('spent_usd'),
-    Column.text('error'), // JSON: {message, code}
-    ..._audit,
-  ]),
-  // A cook's word to a run (an answer, Stop planning, Keep planning, …):
-  // uploaded once and never kept or read back on the phone.
-  Table.insertOnly('feast_run_reply', [
-    Column.text('household_id'),
-    Column.text('run_id'), // → feast_run.id
-    Column.text('kind'),
-    Column.text('tool_use_id'), // the question an answer answers
-    Column.integer('round'), // the round a Keep planning carries on from
-    Column.text('answer'),
-    Column.text('member_id'), // → household_member.id
-    Column.text('device'),
-    Column.text('deleted_at'),
   ]),
   // A feast's plan slid later or earlier, one row per nudge, replayed in
   // `nudged_at` order over the plan whose `planned_at` it names.

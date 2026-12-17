@@ -79,6 +79,9 @@ class AnsiSyncBanner extends ConsumerWidget {
         onAction: () =>
             unawaited(ref.read(sessionControllerProvider.notifier).reconnect()),
       ),
+      SyncRefused(:final drops)
+          when drops.length == 1 && drops.single.planningFeastId != null =>
+        _PlanningRefusedBanner(drop: drops.single),
       SyncRefused(:final drops) => _Banner(
         tone: SyncTone.bad,
         title: '${drops.length} ${plural(drops.length, 'change')} didn’t sync.',
@@ -220,7 +223,7 @@ class _DroppedWriteRow extends ConsumerWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${droppedWriteKind(drop.table)} · ${clockTime(drop.at)}',
+                    droppedWriteLine(drop, clockTime(drop.at)),
                     style: ansiMono(size: 10.5, color: AnsiColors.muted),
                   ),
                 ],
@@ -235,6 +238,33 @@ class _DroppedWriteRow extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// One change the server refused because Claude was planning the feast:
+/// the change is back as it was, so this says so in the feast's name, and
+/// *Open it* opens its planning, where *Stop planning* is.
+class _PlanningRefusedBanner extends ConsumerWidget {
+  const _PlanningRefusedBanner({required this.drop});
+
+  final DroppedWrite drop;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final subject = ref.watch(droppedWriteSubjectProvider(drop)).asData?.value;
+    final route = subject?.route;
+    return _Banner(
+      tone: SyncTone.bad,
+      title: 'Your change to ${subject?.name ?? 'the feast'} wasn’t saved.',
+      body:
+          'Claude was planning it, so it’s back as it was. Stop planning '
+          'first, then change it again.',
+      action: 'Open it',
+      onAction: () {
+        ref.read(droppedWritesProvider.notifier).acknowledge();
+        if (route != null) context.pushOnce(route);
+      },
     );
   }
 }

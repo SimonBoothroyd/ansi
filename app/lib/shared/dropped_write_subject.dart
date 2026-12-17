@@ -79,8 +79,16 @@ String droppedWriteKind(String table) => switch (table) {
   'book' || 'book_section' => 'book change',
   'household_member' => 'portion change',
   'household' => 'household change',
+  'feast' => 'feast change',
   _ => 'change',
 };
+
+/// The line under a refused write's name: its kind and time, or why it was
+/// not saved when Claude was planning the feast.
+String droppedWriteLine(DroppedWrite write, String at) =>
+    write.planningFeastId != null
+    ? 'wasn’t saved · Claude was planning it · $at'
+    : '${droppedWriteKind(write.table)} · $at';
 
 String _unfoundName(String table) => switch (table) {
   'recipe' ||
@@ -97,6 +105,7 @@ String _unfoundName(String table) => switch (table) {
   'book' || 'book_section' => 'A book',
   'household_member' => 'A household member',
   'household' => 'Your household',
+  'feast' => 'A feast',
   _ => 'A change',
 };
 
@@ -110,6 +119,22 @@ Future<DroppedWriteSubject> describeDroppedWrite(
   final kind = unfound.kind;
   final id = write.rowId;
   try {
+    // Refused because Claude was planning: named by the feast, and opening
+    // its planning, where *Stop planning* is.
+    if (write.planningFeastId case final feastId?) {
+      return await _named(
+            db,
+            kind,
+            'SELECT name FROM feast WHERE id = ?',
+            feastId,
+            route: '/feasts/$feastId/planning',
+          ) ??
+          DroppedWriteSubject(
+            name: 'A feast',
+            kind: kind,
+            route: '/feasts/$feastId/planning',
+          );
+    }
     final found = switch (write.table) {
       'recipe' => await _recipe(db, kind, id),
       'ingredient_group' || 'recipe_measure' => await _recipe(
@@ -183,6 +208,14 @@ Future<DroppedWriteSubject> describeDroppedWrite(
         'SELECT display_name AS name FROM household_member WHERE id = ?',
         id,
         route: '/account',
+      ),
+      'feast' => await _named(
+        db,
+        kind,
+        'SELECT name, deleted_at FROM feast WHERE id = ?',
+        id,
+        route: '/feasts/$id',
+        deletable: true,
       ),
       'household' => await _named(
         db,

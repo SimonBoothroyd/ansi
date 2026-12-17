@@ -24,6 +24,7 @@ class DroppedWrite {
     required this.code,
     required this.message,
     required this.at,
+    this.detail,
   });
 
   factory DroppedWrite.fromJson(Map<String, dynamic> json) => DroppedWrite(
@@ -32,6 +33,7 @@ class DroppedWrite {
     rowId: json['rowId'] as String? ?? '?',
     code: json['code'] as String? ?? '?',
     message: json['message'] as String? ?? '',
+    detail: json['detail'] as String?,
     at:
         DateTime.tryParse(json['at'] as String? ?? '') ??
         DateTime.fromMillisecondsSinceEpoch(0),
@@ -49,6 +51,21 @@ class DroppedWrite {
   final String message;
   final DateTime at;
 
+  /// The error's detail, when the server gave one.
+  final String? detail;
+
+  /// The feast whose planning refused this write: the server's edit guard
+  /// (`23514`, `feast_planning_under_way:<feast id>` in the detail), since
+  /// a change to what Claude is planning from waits until it stops. Null
+  /// for any other refusal.
+  String? get planningFeastId {
+    if (code != '23514') return null;
+    final m = RegExp(
+      'feast_planning_under_way:([0-9a-fA-F-]{36})',
+    ).firstMatch(detail ?? '');
+    return m?.group(1);
+  }
+
   Map<String, dynamic> toJson() => {
     'table': table,
     'op': op,
@@ -56,6 +73,7 @@ class DroppedWrite {
     'code': code,
     'message': message,
     'at': at.toIso8601String(),
+    if (detail != null) 'detail': detail,
   };
 
   @override
@@ -66,10 +84,11 @@ class DroppedWrite {
       other.rowId == rowId &&
       other.code == code &&
       other.message == message &&
-      other.at == at;
+      other.at == at &&
+      other.detail == detail;
 
   @override
-  int get hashCode => Object.hash(table, op, rowId, code, message, at);
+  int get hashCode => Object.hash(table, op, rowId, code, message, at, detail);
 }
 
 /// Where the connector reports a discarded transaction. An interface, so the

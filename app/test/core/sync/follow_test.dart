@@ -51,22 +51,6 @@ class _Server implements UploadTarget {
     landed.add('$table/${row['id']}');
   }
 
-  /// Ids already inserted: a second insert of one is the key's `23505`.
-  final inserted = <String>{};
-
-  @override
-  Future<void> insert(String table, Map<String, dynamic> row) async {
-    final id = row['id'] as String;
-    _check(id);
-    if (!inserted.add(id)) {
-      throw const PostgrestException(
-        message: 'duplicate key value violates unique constraint',
-        code: '23505',
-      );
-    }
-    landed.add('insert $table/$id');
-  }
-
   @override
   Future<void> update(
     String table,
@@ -206,32 +190,28 @@ void main() {
       expect(await db.getNextCrudTransaction(), isNull);
     });
 
-    test('a feast reply is a plain insert, and one already there is taken '
-        'as sent', () async {
-      Future<void> reply(String id) => db.execute(
-        'INSERT INTO feast_run_reply (id, household_id, run_id, kind) '
-        'VALUES (?, ?, ?, ?)',
-        [id, 'hh-1', 'run-1', 'stop'],
-      );
-      await reply('r1');
-      // Insert-only: queued for upload, never kept on the phone.
-      expect(await db.getAll('SELECT id FROM feast_run_reply'), isEmpty);
-      final server = _Server()..inserted.add('r1');
+    test('a change refused because Claude was planning is dropped with its '
+        'feast named, and the rest goes on', () async {
+      await queue('b1');
+      await queue('b2');
+      const feast = 'aa000000-0000-0000-0000-0000000000f1';
+      final server = _Server()
+        ..refuseOnly = 'b1'
+        ..refuse = const PostgrestException(
+          message: 'Claude is planning this feast',
+          code: '23514',
+          details: 'feast_planning_under_way:$feast',
+          hint: 'Stop planning first, then change it again.',
+        );
       final dropped = _RecordingSink();
+      final connector = AnsiConnector.withTarget(server, onDropped: dropped);
 
-      expect(
-        await uploadQueue(
-          db,
-          AnsiConnector.withTarget(server, onDropped: dropped),
-        ),
-        isTrue,
-      );
-      expect(dropped.writes, isEmpty);
+      expect(await uploadQueue(db, connector), isTrue);
+
+      expect(dropped.writes.single.code, '23514');
+      expect(dropped.writes.single.planningFeastId, feast);
+      expect(server.landed, ['book/b2']);
       expect(await db.getNextCrudTransaction(), isNull);
-
-      await reply('r2');
-      expect(await uploadQueue(db, AnsiConnector.withTarget(server)), isTrue);
-      expect(server.landed, ['insert feast_run_reply/r2']);
     });
 
     test('no network stops the upload and keeps the queue', () async {
