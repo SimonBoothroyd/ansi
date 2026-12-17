@@ -161,25 +161,6 @@ class RemoteFeastRunRepository implements FeastRunRepository {
             : FeastRunStatus.parse(rows.first['status'] as String?),
       )
       .distinct();
-
-  @override
-  Stream<FeastPlanningHint?> watchAnyPlanning() => _db
-      .watch(
-        // One column from each table, so a change to either re-fires it.
-        'SELECT r.feast_id, f.name, f.updated_at FROM feast_run r '
-        'JOIN feast f ON f.id = r.feast_id '
-        'WHERE r.deleted_at IS NULL AND f.deleted_at IS NULL '
-        "AND r.status IN ('queued', 'recipes', 'planning', 'asking') "
-        'ORDER BY r.created_at DESC LIMIT 1',
-      )
-      .map(
-        (rows) => rows.isEmpty
-            ? null
-            : FeastPlanningHint(
-                feastId: rows.first['feast_id'] as String,
-                name: (rows.first['name'] as String?) ?? 'A feast',
-              ),
-      );
 }
 
 /// A Realtime channel on [feastId]'s runs: each change is a ring, and the

@@ -293,21 +293,4 @@ void main() {
     expect(await runs.watchBadge(_feast).first, FeastRunStatus.asking);
     expect(await runs.watchBadge('other').first, isNull);
   });
-
-  test('the kitchen’s hint names a feast of the home being planned', () async {
-    expect(await runs.watchAnyPlanning().first, isNull);
-    await db.execute(
-      'INSERT INTO feast (id, household_id, name, created_at, updated_at) '
-      'VALUES (?, ?, ?, ?, ?)',
-      [_feast, 'home-1', 'Christmas dinner', 'x', 'x'],
-    );
-    await db.execute(
-      'INSERT INTO feast_run (id, household_id, feast_id, fingerprint, '
-      'status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      ['r1', 'home-1', _feast, _fingerprint, 'planning', 'x', 'x'],
-    );
-    final hint = await runs.watchAnyPlanning().first;
-    expect(hint!.feastId, _feast);
-    expect(hint.name, 'Christmas dinner');
-  });
 }

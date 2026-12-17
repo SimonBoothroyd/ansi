@@ -11,14 +11,11 @@ library;
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:forui/forui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
-import '../../../shared/ansi_modals.dart';
-import '../../../shared/ansi_sheet_shell.dart';
 import '../../../shared/ansi_tap.dart';
 import '../../../shared/ansi_toast.dart';
 import '../../../shared/guarded_navigation.dart';
@@ -31,7 +28,6 @@ import '../data/feast_providers.dart';
 import '../domain/feast.dart';
 import 'feast_form_sheet.dart';
 import 'feast_planning_controller.dart';
-import 'feast_planning_view.dart' show FeastServerStrip;
 import 'feast_view_models.dart';
 
 /// The plan's page: the timeline.
@@ -137,7 +133,7 @@ class FeastWeekRow extends ConsumerWidget {
     );
     final remove = AnsiTap(
       key: ValueKey('feast-remove-$feastId'),
-      onTap: () => unawaited(removeFeastDoor(context, ref, feast)),
+      onTap: () => unawaited(removeFeastWithUndo(context, ref, feast)),
       semanticsLabel: 'Remove the feast',
       color: AnsiColors.muted,
       padding: const EdgeInsets.fromLTRB(8, 10, 4, 10),
@@ -249,93 +245,6 @@ class FeastWeekRow extends ConsumerWidget {
   /// read from the cache.
   void _planAgain(BuildContext context, WidgetRef ref) =>
       openFeastPlanning(context, feastId, FeastPlanIntent.planAgain);
-}
-
-/// The `−` and the form's *Remove*: while Claude is planning the feast it
-/// is not taken off; a sheet says why, with *Stop planning*.
-Future<void> removeFeastDoor(
-  BuildContext context,
-  WidgetRef ref,
-  Feast feast,
-) async {
-  final going = ref.read(feastRunBadgeProvider(feast.id)).asData?.value;
-  if (going != null && going.going) {
-    await showFeastPlanningRefusal(
-      context,
-      feastId: feast.id,
-      text:
-          'Claude is planning ${feast.name}. Stop planning to take it off '
-          'the Week.',
-    );
-    return;
-  }
-  await removeFeastWithUndo(context, ref, feast);
-}
-
-/// The sheet a door shows while Claude is planning a feast: why it won't,
-/// *Stop planning* (with its sending and couldn't-send states) and *Not
-/// now*. Nothing is changed by the sheet itself.
-Future<void> showFeastPlanningRefusal(
-  BuildContext context, {
-  required String feastId,
-  required String text,
-}) => showAnsiSheet<void>(
-  context: context,
-  builder: (sheet) => AnsiSheetShell(
-    centerTitle: false,
-    children: [FeastPlanningRefusal(feastId: feastId, text: text)],
-  ),
-);
-
-/// The body of [showFeastPlanningRefusal]: it reads the server for as long
-/// as it shows, and closes once planning has stopped.
-class FeastPlanningRefusal extends HookConsumerWidget {
-  const FeastPlanningRefusal({
-    required this.feastId,
-    required this.text,
-    super.key,
-  });
-
-  final String feastId;
-  final String text;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final provider = feastPlanningControllerProvider(feastId);
-    final screen = ref.watch(provider);
-    final controller = ref.read(provider.notifier);
-    useEffect(() {
-      unawaited(controller.open());
-      return null;
-    }, const []);
-    final going = feastPlanningGoing(screen.state);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        FeastServerStrip(screen.strip),
-        const SizedBox(height: 8),
-        Text(
-          going ?? true ? text : 'Planning has stopped. You can change it now.',
-          style: ansiSans(size: 15),
-        ),
-        const SizedBox(height: 16),
-        if (going ?? true)
-          FeastStopButton(feastId: feastId)
-        else
-          FButton(
-            onPress: () => Navigator.of(context).pop(),
-            child: const Text('OK'),
-          ),
-        if (going ?? true)
-          FButton(
-            key: const ValueKey('feast-not-now'),
-            variant: FButtonVariant.ghost,
-            onPress: () => Navigator.of(context).pop(),
-            child: const Text('Not now'),
-          ),
-      ],
-    );
-  }
 }
 
 /// Whether [state] says a run is going; null while it does not know yet.

@@ -2,10 +2,10 @@
 /// a row missing on this device.
 ///
 /// What has synced about a run is a hint, used for two things only: the
-/// Week row's badge and the edit doors. So only the files that draw those
-/// read the local run (`feastRunBadgeProvider`, `feastPlanningAnywhere…`,
-/// `watchBadge`, `watchAnyPlanning`); everything else that shows a run reads
-/// the server through the planning controller. And a run starts only from
+/// Week row's badge and the feast form's lock. So only the files that draw
+/// those read the local run (`feastRunBadgeProvider`, `watchBadge`);
+/// everything else that shows a run reads the server through the planning
+/// controller. And a run starts only from
 /// a *Plan* tap: nothing calls a run repository's `start` but the planner,
 /// which only the controller's tap path calls.
 ///
@@ -22,24 +22,20 @@ import 'package:flutter_test/flutter_test.dart';
 import '../helpers/source_scan.dart';
 
 /// The local run, read.
-final _localRun = RegExp(
-  r'\b(feastRunBadgeProvider|feastPlanningAnywhereProvider|watchBadge|'
-  r'watchAnyPlanning)\b',
-);
+final _localRun = RegExp(r'\b(feastRunBadgeProvider|watchBadge)\b');
 
-/// The files that may read it: the badge, and the edit doors.
+/// The files that may read it: the badge, and the form's lock.
 const _doors = {
   'feast_view_models.dart',
   'feast_week_row.dart',
   'feast_form_sheet.dart',
-  'feast_kitchen_form.dart',
 };
 
 /// A run asked of the server.
 final _start = RegExp(r'\b(_runs|runs|planner|_planner)\s*\.\s*start\s*\(');
 
 void main() {
-  test('only the badge and the edit doors read the local run', () {
+  test('only the badge and the form’s lock read the local run', () {
     final offenders = <String>[];
     for (final file in dartFiles(
       Directory('lib/features/feast/presentation'),

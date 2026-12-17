@@ -6,8 +6,8 @@
 /// answers one by calling it, online (`feast_plan_start`, `feast_planning`,
 /// `feast_plan_reply`, migration 0071); the server keeps one going run per
 /// feast whatever the phones send. What has synced about a run here is a
-/// hint for the Week's badge and the edit doors, never a fact about the
-/// server: a row missing here means *not here yet*.
+/// hint for the Week's badge and the feast form's lock, never a fact about
+/// the server: a row missing here means *not here yet*.
 library;
 
 import 'package:meta/meta.dart';
@@ -677,19 +677,7 @@ abstract interface class FeastRunRepository {
   Stream<FeastBell> changes(String feastId);
 
   /// The status of [feastId]'s newest run as it has synced here: a hint for
-  /// the Week's badge and the edit doors, never the truth. Null for none.
+  /// the Week's badge and the feast form's lock, never the truth. Null for
+  /// none.
   Stream<FeastRunStatus?> watchBadge(String feastId);
-
-  /// A feast of this home with a going run, as it has synced here: a hint
-  /// for the kitchen's door. Null when none is.
-  Stream<FeastPlanningHint?> watchAnyPlanning();
-}
-
-/// A feast being planned, as the local hint has it.
-@immutable
-class FeastPlanningHint {
-  const FeastPlanningHint({required this.feastId, required this.name});
-
-  final String feastId;
-  final String name;
 }

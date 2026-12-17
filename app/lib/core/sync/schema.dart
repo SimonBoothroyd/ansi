@@ -203,9 +203,9 @@ const schema = Schema([
     ..._audit,
   ]),
   // A feast's run on the server, as it syncs: only a hint here, for the
-  // Week's badge and the edit doors. The planning screen reads the server
-  // itself (0071), and only the server writes a run; its conversation, its
-  // dishes and its leases never reach a device.
+  // Week's badge and the feast form's lock. The planning screen reads the
+  // server itself (0071), and only the server writes a run; its
+  // conversation, its dishes and its leases never reach a device.
   Table('feast_run', [
     Column.text('household_id'),
     Column.text('feast_id'),

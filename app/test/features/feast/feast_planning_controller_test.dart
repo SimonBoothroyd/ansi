@@ -187,9 +187,6 @@ class _Server implements FeastRunRepository {
   @override
   Stream<FeastRunStatus?> watchBadge(String feastId) =>
       Stream.value(run?.status);
-
-  @override
-  Stream<FeastPlanningHint?> watchAnyPlanning() => Stream.value(null);
 }
 
 class _Signals implements FeastSyncSignals {

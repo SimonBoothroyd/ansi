@@ -34,17 +34,11 @@ Stream<FeastPlanRecord?> feastPlanRecord(Ref ref, String feastId) =>
     ref.watch(feastRepositoryProvider).watchPlan(feastId);
 
 /// The status of a feast's newest run as it has synced here: a hint for
-/// the row's badge and the edit doors, never the truth (the planning screen
-/// reads the server). Null for none.
+/// the row's badge and the feast form's lock, never the truth (the planning
+/// screen reads the server). Null for none.
 @riverpod
 Stream<FeastRunStatus?> feastRunBadge(Ref ref, String feastId) =>
     ref.watch(feastRunRepositoryProvider).watchBadge(feastId);
-
-/// The feast of this home being planned, as it has synced here, for the
-/// kitchen's door; null when none is.
-@riverpod
-Stream<FeastPlanningHint?> feastPlanningAnywhere(Ref ref) =>
-    ref.watch(feastRunRepositoryProvider).watchAnyPlanning();
 
 /// What the kitchen has done to a feast's current plan: its ticks and its
 /// nudges.
