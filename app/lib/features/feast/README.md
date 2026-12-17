@@ -68,6 +68,7 @@ feast/
   data/
     feast_repository_impl.dart feasts, plans and the kitchen on PowerSync
     feast_run_repository_impl.dart    a run asked, read and replied to
+    feast_saver_impl.dart      the form's save, through `feast_save`
     feast_providers.dart       the wiring
   presentation/
     feast_week_row.dart        the Week's row, and where its title goes
@@ -205,8 +206,8 @@ same whole number: everyone eating, or the Scale to dish's own servings.
 Planning happens on the server, so the phone can be locked or switched off
 (`feast-plan`; plan 0070's *Slice 9*), and the phone talks to the server
 directly, not through sync (plan 0072). What has synced about a run is only a
-hint, for the Week row's badge and the edit doors. Everything else is the
-server's answer:
+hint, for the Week row's badge and the feast form's lock. Everything else is
+the server's answer:
 
 - **Reading.** `FeastRunRepository.read` calls `feast_planning`: the feast,
   its plan (with its body only when asked) and its newest run with every
@@ -234,18 +235,28 @@ server's answer:
   under a reply id kept while the same word is retried. It answers sent,
   answered (somebody answered that question first, and who) or moved (the
   run is no longer where the cook saw it; nothing sent). A send shows
-  *Sending…*, then *Couldn't send. Try again.* if it failed. *Start over*
+  *Sending…*; an answer that failed stays chosen on the open sheet with
+  *Couldn't reach Ansi. Your answer is still here.* and *Send*. *Start over*
   names the run it replaces; the recipes already gone through are not paid
   for again, and the spend is carried.
-- **The doors while it plans.** The server refuses a change to what is
-  being planned (the feast's time, cooks, eaters, guests, Scale to, day and
-  deletion; its dishes; the home's kitchen) with `23514`
-  `feast_planning_under_way`. The doors say so first: the form opens locked
-  with *Stop planning*, the row's `−` shows the same sheet, and the
-  kitchen page names the feast. A change made before this device heard of
-  the run is dropped by the connector and the banner names the feast:
-  *Your change to … wasn't saved.*, with *Open it*. Recipe and week-line
-  edits are never refused; they mark the plan out of date as before.
+- **The form's save.** The feast form saves through the server
+  (`FeastSaver`, `feast_save`): the feast and its dishes in one transaction,
+  nothing written on the device until it says yes, then the form waits for
+  the rows to come down and closes. A refusal or no answer is said under
+  the button with the edits kept: *Claude is planning this feast*, *isn't
+  on the Week any more*, or *Couldn't reach Ansi*. So the form does not
+  save offline. While what has synced says Claude is planning, or a save
+  was just refused for it, the form opens locked with *Stop planning* and
+  unlocks once the server's read says it stopped.
+- **Everything else while it plans.** The server refuses a change to what
+  is being planned (the feast's time, cooks, eaters, guests, Scale to, day
+  and deletion; its dishes; the home's kitchen) with `23514`
+  `feast_planning_under_way`. The Week's `−` and the kitchen write through
+  sync like the rest of the app, with no check of their own; the rare
+  change refused on upload is dropped by the connector and the banner names
+  the feast: *Your change to … wasn't saved.*, with *Open it*. Recipe and
+  week-line edits are never refused; they mark the plan out of date as
+  before.
 
 `feast_plan` has one row per feast (a UUIDv5 of the feast), written by the
 server when a run is ready or kept. Its `fingerprint` (`feastFingerprint`)
@@ -335,12 +346,13 @@ one field at a time. The payload against the shared fixture; the key, each
 input missing it; reading and checking a breakdown. The feast's
 repositories on the real schema; the server's calls against a real
 `feast_planning` answer, and the badge from the synced run
-(`feast_run_repository_impl_test.dart`); when to read and what the strip
+(`feast_run_repository_impl_test.dart`), and the form's save against a fake
+`rpc` (`feast_saver_impl_test.dart`); when to read and what the strip
 says (`feast_live_read_test.dart`); the form, the kitchen and what makes a plan out
 of date; the planning screen and its controller against a server played in
 memory (`feast_planning_controller_test.dart`: a cold open that reads a
 question and starts nothing, a failed read, sends retried under one id,
-one start per tap); that only the badge and the edit doors read the synced
+one start per tap); that only the badge and the form's lock read the synced
 run, and only a tap starts one (`test/structure/feast_absence_test.dart`); the first turn against the
 function's `collate_turn`; the row, the form, the kitchen and the question
 sheet. The timeline's layout

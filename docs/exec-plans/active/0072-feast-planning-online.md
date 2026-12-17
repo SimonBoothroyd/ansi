@@ -71,14 +71,27 @@ The owner's answers to this plan's questions:
    run plans from its own copy of every dish (`feast_run_dish.payload`);
    once planned, a recipe changed meanwhile shows the existing amber *plan
    again* on the Week row and the timeline.
+8. **The feast form's save is a submit the server answers** (*"on save is
+   more like form submit that gets validated server side"*): only the feast
+   form. Nothing changes on the device until the server says yes; a refusal
+   or no answer leaves the form open with the edits in it and says why
+   under the button. The form does not save offline.
+9. **The kitchen and the Week stay like the rest of the app** (*"I want
+   kitchen and week to stay as similar in code as the rest of the app"*):
+   they write through sync as everything else does, with no planning lock.
+   The edit guard is the backstop; the rare refused change shows as the
+   *wasn't saved* banner.
+10. **A failed answer** keeps the question sheet open and the answer
+    chosen, says *Couldn't reach Ansi. Your answer is still here.*, and
+    *Send* sends it again. *Later* goes back to the Week.
 
 ## The rule
 
 - **The server is the only truth for a planning run.** A device starts,
   reads and answers a run by calling the server, online. What the device has
   synced about a run is a hint, used for two things only: the Week row's
-  *planning* and *a question* badge, and the edit doors' warning (see *The
-  edit doors*).
+  *planning* and *a question* badge, and the feast form's lock (see *The
+  feast form*).
 - **The server, not the app, guarantees at most one going run per feast**
   (`queued`, `recipes`, `planning` or `asking`), whatever the devices send:
   a double tap, two phones at once, a retry after a lost response, an old
@@ -88,8 +101,9 @@ The owner's answers to this plan's questions:
   over* that names it. A partial unique index makes a second going run
   impossible even for a bug in that function.
 - **While a run is going, the server refuses any change to what it plans
-  from** (*The edit guard*). The app warns before the edit; the server is
-  what holds.
+  from** (*The edit guard*). The feast form asks the server and shows its
+  answer; every other write is refused on upload. The server is what
+  holds.
 - **Nothing is concluded from a missing local row.** A missing feast, plan,
   kitchen or recipe on this device means *not here yet* until either the
   server says otherwise or this device has caught up (see *Caught up*). The
@@ -223,6 +237,30 @@ the step still applies replies in order.
   a going run is `feast_plan_start`'s, under the feast's lock, and only for
   `start_over`.
 
+### `feast_save(p_feast, p_household, p_week_start, p_day, p_draft jsonb) → jsonb`
+
+The feast form's save: the feast's row and its dishes in one transaction,
+`security invoker`, so RLS and the edit guard apply as to any cook's write.
+`p_draft` is the form (`name`, `meal_slot`, `eat_at`, `eaters`, `guests`,
+`cooks`, `servings`, `scale_to_recipe_id`, `dishes` as recipe ids, one to
+forty). A new `p_feast` makes the feast on the home's week for
+`p_week_start` (making the week if it has none); one already there is
+locked and saved over, its day kept. Each wanted recipe keeps one live meal
+of the feast (a dish on twice is two meals), a new one is added at the
+day's end, and the rest are taken off. The same save sent twice makes one
+feast. It answers `{feast_id, updated_at}`, or refuses:
+
+| Code | When | The form says |
+|---|---|---|
+| `23514` `feast_planning_under_way` | Claude is planning it and the save touches what it plans from | *Claude is planning this feast, so it wasn't saved. Your edits are still here.*, and locks with *Stop planning* |
+| `P0002` | the feast was taken off the Week | *This feast isn't on the Week any more.* |
+| `22023` | a draft it cannot read | *Ansi couldn't save this. Your edits are still here.* |
+| `42501` | not signed in, or not the caller's home | the same |
+| no answer in 10 s, or no network | — | *Couldn't reach Ansi. Your edits are still here.* |
+
+After a yes the form waits, up to 10 s, for the saved row to come down, so
+the Week and planning read the saved feast, then closes.
+
 ### The edit guard
 
 While a feast has a going run, the server refuses a change to anything the
@@ -241,17 +279,19 @@ and the week's line edits, which the run already holds as its snapshot
 once the plan is kept (ruling 7).
 
 **How.** A `before insert or update or delete` trigger on each of the three
-tables, `security definer`, `search_path` pinned. It compares the guarded
+tables, `security definer`, `search_path` pinned. `feast_save` meets the
+same triggers. It compares the guarded
 columns only (an upload's `PATCH` carries only what changed, and an `upsert`
 that changes nothing guarded passes), takes the feast's row lock (`for
 share`), so it is served in turn with `feast_plan_start`, and if a run is
 going raises **`23514` with the constraint name
 `feast_planning_under_way`** and the message *Claude is planning this feast*.
-It is a trigger because PowerSync's upload is the only write path for these
-tables: plain PostgREST writes, one per queued change. A writer acting for
+It is a trigger because PowerSync's upload writes the dishes, the
+kitchen and a removed feast: plain PostgREST writes, one per queued change. A writer acting for
 the server (`service_role`, e.g. the watchdog) is not guarded.
 
-**A stale phone's edit that reaches the server mid-run.** The connector
+**A synced edit that reaches the server mid-run** (the Week's `−`, a
+dish's line, the kitchen). The connector
 already treats every `23xxx` as fatal (`isFatalPostgrestError`): it drops
 that crud transaction, so the queue never sticks, and reports the drop
 (`DroppedWriteSink`). PowerSync then puts the server's rows back on the
@@ -336,7 +376,7 @@ banner (*Changes aren't reaching the other phone*), not this strip.
 | **Working out the timings** | `planning` | as built | *Stop planning* |
 | **A question** | `asking` | the clash sheet, as built | answer, *Later*, *Stop planning* |
 | **Sending** | a tap is with the server | the tapped option's arrow becomes a spinner, *Sending…*; the others dim | nothing else sends |
-| **Couldn't send** | the call failed | the option turns amber: *Couldn't send. Try again.* | the same tap, same reply id |
+| **Couldn't send** | the call failed | the sheet stays open, the answer still chosen: *Couldn't reach Ansi. Your answer is still here.* | *Send*, same reply id |
 | **Answered elsewhere** | `answered` | *Ada answered first: All at 200°. Claude is carrying on.* | — |
 | **Ready** | `ready`, `kept`, or `planned` | as built, read with `p_with_plan` | *See the plan* |
 | **Not quite there / the cap** | `not_quite`, `capped` | as built | as built |
@@ -349,30 +389,27 @@ banner (*Changes aren't reaching the other phone*), not this strip.
 The clocks (*0:24*, *2:14*) count from the run's own times against the
 read's `now`, so a phone with a wrong clock shows the same as the others.
 
-## The edit doors
+## The feast form
 
-Every place a guarded input can be changed reads the local run's status (the
-badge's hint) and, when online, the read, and while planning shows why it
-won't:
+The one door that asks the server first (ruling 8):
 
-- **The feast form** (`feast_form_sheet.dart`, from the Week row's avatars):
-  opens read-only, with an amber callout at the top, *Claude is planning
-  this feast. Stop planning to change it.*, and *Stop planning* (the reply,
-  with its sending and couldn't-send states). Once the read says it has
-  stopped, the form unlocks in place. The name stays editable. The strip
-  shows here too, since the form reads the server.
-- **Taking it off the Week** (the row's `−`, the form's *Remove*): a sheet,
-  *Claude is planning Christmas dinner. Stop planning to take it off the
-  Week.*, with *Stop planning* and *Not now*. Nothing is removed by the
-  sheet itself.
-- **The home's kitchen** (Account → Kitchen, `feast_kitchen_form.dart`):
-  while any feast of the home is planning, the oven cards and steppers are
-  greyed under *Christmas dinner is being planned with this kitchen. Change
-  it once planning has finished.*, with *Open planning*.
+- **Saving** is `feast_save`. *Saving…* on the button while it is with the
+  server; a refusal or no answer is said under the button, the edits kept,
+  and *Save* sends them again (a new feast keeps its id across tries).
+  Nothing is written on the device.
+- **While Claude plans** (what has synced says a run is going, or the
+  server just refused a save for it), the form reads the server and opens
+  read-only, with an amber callout at the top, *Claude is planning this
+  feast. Stop planning to change it.*, and *Stop planning* (the reply, with
+  its sending and couldn't-send states). The name and slot stay editable,
+  and *Delete the feast* is greyed. Once the read says it has stopped, the
+  form unlocks in place. The strip shows here too, since the form reads the
+  server.
 
-A door whose hint is stale (this phone thinks nothing is planning) lets the
-edit through locally; the server refuses it and the cook sees the
-*wasn't saved* banner above.
+Every other write (the Week's `−`, the kitchen, a dish's line) goes
+through sync as in the rest of the app, with no planning check (ruling 9).
+The rare one the server refuses mid-run is the *wasn't saved* banner
+above.
 
 ## The rest of Feast, swept
 
@@ -396,12 +433,12 @@ Every place that reads a missing local row, and what it does instead:
 | `feastStanding` (the row's badge) | the local run's status | unchanged, a hint; a stale *planning* opens the screen, which reads the truth |
 | `feastTitleRoute` | unplanned **or loading** → the planning route | unplanned → planning with `plan` intent; loading → planning with `show` intent; going → `show` |
 
-**Where the line falls.** Online, through the three functions: starting,
-reading and answering a run. Refused by the server: edits to a planning
+**Where the line falls.** Online, through four functions: starting,
+reading and answering a run, and saving the feast form. Refused by the server: edits to a planning
 feast's inputs. Synced, through PowerSync: the feast, its dishes and the
-form; the home's kitchen; the kept plan (`feast_plan`); ticks, nudges and
-extra minutes; the breakdown cache; and the run's status for the Week badge
-and the edit doors. Cooking on the day needs only the synced side.
+form's result; the home's kitchen; the kept plan (`feast_plan`); ticks,
+nudges and extra minutes; the breakdown cache; and the run's status for the
+Week badge and the form's lock. Cooking on the day needs only the synced side.
 
 ## App changes, by file
 
@@ -453,14 +490,16 @@ Presentation:
 - `feast_planning_view.dart` — the new states and the strip; *Planning
   stopped* drawn.
 - `feast_question_sheet.dart` — a tapped option shows *Sending…*, then
-  closes on `sent`, turns amber on failure, and closes with *answered first*
-  on `answered`. The typed answer's send works the same.
+  closes on `sent`; a failure keeps it chosen with *Couldn't reach Ansi.
+  Your answer is still here.* and *Send*; *answered first* closes on
+  `answered`. The typed answer's send works the same.
 - `feast_timeline_view.dart` — *Catching up*, *Fetching your plan…*,
   *Being planned*, the honest *No plan yet*, and the strip on the two that
   read the server.
-- `feast_form_sheet.dart`, `feast_week_row.dart`, `feast_kitchen_form.dart`
-  — the edit doors while planning; the routes carry their intent (`plan`,
-  `planAgain`, `show`).
+- `feast_form_sheet.dart` — the save through `FeastSaver`
+  (`domain/feast_saver.dart`, `data/feast_saver_impl.dart`) and the lock
+  while planning; `feast_week_row.dart` — the routes carry their intent
+  (`plan`, `planAgain`, `show`).
 - `shared/ansi_server_strip.dart` (new) — the strip, one widget for every
   screen above.
 - `core/router/app_router.dart` — `/feasts/:id/planning` reads its intent
@@ -509,7 +548,11 @@ tour` for the release (nothing moves).
   index refuses a second going run inserted as `service_role`; a device
   cannot insert into `feast_run`, `feast_run_dish` or `feast_run_reply`;
   each reply answer, an answer after another's is `answered`, a retried
-  `p_reply` returns the same; the edit guard refuses each guarded column of
+  `p_reply` returns the same; `feast_save` (`feast_save.sql`) makes a feast
+  with its week and dishes, makes one when sent twice, keeps, adds and
+  takes off dishes, and refuses an unreadable draft, a stranger, a feast
+  taken off the Week and a planned-from change while a run goes (the name
+  still saves); the edit guard refuses each guarded column of
   each table while a run goes (`23514`, `feast_planning_under_way`) and
   allows the name, the slot and every column once the run has ended; the
   read shows no other home's feast, no ungranted column (`inputs`, the
@@ -531,15 +574,16 @@ tour` for the release (nothing moves).
   with the same id; `show` never starts, whatever the read says. The
   connector and the banner on a `23514 feast_planning_under_way` drop: the
   queue moves on and the words are the feast's. `RemoteFeastRunRepository`
-  against a fake `rpc` and channel. The form, the `−` and the kitchen page
-  while planning. `RingHereRow` with notifications off on Android and
+  and `RemoteFeastSaver` against a fake `rpc` and channel. The form's save:
+  each refusal and no answer said under the button with the edits kept, a
+  new feast's id kept across tries, and the lock while planning. The
+  question sheet's failed send and *Send*. `RingHereRow` with notifications off on Android and
   refused in a browser.
 - **The real-schema harness**: a refused feast edit is put back on the
   phone at the next checkpoint.
 - **A structural test** (`test/structure/feast_absence_test.dart`): no file
   under `features/feast/presentation/` other than `feast_view_models.dart`,
-  `feast_week_row.dart`, `feast_form_sheet.dart` and
-  `feast_kitchen_form.dart` reads the local run, and nothing calls
+  `feast_week_row.dart` and `feast_form_sheet.dart` reads the local run, and nothing calls
   `FeastRunRepository.start` except the controller's tap paths.
 - **Simulator** (`integration_test/feast_test.dart` and
   `integration_test/feast_online_test.dart`): the server played by
@@ -553,7 +597,10 @@ tour` for the release (nothing moves).
     reach Ansi*, starts nothing; mid-run it greys under *Offline*; the fake
     answers; the run shows;
   - **the form while planning**: read-only with *Stop planning*; stopped,
-    it unlocks.
+    it unlocks; a save made while the real database has a run going is
+    refused under the button, the edit kept.
+  The cold open also sends an answer with the server unreachable: the sheet
+  stays, the answer chosen, and *Send* sends it once it is back.
   Run once locally on the iOS Simulator, and on Android through the `sim`
   dispatch, which needs the owner's OK.
 
@@ -597,16 +644,15 @@ tour` for the release (nothing moves).
   best plan or lease). **A refused delete** of a feast writes the feast and
   each dish: the banner reads every refusal naming one feast as one change.
   **A tap that waits to catch up** shows a spinner page (*Catching up with
-  Ansi…*), not a busy button. **The form opens the server's read** only
-  when what has synced says a run is going, and stays locked until the
-  read says it stopped. **The `−` door** reads the same hint, and while it
-  says going shows the refusal sheet. **The kitchen's lock** names
-  whichever feast of the device's homes is planning. **The device's
+  Ansi…*), not a busy button. **The form opens the server's read** when
+  what has synced says a run is going, or the server refused a save for
+  it, and stays locked until the read says it stopped. **The form's save
+  waits for its row to come down** (up to 10 s) before it closes, so the
+  Week and planning read the saved feast. **The Week's `−` and the
+  kitchen have no planning check** (ruling 9). **The device's
   insert-only upload path is gone**, since no table uses it now. **Android
   asks for notifications after sign-in** under its own key, and the
-  exact-alarm ask follows under another. **A failed send says *Couldn't
-  send. Try again.***: the drawn *Tap to try again* breaks the copy rules'
-  no-tap-hint rule. **The three simulator cases are their own file**
+  exact-alarm ask follows under another. **The three simulator cases are their own file**
   (`integration_test/feast_online_test.dart`), self-seeded, so they run in
   minutes without the full walk.
 
@@ -618,8 +664,8 @@ tour` for the release (nothing moves).
       touched.
 - [ ] `app/AGENTS.md` "Current focus" and command list still true.
 - [x] `make test-sim FILE=feast` and `FILE=feast_online` run on the iPhone
-      17 Pro simulator against the local stack at 0071: both pass (the walk
-      in 3:04, the three cases in 0:56).
+      17 Pro simulator against the local stack at 0071 with `feast_save`:
+      both pass.
 - [ ] Tech-debt rows added for corners knowingly cut.
 - [ ] Migration `0071`'s cloud push recorded in the roadmap row and the
       `docs/cloud-setup.md` ledger.
