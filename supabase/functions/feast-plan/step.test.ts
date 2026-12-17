@@ -17,6 +17,7 @@ import { ProviderHttpError } from "../_shared/adapters/http.ts";
 import { FEAST_MAX_ROUNDS, FEAST_TURN_CAP } from "../feast/index.ts";
 import { type FeastDomain, FeastUnreadable } from "./domain.ts";
 import { FakeStore } from "./fake_store.ts";
+import { GOING, REPLACEABLE } from "./run.ts";
 import {
   FEAST_PLAN_MAX_ROUNDS,
   FEAST_PLAN_RETRY_MS,
@@ -400,7 +401,7 @@ Deno.test("Stop planning stops it where it stands, and nothing more is paid", as
   assertEquals(model.turns, 1);
 });
 
-Deno.test("Start over replaces the run and carries what it spent", async () => {
+Deno.test("Start over carries what the replaced run spent", async () => {
   const model = new ScriptedModel([ask("tu-1")]);
   const h = harness(model);
   queue(h, "run-1", ["potatoes"]);
@@ -410,10 +411,13 @@ Deno.test("Start over replaces the run and carries what it spent", async () => {
   // One breakdown, one turn.
   assertEquals(Math.round(first.spent_usd * 100), 120);
 
+  // `feast_plan_start` replaces the run it names, under the feast's lock,
+  // before the new one is made.
+  first.status = "replaced";
+  first.question = null;
   model.script.push(ask("tu-2"));
   queue(h, "run-2", ["potatoes"]);
   await h.pump();
-  assertEquals(h.store.run("run-1").status, "replaced");
   const second = h.store.run("run-2");
   assertEquals(Math.round(second.carried_usd * 100), 120);
   // The breakdown is the household's now: not paid for again.
@@ -432,6 +436,28 @@ Deno.test("Start over replaces the run and carries what it spent", async () => {
   await h.pump();
   assertEquals(model.turns, turns);
   assertEquals(h.store.run("run-1").status, "replaced");
+});
+
+Deno.test("a start never replaces a going run, and tidies one that ended", async () => {
+  const model = new ScriptedModel([ask("tu-1"), ask("tu-2")]);
+  const h = harness(model);
+  queue(h, "run-1", ["potatoes"]);
+  await h.pump();
+  assertEquals(h.store.run("run-1").status, "asking");
+  queue(h, "run-2", ["potatoes"], { id: "run-2", feast_id: "feast-1" });
+  await h.pump();
+  assertEquals(h.store.run("run-1").status, "asking", "still asking");
+
+  h.store.run("run-1").status = "not_quite";
+  h.store.run("run-1").question = null;
+  queue(h, "run-3", ["potatoes"], { id: "run-3", feast_id: "feast-1" });
+  await h.pump();
+  assertEquals(h.store.run("run-1").status, "replaced");
+});
+
+Deno.test("REPLACEABLE holds no going status", () => {
+  assertEquals(REPLACEABLE.filter((s) => GOING.includes(s)), []);
+  assertEquals([...REPLACEABLE].sort(), ["capped", "not_quite", "stopped"]);
 });
 
 // --- The caps ----------------------------------------------------------------

@@ -13,8 +13,8 @@ begin;
 -- 34 tables x (select isolation + cross-household insert rejection)
 -- + current_household_id + 4 recipe.favorite checks + 2 usda_food checks
 -- + 2 household column-grant checks + 4 usda_search_* denials
--- + 9 two-homes checks.
-select plan(86);
+-- + 9 two-homes checks + 3 feast planning functions.
+select plan(89);
 
 -- Two households, one member each, and one row per household in every
 -- household-scoped table (A-side ids aaaaaaaa-…, B-side bbbbbbbb-…).
@@ -239,15 +239,16 @@ insert into iso_case values
       $$ insert into feast_nudge (household_id, feast_id, plan_planned_at, minutes, nudged_at)
          values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-00000000001d',now(),5,now()) $$,
       'new row violates row-level security policy for table "feast_nudge"'),
- -- A run's replies have no SELECT at all (0069), so only these two read.
+ -- A run's replies have no SELECT at all (0069), so only these two read;
+ -- no device inserts either (0071): feast_plan_start is the door.
  (29, 'feast_run',
       $$ insert into feast_run (household_id, feast_id, fingerprint, inputs)
          values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-00000000001d',repeat('c',64),'{}') $$,
-      'new row violates row-level security policy for table "feast_run"'),
+      'permission denied for table feast_run'),
  (30, 'feast_run_dish',
       $$ insert into feast_run_dish (household_id, run_id, idx, dish, title, payload)
          values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-000000000021',1,'x','X','{}') $$,
-      'new row violates row-level security policy for table "feast_run_dish"'),
+      'permission denied for table feast_run_dish'),
  -- No client write path at all (0070): a device registers by push_device_register().
  (31, 'push_device',
       $$ insert into push_device (id, household_id, member_id, auth_user_id, platform, form, token)
@@ -293,6 +294,20 @@ select is(
 select throws_ok(cross_insert, '42501', errmsg,
   tbl || ': cross-household insert is rejected'
 ) from iso_case order by ord;
+
+-- A feast's planning is read, started and answered through functions
+-- (0071), each held to the caller's homes.
+select is(
+  feast_planning('bbbbbbbb-0000-0000-0000-00000000001d') -> 'feast', 'null'::jsonb,
+  'feast_planning: A reads nothing of House B''s feast');
+select is(
+  feast_plan_start('bbbbbbbb-0000-0000-0000-00000000001d', gen_random_uuid(), 'plan',
+                   repeat('c', 64), '{"dishes": 1}',
+                   '[{"dish":"x","title":"X","payload":{}}]') ->> 'outcome',
+  'gone', 'feast_plan_start: A cannot plan House B''s feast');
+select is(
+  feast_plan_reply('bbbbbbbb-0000-0000-0000-000000000021', gen_random_uuid(), 'stop') ->> 'status',
+  'gone', 'feast_plan_reply: A cannot stop House B''s run');
 
 -- recipe.favorite (0011) is client-writable through the existing recipe
 -- update policy — the app's Favorites star writes it directly…

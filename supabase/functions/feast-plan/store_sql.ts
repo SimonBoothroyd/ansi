@@ -16,6 +16,7 @@ import type {
   RunRow,
   RunState,
 } from "./run.ts";
+import { REPLACEABLE } from "./run.ts";
 
 /** A query: text with `$n` parameters. One per transaction in [begin]. */
 export type Query = <T = Record<string, unknown>>(
@@ -31,17 +32,6 @@ export interface Sql {
 
 /** The lease a step holds, in seconds (`FEAST_PLAN_LEASE_MS`). */
 const LEASE_S = 420;
-
-/** Statuses an older run of the feast is replaced from. */
-const REPLACEABLE = [
-  "queued",
-  "recipes",
-  "planning",
-  "asking",
-  "not_quite",
-  "capped",
-  "stopped",
-];
 
 /** The columns of `feast_run` a commit may set, and their casts. */
 const RUN_COLUMNS: Record<
@@ -464,13 +454,21 @@ export function sqlFeastRunStore(sql: Sql): FeastRunStore {
             limit greatest(0, $3::int - (select n from going))
             for update skip locked
          )
-         update feast_run_dish d
-            set status = 'going', lease_id = $2,
-                lease_until = now() + make_interval(secs => $4),
-                attempts = d.attempts + 1, updated_at = now()
-           from next
-          where d.id = next.id
-          returning d.*`,
+         ), claimed as (
+           update feast_run_dish d
+              set status = 'going', lease_id = $2,
+                  lease_until = now() + make_interval(secs => $4),
+                  attempts = d.attempts + 1, updated_at = now()
+             from next
+            where d.id = next.id
+            returning d.*
+         ), rang as (
+           -- The run's row rings the planning screens: a dish taken.
+           update feast_run set updated_at = now()
+            where id = $1 and exists (select 1 from claimed)
+            returning id
+         )
+         select * from claimed`,
         [runId, lease, parallel, LEASE_S],
       );
       return rows.map(dishOf).sort((a, b) => a.idx - b.idx);

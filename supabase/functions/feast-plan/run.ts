@@ -26,6 +26,18 @@ export type DishStatus =
 /** The statuses a step is wanted in, unasked. */
 export const RUNNABLE: readonly RunStatus[] = ["queued", "recipes", "planning"];
 
+/**
+ * Statuses an older run of the feast is tidied from as a new one starts:
+ * only runs that have ended. A going run is never replaced here; that is
+ * `feast_plan_start`'s (migration 0071), under the feast's lock, and only
+ * for a *Start over* that names it.
+ */
+export const REPLACEABLE: readonly RunStatus[] = [
+  "not_quite",
+  "capped",
+  "stopped",
+];
+
 /** The statuses a cook's *Stop planning* applies to. */
 export const GOING: readonly RunStatus[] = [
   "queued",
@@ -178,7 +190,7 @@ export interface RunCommit {
   plan?: PlanWrite;
   /** The old builds' under-way marker on `feast_plan`. */
   marker?: "set" | "clear";
-  /** Every other going run of this feast is replaced by this one. */
+  /** Every older run of this feast that has ended is marked replaced. */
   replaceOthers?: boolean;
 }
 

@@ -12,7 +12,7 @@ import type {
   RunRow,
   RunState,
 } from "./run.ts";
-import { RUNNABLE } from "./run.ts";
+import { REPLACEABLE, RUNNABLE } from "./run.ts";
 
 interface Leased {
   lease: string | null;
@@ -204,7 +204,7 @@ export class FakeStore implements FeastRunStore {
         if (
           o !== run && o.row.feast_id === run.row.feast_id &&
           o.created < run.created &&
-          !["ready", "kept", "replaced"].includes(o.row.status)
+          REPLACEABLE.includes(o.row.status)
         ) {
           o.row.status = "replaced";
           o.row.question = null;

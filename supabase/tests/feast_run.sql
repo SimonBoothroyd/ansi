@@ -1,14 +1,14 @@
 -- pgTAP: a feast planned on the server (0069, exec plan 0070 slice 9).
 --
--- A phone inserts a run, its dishes and its replies, and reads back what the
--- server wrote; it never updates, never reads the conversation, and never
--- sees the server's leases. Each committed change that wants a step queues
+-- A phone asks for a run and replies through the server's functions (0071),
+-- and reads back what the server wrote; it never writes a row itself, never
+-- reads the conversation, and never sees the server's leases. Each committed change that wants a step queues
 -- one pg_net POST to `feast-plan` with the Vault's secret, and the watchdog
 -- kicks exactly the runs that stalled. Cross-household isolation is also in
 -- `rls_household_isolation.sql`. Run by `supabase test db`.
 
 begin;
-select plan(40);
+select plan(37);
 
 insert into auth.users (instance_id, id, aud, role, email) values
  ('00000000-0000-0000-0000-000000000000','fe111111-1111-1111-1111-111111111111','authenticated','authenticated','ra@x.com'),
@@ -47,7 +47,7 @@ select has_table('feast_run_reply');
 select ok(
   (select count(*) from pg_publication_tables
     where pubname = 'powersync' and tablename in ('feast_run', 'feast_run_dish')) = 2,
-  'runs and their dishes sync');
+  'runs and their dishes are replicated');
 select ok(
   (select count(*) from pg_publication_tables
     where pubname = 'powersync' and tablename in ('feast_run_message', 'feast_run_reply')) = 0,
@@ -67,24 +67,21 @@ select ok(
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"fe111111-1111-1111-1111-111111111111","role":"authenticated","household_id":"feaaaaaa-0000-0000-0000-000000000001"}';
 
-select lives_ok(
-  $$ insert into feast_run (id, household_id, feast_id, fingerprint, inputs, requested_by, requested_device)
-     values ('feaaaaaa-0000-0000-0000-0000000000a1','feaaaaaa-0000-0000-0000-000000000001',
-             'feaaaaaa-0000-0000-0000-0000000000f1', repeat('a', 64), '{"dishes": 2}',
-             'feaaaaaa-0000-0000-0000-0000000000e1', 'Ada''s phone') $$,
-  'a phone asks for a plan');
-insert into feast_run (id, household_id, feast_id, fingerprint, inputs)
-values ('feaaaaaa-0000-0000-0000-0000000000a1','feaaaaaa-0000-0000-0000-000000000001',
-        'feaaaaaa-0000-0000-0000-0000000000f1', repeat('a', 64), '{"dishes": 2}')
-on conflict (id) do nothing;
-select is((select count(*)::int from feast_run), 1, 'the same run uploaded twice is one row');
-select lives_ok(
-  $$ insert into feast_run_dish (id, household_id, run_id, idx, dish, title, payload)
-     values ('feaaaaaa-0000-0000-0000-0000000000d1','feaaaaaa-0000-0000-0000-000000000001',
-             'feaaaaaa-0000-0000-0000-0000000000a1', 0, 'potatoes', 'Roast potatoes', '{"dish":"potatoes"}'),
-            ('feaaaaaa-0000-0000-0000-0000000000d2','feaaaaaa-0000-0000-0000-000000000001',
-             'feaaaaaa-0000-0000-0000-0000000000a1', 1, 'gravy', 'Gravy', '{"dish":"gravy"}') $$,
-  'and its dishes');
+create temp table asked (dishes jsonb);
+insert into asked values ('[{"dish":"potatoes","title":"Roast potatoes","payload":{"dish":"potatoes"}},
+                            {"dish":"gravy","title":"Gravy","payload":{"dish":"gravy"}}]');
+select is(
+  feast_plan_start('feaaaaaa-0000-0000-0000-0000000000f1', 'feaaaaaa-0000-0000-0000-0000000000a1',
+                   'plan', repeat('a', 64), '{"dishes": 2}', (select dishes from asked),
+                   null, 'Ada''s phone') ->> 'outcome',
+  'started', 'a phone asks for a plan');
+select is(
+  feast_plan_start('feaaaaaa-0000-0000-0000-0000000000f1', 'feaaaaaa-0000-0000-0000-0000000000a1',
+                   'plan', repeat('a', 64), '{"dishes": 2}', (select dishes from asked),
+                   null, 'Ada''s phone') ->> 'outcome',
+  'started', 'the same tap sent twice');
+select is((select count(*)::int from feast_run), 1, 'is one run');
+select is((select count(*)::int from feast_run_dish), 2, 'with its dishes');
 reset role;
 select is(pg_temp.kicks(), 3, 'the run and each dish queue one kick');
 set local role authenticated;
@@ -98,12 +95,7 @@ select throws_ok(
   $$ insert into feast_run (household_id, feast_id, fingerprint, inputs, cap_usd)
      values ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000f1',
              repeat('a', 64), '{}', 500) $$,
-  '42501', null, 'nor set its own cap');
-select throws_ok(
-  $$ insert into feast_run (household_id, feast_id, fingerprint, inputs, requested_by)
-     values ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000f1',
-             repeat('a', 64), '{}', 'febbbbbb-0000-0000-0000-0000000000e1') $$,
-  '42501', null, 'nor ask in another member''s name');
+  '42501', null, 'nor insert one of its own, at any cap');
 select throws_ok(
   $$ select lease_id from feast_run $$,
   '42501', null, 'the server''s leases are not a phone''s to read');
@@ -114,26 +106,11 @@ select throws_ok(
   $$ update feast_run_dish set status = 'done' $$,
   '42501', null, 'nor a dish''s progress to write');
 
--- A reply: inserted once, never read or changed.
-select lives_ok(
-  $$ insert into feast_run_reply (id, household_id, run_id, kind, tool_use_id, answer, member_id, device)
-     values ('feaaaaaa-0000-0000-0000-0000000000c1','feaaaaaa-0000-0000-0000-000000000001',
-             'feaaaaaa-0000-0000-0000-0000000000a1','answer','tu-1','All at 200°',
-             'feaaaaaa-0000-0000-0000-0000000000e1','Ada''s phone') $$,
-  'an answer is sent');
-select throws_ok(
-  $$ insert into feast_run_reply (id, household_id, run_id, kind, tool_use_id, answer)
-     values ('feaaaaaa-0000-0000-0000-0000000000c1','feaaaaaa-0000-0000-0000-000000000001',
-             'feaaaaaa-0000-0000-0000-0000000000a1','answer','tu-1','All at 200°') $$,
-  '23505', null, 'the same reply again is a duplicate, which the app takes as sent');
-select throws_ok(
-  $$ insert into feast_run_reply (household_id, run_id, kind)
-     values ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000a1','answer') $$,
-  '23514', null, 'an answer names its question and says something');
-select throws_ok(
-  $$ insert into feast_run_reply (household_id, run_id, kind, tool_use_id, answer)
-     values ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000a1','stop','tu-1','Yes') $$,
-  '23514', null, 'a stop answers nothing');
+-- A reply: sent through the server, never read or changed.
+select is(
+  feast_plan_reply('feaaaaaa-0000-0000-0000-0000000000a1', 'feaaaaaa-0000-0000-0000-0000000000c1',
+                   'stop', null, null, null, 'Ada''s phone'),
+  '{"outcome": "sent"}'::jsonb, 'Stop planning is sent');
 select throws_ok(
   $$ select applied_at from feast_run_reply $$,
   '42501', null, 'a reply is not read back');
@@ -145,14 +122,13 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"fe222222-2222-2222-2222-222222222222","role":"authenticated","household_id":"febbbbbb-0000-0000-0000-000000000001"}';
 select is((select count(*)::int from feast_run), 0, 'another household sees no run');
 select is((select count(*)::int from feast_run_dish), 0, 'nor its dishes');
-select throws_ok(
-  $$ insert into feast_run_reply (household_id, run_id, kind)
-     values ('febbbbbb-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000a1','stop') $$,
-  '42501', null, 'nor stops it');
-select throws_ok(
-  $$ insert into feast_run (household_id, feast_id, fingerprint, inputs)
-     values ('febbbbbb-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000f1', repeat('a', 64), '{}') $$,
-  '42501', null, 'nor plans another household''s feast');
+select is(
+  feast_plan_reply('feaaaaaa-0000-0000-0000-0000000000a1', gen_random_uuid(), 'stop') ->> 'status',
+  'gone', 'nor stops it');
+select is(
+  feast_plan_start('feaaaaaa-0000-0000-0000-0000000000f1', gen_random_uuid(), 'plan',
+                   repeat('a', 64), '{"dishes": 2}', (select dishes from asked)) ->> 'outcome',
+  'gone', 'nor plans another household''s feast');
 reset role;
 
 -- ---------------------------------------------------------------------------
@@ -174,9 +150,9 @@ select is(pg_temp.kicks(), (select n from k), 'a lease alone queues nothing');
 update feast_run set step = step + 1, status = 'recipes', lease_id = null, lease_until = null
  where id = 'feaaaaaa-0000-0000-0000-0000000000a1';
 select is(pg_temp.kicks(), (select n from k) + 1, 'a committed step queues the next');
-update feast_run_dish set status = 'going' where id = 'feaaaaaa-0000-0000-0000-0000000000d1';
+update feast_run_dish set status = 'going' where run_id = 'feaaaaaa-0000-0000-0000-0000000000a1' and idx = 0;
 select is(pg_temp.kicks(), (select n from k) + 1, 'a recipe taken queues nothing');
-update feast_run_dish set status = 'done' where id = 'feaaaaaa-0000-0000-0000-0000000000d1';
+update feast_run_dish set status = 'done' where run_id = 'feaaaaaa-0000-0000-0000-0000000000a1' and idx = 0;
 select is(pg_temp.kicks(), (select n from k) + 2, 'a recipe done queues a kick');
 
 -- ---------------------------------------------------------------------------
