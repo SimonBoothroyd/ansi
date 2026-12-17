@@ -11,6 +11,8 @@ library;
 import 'dart:convert';
 
 import 'package:ansi/core/units/units.dart' show Unit, g, pieces, tbsp;
+import 'package:ansi/features/feast/data/feast_providers.dart'
+    show feastUploadsOf;
 import 'package:ansi/features/feast/data/feast_saver_impl.dart';
 import 'package:ansi/features/feast/domain/feast.dart';
 import 'package:ansi/features/feast/domain/feast_clock.dart';
@@ -132,7 +134,8 @@ Future<List<FeastDishSeed>> seedFeastRecipes(
 }
 
 /// Saves [draft] as a new feast through the server's `feast_save`, as the
-/// form does, and returns once it has come down to [db].
+/// form does (this device's queued writes first), and returns once it has
+/// come down to [db].
 Future<String> saveFeastOnServer(
   PowerSyncDatabase db, {
   required String householdId,
@@ -145,6 +148,7 @@ Future<String> saveFeastOnServer(
     Supabase.instance.client,
     db: db,
     householdId: householdId,
+    uploads: (within) => feastUploadsOf(db, within),
   ).save(feastId: id, weekStart: weekStart, dayOfWeek: dayOfWeek, draft: draft);
   return id;
 }

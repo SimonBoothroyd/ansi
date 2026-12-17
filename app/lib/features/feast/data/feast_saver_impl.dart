@@ -1,5 +1,8 @@
-/// [FeastSaver] over the server's `feast_save`, then a short wait for the
-/// rows to come down, so the Week and planning read the saved feast.
+/// [FeastSaver] over the server's `feast_save`. It first waits for this
+/// device's own queued writes to go up (a recipe made a moment ago must be
+/// on the server before a feast can name it), then saves, then waits a
+/// moment for the rows to come down, so the Week and planning read the
+/// saved feast.
 library;
 
 import 'dart:async';
@@ -18,30 +21,42 @@ import 'feast_run_repository_impl.dart' show FeastRpc, feastCallDeadline;
 /// anyway; sync brings it a moment later.
 const feastSaveLands = Duration(seconds: 10);
 
+/// How long a save waits for this device's queued writes to go up before
+/// it is sent anyway; the server's answer covers whatever is still missing.
+const feastSaveUploads = Duration(seconds: 10);
+
+/// Waits, up to the given time, for this device's queued writes to upload.
+typedef FeastUploadWait = Future<FeastUploads> Function(Duration within);
+
 class RemoteFeastSaver implements FeastSaver {
   RemoteFeastSaver({
     required FeastRpc rpc,
     required SqliteConnection db,
     required String householdId,
+    required FeastUploadWait uploads,
     Duration lands = feastSaveLands,
   }) : _rpc = rpc,
        _db = db,
        _householdId = householdId,
+       _uploads = uploads,
        _lands = lands;
 
   factory RemoteFeastSaver.supabase(
     SupabaseClient client, {
     required SqliteConnection db,
     required String householdId,
+    required FeastUploadWait uploads,
   }) => RemoteFeastSaver(
     rpc: (fn, params) => client.rpc<Object?>(fn, params: params),
     db: db,
     householdId: householdId,
+    uploads: uploads,
   );
 
   final FeastRpc _rpc;
   final SqliteConnection _db;
   final String _householdId;
+  final FeastUploadWait _uploads;
   final Duration _lands;
 
   @override
@@ -51,6 +66,10 @@ class RemoteFeastSaver implements FeastSaver {
     required int dayOfWeek,
     required FeastDraft draft,
   }) async {
+    // Offline, nothing is sent: the cook hears so at once.
+    if (await _uploads(feastSaveUploads) == FeastUploads.offline) {
+      throw const FeastUnreachable('offline');
+    }
     final Object? answer;
     try {
       answer = await _rpc('feast_save', {

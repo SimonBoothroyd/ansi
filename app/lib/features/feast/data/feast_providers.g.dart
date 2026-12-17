@@ -99,7 +99,7 @@ final class FeastSaverProvider
   }
 }
 
-String _$feastSaverHash() => r'c03c83f5d69f4092a70c668e374cd4c8a8e22d63';
+String _$feastSaverHash() => r'978860c883ec6e9bf0e4c2bb1d5c21b9a56bf17d';
 
 /// This home's kitchen.
 

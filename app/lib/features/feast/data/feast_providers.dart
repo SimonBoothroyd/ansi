@@ -33,6 +33,7 @@ FeastSaver feastSaver(Ref ref) => RemoteFeastSaver.supabase(
   ref.watch(supabaseClientProvider),
   db: ref.watch(databaseProvider),
   householdId: ref.watch(currentHouseholdIdProvider),
+  uploads: ref.watch(feastSyncSignalsProvider).uploads,
 );
 
 /// This home's kitchen.
@@ -60,12 +61,17 @@ FeastRunRepository feastRunRepository(Ref ref) =>
     );
 
 /// What the feast's planning needs from sync: whether this device has
-/// caught up with the server, and when the network comes back.
+/// caught up with the server, whether its own writes have gone up, and when
+/// the network comes back.
 abstract interface class FeastSyncSignals {
   /// Waits, up to [within], for this device to have caught up: connected,
   /// a checkpoint since, nothing downloading. True once it has; false when
   /// the deadline passed first.
   Future<bool> catchUp(Duration within);
+
+  /// Waits, up to [within], for this device's queued writes to upload.
+  /// Answers at once when it is offline.
+  Future<FeastUploads> uploads(Duration within);
 
   /// Fires each time the connection to the server comes back.
   Stream<void> backOnline();
@@ -94,6 +100,9 @@ class _PowerSyncSignals implements FeastSyncSignals {
   }
 
   @override
+  Future<FeastUploads> uploads(Duration within) => feastUploadsOf(_db, within);
+
+  @override
   Stream<void> backOnline() {
     var was = _db.currentStatus.connected;
     return _db.statusStream
@@ -104,6 +113,22 @@ class _PowerSyncSignals implements FeastSyncSignals {
         })
         .map((_) {});
   }
+}
+
+/// Waits, up to [within], for [db]'s queued writes to upload: done once the
+/// queue is empty, offline at once when it is not connected, pending when
+/// the deadline passes first.
+Future<FeastUploads> feastUploadsOf(
+  PowerSyncDatabase db,
+  Duration within,
+) async {
+  final deadline = DateTime.now().add(within);
+  while (await db.getNextCrudTransaction() != null) {
+    if (!db.currentStatus.connected) return FeastUploads.offline;
+    if (!DateTime.now().isBefore(deadline)) return FeastUploads.pending;
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+  }
+  return FeastUploads.done;
 }
 
 /// Whether [status] says this device has caught up with the server.

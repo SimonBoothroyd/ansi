@@ -49,3 +49,15 @@ class FeastSaveRefused implements Exception {
   @override
   String toString() => 'FeastSaveRefused($why, $cause)';
 }
+
+/// How this device's queued writes stand after a wait for them.
+enum FeastUploads {
+  /// Nothing is waiting to upload.
+  done,
+
+  /// Some are still waiting, past the deadline.
+  pending,
+
+  /// This device is offline, so they won't go up now.
+  offline,
+}

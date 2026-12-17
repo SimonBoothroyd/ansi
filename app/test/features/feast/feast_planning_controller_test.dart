@@ -13,6 +13,7 @@ import 'package:ansi/features/feast/domain/feast.dart';
 import 'package:ansi/features/feast/domain/feast_planner.dart';
 import 'package:ansi/features/feast/domain/feast_repository.dart';
 import 'package:ansi/features/feast/domain/feast_run.dart';
+import 'package:ansi/features/feast/domain/feast_saver.dart' show FeastUploads;
 import 'package:ansi/features/feast/domain/home_kitchen.dart';
 import 'package:ansi/features/feast/presentation/feast_planning_controller.dart';
 import 'package:ansi/features/recipes/domain/recipe.dart';
@@ -199,6 +200,9 @@ class _Signals implements FeastSyncSignals {
     waited++;
     return caughtUp;
   }
+
+  @override
+  Future<FeastUploads> uploads(Duration within) async => FeastUploads.done;
 
   @override
   Stream<void> backOnline() => back.stream;

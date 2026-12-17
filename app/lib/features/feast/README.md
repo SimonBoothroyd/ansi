@@ -241,8 +241,10 @@ the server's answer:
   for again, and the spend is carried.
 - **The form's save.** The feast form saves through the server
   (`FeastSaver`, `feast_save`): the feast and its dishes in one transaction,
-  nothing written on the device until it says yes, then the form waits for
-  the rows to come down and closes. A refusal or no answer is said under
+  nothing written on the device until it says yes. It first waits, up to
+  10 s, for this device's queued writes to go up (a recipe made a moment
+  ago must be on the server), and offline says so at once; after a yes it
+  waits for the rows to come down and closes. A refusal or no answer is said under
   the button with the edits kept: *Claude is planning this feast*, *isn't
   on the Week any more*, or *Couldn't reach Ansi*. So the form does not
   save offline. While what has synced says Claude is planning, or a save

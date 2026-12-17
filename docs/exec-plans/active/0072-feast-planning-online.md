@@ -258,8 +258,12 @@ feast. It answers `{feast_id, updated_at}`, or refuses:
 | `42501` | not signed in, or not the caller's home | the same |
 | no answer in 10 s, or no network | — | *Couldn't reach Ansi. Your edits are still here.* |
 
-After a yes the form waits, up to 10 s, for the saved row to come down, so
-the Week and planning read the saved feast, then closes.
+Before it calls, the form waits, up to 10 s, for this device's own queued
+writes to upload (a recipe made a moment ago must be on the server before
+a feast can name it); offline, it stops waiting at once and says *Couldn't
+reach Ansi*, and past 10 s it calls anyway. After a yes it waits, up to
+10 s, for the saved row to come down, so the Week and planning read the
+saved feast, then closes.
 
 ### The edit guard
 
@@ -393,10 +397,11 @@ read's `now`, so a phone with a wrong clock shows the same as the others.
 
 The one door that asks the server first (ruling 8):
 
-- **Saving** is `feast_save`. *Saving…* on the button while it is with the
-  server; a refusal or no answer is said under the button, the edits kept,
-  and *Save* sends them again (a new feast keeps its id across tries).
-  Nothing is written on the device.
+- **Saving** is `feast_save`, once this device's queued writes have gone
+  up (10 s at most; offline, at once *Couldn't reach Ansi*). The button's
+  spinner covers the wait and the call. A refusal or no answer is said
+  under the button, the edits kept, and *Save* sends them again (a new
+  feast keeps its id across tries). Nothing is written on the device.
 - **While Claude plans** (what has synced says a run is going, or the
   server just refused a save for it), the form reads the server and opens
   read-only, with an amber callout at the top, *Claude is planning this
@@ -574,7 +579,9 @@ tour` for the release (nothing moves).
   with the same id; `show` never starts, whatever the read says. The
   connector and the banner on a `23514 feast_planning_under_way` drop: the
   queue moves on and the words are the feast's. `RemoteFeastRunRepository`
-  and `RemoteFeastSaver` against a fake `rpc` and channel. The form's save:
+  and `RemoteFeastSaver` against a fake `rpc` and channel (the save sent
+  only once the queue has gone up, sent anyway past the deadline, and
+  refused at once offline; `feastUploadsOf` on the real schema). The form's save:
   each refusal and no answer said under the button with the edits kept, a
   new feast's id kept across tries, and the lock while planning. The
   question sheet's failed send and *Send*. `RingHereRow` with notifications off on Android and
@@ -647,8 +654,10 @@ tour` for the release (nothing moves).
   Ansi…*), not a busy button. **The form opens the server's read** when
   what has synced says a run is going, or the server refused a save for
   it, and stays locked until the read says it stopped. **The form's save
-  waits for its row to come down** (up to 10 s) before it closes, so the
-  Week and planning read the saved feast. **The Week's `−` and the
+  waits for this device's uploads first** (up to 10 s, and not at all
+  offline), so a recipe made a moment ago is on the server, **and for its
+  row to come down** (up to 10 s) before it closes, so the Week and
+  planning read the saved feast. **The Week's `−` and the
   kitchen have no planning check** (ruling 9). **The device's
   insert-only upload path is gone**, since no table uses it now. **Android
   asks for notifications after sign-in** under its own key, and the
