@@ -1,6 +1,6 @@
 # Exec plan: Feast planning talks to the server, not to its local copy
 
-- **Status:** draft — designed and drawn as proposed (`feast.html`), awaiting the owner's sign-off; nothing built
+- **Status:** draft — designed and drawn as proposed (`feast.html`); the owner has ruled the six first questions (see *Rulings*); one question open; nothing built
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask, after the first real use of `v0.46.0`)
 - **Created:** 2026-12-17
@@ -13,16 +13,18 @@ about it directly. Opening the planning screen, from a push, a refresh or a
 link, shows the run the server has: it never starts one because this
 phone's synced copy has not caught up, never says a feast is gone because a
 row is missing here, and never replaces a run another phone (or this one)
-is waiting on. Every word a cook sends says *sending*, *sent* or *couldn't
-send*. PowerSync keeps carrying the kept plan, the ticks, the nudges and
-the Week's badge, so cooking on the day stays offline.
+is waiting on. While a run is going, the server refuses any change to what
+it is planning from. The screen hears of changes live, and says so whenever
+it has lost Ansi. Every word a cook sends says *sending*, *sent* or
+*couldn't send*. PowerSync keeps carrying the kept plan, the ticks, the
+nudges and the Week's badge, so cooking on the day stays offline.
 
 Plan [0070](./0070-feast.md) (slice 9) built the server half: the
 `feast-plan` step machine, its triggers, the watchdog and the cap. This plan
-changes only how a device starts, reads and answers a run, and the one
-server rule that let a start replace a run under way. It is its own plan
-because 0070 is already the record of nine slices; 0070's slice 9 points
-here for the device side.
+changes how a device starts, reads and answers a run, and the server rules
+that let a start replace a run under way and an edit change a feast mid-run.
+It is its own plan because 0070 is already the record of nine slices;
+0070's slice 9 points here for the device side.
 
 ## What went wrong
 
@@ -48,12 +50,42 @@ read the run from its local copy, and answered by queueing a row. A
 download that had not arrived looked exactly like *nothing under way*, *no
 plan* or *no feast*.
 
+## Rulings
+
+The owner's answers to this plan's first six questions:
+
+1. **Updates:** Realtime as the doorbell, with a slow safety read; and an
+   indication whenever there is no connection to the server.
+2. **Starts:** only a *Plan* tap starts a run; a push, a refresh, a link or
+   the back button only read. *"This should be server enforced idempotent so
+   we don't trigger multiple planning accidentally."*
+3. **A feast edited while it is planned:** *"the server rejects the edit."*
+   There is no run planning from inputs that changed under it.
+4. **v0.46.0 phones:** no rollout handling (*"I'm the only one awake, leave
+   this for now"*). A v0.46.0 phone must update before it plans a feast.
+5. **The network dropping mid-run:** the last state stays, greyed, under
+   *Offline · as of 01:44*, and nothing can be sent until it is back.
+6. **Android's ask:** the system's own dialog, straight after sign-in;
+   Android's exact-alarm page stays on the first timer.
+
 ## The rule
 
 - **The server is the only truth for a planning run.** A device starts,
   reads and answers a run by calling the server, online. What the device has
-  synced about a run is a hint, used for one thing only: the Week row's
-  *planning* and *a question* badge.
+  synced about a run is a hint, used for two things only: the Week row's
+  *planning* and *a question* badge, and the edit doors' warning (see *The
+  edit doors*).
+- **The server, not the app, guarantees at most one going run per feast**
+  (`queued`, `recipes`, `planning` or `asking`), whatever the devices send:
+  a double tap, two phones at once, a retry after a lost response, an old
+  build. A device cannot insert a run at all; the one way in is
+  `feast_plan_start`, which locks the feast's row, returns the run already
+  going instead of making another, and replaces a run only for a *Start
+  over* that names it. A partial unique index makes a second going run
+  impossible even for a bug in that function.
+- **While a run is going, the server refuses any change to what it plans
+  from** (*The edit guard*). The app warns before the edit; the server is
+  what holds.
 - **Nothing is concluded from a missing local row.** A missing feast, plan,
   kitchen or recipe on this device means *not here yet* until either the
   server says otherwise or this device has caught up (see *Caught up*). The
@@ -61,12 +93,9 @@ plan* or *no feast*.
   under way*.
 - **Starting is a tap, and the server decides.** A run starts only from a
   *Plan* tap, carried to the screen as an intent. Opening the screen any
-  other way (a push, a refresh, a link, the back button) only reads. And a
-  tap only asks: the server answers with the run already going, the plan
-  already kept, the run waiting on a choice, or a new run.
-- **At most one run of a feast is going at a time, and only an explicit
-  *Start over* naming that run replaces it.** The server holds this for
-  every caller, old builds included.
+  other way only reads. A tap only asks: the server answers with the run
+  already going, the plan already kept, the run waiting on a choice, or a
+  new run.
 
 ### Caught up
 
@@ -80,12 +109,12 @@ Offline, it says it cannot plan offline, as every Claude door does. A
 missing kitchen asks for the kitchen, and a missing recipe says *isn't in
 the Library any more*, only when caught up.
 
-## The server API (migration `0071_feast_planning_online.sql`)
+## The server (migration `0071_feast_planning_online.sql`)
 
-Three Postgres functions, called with `supabase.rpc` as the signed-in
-cook (PostgREST, the same JWT PowerSync uses), not edge functions: each is
-one short transaction, has no cold start, and can lock the feast's row so
-two phones tapping at once are served in turn. The run's steps are kicked
+Three Postgres functions, called with `supabase.rpc` as the signed-in cook
+(PostgREST, the same JWT PowerSync uses), not edge functions: each is one
+short transaction, has no cold start, and can lock the feast's row so two
+phones tapping at once are served in turn. The run's steps are kicked
 exactly as today, by 0069's triggers on the rows these functions write.
 
 ### `feast_planning(p_feast uuid, p_with_plan boolean default false) → jsonb`
@@ -119,28 +148,31 @@ calls for one feast run one at a time.
 
 - `p_run` is a UUID the device makes once per tap, so a call retried after a
   lost response finds its own run (`started`, same id) instead of making a
-  second.
+  second. A second tap, or another phone, makes its own id, finds the run
+  going, and is answered with it (`going`).
 - `p_mode`:
   - `plan` (the Week title of a feast with no plan, the timeline's *Plan the
-    feast*): starts only when nothing is going, no plan is kept at all, and
-    no run of this fingerprint is waiting on a choice.
+    feast*, *Not planned yet*'s button): starts only when nothing is going,
+    no plan is kept at all, and no run of this fingerprint is waiting on a
+    choice.
   - `plan_again` (the form's *Plan the feast* after an edit, *plan again* on
     the row or the timeline): as `plan`, but a kept plan from other inputs
     does not stop it.
   - `start_over` (the button of that name): replaces `p_replace`, the run
     the cook was looking at, if it is still the newest. If someone else
     started over first, the answer is their run.
-- `p_inputs`, `p_dishes`: what 0069's insert grants take today (the inputs,
-  each dish's `dish`, `title`, `recipe_id` and `payload`), checked for shape
-  and size here (1–40 dishes, `inputs.dishes` equal to their count).
+- `p_inputs`, `p_dishes`: what 0069's insert grants took (the inputs, each
+  dish's `dish`, `title`, `recipe_id` and `payload`), checked for shape and
+  size here (1–40 dishes, `inputs.dishes` equal to their count).
   `requested_by` is the caller's member row in the feast's home, found here,
-  never taken from the device.
+  never taken from the device. The run's `created_at` is `clock_timestamp()`,
+  so two runs made in one transaction still order.
 
 | Answer | When | The screen |
 |---|---|---|
 | `{outcome: "started", run_id}` | a new run was made (or this `p_run` was made before) | follows the run |
-| `{outcome: "going", run_id, same_inputs}` | a run is going; nothing new was made | follows it; `same_inputs: false` adds the *older inputs* note |
-| `{outcome: "planned", same_inputs}` | `plan`/`plan_again` found a kept plan it must not replace | *Ready* |
+| `{outcome: "going", run_id}` | a run is going; nothing new was made | follows it |
+| `{outcome: "planned"}` | `plan`/`plan_again` found a kept plan it must not replace | *Ready* |
 | `{outcome: "waiting", run_id}` | the newest run of this fingerprint waits on a choice (*Not quite there*, the cap, a failure) | that run's choices |
 | `{outcome: "past"}` | the feast's day has passed everywhere | the timeline |
 | `{outcome: "gone"}` | no such feast in your homes, or deleted | *This feast isn't on the Week any more* |
@@ -165,71 +197,127 @@ the same answer.
 | `{outcome: "answered", by, answer}` | an answer to a question somebody else answered first (in `answers`, or an earlier reply not yet applied); `by` is their member id |
 | `{outcome: "moved", status}` | the run is no longer where the cook saw it (stopped, replaced, ready, asking something else); nothing was sent |
 
-**First answer wins** is decided here, at once, and the step still applies
-replies in order. A `before insert` trigger on `feast_run_reply` takes the
-same row lock, so a v0.46.0 phone's direct insert cannot slip between.
+**First answer wins** is decided here, at once, under the run's row lock;
+the step still applies replies in order.
 
-### The guards (for every caller, old builds included)
+### One going run per feast
 
-- **`feast_run_start_guard`**, `before insert` on `feast_run`: locks the
-  feast's row and **swallows the insert** (returns null, so the upload
-  succeeds and nothing is written) when the server would not start one:
-  a run of the feast is going, or a plan of the same fingerprint is kept,
-  or the newest run of that fingerprint waits on a choice. It shares one
-  SQL helper with `feast_plan_start`'s `plan_again` mode, so the two rules
-  cannot drift. The RPC's own insert passes it (it has replaced the old run
-  first).
-- **`feast_run_dish_guard`**, `before insert` on `feast_run_dish`: swallows
-  a dish whose run does not exist, so a swallowed run's dishes are not
-  refused (`23503`) and dropped with a sync error.
+- `feast_plan_start` is the only door: **0071 revokes 0069's device
+  `insert` grants** on `feast_run`, `feast_run_dish` and `feast_run_reply`
+  (and their insert policies go). A v0.46.0 phone's *Plan* tap is then
+  refused (`42501`) and shows as a change that didn't sync; it must update.
+- **`feast_run_one_going`**, a partial unique index on `feast_run
+  (feast_id) where deleted_at is null and status in ('queued', 'recipes',
+  'planning', 'asking')`. 0011's doctrine against unique indexes is about
+  tables devices insert into through sync; no device inserts here any more.
+  Cloud has no feast with two going runs today (the deploy pre-reads it);
+  the migration fails loudly if one appears, and nothing is changed to make
+  it pass.
 - **`feast-plan` never replaces a going run.** `REPLACEABLE` in
   `store_sql.ts` loses `queued`, `recipes`, `planning` and `asking`; the
   start's `replaceOthers` tidies only older runs that have ended. Replacing
-  a going run is the RPC's, under the feast's lock, and only for
+  a going run is `feast_plan_start`'s, under the feast's lock, and only for
   `start_over`.
 
-No unique index is added (0011's doctrine): the lock is the guarantee, and
-pgTAP proves it.
+### The edit guard
 
-### Grants and streams
+While a feast has a going run, the server refuses a change to anything the
+run is planning from. The inputs, by table:
 
-- `execute` on the three functions to `authenticated`.
-- **0069's insert grants on `feast_run`, `feast_run_dish` and
-  `feast_run_reply` stay for one release**, behind the guards, because
-  v0.46.0 phones still insert. Revoking them now would turn every v0.46.0
-  *Plan* tap into a dropped write (`42501`), shown as a sync error. The
-  release after removes them (migration `0072`), with the streams below.
-- **`feast_run` keeps syncing**, for the Week row's badge only (and the
-  v0.46.0 screens). **`feast_run_dish`** syncs for v0.46.0 only; the
-  release after takes it out of both stream files and the new build's
-  schema. The new build stops reading it now.
+| Table | Refused while planning | Still allowed |
+|---|---|---|
+| `feast` | `eat_at`, `cooks`, `eaters`, `guests`, `scale_to_recipe_id` (the servings), `week_plan_id` and `day_of_week` (the day), `deleted_at` (taking it off the Week) | `name`, `meal_slot`, `updated_at` |
+| `plan_entry` (a feast's dishes) | an insert with this `feast_id` (a dish added); an update of `recipe_id`, `feast_id` (moved in or out) or `deleted_at` (a dish removed); a delete | anything else on the row |
+| `household` | `kitchen`, while any feast of that home is planning | everything else |
 
-## Live: polling, with Realtime as an open question
+Taking a planning feast off the Week is refused rather than stopping the
+run, so the cook stops planning on purpose first. Not refused: recipe edits
+and the week's line edits, which the run already holds as its snapshot
+(`feast_run_dish.payload`); see *Open questions*.
 
-The planning screen reads `feast_planning` on a loop while it is open:
+**How.** A `before insert or update or delete` trigger on each of the three
+tables, `security definer`, `search_path` pinned. It compares the guarded
+columns only (an upload's `PATCH` carries only what changed, and an `upsert`
+that changes nothing guarded passes), takes the feast's row lock (`for
+share`), so it is served in turn with `feast_plan_start`, and if a run is
+going raises **`23514` with the constraint name
+`feast_planning_under_way`** and the message *Claude is planning this feast*.
+It is a trigger because PowerSync's upload is the only write path for these
+tables: plain PostgREST writes, one per queued change. A writer acting for
+the server (`service_role`, e.g. the watchdog) is not guarded.
 
-- every **4 s** while a run is going (`queued`, `recipes`, `planning`),
-  every **10 s** while it asks (to see an answer from elsewhere), and
-  every **2 s** for the 10 s after this phone sent something;
-- not at all once the run has ended (*Ready*, *Not quite there*, the cap,
-  *Stopped*, a failure) until the cook taps something;
-- **at once** on resume (`AppLifecycleState.resumed`, which Flutter web
-  raises from `visibilitychange`) and when the network returns;
-- after a failure, again at 2, 4, 8 and then every 15 s, with *Try now*.
+**A stale phone's edit that reaches the server mid-run.** The connector
+already treats every `23xxx` as fatal (`isFatalPostgrestError`): it drops
+that crud transaction, so the queue never sticks, and reports the drop
+(`DroppedWriteSink`). PowerSync then puts the server's rows back on the
+phone at the next checkpoint, so the edit is undone here too (the build
+proves this on the real-schema harness). Ops of the same transaction that
+went up before the refused one stay (a renamed feast keeps its name); the
+guarded change and everything after it do not. What the cook sees, in place
+of the generic *didn't sync* line (*It's only on this phone*, which would be
+untrue here):
 
-A browser throttles a hidden tab's timers to about a minute and Android
-may kill its socket; neither matters, since the read is a fresh request
-and resume reads at once. Each read is one PostgREST call (no function
-invocation, no websocket to keep alive). A ten-minute plan watched the
-whole time is about 150 reads.
+> **Your change to Christmas dinner wasn't saved.** Claude was planning it,
+> so it's back as it was. Stop planning first, then change it again.
+> *Open it*
 
-Realtime (`postgres_changes` on `feast_run`, filtered by `feast_id`, with
-RLS) would make a change show in well under a second instead of up to four.
-It is weighed in *Open questions*: it adds the table to the
-`supabase_realtime` publication, a channel's lifecycle on web and Android,
-and it still needs the same read on every (re)subscribe, because Realtime
-does not replay what a dropped socket missed. Polling stays the truth either
-way.
+`DroppedWrite` recognises the reason from the code and constraint;
+`dropped_write_subject.dart` names the feast; the banner and the *Didn't
+sync* sheet use the words above, and *Open it* opens the feast's planning
+screen.
+
+### Realtime (the doorbell)
+
+- 0071 adds `feast_run` to the `supabase_realtime` publication. The device
+  subscribes to `postgres_changes` on `feast_run` filtered by `feast_id`.
+  **The channel's authorisation is the table's own RLS**: Realtime checks
+  `feast_run_read` (`my_home_ids()`) for each change and each subscriber,
+  with the subscriber's JWT, so a device hears only its homes' runs. The
+  payload is ignored: an event only means *read again*. pgTAP and the build
+  check that an event carries no column the cook cannot select (`inputs`,
+  the lease); if Realtime ever did, the doorbell becomes a `realtime.send`
+  Broadcast from 0069's step trigger on a private channel `feast:<id>`,
+  authorised by a policy on `realtime.messages`, with an empty payload.
+- Every committed step, every claim and every dish settled updates the
+  `feast_run` row (its lease, `step`, `updated_at`), so the doorbell rings
+  for dish progress too.
+
+### How the screen stays current
+
+- **A read** (`feast_planning`) on open; on every `SUBSCRIBED` status of the
+  channel, which is the first join **and every rejoin after the socket
+  reconnects** (Realtime does not replay what a dropped socket missed, so
+  the rejoin's read is what catches up); on each doorbell (coalesced to one
+  read in flight, and one queued behind it); on resume
+  (`AppLifecycleState.resumed`, which Flutter web raises from
+  `visibilitychange`); and when the network returns.
+- **A safety read every 20 s** while the run is going or asking, whatever
+  the channel says. It covers a socket that died without saying so (a
+  heartbeat can take half a minute to notice). None once the run has ended.
+- After a failed read: again at 2, 4 and 8 s, then every 15 s, with *Try
+  now*.
+- supabase_flutter rejoins the channel by itself (1, 2, 5, 10 s), and hands
+  it each refreshed token. A browser throttles a hidden tab and Android may
+  kill its socket; resume reads at once and the client rejoins.
+
+### The connection indicator
+
+Wherever a live server read is on screen (the planning screen in every state
+but *Catching up*; the timeline's *Fetching your plan…* and *Being planned*;
+the feast form's planning check), and only there, a strip sits under the
+header. It shows **after 3 s** without a connection, so an ordinary rejoin
+never flickers it, and goes the moment both are back.
+
+| The device has | The strip | The screen |
+|---|---|---|
+| a live channel and a good last read | nothing | as is |
+| a good last read under 30 s old, but no live channel | grey, *Reconnecting to Ansi · updated 01:44* | as is; taps still send (they are their own calls) |
+| a failed last read | amber, *Offline · as of 01:44 · trying again* | greyed; nothing sends; *Stop planning* and the sheet are off until it is back |
+| no read yet, and the first failed | no strip: the *Can't reach Ansi* card | — |
+
+*01:44* is the last read that worked, in the device's own clock. The Week's
+badge and the timeline's plan are PowerSync's, and keep the existing sync
+banner (*Changes aren't reaching the other phone*), not this strip.
 
 ## The states the planning screen draws
 
@@ -237,17 +325,17 @@ way.
 |---|---|---|---|
 | **Catching up** | the first read has not answered (up to 10 s) | *Catching up with Ansi…* | Back |
 | **Can't reach Ansi** | the first read failed; retrying | *Can't reach Ansi. Planning happens on Ansi's server, so nothing has been started or lost here. This page carries on when the phone is back online.* *Trying again in 8 s* | *Try now*, Back |
-| **Offline, as of 01:44** | a later read failed | the last state this phone saw, greyed, under a strip *Offline · as of 01:44 · trying again* | nothing that sends; Back |
+| **Reconnecting** | no live channel, a fresh read | the state, with the grey strip | as the state |
+| **Offline, as of 01:44** | a later read failed | the last state this phone saw, greyed, under the amber strip | nothing that sends; Back |
 | **Going through the recipes** | `queued`, `recipes` | as built | *Stop planning* |
 | **Working out the timings** | `planning` | as built | *Stop planning* |
 | **A question** | `asking` | the clash sheet, as built | answer, *Later*, *Stop planning* |
 | **Sending** | a tap is with the server | the tapped option's arrow becomes a spinner, *Sending…*; the others dim | nothing else sends |
 | **Couldn't send** | the call failed | the option turns amber: *Couldn't send. Tap to try again.* | the same tap, same reply id |
 | **Answered elsewhere** | `answered` | *Ada answered first: All at 200°. Claude is carrying on.* | — |
-| **Older inputs** | going, `same_inputs: false` | an amber line under the stages: *Claude is planning the feast as it was before the last change.* | *Start over* |
 | **Ready** | `ready`, `kept`, or `planned` | as built, read with `p_with_plan` | *See the plan* |
 | **Not quite there / the cap** | `not_quite`, `capped` | as built | as built |
-| **Planning stopped** | `stopped` with no error | *Planning stopped. Nothing more is spent; $0.57 was spent so far.* | *Start over*, Back to the Week |
+| **Planning stopped** | `stopped` with no error | *Planning stopped. Ada stopped it at 01:52. Nothing more is spent.* *Spent so far: $0.57* | *Start over*, Back to the Week |
 | **Couldn't plan** | `stopped` with an error | as built | *Try again*, *Copy details* |
 | **Not planned** | `show` intent, nothing going, no plan | *Not planned yet.* | *Plan the feast* |
 | **Gone** | `feast: null` or `deleted` | *This feast isn't on the Week any more.* | Back to the Week |
@@ -255,6 +343,31 @@ way.
 
 The clocks (*0:24*, *2:14*) count from the run's own times against the
 read's `now`, so a phone with a wrong clock shows the same as the others.
+
+## The edit doors
+
+Every place a guarded input can be changed reads the local run's status (the
+badge's hint) and, when online, the read, and while planning shows why it
+won't:
+
+- **The feast form** (`feast_form_sheet.dart`, from the Week row's avatars):
+  opens read-only, with an amber callout at the top, *Claude is planning
+  this feast. Stop planning to change it.*, and *Stop planning* (the reply,
+  with its sending and couldn't-send states). Once the read says it has
+  stopped, the form unlocks in place. The name stays editable. The strip
+  shows here too, since the form reads the server.
+- **Taking it off the Week** (the row's `−`, the form's *Remove*): a sheet,
+  *Claude is planning Christmas dinner. Stop planning to take it off the
+  Week.*, with *Stop planning* and *Not now*. Nothing is removed by the
+  sheet itself.
+- **The home's kitchen** (Account → Kitchen, `feast_kitchen_form.dart`):
+  while any feast of the home is planning, the oven cards and steppers are
+  greyed under *Christmas dinner is being planned with this kitchen. Change
+  it once planning has finished.*, with *Open planning*.
+
+A door whose hint is stale (this phone thinks nothing is planning) lets the
+edit through locally; the server refuses it and the cook sees the
+*wasn't saved* banner above.
 
 ## The rest of Feast, swept
 
@@ -279,10 +392,11 @@ Every place that reads a missing local row, and what it does instead:
 | `feastTitleRoute` | unplanned **or loading** → the planning route | unplanned → planning with `plan` intent; loading → planning with `show` intent; going → `show` |
 
 **Where the line falls.** Online, through the three functions: starting,
-reading and answering a run. Synced, through PowerSync: the feast, its
-dishes and the form; the home's kitchen; the kept plan (`feast_plan`); ticks,
-nudges and extra minutes; the breakdown cache; and the run's status for the
-Week badge. Cooking on the day needs only the synced side.
+reading and answering a run. Refused by the server: edits to a planning
+feast's inputs. Synced, through PowerSync: the feast, its dishes and the
+form; the home's kitchen; the kept plan (`feast_plan`); ticks, nudges and
+extra minutes; the breakdown cache; and the run's status for the Week badge
+and the edit doors. Cooking on the day needs only the synced side.
 
 ## App changes, by file
 
@@ -295,43 +409,55 @@ Domain (pure Dart):
   above), and `FeastPlanIntent { show, plan, planAgain }`.
   `FeastRunRepository` becomes `read(feastId, {withPlan})`,
   `start(request, {mode, replace})`, `reply(runId, kind, {…})`, each taking
-  the id it makes itself.
-- `features/feast/domain/feast_poll.dart` (new) — the loop's cadence as one
-  pure function of the last read, the last send and the failures in a row;
-  tested to the second.
+  the id it makes itself, and `changes(feastId)`, the doorbell as a stream
+  of `ring` and `status(subscribed | lost)`.
+- `features/feast/domain/feast_live_read.dart` (new) — when to read and
+  what the strip says, as pure functions of the channel's status, the last
+  read and its time, the failures in a row and the clock; tested to the
+  second.
 - `features/feast/domain/feast_planner.dart` — `open` no longer returns
   gone; inputs are built on demand, behind *Caught up*.
 
 Data:
 
 - `features/feast/data/feast_run_repository_impl.dart` — becomes
-  `RemoteFeastRunRepository` over `SupabaseClient.rpc`, with a 10 s deadline
-  per call, mapping a network failure to `FeastUnreachable`. The local
-  `watchLatest` shrinks to `watchBadge(feastId)` (status only) for
-  `feastStanding`.
+  `RemoteFeastRunRepository` over `SupabaseClient.rpc` (a 10 s deadline per
+  call, a network failure mapped to `FeastUnreachable`) and
+  `SupabaseClient.channel` for the doorbell. The local `watchLatest` shrinks
+  to `watchBadge(feastId)` (status only) for `feastStanding` and the edit
+  doors.
 - `features/feast/data/feast_providers.dart` — the wiring, and
   `feastCaughtUpProvider` (from `PowerSyncDatabase.statusStream`), shared
   with the timeline and the push's *+1 min*.
-- `core/sync/schema.dart` — `feast_run_dish` and `feast_run_reply` leave
-  the local schema. `connector.dart`'s `insertOnceTables` and
-  `insertOnlyTables` keep their feast entries for one release, so an
-  upgraded phone's queued v0.46.0 uploads still go up as they would have.
+- `core/sync/schema.dart` — `feast_run_dish` and `feast_run_reply` leave the
+  local schema; `docker/powersync.yaml` and
+  `docker/powersync-cloud.streams.yaml` stop syncing `feast_run_dish`.
+  `connector.dart`'s `insertOnceTables` and `insertOnlyTables` lose their
+  feast entries.
+- `core/sync/dropped_write.dart`, `shared/dropped_write_subject.dart`,
+  `shared/sync_banner.dart` — the *wasn't saved, Claude was planning it*
+  reason, its words and its *Open it*.
 
 Presentation:
 
-- `feast_planning_controller.dart` — rewritten around the read loop: the
-  states in the table, the intent from the route's `extra` (lost on a web
-  refresh, which is what makes a refresh only read), the pending send
-  (`sending`, `failed`) beside the state, and the last good read kept for
-  *Offline, as of*.
-- `feast_planning_view.dart` — the new states; *Planning stopped* drawn.
+- `feast_planning_controller.dart` — rewritten around the read and the
+  doorbell: the states in the table, the strip, the intent from the route's
+  `extra` (lost on a web refresh, which is what makes a refresh only read),
+  the pending send (`sending`, `failed`) beside the state, and the last good
+  read kept for *Offline, as of*.
+- `feast_planning_view.dart` — the new states and the strip; *Planning
+  stopped* drawn.
 - `feast_question_sheet.dart` — a tapped option shows *Sending…*, then
   closes on `sent`, turns amber on failure, and closes with *answered first*
   on `answered`. The typed answer's send works the same.
 - `feast_timeline_view.dart` — *Catching up*, *Fetching your plan…*,
-  *Being planned* and the honest *No plan yet*.
-- `feast_week_row.dart`, `feast_form_sheet.dart` — the routes carry their
-  intent (`plan`, `planAgain`, `show`).
+  *Being planned*, the honest *No plan yet*, and the strip on the two that
+  read the server.
+- `feast_form_sheet.dart`, `feast_week_row.dart`, `feast_kitchen_form.dart`
+  — the edit doors while planning; the routes carry their intent (`plan`,
+  `planAgain`, `show`).
+- `shared/ansi_server_strip.dart` (new) — the strip, one widget for every
+  screen above.
 - `core/router/app_router.dart` — `/feasts/:id/planning` reads its intent
   from `extra`, defaulting to `show`.
 - `features/push/presentation/push_runner.dart` — *+1 min* waits for
@@ -339,12 +465,13 @@ Presentation:
 
 ### Notifications on Android, in the same release
 
-- **Asked once on first launch after sign-in.** `PushRunner`, when the
-  session is ready on Android (not web), calls the timers' `askOnce()`,
-  which already asks for notifications once per install and remembers it
-  (`timers/data/local_timer_platform.dart`). The exact-alarm page stays
-  where it is, on the first timer (Open questions). The first feast timer
-  then finds the question already asked and asks nothing.
+- **Asked once on first launch after sign-in**, with the system's own
+  dialog and nothing before it. `PushRunner`, when the session is ready on
+  Android (not web), calls the timers' `askOnce()`, which already asks for
+  notifications once per install and remembers it
+  (`timers/data/local_timer_platform.dart`). Android's exact-alarm page
+  stays on the first timer. The first feast timer then finds the question
+  already asked and asks nothing.
 - **Ring on this phone says when notifications are off.**
   `RingHereRow` (`push/presentation/ring_here.dart`) reads a new
   `notificationsAllowed()` on the push platform: Android's
@@ -357,113 +484,85 @@ Presentation:
   settings.* with no button. It is read again on resume.
 - **Web asks only from a tap**, as now.
 
-## Rollout with v0.46.0 phones in the field
+## Rollout
 
 One order: **deploy-supabase first** (migration `0071`, `feast-plan` with
-the `REPLACEABLE` change), **then the release**.
-
-- From the deploy, **the incident cannot recur, even on v0.46.0**: an old
-  phone's start while a run goes, or for a plan already kept, is swallowed
-  by the guard, and the old phone then shows the run the server has once
-  its local copy catches up (PowerSync drops the local row the server never
-  kept at the next checkpoint). An old phone's *Start over* while a run goes
-  does nothing until it is updated; the release note says to update both
-  phones.
-- Old phones' replies still insert straight, under the same row lock, and
-  the first that fits still wins.
-- v0.46.1 neither inserts runs nor reads `feast_run_dish`. The release after
-  (`0072`) revokes the device insert grants, drops `feast_run_dish` from the
-  streams, and removes the connector's feast entries, once both phones are
-  on v0.46.1 or later.
-- `docs/cloud-setup.md` gains its ledger entry when `0071` reaches cloud;
-  `docs/release.md` §3d says `no tour` for the release (nothing moves).
+the `REPLACEABLE` change, the streams without `feast_run_dish`), **then the
+release**. Before the deploy, a read-only query confirms no feast has two
+going runs on cloud. A v0.46.0 phone must update before it plans a feast:
+its starts, replies and dish progress stop working at the deploy, and its
+attempts show as changes that didn't sync. `docs/cloud-setup.md` gains its
+ledger entry when `0071` reaches cloud; `docs/release.md` §3d says `no
+tour` for the release (nothing moves).
 
 ## Tests
 
 - **pgTAP** (`supabase/tests/feast_planning_online.sql`): each start answer
-  in the table; a retried `p_run` returns the same run; two `start_over`
-  calls naming the same run make one new run; `start_over` naming a stale
-  run replaces nothing; a direct insert (as v0.46.0) while a run goes, or
-  for a kept plan of its fingerprint, writes nothing, and its dishes
-  neither; each reply answer, an answer after another's is `answered`, a
-  retried `p_reply` returns the same; the read shows no other home's feast,
-  no ungranted column (`inputs`, the lease), and `replaced` runs never;
+  in the table; a retried `p_run` returns the same run; two starts with
+  different ids, and two `start_over` calls naming the same run, make one
+  new run; `start_over` naming a stale run replaces nothing; the partial
+  index refuses a second going run inserted as `service_role`; a device
+  cannot insert into `feast_run`, `feast_run_dish` or `feast_run_reply`;
+  each reply answer, an answer after another's is `answered`, a retried
+  `p_reply` returns the same; the edit guard refuses each guarded column of
+  each table while a run goes (`23514`, `feast_planning_under_way`) and
+  allows the name, the slot and every column once the run has ended; the
+  read shows no other home's feast, no ungranted column (`inputs`, the
+  lease) and never a `replaced` run; `feast_run` is in `supabase_realtime`;
   `feast_run_message` still unreadable. Rows in
   `rls_household_isolation.sql` for the three functions. Proved on an
-  isolated stack (`ansiproof`), never the shared one.
+  isolated stack (`ansiproof`, with Realtime on), never the shared one, and
+  there a subscriber of another home hears nothing.
 - **Deno** (`feast-plan/step.test.ts`, `store_sql`): a start never replaces
   a going run; `REPLACEABLE` holds no going status.
-- **Dart, unit**: `feast_poll.dart`'s cadence; `FeastRun.fromJson` over the
+- **Dart, unit**: `feast_live_read.dart`'s reads and strip, to the second
+  (a rejoin reads, a silent socket is caught by the 20 s read, the 3 s
+  grace, *Reconnecting* versus *Offline*); `FeastRun.fromJson` over the
   read's JSON (the fixture is the spike's real output); the controller's
   states from a fake repository: the cold open with no local rows that
   reads `asking` shows the question and calls `start` zero times; a failed
   first read is *Can't reach Ansi*, not gone; a failed read later keeps the
   last state as *Offline*; `answered`, `moved`, a failed send and its retry
-  with the same id; `show` never starts, whatever the read says.
-  `RemoteFeastRunRepository` against a fake `rpc`. `RingHereRow` with
-  notifications off on Android and refused in a browser.
+  with the same id; `show` never starts, whatever the read says. The
+  connector and the banner on a `23514 feast_planning_under_way` drop: the
+  queue moves on and the words are the feast's. `RemoteFeastRunRepository`
+  against a fake `rpc` and channel. The form, the `−` and the kitchen page
+  while planning. `RingHereRow` with notifications off on Android and
+  refused in a browser.
+- **The real-schema harness**: a refused feast edit is put back on the
+  phone at the next checkpoint.
 - **A structural test** (`test/structure/feast_absence_test.dart`): no file
-  under `features/feast/presentation/` other than `feast_view_models.dart`
-  and `feast_week_row.dart` reads the local run, and nothing calls
-  `FeastRunRepository.start` except the controller's tap paths. This is the
-  bug class's guard.
+  under `features/feast/presentation/` other than `feast_view_models.dart`,
+  `feast_week_row.dart`, `feast_form_sheet.dart` and
+  `feast_kitchen_form.dart` reads the local run, and nothing calls
+  `FeastRunRepository.start` except the controller's tap paths.
 - **Simulator** (`integration_test/feast_test.dart`): the server played by
   `support/feast_server.dart`, now a fake of `RemoteFeastRunRepository`
-  (reads, starts, replies, with a switch for *unreachable*). The existing
-  walk keeps its steps, and two new cases:
+  (reads, starts, replies, a doorbell, and a switch for *unreachable*). The
+  existing walk keeps its steps, and three new cases:
   - **a cold open with no local run**: the fake server has an `asking` run
     the phone has never synced; open `/feasts/<id>/planning` as a push tap
     does; the question shows, and the fake records **no start**;
   - **offline, then back**: the fake refuses reads; the screen says *Can't
-    reach Ansi*, starts nothing; the fake answers; the run shows.
+    reach Ansi*, starts nothing; mid-run it greys under *Offline*; the fake
+    answers; the run shows;
+  - **the form while planning**: read-only with *Stop planning*; stopped,
+    it unlocks.
   Run once locally on the iOS Simulator, and on Android through the `sim`
   dispatch, which needs the owner's OK.
 
 ## Open questions
 
-1. **How the screen hears about changes.**
-   - A. Polling the read every 4 s while something is going, at once on
-     resume and reconnect. *(recommended: one path, nothing to keep alive,
-     and the up-to-4 s lag is invisible in a minutes-long plan)*
-   - B. Realtime as a doorbell (any change to the feast's run → read at
-     once), with A's loop slowed to every 20 s as the safety net. Faster
-     to show a question; one more moving part on web and Android.
-   - C. Realtime only. Not recommended: a dropped socket misses changes
-     silently.
-2. **What may start a run when the screen opens.**
-   - A. Only a *Plan* tap, carried as the route's intent; a push, a
-     refresh, a link or the back button only read, and a feast with nothing
-     going shows *Not planned yet* with *Plan the feast*. *(recommended: a
-     question's push tapped after someone pressed Stop would otherwise
-     start a paid run)*
-   - B. Any open starts when the server says nothing is going and no plan
-     is kept (the direction as first agreed).
-3. **A run going from inputs that have changed since** (the feast edited on
-   another phone mid-plan).
-   - A. Keep planning it; the screen says so, with *Start over*.
-     *(recommended: a phone whose copy is behind computes a different
-     fingerprint, so an automatic replace is the incident again)*
-   - B. Replace it automatically on the next *Plan* tap.
-   - C. Stop it and ask the cook which to keep.
-4. **v0.46.0 phones during the rollout.**
-   - A. The server swallows their starts while a run goes or a plan is
-     kept; their insert grants are revoked one release later.
-     *(recommended: old phones are safe from the deploy on, and nobody sees a
-     sync error)*
-   - B. Revoke the insert grants now; an old phone's *Plan* tap shows a
-     dropped-write error until it updates.
-5. **The screen when the network drops mid-run.**
-   - A. Keep the last state this phone saw, greyed, under *Offline · as of
-     01:44*; nothing can be sent until it is back. *(recommended: the
-     question stays readable)*
-   - B. Replace it with the *Can't reach Ansi* card.
-6. **Android's notification ask on first launch.**
-   - A. The system's own dialog straight after sign-in, notifications only;
-     the exact-alarm page stays on the first timer. *(recommended: one
-     dialog, and the exact-alarm page is a trip into Settings)*
-   - B. Both at launch.
-   - C. A one-line Ansi sheet first (*Timers and Claude's questions ring
-     here*), then the system dialog.
+1. **Are recipe edits and the week's line edits refused too while a feast
+   plans?** They change a dish's payload (and so the fingerprint), but a
+   recipe is cooked elsewhere too, and the run already holds its own copy
+   of every dish.
+   - A. Not refused. The run plans from its copy; once planned, if a recipe
+     changed meanwhile, the Week row and the timeline show the existing
+     amber *plan again*. *(recommended: a recipe is the Library's, and
+     locking it for a feast nobody is looking at would surprise)*
+   - B. Refused for the recipes of a planning feast, with the same banner.
+   - C. Week line edits refused (they are this feast's), recipe edits not.
 
 ## Decision log
 
@@ -475,17 +574,25 @@ the `REPLACEABLE` change), **then the release**.
   read and reply: one transaction each, the feast's row lock serialises
   starts, no cold start, and RLS and the column grants apply to the read
   as they do to sync. `feast-plan` keeps doing the work.
-- 2026-12-17 — **The fingerprint never replaces a going run by itself**:
-  only `start_over` naming the run does (*Open questions* 3).
-- 2026-12-17 — **The spike** (the three functions and the guard, against
-  the shared local stack's real 0069–0070 schema, inside one transaction
-  rolled back, so nothing was kept and pg_net sent nothing): a start, the
-  same call retried, another phone opening with its own id, a direct insert
-  as v0.46.0 does, *Start over* naming a stale run and naming the going one
-  all answered as the tables above say; the read showed the run and its
-  dishes, and a stranger's read and start saw nothing (`gone`). Realtime
-  was not spiked: it needs the table in a publication on a stack of its
-  own.
+- 2026-12-17 — **The spike** (the three functions and a guard, against the
+  shared local stack's real 0069–0070 schema, inside one transaction rolled
+  back, so nothing was kept and pg_net sent nothing): a start, the same call
+  retried, another phone opening with its own id, *Start over* naming a
+  stale run and naming the going one all answered as the tables above say;
+  the read showed the run and its dishes, and a stranger's read and start
+  saw nothing (`gone`). Realtime was not spiked: it needs the table in a
+  publication on a stack of its own.
+- 2026-12-17 — The owner ruled the six first questions (*Rulings*). What
+  followed from them: **the device insert grants go in 0071**, since the
+  start is the only door and old phones get no special handling, which
+  also makes a partial unique index on the going run safe; **the edit
+  guard raises `23514`**, a code the connector already drops without
+  sticking, with a constraint name the banner recognises; **taking a
+  planning feast off the Week is refused** rather than stopping the run;
+  **the doorbell is `postgres_changes` under the table's RLS**, with a
+  Broadcast fallback only if it ever carried a column the cook can't read;
+  **the safety read is every 20 s**, under a silent socket's worst case;
+  **the strip waits 3 s** so a rejoin never flickers it.
 
 ## Step-done checklist
 
@@ -494,10 +601,9 @@ the `REPLACEABLE` change), **then the release**.
 - [ ] `ARCHITECTURE.md`'s standing table matches reality for every area
       touched.
 - [ ] `app/AGENTS.md` "Current focus" and command list still true.
-- [ ] `make test-sim FILE=feast` run on a booted simulator, the two new
+- [ ] `make test-sim FILE=feast` run on a booted simulator, the three new
       cases included, and the result recorded here.
-- [ ] Tech-debt rows added for corners knowingly cut (the `0072` revoke and
-      stream drop, owed the release after).
+- [ ] Tech-debt rows added for corners knowingly cut.
 - [ ] Migration `0071`'s cloud push recorded in the roadmap row and the
       `docs/cloud-setup.md` ledger.
 - [ ] `make ci` green.
