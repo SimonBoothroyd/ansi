@@ -1,6 +1,11 @@
-/// What a feast is planned from, read as the planning screen opens, and the
-/// request that asks the server to plan it. Pure Dart; the screen's
-/// controller drives it, and the server (`feast-plan`) does the planning.
+/// What a feast is planned from, and the calls that start, read and answer
+/// its planning on the server. Pure Dart; the screen's controller drives it,
+/// and the server (`feast-plan`) does the planning.
+///
+/// The inputs are built from this device's own rows, so they are built only
+/// on a *Plan* tap and only once this device has caught up with the server
+/// (*Caught up*): a feast, kitchen or recipe missing here before then means
+/// *not here yet*, never *gone*.
 library;
 
 import 'package:meta/meta.dart';
@@ -92,15 +97,16 @@ class FeastPlanInputs {
   );
 }
 
-/// Where a feast stands as the screen opens.
+/// What this device can plan a feast from, once it has caught up.
 @immutable
 sealed class FeastOpening {
   const FeastOpening();
 }
 
-/// The feast is gone.
-final class FeastOpenGone extends FeastOpening {
-  const FeastOpenGone();
+/// The feast is not on this device: not here yet, or gone, which only the
+/// server's read may say.
+final class FeastOpenNotHere extends FeastOpening {
+  const FeastOpenNotHere();
 }
 
 /// The home's kitchen is not set: it is asked for before anything is paid.
@@ -143,10 +149,11 @@ class FeastPlanner {
   /// Who is signed in here; null while that is not known.
   final String? memberId;
 
-  /// Where [feastId] stands.
+  /// What [feastId] is planned from on this device. Asked only on a *Plan*
+  /// tap, once caught up.
   Future<FeastOpening> open(String feastId) async {
     final feast = await _feasts.loadFeast(feastId);
-    if (feast == null) return const FeastOpenGone();
+    if (feast == null) return const FeastOpenNotHere();
     final kitchen = await _kitchens.loadKitchen();
     if (kitchen == null) return FeastOpenKitchen(feast);
     return FeastOpenInputs(
@@ -188,22 +195,42 @@ class FeastPlanner {
     );
   }
 
-  /// The newest run of [feastId], live.
-  Stream<FeastRun?> watchRun(String feastId) => _runs.watchLatest(feastId);
+  /// The feast as it is on this device, for the screen's words; null when
+  /// it is not here.
+  Future<Feast?> local(String feastId) => _feasts.loadFeast(feastId);
 
-  /// Asks the server to plan from [inputs].
-  Future<String> start(FeastPlanInputs inputs) => _runs.start(inputs.request());
+  /// The home's kitchen on this device; null until it is set or here.
+  Future<HomeKitchen?> localKitchen() => _kitchens.loadKitchen();
 
-  /// Says [kind] to [runId].
-  Future<void> reply(
+  /// The feast's planning as the server has it.
+  Future<FeastPlanningRead> read(String feastId, {bool withPlan = false}) =>
+      _runs.read(feastId, withPlan: withPlan);
+
+  /// The doorbell for [feastId]'s runs.
+  Stream<FeastBell> changes(String feastId) => _runs.changes(feastId);
+
+  /// Asks the server to plan from [inputs], as [mode]; [runId] is made once
+  /// per tap.
+  Future<FeastStartOutcome> start(
+    FeastPlanInputs inputs, {
+    required String runId,
+    required FeastStartMode mode,
+    String? replace,
+  }) =>
+      _runs.start(inputs.request(), runId: runId, mode: mode, replace: replace);
+
+  /// Says [kind] to [runId]; [replyId] is made once per tap.
+  Future<FeastReplyOutcome> reply(
     String runId,
     FeastReplyKind kind, {
+    required String replyId,
     String? toolUseId,
     String? answer,
     int? round,
   }) => _runs.reply(
     runId,
     kind,
+    replyId: replyId,
     toolUseId: toolUseId,
     answer: answer,
     round: round,

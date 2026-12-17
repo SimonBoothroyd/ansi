@@ -1,0 +1,56 @@
+{
+  "now": "2026-12-17T03:15:09.371365+00:00",
+  "run": {
+    "id": "e4acd191-ab9e-4312-bada-8d4cbebd1ef6",
+    "error": null,
+    "round": 1,
+    "turns": 0,
+    "dishes": [
+      {
+        "idx": 0,
+        "title": "Nut Roast",
+        "status": "done",
+        "took_ms": 40000
+      }
+    ],
+    "status": "asking",
+    "answers": [],
+    "cap_usd": 5.0,
+    "asked_at": "2026-12-17T03:15:09.312817+00:00",
+    "question": {
+      "topic": "oven",
+      "options": [
+        {
+          "label": "All at 200°",
+          "description": "Together."
+        },
+        {
+          "label": "One after another",
+          "description": "Apart."
+        }
+      ],
+      "question": "One oven, two temperatures. What do you want to do?",
+      "tool_use_id": "tu-1"
+    },
+    "spent_usd": 0,
+    "created_at": "2026-12-17T02:57:15.061718+00:00",
+    "started_at": "2026-12-17T03:12:09.312817+00:00",
+    "stopped_by": null,
+    "carried_usd": 0,
+    "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "finished_at": null,
+    "has_best_go": false,
+    "requested_by": "6688b970-8d6e-4e7b-b005-740d3ffc53bf",
+    "best_violations": null,
+    "requested_device": "phone-b",
+    "planning_started_at": "2026-12-17T03:13:09.312817+00:00"
+  },
+  "plan": null,
+  "feast": {
+    "id": "aa000000-0000-0000-0000-0000000000f1",
+    "day": "2026-12-20",
+    "name": "Christmas dinner",
+    "eat_at": "14:00",
+    "deleted": false
+  }
+}

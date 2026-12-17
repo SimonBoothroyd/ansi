@@ -149,14 +149,14 @@ final class FeastDeviceProvider
 
 String _$feastDeviceHash() => r'74076b2f67a5eef10f78057a58cc7257893b110b';
 
-/// The runs of this home's feasts: what the server is planning, asked from
-/// here by whoever is signed in.
+/// The runs of this home's feasts, on the server: read, started and
+/// answered online, never through sync.
 
 @ProviderFor(feastRunRepository)
 const feastRunRepositoryProvider = FeastRunRepositoryProvider._();
 
-/// The runs of this home's feasts: what the server is planning, asked from
-/// here by whoever is signed in.
+/// The runs of this home's feasts, on the server: read, started and
+/// answered online, never through sync.
 
 final class FeastRunRepositoryProvider
     extends
@@ -166,8 +166,8 @@ final class FeastRunRepositoryProvider
           FeastRunRepository
         >
     with $Provider<FeastRunRepository> {
-  /// The runs of this home's feasts: what the server is planning, asked from
-  /// here by whoever is signed in.
+  /// The runs of this home's feasts, on the server: read, started and
+  /// answered online, never through sync.
   const FeastRunRepositoryProvider._()
     : super(
         from: null,
@@ -203,7 +203,58 @@ final class FeastRunRepositoryProvider
 }
 
 String _$feastRunRepositoryHash() =>
-    r'7272c9e80aef9930e7006fc38763f884f00044ab';
+    r'f5b98b214778858c60a9544f3b4c77fd6863f636';
+
+/// [FeastSyncSignals] over this install's sync status.
+
+@ProviderFor(feastSyncSignals)
+const feastSyncSignalsProvider = FeastSyncSignalsProvider._();
+
+/// [FeastSyncSignals] over this install's sync status.
+
+final class FeastSyncSignalsProvider
+    extends
+        $FunctionalProvider<
+          FeastSyncSignals,
+          FeastSyncSignals,
+          FeastSyncSignals
+        >
+    with $Provider<FeastSyncSignals> {
+  /// [FeastSyncSignals] over this install's sync status.
+  const FeastSyncSignalsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'feastSyncSignalsProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$feastSyncSignalsHash();
+
+  @$internal
+  @override
+  $ProviderElement<FeastSyncSignals> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  FeastSyncSignals create(Ref ref) {
+    return feastSyncSignals(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(FeastSyncSignals value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<FeastSyncSignals>(value),
+    );
+  }
+}
+
+String _$feastSyncSignalsHash() => r'63927ef48114d5254e9716fd682d396bc26a15c1';
 
 /// The feast planner, wired to this home, this phone and whoever is signed
 /// in.
