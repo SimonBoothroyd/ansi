@@ -13,8 +13,10 @@ import '../../recipes/data/recipe_providers.dart';
 import '../domain/feast_planner.dart';
 import '../domain/feast_repository.dart';
 import '../domain/feast_run.dart';
+import '../domain/feast_saver.dart';
 import 'feast_repository_impl.dart';
 import 'feast_run_repository_impl.dart';
+import 'feast_saver_impl.dart';
 
 part 'feast_providers.g.dart';
 
@@ -22,6 +24,14 @@ part 'feast_providers.g.dart';
 @Riverpod(keepAlive: true)
 FeastRepository feastRepository(Ref ref) => SqliteFeastRepository(
   ref.watch(databaseProvider),
+  householdId: ref.watch(currentHouseholdIdProvider),
+);
+
+/// The feast form's save, through the server.
+@Riverpod(keepAlive: true)
+FeastSaver feastSaver(Ref ref) => RemoteFeastSaver.supabase(
+  ref.watch(supabaseClientProvider),
+  db: ref.watch(databaseProvider),
   householdId: ref.watch(currentHouseholdIdProvider),
 );
 

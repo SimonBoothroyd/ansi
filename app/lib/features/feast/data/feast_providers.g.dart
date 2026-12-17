@@ -55,6 +55,52 @@ final class FeastRepositoryProvider
 
 String _$feastRepositoryHash() => r'1da68a3c87ce9145cec8ddfb09339fabcf67cfbd';
 
+/// The feast form's save, through the server.
+
+@ProviderFor(feastSaver)
+const feastSaverProvider = FeastSaverProvider._();
+
+/// The feast form's save, through the server.
+
+final class FeastSaverProvider
+    extends $FunctionalProvider<FeastSaver, FeastSaver, FeastSaver>
+    with $Provider<FeastSaver> {
+  /// The feast form's save, through the server.
+  const FeastSaverProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'feastSaverProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$feastSaverHash();
+
+  @$internal
+  @override
+  $ProviderElement<FeastSaver> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  FeastSaver create(Ref ref) {
+    return feastSaver(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(FeastSaver value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<FeastSaver>(value),
+    );
+  }
+}
+
+String _$feastSaverHash() => r'c03c83f5d69f4092a70c668e374cd4c8a8e22d63';
+
 /// This home's kitchen.
 
 @ProviderFor(homeKitchenRepository)

@@ -1,5 +1,5 @@
-/// Feasts, their plans as the server writes them, and the home's kitchen,
-/// on the real PowerSync schema.
+/// Feasts as they come down from the server, their plans as the server
+/// writes them, and the home's kitchen, on the real PowerSync schema.
 library;
 
 import 'dart:convert';
@@ -13,6 +13,7 @@ import 'package:ansi/features/planning/data/planning_repository_impl.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:powersync/powersync.dart';
 
+import '../../helpers/feast_rows.dart';
 import '../../helpers/test_db.dart';
 
 const _home = 'home-1';
@@ -81,8 +82,10 @@ void main() {
     [feastId],
   );
 
-  test('a feast is its row and a meal for each dish, in order', () async {
-    final id = await repo.createFeast(
+  test('a feast reads as its row and a meal for each dish, in order', () async {
+    final id = await insertFeastRows(
+      db,
+      householdId: _home,
       weekStart: _week,
       dayOfWeek: 4,
       draft: _draft(),
@@ -111,53 +114,20 @@ void main() {
     expect(await repo.watchWeekFeasts(_week).first, hasLength(1));
   });
 
-  test('Scale to makes every dish for that dish’s servings', () async {
-    final id = await repo.createFeast(
-      weekStart: _week,
-      dayOfWeek: 4,
-      draft: _draft(scaleTo: 'r-roast'),
-    );
-    expect((await dishRows(id)).map((r) => r['portions']), [6, 6]);
-    expect((await repo.loadFeast(id))!.scaleToRecipeId, 'r-roast');
-  });
-
-  test('an edit brings the dishes in line', () async {
-    final id = await repo.createFeast(
-      weekStart: _week,
-      dayOfWeek: 4,
-      draft: _draft(),
-    );
-    await repo.updateFeast(
-      id,
-      _draft(
-        name: 'Christmas lunch',
-        slot: 'Lunch',
-        dishes: ['r-roast', 'r-roasties'],
-        guests: 0,
-      ),
-    );
-    final rows = await dishRows(id);
-    final live = [
-      for (final r in rows)
-        if (r['deleted_at'] == null) r,
-    ];
-    expect(live.map((r) => r['recipe_id']), ['r-roast', 'r-roasties']);
-    expect(live.map((r) => r['meal_slot']), ['Lunch', 'Lunch']);
-    expect(live.map((r) => r['portions']), [2, 2]);
-    expect(
-      rows.singleWhere((r) => r['recipe_id'] == 'r-gravy')['deleted_at'],
-      isNotNull,
-    );
-    expect((await repo.loadFeast(id))!.name, 'Christmas lunch');
-  });
-
   test('removing takes the dishes too; undo puts back only those', () async {
-    final id = await repo.createFeast(
+    final id = await insertFeastRows(
+      db,
+      householdId: _home,
       weekStart: _week,
       dayOfWeek: 4,
       draft: _draft(dishes: ['r-roast', 'r-gravy', 'r-roasties']),
     );
-    await repo.updateFeast(id, _draft());
+    // A dish taken off before, as an edit saved on the server comes down.
+    await db.execute(
+      "UPDATE plan_entry SET deleted_at = '2026-12-01T00:00:00Z' "
+      "WHERE feast_id = ? AND recipe_id = 'r-roasties'",
+      [id],
+    );
     final removed = await repo.removeFeast(id);
     expect(await repo.loadFeast(id), isNull);
     expect((await dishRows(id)).where((r) => r['deleted_at'] == null), isEmpty);
@@ -174,7 +144,9 @@ void main() {
   });
 
   test('a plan the server wrote reads back', () async {
-    final id = await repo.createFeast(
+    final id = await insertFeastRows(
+      db,
+      householdId: _home,
       weekStart: _week,
       dayOfWeek: 4,
       draft: _draft(),
@@ -200,7 +172,9 @@ void main() {
 
   group('ticks and nudges', () {
     Future<String> planned() async {
-      final id = await repo.createFeast(
+      final id = await insertFeastRows(
+        db,
+        householdId: _home,
         weekStart: _week,
         dayOfWeek: 4,
         draft: _draft(),
@@ -289,7 +263,9 @@ void main() {
     });
 
     test('a tick wants a plan to tick', () async {
-      final id = await repo.createFeast(
+      final id = await insertFeastRows(
+        db,
+        householdId: _home,
         weekStart: _week,
         dayOfWeek: 4,
         draft: _draft(),
@@ -326,7 +302,9 @@ void main() {
     setUp(() => planning = SqlitePlanningRepository(db, householdId: _home));
 
     Future<String> plannedFeast() async {
-      final id = await repo.createFeast(
+      final id = await insertFeastRows(
+        db,
+        householdId: _home,
         weekStart: _week,
         dayOfWeek: 4,
         draft: _draft(scaleTo: 'r-roast'),
@@ -430,7 +408,10 @@ void main() {
       await plannedFeast();
       await planning.copyLastWeek(next);
       final copy = (await repo.watchWeekFeasts(next).first).single;
-      await repo.updateFeast(copy.id, _draft(name: 'Boxing Day'));
+      // Renamed on the server, come down.
+      await db.execute("UPDATE feast SET name = 'Boxing Day' WHERE id = ?", [
+        copy.id,
+      ]);
 
       await planning.copyLastWeek(next);
       final after = await repo.watchWeekFeasts(next).first;

@@ -7,11 +7,17 @@
 /// plan yet reads *Plan the feast*. *Delete the feast* takes it off with the
 /// undo toast.
 ///
+/// Saving is a submit the server answers (`feast_save`): the feast and its
+/// dishes are written there in one transaction, and nothing changes on the
+/// device until it has them. A refusal is said under the button with the
+/// cook's edits still in the form: Claude is planning the feast, the feast
+/// is gone, or Ansi could not be reached. So the form does not save
+/// offline.
+///
 /// While Claude is planning the feast, the form opens read-only under *Claude
 /// is planning this feast* with *Stop planning*; only the name and the slot
 /// stay editable, and it unlocks in place once the server says planning has
-/// stopped. The server refuses the change anyway (the edit guard); this
-/// says so first.
+/// stopped. A save refused because Claude is planning locks it the same way.
 library;
 
 import 'dart:async';
@@ -20,6 +26,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:forui/forui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
@@ -30,13 +37,15 @@ import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_sheet_shell.dart';
 import '../../../shared/ansi_tap.dart';
 import '../../../shared/claude_how_to.dart';
-import '../../../shared/write.dart';
+import '../../../shared/write.dart' show hostContextOf;
 import '../../planning/domain/planning.dart';
 import '../../planning/presentation/meal_fields.dart';
 import '../../planning/presentation/recipe_picker_sheet.dart';
 import '../../planning/presentation/week_view_models.dart';
 import '../data/feast_providers.dart';
 import '../domain/feast.dart';
+import '../domain/feast_run.dart' show FeastUnreachable;
+import '../domain/feast_saver.dart';
 import 'feast_planning_controller.dart';
 import 'feast_planning_view.dart' show FeastServerStrip;
 import 'feast_view_models.dart';
@@ -115,6 +124,12 @@ class FeastFormSheet extends HookConsumerWidget {
     final draft = useState(initial);
     final name = useTextEditingController(text: initial.name);
     final saving = useState(false);
+    // What the server said to the last save, under the button.
+    final refusal = useState<String?>(null);
+    // The server refused the save because Claude is planning the feast.
+    final refusedPlanning = useState(false);
+    // A new feast's id, kept across its retries so a lost answer makes one.
+    final newId = useMemoized(() => const Uuid().v4());
     final members = ref.watch(membersProvider).asData?.value ?? const [];
     final isNew = feast == null;
     // A new feast's eaters are the people here, as a new meal's are.
@@ -143,7 +158,7 @@ class FeastFormSheet extends HookConsumerWidget {
     final hint = isNew
         ? null
         : ref.watch(feastRunBadgeProvider(feast!.id)).asData?.value;
-    final hintGoing = hint?.going ?? false;
+    final hintGoing = (hint?.going ?? false) || refusedPlanning.value;
     final planning = hintGoing
         ? ref.watch(feastPlanningControllerProvider(feast!.id))
         : null;
@@ -171,25 +186,36 @@ class FeastFormSheet extends HookConsumerWidget {
     Future<void> submit() async {
       if (saving.value || !ready) return;
       saving.value = true;
-      final container = ProviderScope.containerOf(context, listen: false);
+      refusal.value = null;
       final host = hostContextOf(context);
-      final repo = ref.read(feastRepositoryProvider);
-      final value = draft.value;
-      final id = await container.write(host, 'save the feast', () async {
-        final f = feast;
-        if (f == null) {
-          return repo.createFeast(
-            weekStart: weekStart,
-            dayOfWeek: dayOfWeek,
-            draft: value,
-          );
-        }
-        await repo.updateFeast(f.id, value);
-        return f.id;
-      });
+      final saver = ref.read(feastSaverProvider);
+      final id = feast?.id ?? newId;
+      String? failed;
+      var planningNow = false;
+      try {
+        await saver.save(
+          feastId: id,
+          weekStart: weekStart,
+          dayOfWeek: dayOfWeek,
+          draft: draft.value,
+        );
+      } on FeastSaveRefused catch (e) {
+        failed = feastSaveRefusalLine(e.why);
+        // Only a feast already on the Week can be being planned.
+        planningNow = e.why == FeastSaveRefusal.planning && feast != null;
+      } on FeastUnreachable {
+        failed = feastSaveUnreachable;
+      } on Object {
+        failed = feastSaveFailed;
+      }
+      // The sheet closed meanwhile: what the server said has nowhere to go.
       if (!context.mounted) return;
       saving.value = false;
-      if (id == null) return;
+      if (failed != null) {
+        refusal.value = failed;
+        if (planningNow) refusedPlanning.value = true;
+        return;
+      }
       popIfCurrent<void>(context);
       if (action == FeastFormAction.done) return;
       // A *Plan* tap: the server decides whether anything starts.
@@ -426,38 +452,47 @@ class FeastFormSheet extends HookConsumerWidget {
         FButton(
           key: const ValueKey('feast-submit'),
           onPress: ready && !saving.value ? () => unawaited(submit()) : null,
+          prefix: saving.value
+              ? const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: FCircularProgress(),
+                )
+              : null,
           child: Text(switch (action) {
             FeastFormAction.planTheFeast => 'Plan the feast',
             FeastFormAction.planAgain => 'Plan again',
             FeastFormAction.done => 'Done',
           }),
         ),
+        if (refusal.value case final line?) ...[
+          const SizedBox(height: 8),
+          Text(
+            line,
+            key: const ValueKey('feast-save-refused'),
+            style: ansiSans(size: 13, color: AnsiColors.cautionInk),
+          ),
+        ],
         if (feast case final f?) ...[
           const SizedBox(height: 8),
           FButton(
             key: const ValueKey('feast-delete'),
             variant: FButtonVariant.ghost,
-            onPress: () {
-              if (locked) {
-                unawaited(
-                  showFeastPlanningRefusal(
-                    context,
-                    feastId: f.id,
-                    text:
-                        'Claude is planning ${f.name}. Stop planning to take '
-                        'it off the Week.',
-                  ),
-                );
-                return;
-              }
-              // Its reads happen before its first await, while this sheet
-              // is still up; the toast goes to the host.
-              unawaited(removeFeastDoor(context, ref, f));
-              Navigator.of(context).pop();
-            },
+            // While Claude plans it, the feast stays on the Week.
+            onPress: locked
+                ? null
+                : () {
+                    // Its reads happen before its first await, while this
+                    // sheet is still up; the toast goes to the host.
+                    unawaited(removeFeastWithUndo(context, ref, f));
+                    Navigator.of(context).pop();
+                  },
             child: Text(
               'Delete the feast',
-              style: ansiSans(size: 14, color: AnsiColors.gone),
+              style: ansiSans(
+                size: 14,
+                color: locked ? AnsiColors.muted : AnsiColors.gone,
+              ),
             ),
           ),
         ],
@@ -609,3 +644,18 @@ class _EatAtPicker extends HookWidget {
     );
   }
 }
+
+/// Said under the button when the server could not be reached.
+const feastSaveUnreachable = 'Couldn’t reach Ansi. Your edits are still here.';
+
+/// Said under the button when the save failed some other way.
+const feastSaveFailed = 'Ansi couldn’t save this. Your edits are still here.';
+
+/// What the form says under its button when the server refused [why].
+String feastSaveRefusalLine(FeastSaveRefusal why) => switch (why) {
+  FeastSaveRefusal.planning =>
+    'Claude is planning this feast, so it wasn’t saved. Your edits are '
+        'still here.',
+  FeastSaveRefusal.gone => 'This feast isn’t on the Week any more.',
+  FeastSaveRefusal.other => feastSaveFailed,
+};

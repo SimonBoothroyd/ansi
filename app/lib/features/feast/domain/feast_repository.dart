@@ -53,20 +53,6 @@ abstract interface class FeastRepository {
 
   Future<Feast?> loadFeast(String feastId);
 
-  /// Makes a feast on day [dayOfWeek] of the week beginning [weekStart]:
-  /// its row, and a meal for each dish at the feast's slot, eaters and
-  /// servings. Returns the feast's id.
-  Future<String> createFeast({
-    required DateTime weekStart,
-    required int dayOfWeek,
-    required FeastDraft draft,
-  });
-
-  /// Saves [draft] over the feast: its row, and its dishes brought in line
-  /// (a dish taken off is removed, a new one added, and every one moved to
-  /// the feast's slot, eaters and servings).
-  Future<void> updateFeast(String feastId, FeastDraft draft);
-
   /// Takes the feast and its dishes off the Week.
   Future<RemovedFeast> removeFeast(String feastId);
 
