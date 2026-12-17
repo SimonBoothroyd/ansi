@@ -1,10 +1,11 @@
 /// A clash: the only thing Claude asks. Tap an answer and it's sent; there's
 /// no OK. The tapped option shows *Sending…* until the server has it, and
-/// the sheet closes then; a send that fails turns the option amber, and
-/// tapping it again sends the same reply. *Something else* takes typing,
-/// so it has its own send. *Later* shuts the sheet and keeps everything;
-/// *Stop planning* stops it. The same sheet shows on every device of the
-/// home, and the first answer is kept.
+/// the sheet closes then. A send that fails keeps the sheet open and the
+/// answer chosen, says *Couldn't reach Ansi. Your answer is still here.*
+/// under it, and *Send* sends the same reply again. *Something else* takes
+/// typing, so it has its own send. *Later* shuts the sheet and keeps
+/// everything; *Stop planning* stops it. The same sheet shows on every
+/// device of the home, and the first answer is kept.
 library;
 
 import 'dart:async';
@@ -71,36 +72,45 @@ class FeastQuestionSheet extends HookConsumerWidget {
       final FeastSend s when s.kind == FeastReplyKind.answer => s,
       _ => null,
     };
+    // The answer that could not be sent, still chosen.
+    final unsent = pending != null && !pending.sending ? pending.label : null;
+    final unsentOption =
+        unsent != null && question.options.any((o) => o.label == unsent);
 
     void send(String answer) {
       if (!screen.canSend) return;
       unawaited(ref.read(provider.notifier).answer(answer));
     }
 
-    /// The option's foot: *Sending…* or *Couldn't send*, when it is the one.
-    Widget? footFor(String label) {
-      if (pending == null || pending.label != label) return null;
+    /// The option's foot while it is with the server: *Sending…*.
+    Widget? sendingFor(String label) {
+      if (pending == null || !pending.sending || pending.label != label) {
+        return null;
+      }
       return Padding(
         padding: const EdgeInsets.only(top: 6),
         child: Row(
           children: [
-            if (pending.sending) ...[
-              const SizedBox(width: 12, height: 12, child: FCircularProgress()),
-              const SizedBox(width: 8),
-            ],
+            const SizedBox(width: 12, height: 12, child: FCircularProgress()),
+            const SizedBox(width: 8),
             Text(
-              pending.sending ? 'Sending…' : 'Couldn’t send. Try again.',
-              style: ansiMono(
-                size: 11,
-                color: pending.sending
-                    ? AnsiColors.muted
-                    : AnsiColors.cautionInk,
-              ),
+              'Sending…',
+              style: ansiMono(size: 11, color: AnsiColors.muted),
             ),
           ],
         ),
       );
     }
+
+    /// Said under the answer that could not be sent.
+    final unsentLine = Padding(
+      padding: const EdgeInsets.only(top: 2, bottom: 8),
+      child: Text(
+        feastAnswerUnsent,
+        key: const ValueKey('feast-answer-unsent'),
+        style: ansiSans(size: 13, color: AnsiColors.cautionInk),
+      ),
+    );
 
     return AnsiSheetShell(
       title: feastTopicLabel(question.topic),
@@ -128,12 +138,12 @@ class FeastQuestionSheet extends HookConsumerWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: pending?.label == o.label && !pending!.sending
-                        ? AnsiColors.caution
+                    color: unsent == o.label
+                        ? AnsiColors.herbSoft
                         : AnsiColors.surface,
                     border: Border.all(
-                      color: pending?.label == o.label && !pending!.sending
-                          ? AnsiColors.cautionLine
+                      color: unsent == o.label
+                          ? AnsiColors.herb
                           : AnsiColors.line,
                     ),
                     borderRadius: BorderRadius.circular(AnsiRadii.box),
@@ -152,13 +162,22 @@ class FeastQuestionSheet extends HookConsumerWidget {
                           style: ansiSans(size: 13, color: AnsiColors.muted),
                         ),
                       ],
-                      ?footFor(o.label),
+                      ?sendingFor(o.label),
                     ],
                   ),
                 ),
               ),
             ),
           ),
+        if (unsentOption) ...[
+          unsentLine,
+          FButton(
+            key: const ValueKey('feast-answer-send'),
+            onPress: screen.canSend ? () => send(unsent) : null,
+            child: const Text('Send'),
+          ),
+          const SizedBox(height: 8),
+        ],
         if (!typing.value)
           AnsiTap(
             key: const ValueKey('feast-something-else'),
@@ -195,7 +214,8 @@ class FeastQuestionSheet extends HookConsumerWidget {
               ),
             ],
           ),
-          ?footFor(text),
+          ?sendingFor(text),
+          if (unsent != null && !unsentOption) unsentLine,
         ],
         const SizedBox(height: 10),
         FButton(
@@ -217,3 +237,6 @@ class FeastQuestionSheet extends HookConsumerWidget {
     );
   }
 }
+
+/// Said under an answer that could not be sent.
+const feastAnswerUnsent = 'Couldn’t reach Ansi. Your answer is still here.';

@@ -1,11 +1,14 @@
-/// The feast's screens: its row on the Week, the form's button and Claude's
-/// question. The home's kitchen is `home_kitchen_test.dart`.
+/// The feast's screens: its row on the Week, the form's button and its
+/// save, and Claude's question. The home's kitchen is `home_kitchen_test.dart`.
 library;
 
 import 'package:ansi/core/theme/ansi_tokens.dart';
+import 'package:ansi/features/feast/data/feast_providers.dart';
 import 'package:ansi/features/feast/domain/feast.dart';
 import 'package:ansi/features/feast/domain/feast_repository.dart';
-import 'package:ansi/features/feast/domain/feast_run.dart' show FeastRunStatus;
+import 'package:ansi/features/feast/domain/feast_run.dart'
+    show FeastRunStatus, FeastUnreachable;
+import 'package:ansi/features/feast/domain/feast_saver.dart';
 import 'package:ansi/features/feast/presentation/feast_form_sheet.dart';
 import 'package:ansi/features/feast/presentation/feast_planning_controller.dart';
 import 'package:ansi/features/feast/presentation/feast_question_sheet.dart';
@@ -204,7 +207,18 @@ void main() {
   });
 
   group('the form', () {
+    late _Saver saver;
+    late _Planning planning;
+
     Future<void> pumpEdit(WidgetTester tester, {required bool planned}) async {
+      saver = _Saver();
+      planning = _Planning(
+        FeastPlanningTimings(
+          const FeastPlanningFacts(name: 'Christmas dinner', dishes: 2),
+          since: DateTime(2026, 12, 20, 11),
+          answers: const [],
+        ),
+      );
       filterForuiSemanticsAssertions();
       tall(tester);
       final feast = _feast();
@@ -221,6 +235,8 @@ void main() {
         ),
         overrides: [
           membersProvider.overrideWith((ref) => Stream.value(_members)),
+          feastSaverProvider.overrideWithValue(saver),
+          feastPlanningControllerProvider.overrideWith(() => planning),
           feastPlanRecordProvider(feast.id).overrideWith(
             (ref) => Stream.value(
               planned
@@ -305,6 +321,130 @@ void main() {
       await pumpEdit(tester, planned: false);
       expect(button(tester), 'Plan the feast');
     });
+
+    // A name change alone is *Done*: a yes closes the form and opens
+    // nothing else.
+    Future<void> saveRenamed(WidgetTester tester) async {
+      await tester.enterText(
+        find.byKey(const ValueKey('feast-name')),
+        'Xmas dinner',
+      );
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(const ValueKey('feast-submit')));
+      await tester.tap(find.byKey(const ValueKey('feast-submit')));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    Future<void> saveAGuestMore(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('feast-guests-more')));
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(const ValueKey('feast-submit')));
+      await tester.tap(find.byKey(const ValueKey('feast-submit')));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    String guests(WidgetTester tester) =>
+        tester.widget<Text>(find.byKey(const ValueKey('feast-guests'))).data!;
+
+    testWidgets('Save sends the form to the server, as it stands', (
+      tester,
+    ) async {
+      await pumpEdit(tester, planned: true);
+      await saveRenamed(tester);
+      expect(saver.saved, hasLength(1));
+      final sent = saver.saved.single;
+      expect(sent.feastId, 'f-1');
+      expect(sent.dayOfWeek, 4);
+      expect(sent.draft.name, 'Xmas dinner');
+      expect(find.byKey(const ValueKey('feast-save-refused')), findsNothing);
+    });
+
+    testWidgets('a save Ansi could not send stays on the form, with the '
+        'edits, and says so under the button', (tester) async {
+      await pumpEdit(tester, planned: true);
+      saver.fails = const FeastUnreachable('offline');
+      await saveRenamed(tester);
+      expect(
+        find.text('Couldn’t reach Ansi. Your edits are still here.'),
+        findsOneWidget,
+      );
+      expect(find.text('Xmas dinner'), findsOneWidget);
+      expect(find.byKey(const ValueKey('feast-form-locked')), findsNothing);
+      // Saving again sends the same edits, under the same id.
+      saver.fails = null;
+      await tester.tap(find.byKey(const ValueKey('feast-submit')));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(saver.saved.map((s) => s.draft.name), [
+        'Xmas dinner',
+        'Xmas dinner',
+      ]);
+      expect(saver.saved.map((s) => s.feastId).toSet(), {'f-1'});
+      expect(find.byKey(const ValueKey('feast-save-refused')), findsNothing);
+    });
+
+    testWidgets('a save refused because Claude is planning says why, keeps '
+        'the edits and offers Stop planning', (tester) async {
+      await pumpEdit(tester, planned: true);
+      saver.fails = const FeastSaveRefused(FeastSaveRefusal.planning);
+      await saveAGuestMore(tester);
+      expect(
+        find.text(
+          'Claude is planning this feast, so it wasn’t saved. Your edits are '
+          'still here.',
+        ),
+        findsOneWidget,
+      );
+      expect(guests(tester), '3');
+      expect(find.byKey(const ValueKey('feast-form-locked')), findsOneWidget);
+      expect(planning.calls.opened, isTrue, reason: 'it reads the server');
+      expect(find.byKey(const ValueKey('feast-door-stop')), findsOneWidget);
+    });
+
+    testWidgets('a new feast keeps its id across a save tried again', (
+      tester,
+    ) async {
+      filterForuiSemanticsAssertions();
+      tall(tester);
+      final saver = _Saver()..fails = const FeastUnreachable('offline');
+      await tester.pumpAnsiApp(
+        Material(
+          child: SingleChildScrollView(
+            child: FeastFormSheet(
+              weekStart: DateTime(2026, 12, 21),
+              dayOfWeek: 4,
+              initial: _feast().toDraft(),
+            ),
+          ),
+        ),
+        overrides: [
+          membersProvider.overrideWith((ref) => Stream.value(_members)),
+          feastSaverProvider.overrideWithValue(saver),
+        ],
+      );
+      await tester.pump();
+      for (var i = 0; i < 2; i++) {
+        await tester.ensureVisible(find.byKey(const ValueKey('feast-submit')));
+        await tester.tap(find.byKey(const ValueKey('feast-submit')));
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(saver.saved, hasLength(2));
+      expect(saver.saved.map((s) => s.feastId).toSet(), hasLength(1));
+      expect(saver.saved.first.feastId, isNot('f-1'));
+      expect(
+        find.text('Couldn’t reach Ansi. Your edits are still here.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a save of a feast taken off the Week says so', (tester) async {
+      await pumpEdit(tester, planned: true);
+      saver.fails = const FeastSaveRefused(FeastSaveRefusal.gone);
+      await saveAGuestMore(tester);
+      expect(
+        find.text('This feast isn’t on the Week any more.'),
+        findsOneWidget,
+      );
+    });
   });
 
   group('while Claude is planning', () {
@@ -377,20 +517,16 @@ void main() {
       expect(find.byKey(const ValueKey('feast-form-locked')), findsNothing);
     });
 
-    testWidgets('Delete the feast is refused with a sheet, and nothing is '
-        'removed', (tester) async {
-      await pumpLocked(tester);
-      await tester.ensureVisible(find.byKey(const ValueKey('feast-delete')));
-      await tester.tap(find.byKey(const ValueKey('feast-delete')));
-      await tester.pumpAndSettle();
-      expect(
-        find.text(
-          'Claude is planning Christmas dinner. Stop planning to take it off '
-          'the Week.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.byKey(const ValueKey('feast-not-now')), findsOneWidget);
+    testWidgets('Delete the feast waits, greyed, until planning stops', (
+      tester,
+    ) async {
+      final planning = await pumpLocked(tester);
+      FButton delete() =>
+          tester.widget<FButton>(find.byKey(const ValueKey('feast-delete')));
+      expect(delete().onPress, isNull);
+      planning.show(const FeastPlanningStopped(facts, spentUsd: 0.57));
+      await tester.pump();
+      expect(delete().onPress, isNotNull);
     });
   });
 
@@ -467,19 +603,34 @@ void main() {
       expect(planning.answers, ['All at 200°']);
     });
 
-    testWidgets('a send that failed says so, and the same tap tries again', (
-      tester,
-    ) async {
-      await open(tester);
+    testWidgets('a send that failed keeps the sheet and the answer, says '
+        'so, and Send sends it again', (tester) async {
+      final closed = await open(tester);
       planning.calls.fail = true;
       await tester.tap(find.text('All at 200°'));
       await tester.pump(const Duration(milliseconds: 200));
-      expect(find.text('Couldn’t send. Try again.'), findsOneWidget);
+      expect(
+        find.text('Couldn’t reach Ansi. Your answer is still here.'),
+        findsOneWidget,
+      );
+      expect(find.text('The oven'), findsOneWidget, reason: 'still open');
+      expect(closed, isEmpty);
+      // The answer is still the chosen one.
+      final card = tester.widget<Container>(
+        find
+            .ancestor(
+              of: find.text('All at 200°'),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      expect((card.decoration! as BoxDecoration).color, AnsiColors.herbSoft);
       planning.calls.fail = false;
-      await tester.tap(find.text('All at 200°'));
+      await tester.tap(find.byKey(const ValueKey('feast-answer-send')));
       await tester.pump(const Duration(milliseconds: 200));
       expect(planning.answers, ['All at 200°', 'All at 200°']);
       expect(planning.replyIds.toSet(), hasLength(1));
+      expect(find.byKey(const ValueKey('feast-answer-send')), findsNothing);
     });
 
     testWidgets('Something else is typed and sent', (tester) async {
@@ -559,4 +710,30 @@ class _Calls {
   bool fail = false;
   bool opened = false;
   int stops = 0;
+}
+
+/// The server's save, played: it keeps what it was sent and fails with
+/// [fails] when set.
+class _Saver implements FeastSaver {
+  final saved =
+      <
+        ({String feastId, DateTime weekStart, int dayOfWeek, FeastDraft draft})
+      >[];
+  Exception? fails;
+
+  @override
+  Future<void> save({
+    required String feastId,
+    required DateTime weekStart,
+    required int dayOfWeek,
+    required FeastDraft draft,
+  }) async {
+    saved.add((
+      feastId: feastId,
+      weekStart: weekStart,
+      dayOfWeek: dayOfWeek,
+      draft: draft,
+    ));
+    if (fails case final e?) throw e;
+  }
 }
