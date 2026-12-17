@@ -203,30 +203,49 @@ draws the feast as one row at its first dish. Every dish is made for the
 same whole number: everyone eating, or the Scale to dish's own servings.
 
 Planning happens on the server, so the phone can be locked or switched off
-(`feast-plan`; plan 0070's *Slice 9*). The phone asks and reads:
+(`feast-plan`; plan 0070's *Slice 9*), and the phone talks to the server
+directly, not through sync (plan 0072). What has synced about a run is only a
+hint, for the Week row's badge and the edit doors. Everything else is the
+server's answer:
 
-- **Asking.** `FeastPlanner` reads the home's kitchen (asked once, first),
-  each dish's recipe as this week cooks it, and the fingerprint, and builds
-  the request: `FeastRunRepository.start` inserts one `feast_run` (its
-  `inputs`, `FeastRunInputs`) and a `feast_run_dish` per dish with its
-  payload, and only the columns a phone may insert. Opening the screen asks
-  only when no run is going or waiting on a cook for what the feast is now,
-  and no plan is kept for it.
-- **Reading.** `watchLatest` reads the feast's newest run with its dishes,
-  live, and the controller shows it: the recipes from the dish rows (a dish
-  the cache had is *done last time*), *Working out the timings* while it
-  plans, Claude's question as a sheet while it asks (on every phone; the
-  first answer up is kept, and a phone whose sheet was open closes it and
-  says whose answer it was), then *Ready* from the feast's plan row, *Not
-  quite there* at the round's limit or the feast's $5 (*Allow another $5*),
-  *Planning stopped*, or the server's failure in its own sentence. A
-  failure on the phone itself says only *Something went wrong on this
-  phone*; the error behind any failure is kept for *Copy details*.
+- **Reading.** `FeastRunRepository.read` calls `feast_planning`: the feast,
+  its plan (with its body only when asked) and its newest run with every
+  dish's progress, the question, the answers and who stopped it. Opening the
+  planning screen only ever reads. The controller reads again when the run's
+  row changes (Realtime on `feast_run`, filtered to the feast: the doorbell,
+  carrying nothing but the ring), every 20 s while a run goes, on rejoining
+  the channel, when the network comes back and when the app resumes. A read
+  in flight queues one more behind it, never two. The rules of when to read
+  and what the connection strip says are pure Dart (`feast_live_read.dart`,
+  `FeastLink`): a grey *Reconnecting to Ansi* strip 3 s into trouble, an
+  amber *Offline* one once a read failed or the last good one is 30 s old,
+  when nothing may be sent and the page greys. A first read that fails is
+  *Can't reach Ansi*, with a countdown and *Try now*, never *gone*.
+- **Starting.** Only a tap starts: *Plan the feast* on a row that reads
+  *not planned*, *Plan again*, *Start over*, a form's submit. The tap waits
+  for this device to catch up with sync (30 s at most; *can't plan offline*
+  otherwise), then `FeastPlanner` reads the kitchen (asked once, first),
+  each dish's recipe as this week cooks it, and the fingerprint, and
+  `feast_plan_start` decides: started, going (another phone's run, shown),
+  waiting, planned, past or gone. One tap keeps one run id across its
+  retries, so a lost answer never starts two.
 - **Replying.** An answer, *Stop planning*, *Keep planning*, *Allow another
-  $5*, *Use it as it is* and *Try again* are each one `feast_run_reply`,
-  inserted and never read back (`Table.insertOnly`, uploaded as a plain
-  insert). *Start over* asks for a new run; the recipes already gone
-  through are not paid for again, and the spend is carried.
+  $5*, *Use it as it is* and *Try again* are each one `feast_plan_reply`,
+  under a reply id kept while the same word is retried. It answers sent,
+  answered (somebody answered that question first, and who) or moved (the
+  run is no longer where the cook saw it; nothing sent). A send shows
+  *Sending…*, then *Couldn't send. Try again.* if it failed. *Start over*
+  names the run it replaces; the recipes already gone through are not paid
+  for again, and the spend is carried.
+- **The doors while it plans.** The server refuses a change to what is
+  being planned (the feast's time, cooks, eaters, guests, Scale to, day and
+  deletion; its dishes; the home's kitchen) with `23514`
+  `feast_planning_under_way`. The doors say so first: the form opens locked
+  with *Stop planning*, the row's `−` shows the same sheet, and the
+  kitchen page names the feast. A change made before this device heard of
+  the run is dropped by the connector and the banner names the feast:
+  *Your change to … wasn't saved.*, with *Open it*. Recipe and week-line
+  edits are never refused; they mark the plan out of date as before.
 
 `feast_plan` has one row per feast (a UUIDv5 of the feast), written by the
 server when a run is ready or kept. Its `fingerprint` (`feastFingerprint`)
@@ -314,11 +333,15 @@ keeps a second copy of the rules.
 each rule against one small passing dinner (`feast_fixture.dart`) changed
 one field at a time. The payload against the shared fixture; the key, each
 input missing it; reading and checking a breakdown. The feast's
-repositories on the real schema, runs included
-(`feast_run_repository_impl_test.dart`: what a phone inserts, the newest
-run, a reply insert-only); the form, the kitchen and what makes a plan out
+repositories on the real schema; the server's calls against a real
+`feast_planning` answer, and the badge from the synced run
+(`feast_run_repository_impl_test.dart`); when to read and what the strip
+says (`feast_live_read_test.dart`); the form, the kitchen and what makes a plan out
 of date; the planning screen and its controller against a server played in
-memory (`feast_planning_controller_test.dart`); the first turn against the
+memory (`feast_planning_controller_test.dart`: a cold open that reads a
+question and starts nothing, a failed read, sends retried under one id,
+one start per tap); that only the badge and the edit doors read the synced
+run, and only a tap starts one (`test/structure/feast_absence_test.dart`); the first turn against the
 function's `collate_turn`; the row, the form, the kitchen and the question
 sheet. The timeline's layout
 (`feast_timeline_test.dart`) and its page on a tablet and a phone

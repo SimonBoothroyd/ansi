@@ -3,10 +3,10 @@
 Plans a feast a step at a time, so the phone that asked can be locked, put away
 or switched off
 ([the Feast plan](../../../docs/exec-plans/active/0070-feast.md), _Slice 9_). A
-phone inserts a `feast_run` and a `feast_run_dish` per dish (migration
-`0069_feast_runs.sql`) and then only reads them as they sync; this door does the
-rest. The plan it saves is the feast's `feast_plan` row, which every phone
-already reads.
+phone starts a run through `feast_plan_start`, reads it through `feast_planning`
+and replies through `feast_plan_reply` (migration
+`0071_feast_planning_online.sql`); this door does the rest. The plan it saves is
+the feast's `feast_plan` row, which every phone already reads.
 
 ## How a run moves
 
