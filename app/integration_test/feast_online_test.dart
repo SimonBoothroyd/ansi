@@ -129,6 +129,8 @@ void main() {
     ).setKitchen(HomeKitchen.firstGuess);
     const dayIndex = 6;
     final day = WeekShape.monday.labelFull(dayIndex);
+    // The server saves the feast against the recipes it has: up first.
+    await stack.waitForSyncRoundTrip(tester);
     final feastId = await saveFeastOnServer(
       db,
       householdId: stack.householdId,
