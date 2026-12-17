@@ -5,8 +5,9 @@ library;
 import 'package:ansi/core/theme/ansi_tokens.dart';
 import 'package:ansi/features/feast/domain/feast.dart';
 import 'package:ansi/features/feast/domain/feast_repository.dart';
-import 'package:ansi/features/feast/domain/feast_run.dart';
+import 'package:ansi/features/feast/domain/feast_run.dart' show FeastRunStatus;
 import 'package:ansi/features/feast/presentation/feast_form_sheet.dart';
+import 'package:ansi/features/feast/presentation/feast_planning_controller.dart';
 import 'package:ansi/features/feast/presentation/feast_question_sheet.dart';
 import 'package:ansi/features/feast/presentation/feast_view_models.dart';
 import 'package:ansi/features/feast/presentation/feast_week_row.dart';
@@ -178,16 +179,27 @@ void main() {
       expect(find.text('a question'), findsNothing);
     });
 
-    test('the title goes to the right place', () {
-      String go(FeastStanding? s, {bool past = false}) =>
-          feastTitleRoute(feastId: 'f-1', standing: s, past: past);
-      expect(go(FeastStanding.unplanned), '/feasts/f-1/planning');
-      expect(go(FeastStanding.planned), '/feasts/f-1');
-      expect(go(FeastStanding.changedElsewhere), '/feasts/f-1');
-      // On any phone of the home: the server plans it, not this one.
-      expect(go(FeastStanding.planning), '/feasts/f-1/planning');
-      expect(go(FeastStanding.asking), '/feasts/f-1/planning');
-      expect(go(FeastStanding.unplanned, past: true), '/feasts/f-1');
+    test('the title goes to the right place, and only *not planned* is a '
+        'Plan tap', () {
+      ({String location, FeastPlanIntent? intent}) go(
+        FeastStanding? s, {
+        bool past = false,
+      }) => feastTitleRoute(feastId: 'f-1', standing: s, past: past);
+      expect(go(FeastStanding.unplanned), (
+        location: '/feasts/f-1/planning',
+        intent: FeastPlanIntent.plan,
+      ));
+      expect(go(FeastStanding.planned).location, '/feasts/f-1');
+      expect(go(FeastStanding.changedElsewhere).location, '/feasts/f-1');
+      // On any device of the home: the server plans it; opening only reads.
+      expect(go(FeastStanding.planning), (
+        location: '/feasts/f-1/planning',
+        intent: FeastPlanIntent.show,
+      ));
+      expect(go(FeastStanding.asking).intent, FeastPlanIntent.show);
+      // Still loading here: read, never start.
+      expect(go(null).intent, FeastPlanIntent.show);
+      expect(go(FeastStanding.unplanned, past: true).location, '/feasts/f-1');
     });
   });
 
@@ -295,8 +307,96 @@ void main() {
     });
   });
 
+  group('while Claude is planning', () {
+    const facts = FeastPlanningFacts(name: 'Christmas dinner', dishes: 2);
+    final going = FeastPlanningTimings(
+      facts,
+      since: DateTime(2026, 12, 20, 11),
+      answers: const [],
+    );
+
+    Future<_Planning> pumpLocked(WidgetTester tester) async {
+      filterForuiSemanticsAssertions();
+      tall(tester);
+      final feast = _feast();
+      final planning = _Planning(going);
+      await tester.pumpAnsiApp(
+        Material(
+          child: SingleChildScrollView(
+            child: FeastFormSheet(
+              weekStart: feast.weekStart,
+              dayOfWeek: feast.dayOfWeek,
+              initial: feast.toDraft(),
+              feast: feast,
+            ),
+          ),
+        ),
+        overrides: [
+          membersProvider.overrideWith((ref) => Stream.value(_members)),
+          feastPlanRecordProvider(
+            feast.id,
+          ).overrideWith((ref) => Stream.value(null)),
+          feastRunBadgeProvider(
+            feast.id,
+          ).overrideWith((ref) => Stream.value(FeastRunStatus.planning)),
+          feastPlanningControllerProvider.overrideWith(() => planning),
+        ],
+      );
+      await tester.pump();
+      await tester.pump();
+      return planning;
+    }
+
+    testWidgets('the form opens read-only with *Stop planning*, and unlocks '
+        'in place once the server says it stopped', (tester) async {
+      final planning = await pumpLocked(tester);
+      expect(find.byKey(const ValueKey('feast-form-locked')), findsOneWidget);
+      expect(
+        find.text('Claude is planning this feast. Stop planning to change it.'),
+        findsOneWidget,
+      );
+      expect(
+        planning.calls.opened,
+        isTrue,
+        reason: 'the form reads the server',
+      );
+      // The guests stepper is under the lock.
+      final guests = find.byKey(const ValueKey('feast-guests-more'));
+      expect(
+        find
+            .ancestor(of: guests, matching: find.byType(IgnorePointer))
+            .evaluate()
+            .any((e) => (e.widget as IgnorePointer).ignoring),
+        isTrue,
+      );
+      await tester.tap(find.byKey(const ValueKey('feast-door-stop')));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(planning.calls.stops, 1);
+      planning.show(const FeastPlanningStopped(facts, spentUsd: 0.57));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('feast-form-locked')), findsNothing);
+    });
+
+    testWidgets('Delete the feast is refused with a sheet, and nothing is '
+        'removed', (tester) async {
+      await pumpLocked(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('feast-delete')));
+      await tester.tap(find.byKey(const ValueKey('feast-delete')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Claude is planning Christmas dinner. Stop planning to take it off '
+          'the Week.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('feast-not-now')), findsOneWidget);
+    });
+  });
+
   group('Claude’s question', () {
     const question = FeastQuestion(
+      toolUseId: 'tu-1',
       topic: 'oven',
       question: 'One oven, four temperatures. What do you want to do?',
       options: [
@@ -305,23 +405,27 @@ void main() {
       ],
     );
 
+    late _Planning planning;
+
     Future<List<String?>> open(WidgetTester tester) async {
       filterForuiSemanticsAssertions();
-      final answers = <String?>[];
-      String? said(FeastQuestionReply? r) => switch (r) {
-        FeastAnswered(:final answer) => answer,
-        FeastStopPressed() => 'stop',
-        null => null,
-      };
+      planning = _Planning();
+      final closed = <String?>[];
       final router = GoRouter(
         routes: [
           GoRoute(
             path: '/',
             builder: (context, _) => Center(
               child: FButton(
-                onPress: () async => answers.add(
-                  said(await showFeastQuestionSheet(context, question)),
-                ),
+                onPress: () async =>
+                    closed.add(switch (await showFeastQuestionSheet(
+                      context,
+                      'f-1',
+                      question,
+                    )) {
+                      FeastStopPressed() => 'stop',
+                      null => null,
+                    }),
                 child: const Text('ask'),
               ),
             ),
@@ -331,6 +435,9 @@ void main() {
       addTearDown(router.dispose);
       await tester.pumpWidget(
         ProviderScope(
+          overrides: [
+            feastPlanningControllerProvider.overrideWith(() => planning),
+          ],
           child: MaterialApp.router(
             routerConfig: router,
             builder: (context, child) => FTheme(
@@ -342,20 +449,41 @@ void main() {
       );
       await tester.tap(find.text('ask'));
       await tester.pumpAndSettle();
-      return answers;
+      return closed;
     }
 
-    testWidgets('a tap on an answer sends it; there is no OK', (tester) async {
-      final answers = await open(tester);
+    testWidgets('a tap on an answer sends it, with no OK, and says '
+        '*Sending…* until the server has it', (tester) async {
+      await open(tester);
       expect(find.text('The oven'), findsOneWidget);
       expect(find.text('Everything goes in together.'), findsOneWidget);
       await tester.tap(find.text('All at 200°'));
-      await tester.pumpAndSettle();
-      expect(answers, ['All at 200°']);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(planning.answers, ['All at 200°']);
+      expect(find.text('Sending…'), findsOneWidget);
+      // Another tap while it is with the server sends nothing.
+      await tester.tap(find.text('One after another'));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(planning.answers, ['All at 200°']);
+    });
+
+    testWidgets('a send that failed says so, and the same tap tries again', (
+      tester,
+    ) async {
+      await open(tester);
+      planning.calls.fail = true;
+      await tester.tap(find.text('All at 200°'));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Couldn’t send. Try again.'), findsOneWidget);
+      planning.calls.fail = false;
+      await tester.tap(find.text('All at 200°'));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(planning.answers, ['All at 200°', 'All at 200°']);
+      expect(planning.replyIds.toSet(), hasLength(1));
     });
 
     testWidgets('Something else is typed and sent', (tester) async {
-      final answers = await open(tester);
+      await open(tester);
       await tester.tap(find.text('Something else'));
       await tester.pumpAndSettle();
       expect(find.text('Say what you’d do'), findsOneWidget);
@@ -363,24 +491,72 @@ void main() {
         find.byKey(const ValueKey('feast-other')),
         'Roast first, the rest after',
       );
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
       await tester.tap(find.byKey(const ValueKey('feast-other-send')));
-      await tester.pumpAndSettle();
-      expect(answers, ['Roast first, the rest after']);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(planning.answers, ['Roast first, the rest after']);
     });
 
     testWidgets('Later shuts the sheet with no answer', (tester) async {
-      final answers = await open(tester);
+      final closed = await open(tester);
       await tester.tap(find.text('Later'));
       await tester.pumpAndSettle();
-      expect(answers, [null]);
+      expect(closed, [null]);
+      expect(planning.answers, isEmpty);
     });
 
     testWidgets('Stop planning is on the sheet too', (tester) async {
-      final answers = await open(tester);
+      final closed = await open(tester);
       await tester.tap(find.byKey(const ValueKey('feast-question-stop')));
       await tester.pumpAndSettle();
-      expect(answers, ['stop']);
+      expect(closed, ['stop']);
     });
   });
+}
+
+/// The planning controller, played: an answer is sending until the test
+/// says how it went, and the state is what the test shows.
+class _Planning extends FeastPlanningController {
+  _Planning([this.initial = const FeastPlanningOpening()]);
+
+  final FeastPlanningState initial;
+  final answers = <String>[];
+  final replyIds = <String>[];
+  final calls = _Calls();
+
+  @override
+  FeastPlanningScreen build(String feastId) => FeastPlanningScreen(initial);
+
+  @override
+  Future<void> open([FeastPlanIntent intent = FeastPlanIntent.show]) async =>
+      calls.opened = true;
+
+  @override
+  Future<void> stop() async => calls.stops++;
+
+  void show(FeastPlanningState next) => state = FeastPlanningScreen(next);
+
+  @override
+  Future<void> answer(String text) async {
+    if (!state.canSend) return;
+    answers.add(text);
+    final id = state.send?.replyId ?? 'reply-1';
+    replyIds.add(id);
+    state = FeastPlanningScreen(
+      state.state,
+      send: FeastSend(
+        kind: FeastReplyKind.answer,
+        replyId: id,
+        sending: !calls.fail,
+        label: text,
+      ),
+    );
+  }
+}
+
+/// What the played controller was asked, and whether its sends fail.
+class _Calls {
+  bool fail = false;
+  bool opened = false;
+  int stops = 0;
 }

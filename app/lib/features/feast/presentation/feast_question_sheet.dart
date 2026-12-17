@@ -1,20 +1,26 @@
 /// A clash: the only thing Claude asks. Tap an answer and it's sent; there's
-/// no OK. *Something else* takes typing, so it has its own send. *Later*
-/// shuts the sheet and keeps everything; *Stop planning* stops it. The same
-/// sheet shows on every phone of the home, and the first answer is kept.
+/// no OK. The tapped option shows *Sending…* until the server has it, and
+/// the sheet closes then; a send that fails turns the option amber, and
+/// tapping it again sends the same reply. *Something else* takes typing,
+/// so it has its own send. *Later* shuts the sheet and keeps everything;
+/// *Stop planning* stops it. The same sheet shows on every device of the
+/// home, and the first answer is kept.
 library;
+
+import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:forui/forui.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
 import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_sheet_shell.dart';
 import '../../../shared/ansi_tap.dart';
-import '../domain/feast_run.dart';
+import 'feast_planning_controller.dart';
 import 'feast_planning_view.dart';
 
 /// What the cook did with the sheet.
@@ -22,46 +28,79 @@ sealed class FeastQuestionReply {
   const FeastQuestionReply();
 }
 
-/// An answer, tapped or typed.
-final class FeastAnswered extends FeastQuestionReply {
-  const FeastAnswered(this.answer);
-
-  final String answer;
-}
-
 /// *Stop planning*.
 final class FeastStopPressed extends FeastQuestionReply {
   const FeastStopPressed();
 }
 
-/// Shows [question]; resolves to the cook's reply, or null for *Later* (or
-/// a sheet closed because another phone answered). [onShown] is given the
-/// sheet's own context, so the screen can close it.
+/// Shows [question] of feast [feastId]; resolves to *Stop planning*, or
+/// null for *Later* and for a sheet the screen closed because the question
+/// was answered, here or on another device. [onShown] is given the sheet's
+/// own context, so the screen can close it.
 Future<FeastQuestionReply?> showFeastQuestionSheet(
   BuildContext context,
+  String feastId,
   FeastQuestion question, {
   void Function(BuildContext sheet)? onShown,
 }) => showAnsiSheet<FeastQuestionReply>(
   context: context,
   builder: (sheet) {
     onShown?.call(sheet);
-    return FeastQuestionSheet(question: question);
+    return FeastQuestionSheet(feastId: feastId, question: question);
   },
 );
 
-class FeastQuestionSheet extends HookWidget {
-  const FeastQuestionSheet({required this.question, super.key});
+class FeastQuestionSheet extends HookConsumerWidget {
+  const FeastQuestionSheet({
+    required this.feastId,
+    required this.question,
+    super.key,
+  });
 
+  final String feastId;
   final FeastQuestion question;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final other = useTextEditingController();
     final typing = useState(false);
     final text = useValueListenable(other).text.trim();
+    final provider = feastPlanningControllerProvider(feastId);
+    final screen = ref.watch(provider);
+    final pending = switch (screen.send) {
+      final FeastSend s when s.kind == FeastReplyKind.answer => s,
+      _ => null,
+    };
 
-    void send(String answer) =>
-        Navigator.of(context).pop(FeastAnswered(answer));
+    void send(String answer) {
+      if (!screen.canSend) return;
+      unawaited(ref.read(provider.notifier).answer(answer));
+    }
+
+    /// The option's foot: *Sending…* or *Couldn't send*, when it is the one.
+    Widget? footFor(String label) {
+      if (pending == null || pending.label != label) return null;
+      return Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Row(
+          children: [
+            if (pending.sending) ...[
+              const SizedBox(width: 12, height: 12, child: FCircularProgress()),
+              const SizedBox(width: 8),
+            ],
+            Text(
+              pending.sending ? 'Sending…' : 'Couldn’t send. Try again.',
+              style: ansiMono(
+                size: 11,
+                color: pending.sending
+                    ? AnsiColors.muted
+                    : AnsiColors.cautionInk,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return AnsiSheetShell(
       title: feastTopicLabel(question.topic),
@@ -75,33 +114,47 @@ class FeastQuestionSheet extends HookWidget {
         for (final (i, o) in question.options.indexed)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: AnsiTap(
-              key: ValueKey('feast-option-$i'),
-              onTap: () => send(o.label),
-              child: Container(
-                // The tap target centres its child: the card is the row.
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AnsiColors.surface,
-                  border: Border.all(color: AnsiColors.line),
-                  borderRadius: BorderRadius.circular(AnsiRadii.box),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      o.label,
-                      style: ansiSans(size: 15, weight: FontWeight.w600),
+            child: Opacity(
+              // While one is sending, the others dim.
+              opacity:
+                  pending != null && pending.sending && pending.label != o.label
+                  ? 0.45
+                  : 1,
+              child: AnsiTap(
+                key: ValueKey('feast-option-$i'),
+                onTap: () => send(o.label),
+                child: Container(
+                  // The tap target centres its child: the card is the row.
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: pending?.label == o.label && !pending!.sending
+                        ? AnsiColors.caution
+                        : AnsiColors.surface,
+                    border: Border.all(
+                      color: pending?.label == o.label && !pending!.sending
+                          ? AnsiColors.cautionLine
+                          : AnsiColors.line,
                     ),
-                    if (o.description.isNotEmpty) ...[
-                      const SizedBox(height: 3),
+                    borderRadius: BorderRadius.circular(AnsiRadii.box),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        o.description,
-                        style: ansiSans(size: 13, color: AnsiColors.muted),
+                        o.label,
+                        style: ansiSans(size: 15, weight: FontWeight.w600),
                       ),
+                      if (o.description.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          o.description,
+                          style: ansiSans(size: 13, color: AnsiColors.muted),
+                        ),
+                      ],
+                      ?footFor(o.label),
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -119,7 +172,7 @@ class FeastQuestionSheet extends HookWidget {
               ),
             ),
           )
-        else
+        else ...[
           Row(
             children: [
               Expanded(
@@ -142,6 +195,8 @@ class FeastQuestionSheet extends HookWidget {
               ),
             ],
           ),
+          ?footFor(text),
+        ],
         const SizedBox(height: 10),
         FButton(
           key: const ValueKey('feast-later'),

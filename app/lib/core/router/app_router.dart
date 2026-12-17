@@ -19,6 +19,7 @@ import '../../features/books/presentation/book_page_view.dart';
 import '../../features/books/presentation/library_view.dart';
 import '../../features/cook_plan/presentation/cook_view.dart';
 import '../../features/cook_plan/presentation/leftovers_view.dart';
+import '../../features/feast/domain/feast_run.dart' show FeastPlanIntent;
 import '../../features/feast/presentation/feast_kitchen_form.dart';
 import '../../features/feast/presentation/feast_planning_view.dart';
 import '../../features/feast/presentation/feast_timeline_view.dart';
@@ -298,8 +299,16 @@ GoRouter router(Ref ref) {
           _page(
             path: '/feasts/:id/planning',
             name: 'feast-planning',
-            builder: (state) =>
-                FeastPlanningView(feastId: state.pathParameters['id']!),
+            // Only a *Plan* tap carries an intent. It is an object, so it
+            // is never written to the browser's history: a refresh, a link
+            // or a push opens the screen to read, never to start.
+            builder: (state) => FeastPlanningView(
+              feastId: state.pathParameters['id']!,
+              intent: switch (state.extra) {
+                final FeastPlanIntent intent => intent,
+                _ => FeastPlanIntent.show,
+              },
+            ),
           ),
           // `/receipts/review` is declared before `/receipts/:id` so `review`
           // is not read as an id. The scan is one route: nothing is written

@@ -1,7 +1,8 @@
-/// The planning screen and its controller against a server played in
-/// memory: a run asked for as the screen opens, its rows as the server moves
-/// it, a cook's answer and the words for who gave it, the endings, and a
-/// failure told in a sentence.
+/// The planning controller against a server played in memory: it reads
+/// first and decides nothing from this device's rows; only a *Plan* tap
+/// starts, once caught up, and the server decides; a cook's word is sent
+/// once per tap, retried with the same id; and a server it cannot reach is
+/// said, never taken for a feast that is gone.
 library;
 
 import 'dart:async';
@@ -14,16 +15,11 @@ import 'package:ansi/features/feast/domain/feast_repository.dart';
 import 'package:ansi/features/feast/domain/feast_run.dart';
 import 'package:ansi/features/feast/domain/home_kitchen.dart';
 import 'package:ansi/features/feast/presentation/feast_planning_controller.dart';
-import 'package:ansi/features/feast/presentation/feast_planning_view.dart';
 import 'package:ansi/features/recipes/domain/recipe.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 // Riverpod 3 keeps `Override` in the misc barrel.
 import 'package:hooks_riverpod/misc.dart' show Override;
-
-import '../../helpers/forui_semantics.dart';
-import '../../helpers/pump_app.dart';
 
 const _feastId = 'f-1';
 const _ada = 'm-ada';
@@ -103,93 +99,145 @@ class _Kitchens implements HomeKitchenRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// The server, in memory: runs as the test writes them.
-class _Runs implements FeastRunRepository {
-  final runs = <FeastRun>[];
-  final requests = <FeastRunRequest>[];
-  final replies = <(FeastReplyKind, String?, String?, int?)>[];
-  final _changed = StreamController<void>.broadcast();
-  Error? startFails;
+/// The server, in memory: a feast, its plan and its newest run, as the test
+/// sets them; every call recorded.
+class _Server implements FeastRunRepository {
+  FeastReadFeast? feast = FeastReadFeast(
+    id: _feastId,
+    name: 'Christmas dinner',
+    day: DateTime(2026, 12, 24),
+    eatAt: 14 * 60,
+  );
+  FeastReadPlan? plan;
+  FeastRun? run;
+  DateTime now = DateTime.utc(2026, 12, 20, 11, 4);
 
-  FeastRun? get latest => runs.isEmpty ? null : runs.last;
+  /// While true, every call fails as no network does.
+  bool unreachable = false;
+  int reads = 0;
+  final starts = <(String runId, FeastStartMode mode, String? replace)>[];
 
-  void put(FeastRun run) {
-    final i = runs.indexWhere((r) => r.id == run.id);
-    if (i < 0) {
-      runs.add(run);
-    } else {
-      runs[i] = run;
-    }
-    _changed.add(null);
+  /// Every start's run id, those that never arrived included.
+  final attempts = <String>[];
+  final replies = <(String replyId, FeastReplyKind kind, String? answer)>[];
+
+  /// What the next reply answers; sent by default.
+  FeastReplyOutcome Function(FeastReplyKind kind)? replyAnswer;
+  final bell = StreamController<FeastBell>.broadcast();
+
+  @override
+  Future<FeastPlanningRead> read(
+    String feastId, {
+    bool withPlan = false,
+  }) async {
+    reads++;
+    if (unreachable) throw const FeastUnreachable('offline');
+    return FeastPlanningRead(now: now, feast: feast, plan: plan, run: run);
   }
 
   @override
-  Stream<FeastRun?> watchLatest(String feastId) => Stream.multi((out) {
-    out.add(latest);
-    final sub = _changed.stream.listen((_) => out.add(latest));
-    out.onCancel = sub.cancel;
-  });
-
-  @override
-  Future<String> start(FeastRunRequest request) async {
-    if (startFails case final Error e) throw e;
-    requests.add(request);
-    final id = 'run-${requests.length}';
-    put(
-      FeastRun(
-        id: id,
-        feastId: request.feastId,
-        fingerprint: request.fingerprint,
-        status: FeastRunStatus.queued,
-        createdAt: DateTime.utc(2026, 12, 20, 10),
-        requestedBy: _ada,
-        requestedDevice: _here,
-      ),
+  Future<FeastStartOutcome> start(
+    FeastRunRequest request, {
+    required String runId,
+    required FeastStartMode mode,
+    String? replace,
+  }) async {
+    attempts.add(runId);
+    if (unreachable) throw const FeastUnreachable('offline');
+    starts.add((runId, mode, replace));
+    final going = run;
+    if (going != null && going.status.going) return FeastStartGoing(going.id);
+    run = FeastRun(
+      id: runId,
+      feastId: request.feastId,
+      fingerprint: request.fingerprint,
+      status: FeastRunStatus.queued,
+      createdAt: DateTime.utc(2026, 12, 20, 11),
+      requestedBy: _ada,
+      requestedDevice: _here,
+      dishes: [
+        for (final (i, d) in request.dishes.indexed)
+          FeastRunDish(
+            idx: i,
+            title: d.title,
+            progress: FeastDishProgress.waiting,
+          ),
+      ],
     );
-    return id;
+    return FeastStarted(runId);
   }
 
   @override
-  Future<void> reply(
+  Future<FeastReplyOutcome> reply(
     String runId,
     FeastReplyKind kind, {
+    required String replyId,
     String? toolUseId,
     String? answer,
     int? round,
-  }) async => replies.add((kind, toolUseId, answer, round));
+  }) async {
+    if (unreachable) throw const FeastUnreachable('offline');
+    replies.add((replyId, kind, answer));
+    return replyAnswer?.call(kind) ?? const FeastReplySent();
+  }
+
+  @override
+  Stream<FeastBell> changes(String feastId) => bell.stream;
+
+  @override
+  Stream<FeastRunStatus?> watchBadge(String feastId) =>
+      Stream.value(run?.status);
+
+  @override
+  Stream<FeastPlanningHint?> watchAnyPlanning() => Stream.value(null);
 }
 
-FeastRun _as(
-  FeastRun r,
+class _Signals implements FeastSyncSignals {
+  bool caughtUp = true;
+  int waited = 0;
+  final back = StreamController<void>.broadcast();
+
+  @override
+  Future<bool> catchUp(Duration within) async {
+    waited++;
+    return caughtUp;
+  }
+
+  @override
+  Stream<void> backOnline() => back.stream;
+}
+
+FeastRun _run(
   FeastRunStatus status, {
+  String id = 'run-1',
   FeastQuestion? question,
   List<FeastRunAnswer> answers = const [],
   List<String>? bestViolations,
   FeastRunError? error,
-  String? requestedBy,
-  String? requestedDevice,
-  double spentUsd = 0,
-  double capUsd = 5,
+  String? stoppedBy,
   int round = 1,
-  List<FeastRunDish> dishes = const [],
 }) => FeastRun(
-  id: r.id,
-  feastId: r.feastId,
-  fingerprint: r.fingerprint,
+  id: id,
+  feastId: _feastId,
+  fingerprint: 'f' * 64,
   status: status,
-  createdAt: r.createdAt,
+  createdAt: DateTime(2026, 12, 20, 11),
   round: round,
-  spentUsd: spentUsd,
-  capUsd: capUsd,
+  spentUsd: 0.57,
   question: question,
   answers: answers,
   bestViolations: bestViolations,
   error: error,
-  requestedBy: requestedBy ?? r.requestedBy,
-  requestedDevice: requestedDevice ?? r.requestedDevice,
+  requestedBy: _jun,
+  requestedDevice: 'phone-b',
+  stoppedBy: stoppedBy,
   startedAt: DateTime(2026, 12, 20, 11, 2),
   planningStartedAt: DateTime(2026, 12, 20, 11, 3),
-  dishes: dishes,
+  finishedAt: status.going ? null : DateTime(2026, 12, 20, 11, 52),
+  dishes: const [
+    FeastRunDish(idx: 0, title: 'Nut Roast', progress: FeastDishProgress.done),
+    FeastRunDish(idx: 1, title: 'Gravy', progress: FeastDishProgress.going),
+  ],
 );
 
 const _oven = FeastQuestion(
@@ -205,7 +253,8 @@ const _oven = FeastQuestion(
 void main() {
   late _Feasts feasts;
   late _Kitchens kitchens;
-  late _Runs runs;
+  late _Server server;
+  late _Signals signals;
   late Map<String, Recipe> recipes;
   late ProviderContainer container;
 
@@ -214,7 +263,7 @@ void main() {
       (ref) async => FeastPlanner(
         feasts: feasts,
         kitchens: kitchens,
-        runs: runs,
+        runs: server,
         sources: FeastPlannerSources(
           recipe: (id) async => recipes[id],
           overrides: (_) async => const {},
@@ -224,397 +273,281 @@ void main() {
         memberId: _ada,
       ),
     ),
+    feastSyncSignalsProvider.overrideWithValue(signals),
   ];
 
   setUp(() {
     feasts = _Feasts();
     kitchens = _Kitchens();
-    runs = _Runs();
+    server = _Server();
+    signals = _Signals();
     recipes = {
       'r-roast': _recipe('r-roast', 'Nut Roast'),
       'r-gravy': _recipe('r-gravy', 'Gravy'),
     };
-    container = ProviderContainer(overrides: overrides());
+    // The screen holds the controller for as long as it shows.
+    container = ProviderContainer(overrides: overrides())
+      ..listen(feastPlanningControllerProvider(_feastId), (_, _) {});
     addTearDown(container.dispose);
   });
 
   FeastPlanningController controller() =>
       container.read(feastPlanningControllerProvider(_feastId).notifier);
-  FeastPlanningState state() =>
+  FeastPlanningScreen screen() =>
       container.read(feastPlanningControllerProvider(_feastId));
+  FeastPlanningState state() => screen().state;
 
-  Future<void> settle() => pumpEventQueue();
-
-  Future<FeastRun> opened() async {
-    await controller().begin();
-    await settle();
-    return runs.latest!;
+  Future<void> open([FeastPlanIntent intent = FeastPlanIntent.show]) async {
+    await controller().open(intent);
+    await pumpEventQueue();
   }
 
-  test('with no kitchen, the kitchen is asked for and nothing else', () async {
-    kitchens.kitchen = null;
-    await controller().begin();
-    expect(state(), isA<FeastPlanningKitchen>());
-    expect(runs.requests, isEmpty);
-  });
+  group('opening only reads', () {
+    test('a cold open with nothing here that reads a question shows it, and '
+        'starts nothing', () async {
+      feasts.feast = null;
+      kitchens.kitchen = null;
+      server.run = _run(FeastRunStatus.asking, question: _oven);
+      await open();
+      final s = state() as FeastPlanningTimings;
+      expect(s.question, _oven);
+      expect(s.facts.name, 'Christmas dinner');
+      expect(s.started, 'On Jun’s phone, 11:02');
+      expect(server.starts, isEmpty);
+      expect(signals.waited, 0, reason: 'nothing is built to plan from');
+    });
 
-  test('opening asks the server once, with each dish’s recipe', () async {
-    final run = await opened();
-    expect(runs.requests, hasLength(1));
-    final request = runs.requests.single;
-    expect(request.feastId, _feastId);
-    expect(request.dishes.map((d) => d.title), ['Nut Roast', 'Gravy']);
-    expect(request.inputs['title'], 'Christmas dinner');
-    expect(run.status, FeastRunStatus.queued);
-    final s = state() as FeastPlanningRecipes;
-    expect(s.rows.map((r) => r.progress), [
-      FeastDishProgress.waiting,
-      FeastDishProgress.waiting,
-    ]);
+    test('show never starts, whatever the read says', () async {
+      await open();
+      expect(state(), isA<FeastPlanningNotPlanned>());
+      server.run = _run(FeastRunStatus.notQuite, bestViolations: ['x']);
+      await controller().tryNow();
+      expect(state(), isA<FeastPlanningNotQuite>());
+      server.run = _run(FeastRunStatus.stopped);
+      await controller().tryNow();
+      expect(state(), isA<FeastPlanningStopped>());
+      expect(server.starts, isEmpty);
+    });
 
-    // Opened again, the run under way is followed, not asked for twice.
-    container.invalidate(feastPlanningControllerProvider(_feastId));
-    await controller().begin();
-    await settle();
-    expect(runs.requests, hasLength(1));
-  });
-
-  test(
-    'the recipes as the server goes through them, and who started it',
-    () async {
-      final run = await opened();
-      runs.put(
-        _as(
-          run,
-          FeastRunStatus.recipes,
-          dishes: const [
-            FeastRunDish(
-              idx: 0,
-              title: 'Nut Roast',
-              progress: FeastDishProgress.done,
-              took: Duration(seconds: 40),
-            ),
-            FeastRunDish(
-              idx: 1,
-              title: 'Gravy',
-              progress: FeastDishProgress.going,
-            ),
-          ],
-        ),
-      );
-      await settle();
-      final s = state() as FeastPlanningRecipes;
-      expect(s.rows.first.took, const Duration(seconds: 40));
-      expect(s.rows.last.progress, FeastDishProgress.going);
-      expect(s.started, 'On this phone, 11:02');
-
-      runs.put(
-        _as(
-          run,
-          FeastRunStatus.recipes,
-          requestedBy: _jun,
-          requestedDevice: 'phone-b',
-        ),
-      );
-      await settle();
+    test('a first read that fails is *Can’t reach Ansi*, never gone, and '
+        'the next that works shows the run', () async {
+      server.unreachable = true;
+      await open();
+      expect(state(), isA<FeastPlanningUnreachable>());
       expect(
-        (state() as FeastPlanningRecipes).started,
-        'On Jun’s phone, 11:02',
+        (state() as FeastPlanningUnreachable).nextTryAt,
+        isNotNull,
+        reason: 'it says when it tries again',
       );
-    },
-  );
+      server
+        ..unreachable = false
+        ..run = _run(FeastRunStatus.recipes);
+      await controller().tryNow();
+      final s = state() as FeastPlanningRecipes;
+      expect(s.rows.map((r) => r.progress), [
+        FeastDishProgress.done,
+        FeastDishProgress.going,
+      ]);
+    });
 
-  test('a question, answered here: the reply names it, and the row says you '
-      'chose', () async {
-    final run = await opened();
-    runs.put(_as(run, FeastRunStatus.asking, question: _oven));
-    await settle();
-    final asking = state() as FeastPlanningTimings;
-    expect(asking.question?.toolUseId, 'tu-1');
-
-    controller().showing(_oven);
-    await controller().answer('All at 200°');
-    expect(runs.replies.single, (
-      FeastReplyKind.answer,
-      'tu-1',
-      'All at 200°',
-      null,
-    ));
-    expect(
-      (state() as FeastPlanningTimings).question,
-      isNull,
-      reason: 'the sheet does not come back while the answer goes up',
+    test(
+      'a later read that fails keeps the last state the device saw',
+      () async {
+        server.run = _run(FeastRunStatus.planning);
+        await open();
+        expect(state(), isA<FeastPlanningTimings>());
+        server.unreachable = true;
+        await controller().tryNow();
+        expect(state(), isA<FeastPlanningTimings>());
+      },
     );
 
-    runs.put(
-      _as(
-        run,
-        FeastRunStatus.planning,
-        answers: const [
-          FeastRunAnswer(
-            toolUseId: 'tu-1',
-            topic: 'oven',
-            answer: 'All at 200°',
-            memberId: _ada,
-          ),
-        ],
-      ),
+    test('gone only on the server’s word', () async {
+      server.feast = null;
+      await open();
+      expect(state(), isA<FeastPlanningGone>());
+    });
+
+    test(
+      'the doorbell, the rejoin and the network’s return each read',
+      () async {
+        await open();
+        final before = server.reads;
+        server.bell.add(FeastBell.subscribed);
+        await pumpEventQueue();
+        server.run = _run(FeastRunStatus.recipes);
+        server.bell.add(FeastBell.ring);
+        await pumpEventQueue();
+        expect(state(), isA<FeastPlanningRecipes>());
+        signals.back.add(null);
+        await pumpEventQueue();
+        controller().resumed();
+        await pumpEventQueue();
+        expect(server.reads, before + 4);
+      },
     );
-    await settle();
-    final after = state() as FeastPlanningTimings;
-    expect(after.answers.single.who, 'you chose');
-    expect(after.answeredBy, isNull);
   });
 
-  test(
-    'a question answered on another phone says whose answer it was',
-    () async {
-      final run = await opened();
-      runs.put(_as(run, FeastRunStatus.asking, question: _oven));
-      await settle();
+  group('a Plan tap', () {
+    test('starts once caught up, with a run id kept for its retries, and '
+        'the server decides', () async {
+      await open(FeastPlanIntent.plan);
+      expect(signals.waited, 1);
+      expect(server.starts, hasLength(1));
+      final (runId, mode, replace) = server.starts.single;
+      expect(mode, FeastStartMode.plan);
+      expect(replace, isNull);
+      expect(state(), isA<FeastPlanningRecipes>());
+      expect(server.run!.id, runId);
+    });
+
+    test('a start that cannot reach the server says so, and its retry is '
+        'the same run', () async {
+      await open();
+      server.unreachable = true;
+      await controller().plan();
+      expect((state() as FeastPlanningFailed).message, feastStartUnreachable);
+      expect(server.starts, isEmpty);
+      server.unreachable = false;
+      await controller().tryAgain();
+      expect(server.starts, hasLength(1));
+      expect(server.attempts, hasLength(2));
+      expect(server.attempts.toSet(), hasLength(1));
+    });
+
+    test('while a run goes, a Plan tap starts nothing', () async {
+      server.run = _run(FeastRunStatus.planning);
+      await open(FeastPlanIntent.planAgain);
+      expect(server.starts, isEmpty);
+      expect(state(), isA<FeastPlanningTimings>());
+    });
+
+    test(
+      'a plan kept: *Plan* shows it, *Plan again* asks the server',
+      () async {
+        server.plan = const FeastReadPlan(
+          hasPlan: true,
+          plan: {'tasks': <Object?>[]},
+          spentUsd: 0.4,
+        );
+        await open(FeastPlanIntent.plan);
+        expect(server.starts, isEmpty);
+        expect(state(), isA<FeastPlanningReady>());
+        await controller().open(FeastPlanIntent.planAgain);
+        await pumpEventQueue();
+        expect(server.starts.single.$2, FeastStartMode.planAgain);
+      },
+    );
+
+    test('not caught up: it says it cannot plan offline, and starts '
+        'nothing', () async {
+      signals.caughtUp = false;
+      await open(FeastPlanIntent.plan);
+      expect((state() as FeastPlanningFailed).message, feastCannotPlanOffline);
+      expect(server.starts, isEmpty);
+    });
+
+    test('caught up with no kitchen asks for it, then carries on', () async {
+      kitchens.kitchen = null;
+      await open(FeastPlanIntent.plan);
+      expect(state(), isA<FeastPlanningKitchen>());
+      expect(server.starts, isEmpty);
+      await controller().kitchenSaved(HomeKitchen.firstGuess);
+      await pumpEventQueue();
+      expect(server.starts, hasLength(1));
+    });
+
+    test('a recipe gone from the Library, once caught up', () async {
+      recipes.remove('r-gravy');
+      await open(FeastPlanIntent.plan);
+      final s = state() as FeastPlanningFailed;
+      expect(s.message, startsWith('Gravy isn’t in the Library any more.'));
+      expect(s.canTryAgain, isFalse);
+      expect(server.starts, isEmpty);
+    });
+
+    test('*Start over* names the run it replaces', () async {
+      server.run = _run(FeastRunStatus.notQuite, bestViolations: const []);
+      await open();
+      await controller().startOver();
+      expect(server.starts.single.$2, FeastStartMode.startOver);
+      expect(server.starts.single.$3, 'run-1');
+    });
+  });
+
+  group('a cook’s word', () {
+    test('an answer is sent once, shows as sending, and its question goes '
+        'once the server has it', () async {
+      server.run = _run(FeastRunStatus.asking, question: _oven);
+      await open();
+      final sending = controller().answer('All at 200°');
+      expect(screen().send!.sending, isTrue);
+      expect(screen().send!.label, 'All at 200°');
+      await sending;
+      await pumpEventQueue();
+      expect(screen().send, isNull);
+      expect((state() as FeastPlanningTimings).question, isNull);
+      expect(server.replies.single.$2, FeastReplyKind.answer);
+    });
+
+    test('a failed send turns to *Couldn’t send*, and the same tap again is '
+        'the same reply', () async {
+      server.run = _run(FeastRunStatus.asking, question: _oven);
+      await open();
+      server.unreachable = true;
+      await controller().answer('All at 200°');
+      expect(screen().send!.sending, isFalse);
+      final id = screen().send!.replyId;
+      server.unreachable = false;
+      await controller().answer('All at 200°');
+      expect(server.replies.single.$1, id);
+    });
+
+    test('answered first elsewhere: it says who, and what', () async {
+      server
+        ..run = _run(FeastRunStatus.asking, question: _oven)
+        ..replyAnswer = (_) =>
+            const FeastReplyAnswered(by: _jun, answer: 'One after another');
+      await open();
       controller().showing(_oven);
-      runs.put(
-        _as(
-          run,
-          FeastRunStatus.planning,
-          answers: const [
-            FeastRunAnswer(
-              toolUseId: 'tu-1',
-              topic: 'oven',
-              answer: 'One after another',
-              memberId: _jun,
-            ),
-          ],
-        ),
-      );
-      await settle();
+      await controller().answer('All at 200°');
+      await pumpEventQueue();
       final s = state() as FeastPlanningTimings;
       expect(s.question, isNull);
-      expect(s.answeredBy, 'Jun');
-      expect(s.answers.single.who, 'Jun chose');
-      expect(runs.replies, isEmpty);
-    },
-  );
-
-  test('ready shows the plan the server kept on the feast', () async {
-    final run = await opened();
-    feasts.record = FeastPlanRecord(
-      feastId: _feastId,
-      plan: const {'tasks': <Object?>[]},
-      setup: const {},
-      fingerprint: run.fingerprint,
-      spentUsd: 0.42,
-    );
-    runs.put(_as(run, FeastRunStatus.ready, spentUsd: 0.42));
-    await settle();
-    final s = state() as FeastPlanningReady;
-    expect(s.spentUsd, closeTo(0.42, 1e-9));
-
-    // Opened again with the plan current: nothing is asked for.
-    container.invalidate(feastPlanningControllerProvider(_feastId));
-    await controller().begin();
-    await settle();
-    expect(runs.requests, hasLength(1));
-    expect(state(), isA<FeastPlanningReady>());
-  });
-
-  test('not quite there: Keep planning names its round, Use it as it is and '
-      'Stop are replies', () async {
-    final run = await opened();
-    runs.put(
-      _as(
-        run,
-        FeastRunStatus.notQuite,
-        bestViolations: const ['Two jobs at 13:50 for one cook.'],
-        spentUsd: 0.8,
-        round: 2,
-      ),
-    );
-    await settle();
-    final s = state() as FeastPlanningNotQuite;
-    expect(s.clashes, ['Two jobs at 13:50 for one cook.']);
-    expect(s.canKeepPlanning, isTrue);
-    expect(s.capped, isFalse);
-    expect(s.hasBestGo, isTrue);
-    await controller().keepPlanning();
-    await controller().useAsItIs();
-    expect(
-      [for (final r in runs.replies) (r.$1, r.$4)],
-      [(FeastReplyKind.keepPlanning, 2), (FeastReplyKind.useAsIs, null)],
-    );
-
-    runs.put(_as(run, FeastRunStatus.notQuite, round: feastMaxRounds));
-    await settle();
-    final last = state() as FeastPlanningNotQuite;
-    expect(last.canKeepPlanning, isFalse);
-    expect(last.hasBestGo, isFalse, reason: 'no best go, no Use it as it is');
-  });
-
-  test(r'at the cap: Allow another $5', () async {
-    final run = await opened();
-    runs.put(
-      _as(
-        run,
-        FeastRunStatus.capped,
-        bestViolations: const ['A clash.'],
-        spentUsd: 5,
-      ),
-    );
-    await settle();
-    final s = state() as FeastPlanningNotQuite;
-    expect(s.capped, isTrue);
-    expect(s.capUsd, 5);
-    await controller().allowMore();
-    expect(runs.replies.single.$1, FeastReplyKind.allowMore);
-  });
-
-  test('a cook’s stop ends it; Start over asks again', () async {
-    final run = await opened();
-    runs.put(_as(run, FeastRunStatus.stopped));
-    await settle();
-    expect(state(), isA<FeastPlanningStopped>());
-    await controller().startOver();
-    await settle();
-    expect(runs.requests, hasLength(2));
-    expect(state(), isA<FeastPlanningRecipes>());
-  });
-
-  test('the server’s failure is its sentence alone; Try again carries the '
-      'same run on', () async {
-    final run = await opened();
-    runs.put(
-      _as(
-        run,
-        FeastRunStatus.stopped,
-        error: const FeastRunError('Couldn’t reach Claude.', code: 'busy'),
-      ),
-    );
-    await settle();
-    final s = state() as FeastPlanningFailed;
-    expect(s.message, 'Couldn’t reach Claude.');
-    expect(s.canTryAgain, isTrue);
-    expect('${s.error}', 'Couldn’t reach Claude. (feast-plan: busy)');
-    await controller().tryAgain();
-    expect(runs.replies.single.$1, FeastReplyKind.tryAgain);
-    expect(runs.requests, hasLength(1));
-  });
-
-  test('a failure on this phone never shows a class name', () async {
-    runs.startFails = StateError('Bad state: the database is closed');
-    await controller().begin();
-    final s = state() as FeastPlanningFailed;
-    expect(s.message, feastPhoneFailure);
-    expect(s.message, isNot(contains('Error')));
-    expect(s.message, isNot(contains('Exception')));
-    expect(s.error, isA<StateError>(), reason: 'kept for Copy details');
-  });
-
-  test('a dish gone from the Library cannot be tried again', () async {
-    recipes.remove('r-gravy');
-    await controller().begin();
-    final s = state() as FeastPlanningFailed;
-    expect(s.message, startsWith('Gravy isn’t in the Library any more.'));
-    expect(s.canTryAgain, isFalse);
-    expect(runs.requests, isEmpty);
-  });
-
-  group('the screen', () {
-    Future<FeastRun> pumpScreen(WidgetTester tester) async {
-      filterForuiSemanticsAssertions();
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(420, 1400);
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        routedHost(
-          initial: '/planning',
-          routes: {
-            '/week': (_, _) => const Text('the week'),
-            '/planning': (_, _) =>
-                const Material(child: FeastPlanningView(feastId: _feastId)),
-          },
-          overrides: overrides(),
-        ),
+      expect(
+        s.answeredFirst,
+        'Jun answered first: One after another. Claude is carrying on.',
       );
-      await _settle(tester);
-      return runs.latest!;
-    }
-
-    Future<void> show(WidgetTester tester, FeastRun run) async {
-      runs.put(run);
-      await _settle(tester);
-    }
-
-    testWidgets('a wait says it is fine to lock the phone, and Stop planning '
-        'stops it', (tester) async {
-      final run = await pumpScreen(tester);
-      await show(tester, _as(run, FeastRunStatus.recipes));
-      expect(find.text('Going through the recipes'), findsOneWidget);
-      expect(find.text(feastSafeToLock), findsOneWidget);
-      expect(find.text('On this phone, 11:02'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('feast-stop-planning')));
-      await _settle(tester);
-      expect(runs.replies.single.$1, FeastReplyKind.stop);
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('the week'), findsOneWidget, reason: 'and leaves');
     });
 
-    testWidgets('the server’s failure shows as its sentence, never a class '
-        'or a code', (tester) async {
-      final run = await pumpScreen(tester);
-      await show(
-        tester,
-        _as(
-          run,
-          FeastRunStatus.stopped,
-          error: const FeastRunError(
-            'The connection to the feast planner dropped.',
-            code: 'unreachable',
-          ),
-        ),
-      );
-      expect(find.text('Couldn’t plan the feast.'), findsOneWidget);
-      expect(
-        find.text('The connection to the feast planner dropped.'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Exception'), findsNothing);
-      expect(find.textContaining('Failure'), findsNothing);
-      expect(find.textContaining('unreachable'), findsNothing);
-      expect(find.byKey(const ValueKey('feast-try-again')), findsOneWidget);
-    });
+    test(
+      '*Stop planning* stays on the screen, which says who stopped it',
+      () async {
+        server.run = _run(FeastRunStatus.planning);
+        await open();
+        await controller().stop();
+        server.run = _run(FeastRunStatus.stopped, stoppedBy: _ada);
+        await controller().tryNow();
+        final s = state() as FeastPlanningStopped;
+        expect(s.by, startsWith('You stopped it at '));
+        expect(s.spentUsd, closeTo(0.57, 1e-9));
+        expect(server.replies.single.$2, FeastReplyKind.stop);
+      },
+    );
 
-    testWidgets(r'at the cap: what it spent, and Allow another $5', (
-      tester,
-    ) async {
-      final run = await pumpScreen(tester);
-      await show(
-        tester,
-        _as(
-          run,
-          FeastRunStatus.capped,
-          bestViolations: const ['Two jobs at 13:50 for one cook.'],
-          spentUsd: 5,
-        ),
-      );
-      expect(
-        find.textContaining(r'Claude has spent $5.00 on this feast'),
-        findsOneWidget,
-      );
-      expect(find.text(r'Allow another $5'), findsOneWidget);
-      expect(
-        find.text(r'Claude carries on from here, up to $10 for this feast.'),
-        findsOneWidget,
-      );
-      expect(find.byKey(const ValueKey('feast-use-as-is')), findsOneWidget);
-      expect(find.byKey(const ValueKey('feast-keep-planning')), findsNothing);
-    });
+    test(
+      'a word to a run that moved on sends nothing more and reads',
+      () async {
+        server
+          ..run = _run(FeastRunStatus.capped)
+          ..replyAnswer = (_) => const FeastReplyMoved('stopped');
+        await open();
+        final before = server.reads;
+        await controller().allowMore();
+        await pumpEventQueue();
+        expect(screen().send, isNull);
+        expect(server.reads, greaterThan(before));
+      },
+    );
   });
-}
-
-/// Lets the controller's reads finish outside the test's fake clock, then
-/// draws.
-Future<void> _settle(WidgetTester tester) async {
-  await tester.runAsync(pumpEventQueue);
-  await tester.pump();
-  await tester.pump();
 }

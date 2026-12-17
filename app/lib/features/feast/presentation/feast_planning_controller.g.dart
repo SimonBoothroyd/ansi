@@ -8,25 +8,28 @@ part of 'feast_planning_controller.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// The planning of one feast. Kept alive, so a cook who leaves comes back to
-/// the same screen; the run itself lives on the server.
+/// The planning of one feast, read from the server for as long as a screen
+/// shows it. Shared by the planning screen, the feast form and the
+/// take-off sheet, so they agree.
 
 @ProviderFor(FeastPlanningController)
 const feastPlanningControllerProvider = FeastPlanningControllerFamily._();
 
-/// The planning of one feast. Kept alive, so a cook who leaves comes back to
-/// the same screen; the run itself lives on the server.
+/// The planning of one feast, read from the server for as long as a screen
+/// shows it. Shared by the planning screen, the feast form and the
+/// take-off sheet, so they agree.
 final class FeastPlanningControllerProvider
-    extends $NotifierProvider<FeastPlanningController, FeastPlanningState> {
-  /// The planning of one feast. Kept alive, so a cook who leaves comes back to
-  /// the same screen; the run itself lives on the server.
+    extends $NotifierProvider<FeastPlanningController, FeastPlanningScreen> {
+  /// The planning of one feast, read from the server for as long as a screen
+  /// shows it. Shared by the planning screen, the feast form and the
+  /// take-off sheet, so they agree.
   const FeastPlanningControllerProvider._({
     required FeastPlanningControllerFamily super.from,
     required String super.argument,
   }) : super(
          retry: null,
          name: r'feastPlanningControllerProvider',
-         isAutoDispose: false,
+         isAutoDispose: true,
          dependencies: null,
          $allTransitiveDependencies: null,
        );
@@ -46,10 +49,10 @@ final class FeastPlanningControllerProvider
   FeastPlanningController create() => FeastPlanningController();
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(FeastPlanningState value) {
+  Override overrideWithValue(FeastPlanningScreen value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<FeastPlanningState>(value),
+      providerOverride: $SyncValueProvider<FeastPlanningScreen>(value),
     );
   }
 
@@ -66,18 +69,19 @@ final class FeastPlanningControllerProvider
 }
 
 String _$feastPlanningControllerHash() =>
-    r'61ea21b5662a2c316c38396cff5945554b382bc5';
+    r'6d7f7e456a699fe77982bad99577a245f08bdecc';
 
-/// The planning of one feast. Kept alive, so a cook who leaves comes back to
-/// the same screen; the run itself lives on the server.
+/// The planning of one feast, read from the server for as long as a screen
+/// shows it. Shared by the planning screen, the feast form and the
+/// take-off sheet, so they agree.
 
 final class FeastPlanningControllerFamily extends $Family
     with
         $ClassFamilyOverride<
           FeastPlanningController,
-          FeastPlanningState,
-          FeastPlanningState,
-          FeastPlanningState,
+          FeastPlanningScreen,
+          FeastPlanningScreen,
+          FeastPlanningScreen,
           String
         > {
   const FeastPlanningControllerFamily._()
@@ -86,11 +90,12 @@ final class FeastPlanningControllerFamily extends $Family
         name: r'feastPlanningControllerProvider',
         dependencies: null,
         $allTransitiveDependencies: null,
-        isAutoDispose: false,
+        isAutoDispose: true,
       );
 
-  /// The planning of one feast. Kept alive, so a cook who leaves comes back to
-  /// the same screen; the run itself lives on the server.
+  /// The planning of one feast, read from the server for as long as a screen
+  /// shows it. Shared by the planning screen, the feast form and the
+  /// take-off sheet, so they agree.
 
   FeastPlanningControllerProvider call(String feastId) =>
       FeastPlanningControllerProvider._(argument: feastId, from: this);
@@ -99,24 +104,26 @@ final class FeastPlanningControllerFamily extends $Family
   String toString() => r'feastPlanningControllerProvider';
 }
 
-/// The planning of one feast. Kept alive, so a cook who leaves comes back to
-/// the same screen; the run itself lives on the server.
+/// The planning of one feast, read from the server for as long as a screen
+/// shows it. Shared by the planning screen, the feast form and the
+/// take-off sheet, so they agree.
 
-abstract class _$FeastPlanningController extends $Notifier<FeastPlanningState> {
+abstract class _$FeastPlanningController
+    extends $Notifier<FeastPlanningScreen> {
   late final _$args = ref.$arg as String;
   String get feastId => _$args;
 
-  FeastPlanningState build(String feastId);
+  FeastPlanningScreen build(String feastId);
   @$mustCallSuper
   @override
   void runBuild() {
     final created = build(_$args);
-    final ref = this.ref as $Ref<FeastPlanningState, FeastPlanningState>;
+    final ref = this.ref as $Ref<FeastPlanningScreen, FeastPlanningScreen>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<FeastPlanningState, FeastPlanningState>,
-              FeastPlanningState,
+              AnyNotifier<FeastPlanningScreen, FeastPlanningScreen>,
+              FeastPlanningScreen,
               Object?,
               Object?
             >;

@@ -12,12 +12,13 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 extension GuardedNavigation on BuildContext {
-  /// Pushes [location] unless the router is already showing it. A flow that
-  /// continues after the page uses [pushOnceFor].
-  void pushOnce(String location) {
+  /// Pushes [location] unless the router is already showing it, with
+  /// [extra] for the page. A flow that continues after the page uses
+  /// [pushOnceFor].
+  void pushOnce(String location, {Object? extra}) {
     final router = GoRouter.of(this);
     if (_isTop(router, location)) return;
-    unawaited(router.push<void>(location));
+    unawaited(router.push<void>(location, extra: extra));
   }
 
   /// Pushes [location] and resolves with what the pushed page pops; resolves
@@ -37,6 +38,14 @@ extension GuardedNavigation on BuildContext {
     final router = GoRouter.of(this);
     if (_isTop(router, location)) return;
     router.go(location);
+  }
+
+  /// Puts [location] in place of the page on top, unless the router is
+  /// already showing it: a page that has nothing left to show hands over.
+  void replaceOnce(String location) {
+    final router = GoRouter.of(this);
+    if (_isTop(router, location)) return;
+    unawaited(router.pushReplacement<void>(location));
   }
 
   /// Rewrites the current page's query so the address bar names its view

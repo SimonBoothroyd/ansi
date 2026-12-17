@@ -34,7 +34,6 @@ import '../../../shared/ansi_layout.dart';
 import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_sheet_shell.dart';
 import '../../../shared/ansi_tap.dart';
-import '../../../shared/guarded_navigation.dart';
 import '../../../shared/write.dart';
 import '../../account/data/household_providers.dart';
 import '../../planning/presentation/week_view_models.dart';
@@ -52,6 +51,7 @@ import 'feast_dish_palette.dart';
 import 'feast_now_card.dart';
 import 'feast_on_the_day.dart';
 import 'feast_planning_controller.dart';
+import 'feast_planning_view.dart' show FeastServerStrip, feastPlanningName;
 import 'feast_timeline_lanes.dart';
 import 'feast_timers_list.dart';
 import 'feast_view_models.dart';
@@ -67,16 +67,20 @@ class FeastTimelineView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final feast = ref.watch(feastByIdProvider(feastId)).asData?.value;
-    final record = ref.watch(feastPlanRecordProvider(feastId)).asData?.value;
-    if (feast == null) return const _Bare(title: 'Feast');
-    if (record == null || !record.hasPlan) {
-      return _Bare(
-        title: feast.name,
-        child: _NoPlan(
-          feastId: feastId,
-          past: feast.day.isBefore(ref.watch(todayProvider)),
-        ),
+    final feastRead = ref.watch(feastByIdProvider(feastId));
+    final recordRead = ref.watch(feastPlanRecordProvider(feastId));
+    final feast = feastRead.asData?.value;
+    final record = recordRead.asData?.value;
+    if (!feastRead.hasValue || !recordRead.hasValue) {
+      return const _Bare(title: 'Feast');
+    }
+    // The feast or its plan is not on this device: that means *not here
+    // yet* until the server says otherwise.
+    if (feast == null || record == null || !record.hasPlan) {
+      return _Missing(
+        feastId: feastId,
+        feast: feast,
+        past: feast?.day.isBefore(ref.watch(todayProvider)) ?? false,
       );
     }
     final live =
@@ -263,10 +267,8 @@ class _Live extends ConsumerWidget {
 
 /// *plan again*: planning from the recipes, those gone through before read
 /// from the cache, as the Week row's mark does.
-void _planAgain(BuildContext context, WidgetRef ref, String feastId) {
-  ref.invalidate(feastPlanningControllerProvider(feastId));
-  context.pushOnce(feastPlanningRoute(feastId));
-}
+void _planAgain(BuildContext context, WidgetRef ref, String feastId) =>
+    openFeastPlanning(context, feastId, FeastPlanIntent.planAgain);
 
 class _PlanAgainMark extends ConsumerWidget {
   const _PlanAgainMark({required this.feastId});
@@ -375,24 +377,138 @@ class _Bare extends StatelessWidget {
   );
 }
 
-class _NoPlan extends StatelessWidget {
-  const _NoPlan({required this.feastId, required this.past});
+/// The feast or its plan is missing on this device: the server's read says
+/// which of *Fetching your plan…*, *Being planned*, *No plan yet* and
+/// *isn't on the Week any more* is true.
+class _Missing extends HookConsumerWidget {
+  const _Missing({
+    required this.feastId,
+    required this.feast,
+    this.past = false,
+  });
 
   final String feastId;
+
+  /// Null while it is not on this device.
+  final Feast? feast;
   final bool past;
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Text('No plan yet.', style: ansiSerif(size: AnsiType.heading)),
-      const SizedBox(height: 14),
-      if (!past)
-        FButton(
-          onPress: () => context.pushOnce(feastPlanningRoute(feastId)),
-          child: const Text('Plan the feast'),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final provider = feastPlanningControllerProvider(feastId);
+    final screen = ref.watch(provider);
+    useEffect(() {
+      unawaited(ref.read(provider.notifier).open());
+      return null;
+    }, const []);
+    final state = screen.state;
+    Widget said(String heading, {String? body, Widget? action}) => Column(
+      children: [
+        Text(
+          heading,
+          textAlign: TextAlign.center,
+          style: ansiSerif(size: AnsiType.heading),
         ),
-    ],
-  );
+        if (body != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            body,
+            textAlign: TextAlign.center,
+            style: ansiMono(size: 11.5, color: AnsiColors.muted),
+          ),
+        ],
+        if (action != null) ...[const SizedBox(height: 14), action],
+      ],
+    );
+    final openPlanning = FButton(
+      key: const ValueKey('feast-open-planning'),
+      onPress: () => openFeastPlanning(context, feastId, FeastPlanIntent.show),
+      child: const Text('Open planning'),
+    );
+    final (Widget body, bool strip) = switch (state) {
+      FeastPlanningOpening() ||
+      FeastPlanningCatchingUp() ||
+      FeastPlanningKitchen() => (
+        said('Catching up with Ansi…', action: const FCircularProgress()),
+        false,
+      ),
+      FeastPlanningUnreachable() => (
+        said(
+          'Can’t check for a plan offline.',
+          body: 'This page carries on when the phone is back online.',
+        ),
+        false,
+      ),
+      FeastPlanningGone() => (
+        said(
+          'This feast isn’t on the Week any more.',
+          body: 'It was taken off, here or on another phone.',
+        ),
+        false,
+      ),
+      FeastPlanningReady(:final plannedAt) => (
+        said(
+          'Fetching your plan…',
+          body: plannedAt == null
+              ? 'It’s on its way to this phone.'
+              : 'Planned at ${_clockOf(plannedAt)}. It’s on its way to this '
+                    'phone.',
+          action: const FCircularProgress(),
+        ),
+        true,
+      ),
+      FeastPlanningRecipes() || FeastPlanningTimings() => (
+        said('Being planned.', action: openPlanning),
+        true,
+      ),
+      FeastPlanningNotPlanned() || FeastPlanningPast() => (
+        said(
+          'No plan yet.',
+          action: past || feast == null
+              ? null
+              : FButton(
+                  key: const ValueKey('feast-timeline-plan'),
+                  onPress: () =>
+                      openFeastPlanning(context, feastId, FeastPlanIntent.plan),
+                  child: const Text('Plan the feast'),
+                ),
+        ),
+        false,
+      ),
+      FeastPlanningNotQuite() ||
+      FeastPlanningStopped() ||
+      FeastPlanningFailed() => (
+        said('No plan yet.', action: openPlanning),
+        false,
+      ),
+    };
+    return FScaffold(
+      childPad: false,
+      header: FHeader.nested(
+        title: Text(
+          feast?.name ?? feastPlanningName(state) ?? 'Feast',
+          style: ansiHeaderTitle(),
+        ),
+        prefixes: [
+          FHeaderAction.back(onPress: () => ansiBack(context, home: _home)),
+        ],
+      ),
+      child: Column(
+        children: [
+          if (strip) FeastServerStrip(screen.strip),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 40, 20, 32),
+            child: body,
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _clockOf(DateTime at) {
+    final local = at.toLocal();
+    return formatClock(local.hour * 60 + local.minute);
+  }
 }
 
 /// Scrolls the now line into view once, when the page first opens on the

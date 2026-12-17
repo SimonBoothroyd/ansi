@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:forui/forui.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/text/curl_quotes.dart';
@@ -18,27 +19,37 @@ import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
 import '../../../shared/ansi_back.dart';
 import '../../../shared/ansi_modals.dart';
+import '../../../shared/ansi_server_strip.dart';
 import '../../../shared/ansi_sheet_shell.dart';
 import '../../../shared/describe_failure.dart';
 import '../../../shared/guarded_navigation.dart';
 import '../domain/feast.dart';
+import '../domain/feast_clock.dart';
 import '../domain/feast_plan.dart';
-import '../domain/feast_planner.dart';
 import '../domain/feast_spend.dart';
+import '../domain/home_kitchen.dart';
 import 'feast_kitchen_form.dart';
 import 'feast_planning_controller.dart';
 import 'feast_question_sheet.dart';
 import 'feast_week_row.dart';
 
 class FeastPlanningView extends HookConsumerWidget {
-  const FeastPlanningView({required this.feastId, super.key});
+  const FeastPlanningView({
+    required this.feastId,
+    this.intent = FeastPlanIntent.show,
+    super.key,
+  });
 
   final String feastId;
+
+  /// What opened it: only a *Plan* tap starts anything.
+  final FeastPlanIntent intent;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final provider = feastPlanningControllerProvider(feastId);
-    final state = ref.watch(provider);
+    final screen = ref.watch(provider);
+    final state = screen.state;
     final controller = ref.read(provider.notifier);
     final sheetUp = useRef(false);
     final sheetContext = useRef<BuildContext?>(null);
@@ -46,9 +57,12 @@ class FeastPlanningView extends HookConsumerWidget {
     final closedByOther = useRef(false);
 
     useEffect(() {
-      unawaited(controller.begin());
+      unawaited(controller.open(intent));
       return null;
     }, const []);
+    useOnAppLifecycleStateChange((_, now) {
+      if (now == AppLifecycleState.resumed) controller.resumed();
+    });
 
     void leave() => ansiBack(context, home: '/week');
 
@@ -81,6 +95,7 @@ class FeastPlanningView extends HookConsumerWidget {
       controller.showing(question);
       final reply = await showFeastQuestionSheet(
         context,
+        feastId,
         question,
         onShown: (sheet) => sheetContext.value = sheet,
       );
@@ -88,13 +103,10 @@ class FeastPlanningView extends HookConsumerWidget {
       sheetContext.value = null;
       asked.value = null;
       switch (reply) {
-        case FeastAnswered(:final answer):
-          unawaited(controller.answer(answer));
         case FeastStopPressed():
           unawaited(controller.stop());
-          if (context.mounted) leave();
         case null:
-          // Later, or answered on another phone: everything is kept, and
+          // Later, or answered (here or elsewhere): everything is kept, and
           // the feast's title carries on.
           if (closedByOther.value) {
             closedByOther.value = false;
@@ -106,83 +118,133 @@ class FeastPlanningView extends HookConsumerWidget {
 
     ref.listen(provider, (previous, next) {
       if (sheetUp.value) {
-        // Answered on another phone: this phone's sheet closes, and the
+        // Answered, here or on another device: the sheet closes, and the
         // screen says who answered.
         final still =
-            next is FeastPlanningTimings &&
-            next.question?.toolUseId == asked.value;
+            next.state is FeastPlanningTimings &&
+            (next.state as FeastPlanningTimings).question?.toolUseId ==
+                asked.value;
         final sheet = sheetContext.value;
-        if (!still && sheet != null && sheet.mounted) {
+        if (asked.value != null && !still && sheet != null && sheet.mounted) {
           closedByOther.value = true;
           Navigator.of(sheet).pop();
         }
         return;
       }
-      switch (next) {
+      if (previous?.state.runtimeType == next.state.runtimeType &&
+          next.state is! FeastPlanningTimings) {
+        return;
+      }
+      switch (next.state) {
         case FeastPlanningKitchen():
           unawaited(showKitchen());
-        case FeastPlanningTimings(:final question?):
+        case FeastPlanningTimings(:final question?) when !next.frozen:
           unawaited(showQuestion(question));
+        case FeastPlanningPast():
+          // Past everywhere: the timeline is all there is.
+          context.replaceOnce(feastPlanRoute(feastId));
         default:
           break;
       }
     });
 
-    void stop() {
-      unawaited(controller.stop());
-      leave();
-    }
+    void stop() => unawaited(controller.stop());
 
-    final feast = _feastOf(state);
+    final name = feastPlanningName(state);
+    final body = switch (state) {
+      FeastPlanningOpening() ||
+      FeastPlanningPast() => const _Waiting('Catching up with Ansi…'),
+      FeastPlanningCatchingUp() => const _Waiting(
+        'Catching up with your recipes…',
+      ),
+      FeastPlanningKitchen() => const _Waiting(null),
+      FeastPlanningUnreachable(:final nextTryAt) => _Unreachable(
+        nextTryAt: nextTryAt,
+        onTryNow: () => unawaited(controller.tryNow()),
+        onBack: leave,
+      ),
+      FeastPlanningNotPlanned() => _Ending(
+        heading: 'Not planned yet.',
+        body:
+            'Claude works out the timings for every dish, and asks you about '
+            'any clash.',
+        actions: [
+          FButton(
+            key: const ValueKey('feast-plan-it'),
+            onPress: screen.frozen ? null : () => unawaited(controller.plan()),
+            child: const Text('Plan the feast'),
+          ),
+        ],
+      ),
+      FeastPlanningGone() => _Ending(
+        heading: 'This feast isn’t on the Week any more.',
+        body: 'It was taken off, here or on another phone.',
+        actions: [
+          FButton(onPress: leave, child: const Text('Back to the Week')),
+        ],
+      ),
+      FeastPlanningRecipes() => _RecipesBody(
+        state: state,
+        onStop: stop,
+        send: screen.send,
+      ),
+      FeastPlanningTimings() => _TimingsBody(
+        state: state,
+        onStop: stop,
+        send: screen.send,
+      ),
+      FeastPlanningReady() => _ReadyBody(state: state, feastId: feastId),
+      FeastPlanningNotQuite() => _NotQuiteBody(
+        state: state,
+        controller: controller,
+      ),
+      FeastPlanningStopped(:final by, :final spentUsd) => _Ending(
+        heading: 'Planning stopped.',
+        body:
+            '${by == null ? '' : '$by '}Nothing more is spent.\n'
+            'Spent so far: ${formatFeastSpend(spentUsd)} on your Claude key',
+        actions: [
+          FButton(
+            key: const ValueKey('feast-start-over'),
+            onPress: () => unawaited(controller.startOver()),
+            child: const Text('Start over'),
+          ),
+          FButton(
+            variant: FButtonVariant.ghost,
+            onPress: () => context.goOnce('/week'),
+            child: const Text('Back to the Week'),
+          ),
+        ],
+      ),
+      FeastPlanningFailed(:final message, :final error, :final canTryAgain) =>
+        _Ending(
+          heading: 'Couldn’t plan the feast.',
+          body: message,
+          actions: _retry(controller, error, canTryAgain: canTryAgain),
+        ),
+    };
     return FScaffold(
       childPad: false,
       header: FHeader.nested(
-        title: Text(feast?.name ?? 'Feast', style: ansiHeaderTitle()),
+        title: Text(name ?? 'Feast', style: ansiHeaderTitle()),
         prefixes: [FHeaderAction.back(onPress: leave)],
       ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-        child: switch (state) {
-          FeastPlanningOpening() || FeastPlanningKitchen() => const Padding(
-            padding: EdgeInsets.only(top: 60),
-            child: Center(child: FCircularProgress()),
-          ),
-          FeastPlanningGone() => _Ending(
-            heading: 'This feast isn’t on the Week any more.',
-            body: 'It was taken off, here or on another phone.',
-            actions: [
-              FButton(onPress: leave, child: const Text('Back to the Week')),
-            ],
-          ),
-          FeastPlanningRecipes() => _RecipesBody(state: state, onStop: stop),
-          FeastPlanningTimings() => _TimingsBody(state: state, onStop: stop),
-          FeastPlanningReady() => _ReadyBody(state: state, feastId: feastId),
-          FeastPlanningNotQuite() => _NotQuiteBody(
-            state: state,
-            controller: controller,
-          ),
-          FeastPlanningStopped() => _Ending(
-            heading: 'Planning stopped.',
-            body: 'Nothing more is spent on it. Start over to plan it again.',
-            actions: [
-              FButton(
-                key: const ValueKey('feast-start-over'),
-                onPress: () => unawaited(controller.startOver()),
-                child: const Text('Start over'),
-              ),
-            ],
-          ),
-          FeastPlanningFailed(
-            :final message,
-            :final error,
-            :final canTryAgain,
-          ) =>
-            _Ending(
-              heading: 'Couldn’t plan the feast.',
-              body: message,
-              actions: _retry(controller, error, canTryAgain: canTryAgain),
+      child: Column(
+        children: [
+          if (state is! FeastPlanningOpening &&
+              state is! FeastPlanningUnreachable)
+            FeastServerStrip(screen.strip),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+              // Offline: the last state this device saw, greyed; nothing
+              // sends until a read works again.
+              child: screen.frozen
+                  ? IgnorePointer(child: Opacity(opacity: 0.45, child: body))
+                  : body,
             ),
-        },
+          ),
+        ],
       ),
     );
   }
@@ -205,17 +267,117 @@ class FeastPlanningView extends HookConsumerWidget {
       child: const Text('Copy details'),
     ),
   ];
+}
 
-  static Feast? _feastOf(FeastPlanningState s) => switch (s) {
-    FeastPlanningKitchen(:final feast) => feast,
-    FeastPlanningRecipes(:final feast) => feast,
-    FeastPlanningTimings(:final inputs) => inputs.feast,
-    FeastPlanningReady(:final inputs) => inputs.feast,
-    FeastPlanningNotQuite(:final inputs) => inputs.feast,
-    FeastPlanningStopped(:final feast) => feast,
-    FeastPlanningFailed(:final feast) => feast,
-    FeastPlanningOpening() || FeastPlanningGone() => null,
+/// The feast's name as the planning screen has it; null while not known.
+String? feastPlanningName(FeastPlanningState s) => switch (s) {
+  FeastPlanningKitchen(:final feast) => feast.name,
+  FeastPlanningCatchingUp(:final name) => name,
+  FeastPlanningNotPlanned(:final name) => name,
+  FeastPlanningRecipes(:final facts) => facts.name,
+  FeastPlanningTimings(:final facts) => facts.name,
+  FeastPlanningReady(:final facts) => facts.name,
+  FeastPlanningNotQuite(:final facts) => facts.name,
+  FeastPlanningStopped(:final facts) => facts.name,
+  FeastPlanningFailed(:final facts) => facts?.name,
+  FeastPlanningOpening() ||
+  FeastPlanningUnreachable() ||
+  FeastPlanningGone() ||
+  FeastPlanningPast() => null,
+};
+
+/// The strip under the header, in the words of a feast's planning.
+class FeastServerStrip extends StatelessWidget {
+  const FeastServerStrip(this.strip, {super.key});
+
+  final FeastStrip strip;
+
+  static String _clock(DateTime at) => formatClock(at.hour * 60 + at.minute);
+
+  @override
+  Widget build(BuildContext context) => switch (strip) {
+    FeastStripNone() => const SizedBox.shrink(),
+    FeastStripReconnecting(:final updatedAt) => AnsiServerStrip(
+      tone: AnsiServerStripTone.grey,
+      text: 'Reconnecting to Ansi · updated ${_clock(updatedAt)}',
+    ),
+    FeastStripOffline(:final asOf) => AnsiServerStrip(
+      tone: AnsiServerStripTone.amber,
+      text: 'Offline · as of ${_clock(asOf)} · trying again',
+    ),
   };
+}
+
+/// A spinner, and what it waits on.
+class _Waiting extends StatelessWidget {
+  const _Waiting(this.text);
+
+  final String? text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 60),
+    child: Column(
+      children: [
+        const Center(child: FCircularProgress()),
+        if (text case final text?) ...[
+          const SizedBox(height: 14),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: ansiMono(size: 11.5, color: AnsiColors.muted),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// The first read failed: nothing has been concluded, and it tries again.
+class _Unreachable extends HookWidget {
+  const _Unreachable({
+    required this.nextTryAt,
+    required this.onTryNow,
+    required this.onBack,
+  });
+
+  final DateTime? nextTryAt;
+  final VoidCallback onTryNow;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = useState(DateTime.now());
+    useEffect(() {
+      final timer = Timer.periodic(
+        const Duration(seconds: 1),
+        (_) => now.value = DateTime.now(),
+      );
+      return timer.cancel;
+    }, const []);
+    final left = nextTryAt?.difference(now.value);
+    final seconds = left == null ? null : (left.inMilliseconds / 1000).ceil();
+    return _Ending(
+      heading: 'Can’t reach Ansi.',
+      body:
+          'Planning happens on Ansi’s server, so nothing has been started '
+          'or lost here. This page carries on when the phone is back '
+          'online.${seconds == null || seconds <= 0 ? '' : '\nTrying '
+                    'again in $seconds s'}',
+      actions: [
+        FButton(
+          key: const ValueKey('feast-try-now'),
+          onPress: onTryNow,
+          child: const Text('Try now'),
+        ),
+        FButton(
+          variant: FButtonVariant.ghost,
+          onPress: onBack,
+          child: const Text('Back'),
+        ),
+      ],
+    );
+  }
 }
 
 /// `0:31`, `3:52`.
@@ -312,9 +474,12 @@ const feastSafeToLock =
 /// The wait screens' foot: the sentence that says it is safe to go, and
 /// *Stop planning*.
 class _WaitFoot extends StatelessWidget {
-  const _WaitFoot({required this.onStop});
+  const _WaitFoot({required this.onStop, this.send});
 
   final VoidCallback onStop;
+
+  /// A word on its way; *Stop planning* says so when it is the stop.
+  final FeastSend? send;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -345,8 +510,13 @@ class _WaitFoot extends StatelessWidget {
           variant: FButtonVariant.ghost,
           size: FButtonSizeVariant.sm,
           mainAxisSize: MainAxisSize.min,
-          onPress: onStop,
-          child: const Text('Stop planning'),
+          onPress: send?.sending ?? false ? null : onStop,
+          child: Text(switch (send) {
+            FeastSend(kind: FeastReplyKind.stop, sending: true) => 'Sending…',
+            FeastSend(kind: FeastReplyKind.stop, sending: false) =>
+              'Couldn’t send. Try again.',
+            _ => 'Stop planning',
+          }),
         ),
       ),
     ],
@@ -354,10 +524,11 @@ class _WaitFoot extends StatelessWidget {
 }
 
 class _RecipesBody extends StatelessWidget {
-  const _RecipesBody({required this.state, required this.onStop});
+  const _RecipesBody({required this.state, required this.onStop, this.send});
 
   final FeastPlanningRecipes state;
   final VoidCallback onStop;
+  final FeastSend? send;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -385,7 +556,7 @@ class _RecipesBody extends StatelessWidget {
         const SizedBox(height: 10),
         _SaidRow('Started', started),
       ],
-      _WaitFoot(onStop: onStop),
+      _WaitFoot(onStop: onStop, send: send),
     ],
   );
 }
@@ -457,17 +628,18 @@ class _SaidRow extends StatelessWidget {
 }
 
 class _TimingsBody extends StatelessWidget {
-  const _TimingsBody({required this.state, required this.onStop});
+  const _TimingsBody({required this.state, required this.onStop, this.send});
 
   final FeastPlanningTimings state;
   final VoidCallback onStop;
+  final FeastSend? send;
 
   @override
   Widget build(BuildContext context) {
-    final inputs = state.inputs;
-    final dishes = inputs.payloads.length;
-    final ovens = inputs.kitchen.ovens.length;
-    final cooks = inputs.feast.cooks;
+    final facts = state.facts;
+    final dishes = facts.dishes;
+    final kitchen = facts.kitchen;
+    final cooks = facts.cooks;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -482,12 +654,7 @@ class _TimingsBody extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         Text(
-          state.answeredBy != null
-              ? 'Claude has ${state.answeredBy}’s answer and is carrying on.'
-              : '${feastCount(dishes, 'dish', 'dishes', capital: true)}, '
-                    '${feastCount(ovens, 'oven', 'ovens')}, '
-                    '${feastCount(cooks, 'cook', 'cooks')}. '
-                    'This takes 2 to 5 minutes.',
+          state.answeredFirst ?? feastWaitLine(dishes, kitchen, cooks),
           style: ansiSans(size: 14, color: AnsiColors.muted),
         ),
         const SizedBox(height: 14),
@@ -499,23 +666,35 @@ class _TimingsBody extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
-        _SaidRow('Eat at', feastTimeLabel(inputs.feast.eatAt)),
-        _SaidRow('Cooks', '$cooks'),
-        _SaidRow('Kitchen', inputs.kitchen.describe()),
+        if (facts.eatAt case final eatAt?)
+          _SaidRow('Eat at', feastTimeLabel(eatAt)),
+        if (cooks != null) _SaidRow('Cooks', '$cooks'),
+        if (kitchen != null) _SaidRow('Kitchen', kitchen.describe()),
         if (state.started case final started?) _SaidRow('Started', started),
         for (final a in state.answers)
           _SaidRow(feastTopicLabel(a.topic), a.answer, note: a.who),
-        _WaitFoot(onStop: onStop),
+        _WaitFoot(onStop: onStop, send: send),
       ],
     );
   }
+}
+
+/// `Five dishes, one oven, two cooks. This takes 2 to 5 minutes.`, saying
+/// only what this device knows.
+String feastWaitLine(int dishes, HomeKitchen? kitchen, int? cooks) {
+  final said = [
+    feastCount(dishes, 'dish', 'dishes', capital: true),
+    if (kitchen != null) feastCount(kitchen.ovens.length, 'oven', 'ovens'),
+    if (cooks != null) feastCount(cooks, 'cook', 'cooks'),
+  ];
+  return '${said.join(', ')}. This takes 2 to 5 minutes.';
 }
 
 /// The plan's day in a few lines: when prepping starts, the first pan, the
 /// oven, how many cooks share how many hands-on jobs, and when you eat.
 List<(String, String)> feastYourDay(
   Map<String, Object?> planJson,
-  FeastPlanInputs inputs,
+  FeastPlanningFacts facts,
 ) {
   final FeastPlan plan;
   try {
@@ -535,11 +714,12 @@ List<(String, String)> feastYourDay(
         'Oven on, ${(oven.station! as OvenStation).tempC}°',
         feastTimeLabel(oven.start),
       ),
-    (
-      '${inputs.feast.cooks} ${inputs.feast.cooks == 1 ? 'cook' : 'cooks'}',
-      _jobs(tasks.where((t) => t.kind == FeastTaskKind.hands).length),
-    ),
-    ('Eat', feastTimeLabel(inputs.feast.eatAt)),
+    if (facts.cooks case final cooks?)
+      (
+        '$cooks ${cooks == 1 ? 'cook' : 'cooks'}',
+        _jobs(tasks.where((t) => t.kind == FeastTaskKind.hands).length),
+      ),
+    if (facts.eatAt case final eatAt?) ('Eat', feastTimeLabel(eatAt)),
   ];
 }
 
@@ -554,8 +734,7 @@ class _ReadyBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inputs = state.inputs;
-    final dishes = inputs.payloads.length;
+    final dishes = state.facts.dishes;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -599,7 +778,7 @@ class _ReadyBody extends StatelessWidget {
         const SizedBox(height: 16),
         Text('Your day', style: ansiSerif(size: AnsiType.row)),
         const SizedBox(height: 6),
-        for (final (label, value) in feastYourDay(state.plan, inputs))
+        for (final (label, value) in feastYourDay(state.plan, state.facts))
           _SaidRow(label, value),
         const SizedBox(height: 18),
         FButton(

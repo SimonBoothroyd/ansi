@@ -6,6 +6,12 @@
 /// when a change the plan depends on was made, else *Done*; a feast with no
 /// plan yet reads *Plan the feast*. *Delete the feast* takes it off with the
 /// undo toast.
+///
+/// While Claude is planning the feast, the form opens read-only under *Claude
+/// is planning this feast* with *Stop planning*; only the name and the slot
+/// stay editable, and it unlocks in place once the server says planning has
+/// stopped. The server refuses the change anyway (the edit guard); this
+/// says so first.
 library;
 
 import 'dart:async';
@@ -17,13 +23,13 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
+import '../../../shared/ansi_callout.dart';
 import '../../../shared/ansi_chip.dart';
 import '../../../shared/ansi_micro_label.dart';
 import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_sheet_shell.dart';
 import '../../../shared/ansi_tap.dart';
 import '../../../shared/claude_how_to.dart';
-import '../../../shared/guarded_navigation.dart';
 import '../../../shared/write.dart';
 import '../../planning/domain/planning.dart';
 import '../../planning/presentation/meal_fields.dart';
@@ -32,6 +38,7 @@ import '../../planning/presentation/week_view_models.dart';
 import '../data/feast_providers.dart';
 import '../domain/feast.dart';
 import 'feast_planning_controller.dart';
+import 'feast_planning_view.dart' show FeastServerStrip;
 import 'feast_view_models.dart';
 import 'feast_week_row.dart';
 
@@ -131,6 +138,28 @@ class FeastFormSheet extends HookConsumerWidget {
       hasPlan: hasPlan,
     );
     final ready = d.canPlan || action == FeastFormAction.done;
+    // The local run is a hint; while it says Claude is planning, the
+    // server's read decides when the form unlocks.
+    final hint = isNew
+        ? null
+        : ref.watch(feastRunBadgeProvider(feast!.id)).asData?.value;
+    final hintGoing = hint?.going ?? false;
+    final planning = hintGoing
+        ? ref.watch(feastPlanningControllerProvider(feast!.id))
+        : null;
+    useEffect(() {
+      if (hintGoing) {
+        unawaited(
+          ref.read(feastPlanningControllerProvider(feast!.id).notifier).open(),
+        );
+      }
+      return null;
+    }, [hintGoing]);
+    final locked =
+        planning != null && (feastPlanningGoing(planning.state) ?? true);
+    Widget guarded(Widget child) => locked
+        ? IgnorePointer(child: Opacity(opacity: 0.45, child: child))
+        : child;
     final day = DateTime(
       weekStart.year,
       weekStart.month,
@@ -163,11 +192,16 @@ class FeastFormSheet extends HookConsumerWidget {
       if (id == null) return;
       popIfCurrent<void>(context);
       if (action == FeastFormAction.done) return;
-      // A fresh run: whatever the screen last showed was for other inputs.
-      container.invalidate(feastPlanningControllerProvider(id));
+      // A *Plan* tap: the server decides whether anything starts.
       openClaudeDoor(
         host.context,
-        () => host.context.pushOnce(feastPlanningRoute(id)),
+        () => openFeastPlanning(
+          host.context,
+          id,
+          action == FeastFormAction.planAgain
+              ? FeastPlanIntent.planAgain
+              : FeastPlanIntent.plan,
+        ),
       );
     }
 
@@ -220,6 +254,18 @@ class FeastFormSheet extends HookConsumerWidget {
           ],
         ),
         Text(_longDay(day), style: ansiMono(size: 11, color: AnsiColors.muted)),
+        if (planning != null) FeastServerStrip(planning.strip),
+        if (locked) ...[
+          const SizedBox(height: 12),
+          const AnsiCallout(
+            key: ValueKey('feast-form-locked'),
+            tone: AnsiTone.caution,
+            icon: FLucideIcons.lock,
+            body: 'Claude is planning this feast. Stop planning to change it.',
+          ),
+          const SizedBox(height: 8),
+          FeastStopButton(feastId: feast!.id),
+        ],
         const SizedBox(height: 14),
         const AnsiMicroLabel('Name'),
         FTextField(
@@ -237,132 +283,144 @@ class FeastFormSheet extends HookConsumerWidget {
           onChanged: (s) => set(draft.value.copyWith(mealSlot: s)),
         ),
         const SizedBox(height: 12),
-        const AnsiMicroLabel('Eat at'),
-        _EatAtPicker(
-          value: d.eatAt,
-          onChanged: (m) => set(draft.value.copyWith(eatAt: m)),
-        ),
-        const SizedBox(height: 12),
-        const AnsiMicroLabel('Who’s eating'),
-        MealEaterPicker(
-          members: members,
-          selected: d.eaterIds.toSet(),
-          onToggle: (id) {
-            final now = draft.value;
-            set(
-              now.copyWith(
-                eaterIds: now.eaterIds.contains(id)
-                    ? [
-                        for (final e in now.eaterIds)
-                          if (e != id) e,
-                      ]
-                    : [...now.eaterIds, id],
-              ),
-            );
-          },
-        ),
-        const SizedBox(height: 12),
-        _Count(
-          label: 'Guests',
-          keyName: 'guests',
-          value: d.guests,
-          min: 0,
-          max: 99,
-          onChanged: (n) => set(draft.value.copyWith(guests: n)),
-        ),
-        const SizedBox(height: 8),
-        // A count, nobody named: its one use is the cap on hands-on jobs at
-        // once, and whoever is free takes the next one.
-        _Count(
-          label: 'Cooks',
-          keyName: 'cooks',
-          value: d.cooks,
-          min: kFeastFewestCooks,
-          max: kFeastMostCooks,
-          onChanged: (n) => set(draft.value.copyWith(cooks: n)),
-        ),
-        const SizedBox(height: 12),
-        const AnsiMicroLabel('Dishes'),
-        for (final dish in d.dishes)
-          Row(
+        guarded(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(dish.title, style: ansiSans(size: 15)),
-                ),
+              const AnsiMicroLabel('Eat at'),
+              _EatAtPicker(
+                value: d.eatAt,
+                onChanged: (m) => set(draft.value.copyWith(eatAt: m)),
               ),
-              AnsiTap(
-                onTap: () {
+              const SizedBox(height: 12),
+              const AnsiMicroLabel('Who’s eating'),
+              MealEaterPicker(
+                members: members,
+                selected: d.eaterIds.toSet(),
+                onToggle: (id) {
                   final now = draft.value;
                   set(
                     now.copyWith(
-                      dishes: [
-                        for (final x in now.dishes)
-                          if (x.recipeId != dish.recipeId) x,
-                      ],
-                      scaleToRecipeId: now.scaleToRecipeId == dish.recipeId
-                          ? () => null
-                          : null,
+                      eaterIds: now.eaterIds.contains(id)
+                          ? [
+                              for (final e in now.eaterIds)
+                                if (e != id) e,
+                            ]
+                          : [...now.eaterIds, id],
                     ),
                   );
                 },
-                semanticsLabel: 'Take ${dish.title} off',
-                color: AnsiColors.muted,
-                padding: const EdgeInsets.fromLTRB(8, 8, 4, 8),
-                child: const Icon(FLucideIcons.minus, size: 16),
               ),
-            ],
-          ),
-        AnsiTap(
-          key: const ValueKey('feast-add-dish'),
-          onTap: () => unawaited(addDish()),
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            children: [
-              const Icon(FLucideIcons.plus, size: 12, color: AnsiColors.herb),
-              const SizedBox(width: 6),
-              Text(
-                'Add a dish',
-                style: ansiSans(size: 14, color: AnsiColors.herb),
+              const SizedBox(height: 12),
+              _Count(
+                label: 'Guests',
+                keyName: 'guests',
+                value: d.guests,
+                min: 0,
+                max: 99,
+                onChanged: (n) => set(draft.value.copyWith(guests: n)),
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        const AnsiMicroLabel('Scale to'),
-        FSelect<String>.rich(
-          key: const ValueKey('feast-scale-to'),
-          format: (v) => v.isEmpty
-              ? feastScaleEveryoneLabel(d.eating)
-              : feastScaleDishLabel(
-                  d.dishes.firstWhere((x) => x.recipeId == v),
+              const SizedBox(height: 8),
+              // A count, nobody named: its one use is the cap on hands-on
+              // jobs at once, and whoever is free takes the next one.
+              _Count(
+                label: 'Cooks',
+                keyName: 'cooks',
+                value: d.cooks,
+                min: kFeastFewestCooks,
+                max: kFeastMostCooks,
+                onChanged: (n) => set(draft.value.copyWith(cooks: n)),
+              ),
+              const SizedBox(height: 12),
+              const AnsiMicroLabel('Dishes'),
+              for (final dish in d.dishes)
+                Row(
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(dish.title, style: ansiSans(size: 15)),
+                      ),
+                    ),
+                    AnsiTap(
+                      onTap: () {
+                        final now = draft.value;
+                        set(
+                          now.copyWith(
+                            dishes: [
+                              for (final x in now.dishes)
+                                if (x.recipeId != dish.recipeId) x,
+                            ],
+                            scaleToRecipeId:
+                                now.scaleToRecipeId == dish.recipeId
+                                ? () => null
+                                : null,
+                          ),
+                        );
+                      },
+                      semanticsLabel: 'Take ${dish.title} off',
+                      color: AnsiColors.muted,
+                      padding: const EdgeInsets.fromLTRB(8, 8, 4, 8),
+                      child: const Icon(FLucideIcons.minus, size: 16),
+                    ),
+                  ],
                 ),
-          control: FSelectControl<String>.lifted(
-            value: d.scaleToDish?.recipeId ?? '',
-            onChange: (v) => set(
-              draft.value.copyWith(
-                scaleToRecipeId: () => v == null || v.isEmpty ? null : v,
+              AnsiTap(
+                key: const ValueKey('feast-add-dish'),
+                onTap: () => unawaited(addDish()),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    const Icon(
+                      FLucideIcons.plus,
+                      size: 12,
+                      color: AnsiColors.herb,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Add a dish',
+                      style: ansiSans(size: 14, color: AnsiColors.herb),
+                    ),
+                  ],
+                ),
               ),
-            ),
+              const SizedBox(height: 12),
+              const AnsiMicroLabel('Scale to'),
+              FSelect<String>.rich(
+                key: const ValueKey('feast-scale-to'),
+                format: (v) => v.isEmpty
+                    ? feastScaleEveryoneLabel(d.eating)
+                    : feastScaleDishLabel(
+                        d.dishes.firstWhere((x) => x.recipeId == v),
+                      ),
+                control: FSelectControl<String>.lifted(
+                  value: d.scaleToDish?.recipeId ?? '',
+                  onChange: (v) => set(
+                    draft.value.copyWith(
+                      scaleToRecipeId: () => v == null || v.isEmpty ? null : v,
+                    ),
+                  ),
+                ),
+                children: [
+                  FSelectItem(
+                    title: Text(feastScaleEveryoneLabel(d.eating)),
+                    value: '',
+                  ),
+                  for (final dish in d.dishes)
+                    FSelectItem(
+                      title: Text(feastScaleDishLabel(dish)),
+                      value: dish.recipeId,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                feastScaleResult(d),
+                key: const ValueKey('feast-scale-result'),
+                style: ansiMono(size: 11, color: AnsiColors.muted),
+              ),
+            ],
           ),
-          children: [
-            FSelectItem(
-              title: Text(feastScaleEveryoneLabel(d.eating)),
-              value: '',
-            ),
-            for (final dish in d.dishes)
-              FSelectItem(
-                title: Text(feastScaleDishLabel(dish)),
-                value: dish.recipeId,
-              ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(
-          feastScaleResult(d),
-          key: const ValueKey('feast-scale-result'),
-          style: ansiMono(size: 11, color: AnsiColors.muted),
         ),
         const SizedBox(height: 18),
         FButton(
@@ -380,9 +438,21 @@ class FeastFormSheet extends HookConsumerWidget {
             key: const ValueKey('feast-delete'),
             variant: FButtonVariant.ghost,
             onPress: () {
+              if (locked) {
+                unawaited(
+                  showFeastPlanningRefusal(
+                    context,
+                    feastId: f.id,
+                    text:
+                        'Claude is planning ${f.name}. Stop planning to take '
+                        'it off the Week.',
+                  ),
+                );
+                return;
+              }
               // Its reads happen before its first await, while this sheet
               // is still up; the toast goes to the host.
-              unawaited(removeFeastWithUndo(context, ref, f));
+              unawaited(removeFeastDoor(context, ref, f));
               Navigator.of(context).pop();
             },
             child: Text(

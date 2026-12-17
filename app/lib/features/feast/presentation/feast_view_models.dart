@@ -33,10 +33,18 @@ Stream<Feast?> feastById(Ref ref, String feastId) =>
 Stream<FeastPlanRecord?> feastPlanRecord(Ref ref, String feastId) =>
     ref.watch(feastRepositoryProvider).watchPlan(feastId);
 
-/// A feast's newest run on the server, as it syncs; null for none.
+/// The status of a feast's newest run as it has synced here: a hint for
+/// the row's badge and the edit doors, never the truth (the planning screen
+/// reads the server). Null for none.
 @riverpod
-Stream<FeastRun?> feastLatestRun(Ref ref, String feastId) =>
-    ref.watch(feastRunRepositoryProvider).watchLatest(feastId);
+Stream<FeastRunStatus?> feastRunBadge(Ref ref, String feastId) =>
+    ref.watch(feastRunRepositoryProvider).watchBadge(feastId);
+
+/// The feast of this home being planned, as it has synced here, for the
+/// kitchen's door; null when none is.
+@riverpod
+Stream<FeastPlanningHint?> feastPlanningAnywhere(Ref ref) =>
+    ref.watch(feastRunRepositoryProvider).watchAnyPlanning();
 
 /// What the kitchen has done to a feast's current plan: its ticks and its
 /// nudges.
@@ -87,9 +95,9 @@ enum FeastStanding {
 FeastStanding? feastStanding(Ref ref, String feastId) {
   final feast = ref.watch(feastByIdProvider(feastId)).asData?.value;
   final record = ref.watch(feastPlanRecordProvider(feastId));
-  final run = ref.watch(feastLatestRunProvider(feastId));
+  final run = ref.watch(feastRunBadgeProvider(feastId));
   if (feast == null || !record.hasValue || !run.hasValue) return null;
-  final status = run.value?.status;
+  final status = run.value;
   if (status == FeastRunStatus.asking) return FeastStanding.asking;
   if (status != null && status.going) return FeastStanding.planning;
   final saved = record.value;

@@ -254,53 +254,64 @@ final class FeastPlanRecordFamily extends $Family
   String toString() => r'feastPlanRecordProvider';
 }
 
-/// A feast's newest run on the server, as it syncs; null for none.
+/// The status of a feast's newest run as it has synced here: a hint for
+/// the row's badge and the edit doors, never the truth (the planning screen
+/// reads the server). Null for none.
 
-@ProviderFor(feastLatestRun)
-const feastLatestRunProvider = FeastLatestRunFamily._();
+@ProviderFor(feastRunBadge)
+const feastRunBadgeProvider = FeastRunBadgeFamily._();
 
-/// A feast's newest run on the server, as it syncs; null for none.
+/// The status of a feast's newest run as it has synced here: a hint for
+/// the row's badge and the edit doors, never the truth (the planning screen
+/// reads the server). Null for none.
 
-final class FeastLatestRunProvider
+final class FeastRunBadgeProvider
     extends
-        $FunctionalProvider<AsyncValue<FeastRun?>, FeastRun?, Stream<FeastRun?>>
-    with $FutureModifier<FeastRun?>, $StreamProvider<FeastRun?> {
-  /// A feast's newest run on the server, as it syncs; null for none.
-  const FeastLatestRunProvider._({
-    required FeastLatestRunFamily super.from,
+        $FunctionalProvider<
+          AsyncValue<FeastRunStatus?>,
+          FeastRunStatus?,
+          Stream<FeastRunStatus?>
+        >
+    with $FutureModifier<FeastRunStatus?>, $StreamProvider<FeastRunStatus?> {
+  /// The status of a feast's newest run as it has synced here: a hint for
+  /// the row's badge and the edit doors, never the truth (the planning screen
+  /// reads the server). Null for none.
+  const FeastRunBadgeProvider._({
+    required FeastRunBadgeFamily super.from,
     required String super.argument,
   }) : super(
          retry: null,
-         name: r'feastLatestRunProvider',
+         name: r'feastRunBadgeProvider',
          isAutoDispose: true,
          dependencies: null,
          $allTransitiveDependencies: null,
        );
 
   @override
-  String debugGetCreateSourceHash() => _$feastLatestRunHash();
+  String debugGetCreateSourceHash() => _$feastRunBadgeHash();
 
   @override
   String toString() {
-    return r'feastLatestRunProvider'
+    return r'feastRunBadgeProvider'
         ''
         '($argument)';
   }
 
   @$internal
   @override
-  $StreamProviderElement<FeastRun?> $createElement($ProviderPointer pointer) =>
-      $StreamProviderElement(pointer);
+  $StreamProviderElement<FeastRunStatus?> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
 
   @override
-  Stream<FeastRun?> create(Ref ref) {
+  Stream<FeastRunStatus?> create(Ref ref) {
     final argument = this.argument as String;
-    return feastLatestRun(ref, argument);
+    return feastRunBadge(ref, argument);
   }
 
   @override
   bool operator ==(Object other) {
-    return other is FeastLatestRunProvider && other.argument == argument;
+    return other is FeastRunBadgeProvider && other.argument == argument;
   }
 
   @override
@@ -309,29 +320,83 @@ final class FeastLatestRunProvider
   }
 }
 
-String _$feastLatestRunHash() => r'9c1c9602b5d54a7cc0f141c8462f9b6eaa7fd447';
+String _$feastRunBadgeHash() => r'8d898bf34bc2132799c9ab3052c27eea11c63df5';
 
-/// A feast's newest run on the server, as it syncs; null for none.
+/// The status of a feast's newest run as it has synced here: a hint for
+/// the row's badge and the edit doors, never the truth (the planning screen
+/// reads the server). Null for none.
 
-final class FeastLatestRunFamily extends $Family
-    with $FunctionalFamilyOverride<Stream<FeastRun?>, String> {
-  const FeastLatestRunFamily._()
+final class FeastRunBadgeFamily extends $Family
+    with $FunctionalFamilyOverride<Stream<FeastRunStatus?>, String> {
+  const FeastRunBadgeFamily._()
     : super(
         retry: null,
-        name: r'feastLatestRunProvider',
+        name: r'feastRunBadgeProvider',
         dependencies: null,
         $allTransitiveDependencies: null,
         isAutoDispose: true,
       );
 
-  /// A feast's newest run on the server, as it syncs; null for none.
+  /// The status of a feast's newest run as it has synced here: a hint for
+  /// the row's badge and the edit doors, never the truth (the planning screen
+  /// reads the server). Null for none.
 
-  FeastLatestRunProvider call(String feastId) =>
-      FeastLatestRunProvider._(argument: feastId, from: this);
+  FeastRunBadgeProvider call(String feastId) =>
+      FeastRunBadgeProvider._(argument: feastId, from: this);
 
   @override
-  String toString() => r'feastLatestRunProvider';
+  String toString() => r'feastRunBadgeProvider';
 }
+
+/// The feast of this home being planned, as it has synced here, for the
+/// kitchen's door; null when none is.
+
+@ProviderFor(feastPlanningAnywhere)
+const feastPlanningAnywhereProvider = FeastPlanningAnywhereProvider._();
+
+/// The feast of this home being planned, as it has synced here, for the
+/// kitchen's door; null when none is.
+
+final class FeastPlanningAnywhereProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<FeastPlanningHint?>,
+          FeastPlanningHint?,
+          Stream<FeastPlanningHint?>
+        >
+    with
+        $FutureModifier<FeastPlanningHint?>,
+        $StreamProvider<FeastPlanningHint?> {
+  /// The feast of this home being planned, as it has synced here, for the
+  /// kitchen's door; null when none is.
+  const FeastPlanningAnywhereProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'feastPlanningAnywhereProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$feastPlanningAnywhereHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<FeastPlanningHint?> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<FeastPlanningHint?> create(Ref ref) {
+    return feastPlanningAnywhere(ref);
+  }
+}
+
+String _$feastPlanningAnywhereHash() =>
+    r'910b706f27e74e5d92a32c18f6a796a4a342048f';
 
 /// What the kitchen has done to a feast's current plan: its ticks and its
 /// nudges.
@@ -655,7 +720,7 @@ final class FeastStandingProvider
   }
 }
 
-String _$feastStandingHash() => r'757755e37d4e80985a390fe17351b295007fc821';
+String _$feastStandingHash() => r'f43812247995955c54380c46859f6cf414974a39';
 
 /// A feast's standing from its newest run, its plan record and what it is
 /// planned from now; null while any of those is still loading.

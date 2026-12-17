@@ -1,30 +1,39 @@
 /// The planning screen's state, and the controller that follows a feast's
-/// planning on the server: the kitchen the first time, then the run, as
-/// every phone of the home sees it.
+/// planning on the server, as every device of the home sees it.
 ///
-/// The server plans (`feast-plan`): this phone asks once, then only reads
-/// the run as it syncs, and sends a cook's word (an answer, *Stop planning*,
-/// *Keep planning*, …) as a reply. Leaving the screen, locking the phone or
-/// closing Ansi loses nothing. Every failure becomes a state the screen
-/// shows with its reason, in a sentence, so nothing here throws to a widget.
+/// The server is the only truth for a run. This controller reads it
+/// (`feast_planning`) on open, on every ring of the doorbell and every
+/// rejoin of its channel, on resume, when the network returns, and every
+/// 20 s while a run goes; it never concludes anything from a row missing on
+/// this device. A run starts only from a *Plan* tap, carried here as the
+/// route's intent; opening the screen any other way only reads. A cook's
+/// word (an answer, *Stop planning*, …) is a call of its own, sent once per
+/// tap and shown as sending until the server answers. Every failure is a
+/// state the screen shows in a sentence, so nothing here throws to a widget.
 library;
 
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:uuid/uuid.dart';
 
 import '../data/feast_providers.dart';
 import '../domain/feast.dart';
 import '../domain/feast_clock.dart';
+import '../domain/feast_live_read.dart';
 import '../domain/feast_planner.dart';
-import '../domain/feast_repository.dart';
 import '../domain/feast_run.dart';
 import '../domain/home_kitchen.dart';
 
-export '../domain/feast_run.dart' show FeastDishProgress, FeastQuestion;
+export '../domain/feast_live_read.dart'
+    show FeastStrip, FeastStripNone, FeastStripOffline, FeastStripReconnecting;
+export '../domain/feast_run.dart'
+    show FeastDishProgress, FeastPlanIntent, FeastQuestion, FeastReplyKind;
 
 part 'feast_planning_controller.g.dart';
+
+const _uuid = Uuid();
 
 @immutable
 class FeastDishRow {
@@ -53,17 +62,119 @@ class FeastAnswerRow {
   final String who;
 }
 
+/// What the screen says about the feast, from this device's rows when they
+/// are here and from the server's read when they are not.
+@immutable
+class FeastPlanningFacts {
+  const FeastPlanningFacts({
+    required this.name,
+    required this.dishes,
+    this.eatAt,
+    this.cooks,
+    this.kitchen,
+  });
+
+  final String name;
+
+  /// How many dishes it plans.
+  final int dishes;
+
+  /// Minutes since midnight; null when not known here.
+  final int? eatAt;
+
+  /// Null when not known here.
+  final int? cooks;
+
+  /// Null when not known here.
+  final HomeKitchen? kitchen;
+}
+
+/// The screen: what the planning is at, the connection strip over it, and
+/// a cook's word on its way.
+@immutable
+class FeastPlanningScreen {
+  const FeastPlanningScreen(
+    this.state, {
+    this.strip = const FeastStripNone(),
+    this.send,
+  });
+
+  final FeastPlanningState state;
+  final FeastStrip strip;
+
+  /// The last word a cook sent from here, while it is with the server or
+  /// after it failed; null once the server has it.
+  final FeastSend? send;
+
+  /// The amber strip: the screen greys and nothing sends.
+  bool get frozen => strip is FeastStripOffline;
+
+  /// Whether a tap may send now: not frozen, and nothing else on its way.
+  bool get canSend => !frozen && send?.sending != true;
+}
+
+/// A cook's word on its way to the server.
+@immutable
+class FeastSend {
+  const FeastSend({
+    required this.kind,
+    required this.replyId,
+    required this.sending,
+    this.label,
+  });
+
+  final FeastReplyKind kind;
+
+  /// Made once per tap, so a retry of the same tap is the same reply.
+  final String replyId;
+
+  /// True while it is with the server; false once it failed.
+  final bool sending;
+
+  /// The option tapped or the words typed, for an answer.
+  final String? label;
+}
+
 @immutable
 sealed class FeastPlanningState {
   const FeastPlanningState();
 }
 
+/// The first read has not answered: *Catching up with Ansi…*.
 final class FeastPlanningOpening extends FeastPlanningState {
   const FeastPlanningOpening();
 }
 
+/// The first read failed: *Can't reach Ansi*, trying again at [nextTryAt].
+final class FeastPlanningUnreachable extends FeastPlanningState {
+  const FeastPlanningUnreachable({this.nextTryAt});
+
+  final DateTime? nextTryAt;
+}
+
+/// A *Plan* tap waits for this device to catch up with the server before it
+/// builds what the feast is planned from: *Catching up with your recipes…*.
+final class FeastPlanningCatchingUp extends FeastPlanningState {
+  const FeastPlanningCatchingUp(this.name);
+
+  final String? name;
+}
+
+/// Nothing is going and no plan is kept: *Not planned yet.*
+final class FeastPlanningNotPlanned extends FeastPlanningState {
+  const FeastPlanningNotPlanned(this.name);
+
+  final String name;
+}
+
 final class FeastPlanningGone extends FeastPlanningState {
   const FeastPlanningGone();
+}
+
+/// The feast's day has passed everywhere: the screen gives way to the
+/// timeline.
+final class FeastPlanningPast extends FeastPlanningState {
+  const FeastPlanningPast();
 }
 
 /// The home's kitchen is wanted first.
@@ -75,9 +186,9 @@ final class FeastPlanningKitchen extends FeastPlanningState {
 
 /// Going through the recipes.
 final class FeastPlanningRecipes extends FeastPlanningState {
-  const FeastPlanningRecipes(this.feast, this.rows, {this.started});
+  const FeastPlanningRecipes(this.facts, this.rows, {this.started});
 
-  final Feast feast;
+  final FeastPlanningFacts facts;
   final List<FeastDishRow> rows;
 
   /// `On Ada’s phone, 11:02`; null until the server has started.
@@ -88,19 +199,19 @@ final class FeastPlanningRecipes extends FeastPlanningState {
 /// [question].
 final class FeastPlanningTimings extends FeastPlanningState {
   const FeastPlanningTimings(
-    this.inputs, {
+    this.facts, {
     required this.since,
     required this.answers,
     this.recipesTook,
     this.question,
     this.started,
-    this.answeredBy,
+    this.answeredFirst,
   });
 
-  final FeastPlanInputs inputs;
+  final FeastPlanningFacts facts;
 
-  /// When the timings began, for the clock that counts up: the same on
-  /// every phone.
+  /// When the timings began, on this device's clock as the server's read
+  /// sets it: the same on every device.
   final DateTime since;
   final List<FeastAnswerRow> answers;
 
@@ -113,25 +224,29 @@ final class FeastPlanningTimings extends FeastPlanningState {
   /// `On Ada’s phone, 11:02`.
   final String? started;
 
-  /// Who answered the question this phone was showing, when it was someone
-  /// else: `Claude has Ada’s answer and is carrying on.`
-  final String? answeredBy;
+  /// `Ada answered first: All at 200°. Claude is carrying on.`, or `Claude
+  /// has your answer.`
+  final String? answeredFirst;
 }
 
 /// Planned: kept on the feast.
 final class FeastPlanningReady extends FeastPlanningState {
   const FeastPlanningReady(
-    this.inputs, {
+    this.facts, {
     required this.plan,
     required this.spentUsd,
     this.sorted = 0,
     this.kept = 0,
     this.recipesTook,
     this.timingsTook,
+    this.plannedAt,
   });
 
-  final FeastPlanInputs inputs;
+  final FeastPlanningFacts facts;
   final Map<String, Object?> plan;
+
+  /// When it was planned, as the server has it.
+  final DateTime? plannedAt;
   final double spentUsd;
 
   /// Clashes a cook answered on the way.
@@ -147,7 +262,7 @@ final class FeastPlanningReady extends FeastPlanningState {
 /// feast reached what it may cost on its own ([capped]).
 final class FeastPlanningNotQuite extends FeastPlanningState {
   const FeastPlanningNotQuite(
-    this.inputs, {
+    this.facts, {
     required this.clashes,
     required this.spentUsd,
     required this.canKeepPlanning,
@@ -155,7 +270,7 @@ final class FeastPlanningNotQuite extends FeastPlanningState {
     this.capUsd = 5,
   });
 
-  final FeastPlanInputs inputs;
+  final FeastPlanningFacts facts;
 
   /// What the best go still breaks; null when there is no best go.
   final List<String>? clashes;
@@ -175,22 +290,27 @@ final class FeastPlanningNotQuite extends FeastPlanningState {
 
 /// Planning was stopped by a cook.
 final class FeastPlanningStopped extends FeastPlanningState {
-  const FeastPlanningStopped(this.feast);
+  const FeastPlanningStopped(this.facts, {required this.spentUsd, this.by});
 
-  final Feast feast;
+  final FeastPlanningFacts facts;
+  final double spentUsd;
+
+  /// `Ada stopped it at 01:52.`, `You stopped it at 01:52.`; null when not
+  /// known.
+  final String? by;
 }
 
 /// Couldn't plan the feast: [message] says why.
 final class FeastPlanningFailed extends FeastPlanningState {
   const FeastPlanningFailed(
-    this.feast,
+    this.facts,
     this.message, {
     required this.error,
     this.canTryAgain = true,
   });
 
   /// Null when the feast itself could not be read.
-  final Feast? feast;
+  final FeastPlanningFacts? facts;
 
   /// The sentence the cook reads: never an exception's name.
   final String message;
@@ -218,314 +338,601 @@ class FeastPlanningFailure implements Exception {
 /// `FEAST_PLAN_MORE_USD`.
 const feastMoreUsd = 5.0;
 
-/// What the cook reads when something failed on this phone, not on the
+/// What the cook reads when something failed on this device, not on the
 /// server.
 const feastPhoneFailure = 'Something went wrong on this phone. Try again.';
 
-/// The planning of one feast. Kept alive, so a cook who leaves comes back to
-/// the same screen; the run itself lives on the server.
-@Riverpod(keepAlive: true)
+/// What the cook reads when a *Plan* tap could not reach the server.
+const feastStartUnreachable =
+    'Couldn’t reach Ansi, so nothing was started. Planning happens on '
+    'Ansi’s server. Try again once this phone is back online.';
+
+/// What the cook reads when this device could not catch up to plan.
+const feastCannotPlanOffline =
+    'Planning needs Ansi’s server, and this phone hasn’t caught up with it. '
+    'Try again once it’s back online.';
+
+/// How long a *Plan* tap waits for this device to catch up.
+const feastCatchUpWait = Duration(seconds: 30);
+
+/// The planning of one feast, read from the server for as long as a screen
+/// shows it. Shared by the planning screen, the feast form and the
+/// take-off sheet, so they agree.
+@riverpod
 class FeastPlanningController extends _$FeastPlanningController {
   @override
-  FeastPlanningState build(String feastId) {
-    // A rebuild (the screen invalidated for *Plan again*) may keep this
-    // instance: it starts from nothing, so the next [begin] opens afresh.
-    ref.onDispose(() {
-      final runs = _runs;
-      _runs = null;
-      unawaited(runs?.cancel());
-    });
-    _planner = null;
-    _inputs = null;
-    _run = null;
-    _names = const {};
-    _busy = false;
-    _asked = null;
-    _answered = null;
-    _shown = null;
-    return const FeastPlanningOpening();
+  FeastPlanningScreen build(String feastId) {
+    ref.onDispose(_close);
+    return const FeastPlanningScreen(FeastPlanningOpening());
   }
 
   FeastPlanner? _planner;
-  FeastPlanInputs? _inputs;
-  StreamSubscription<FeastRun?>? _runs;
-  FeastRun? _run;
+  FeastSyncSignals? _signals;
+  FeastLink? _link;
+  FeastPlanningRead? _read;
+
+  /// The server's clock less this device's, at the last read.
+  Duration _offset = Duration.zero;
+  // Cancelled in [_close], with the screen.
+  // ignore: cancel_subscriptions
+  StreamSubscription<FeastBell>? _bell;
+  // Cancelled in [_close], with the screen.
+  // ignore: cancel_subscriptions
+  StreamSubscription<void>? _online;
+  Timer? _nextRead;
+  Timer? _nextStrip;
+  Future<void>? _reading;
+  Completer<void>? _queued;
+  bool _closed = false;
   Map<String, String> _names = const {};
-  bool _busy = false;
+  Feast? _localFeast;
+  HomeKitchen? _localKitchen;
+  FeastPlanningState _body = const FeastPlanningOpening();
+  FeastSend? _send;
 
-  /// The run this phone asked for and has not yet seen come back.
-  String? _asked;
+  /// A *Plan* tap under way, so a read does not draw over it.
+  bool _tapping = false;
 
-  /// The question this phone answered, until the server has it.
-  String? _answered;
+  /// What a tap ended in (a failure, the kitchen wanted) stays on screen
+  /// until the cook acts, or a read shows the run going, the feast gone or
+  /// its day past.
+  bool _holdTap = false;
 
-  /// The question this phone last showed, to say who answered it.
-  String? _shown;
-
-  /// Opens planning: the run under way, the plan kept, or a new run.
-  Future<void> begin() async {
-    if (_busy || _runs != null) return;
-    await _guard(_open);
+  /// Whether a read may draw now.
+  bool _readDraws(FeastPlanningRead read) {
+    if (_tapping) return false;
+    if (!_holdTap) return true;
+    final moved = read.gone || read.past || (read.run?.status.going ?? false);
+    if (moved) _holdTap = false;
+    return moved;
   }
 
-  /// Saves the home's kitchen from the first-time sheet and carries on.
-  Future<void> kitchenSaved(HomeKitchen kitchen) => _guard(() async {
-    final planner = await _plannerNow();
-    await planner.kitchen(kitchen);
-    await _open();
-  });
+  /// The id the current *Plan* tap starts its run with, kept for its
+  /// retries; and what it asked.
+  String? _tapRun;
+  FeastStartMode? _tapMode;
+  String? _tapReplace;
 
-  /// The question this phone is showing, so an answer from another phone
+  /// The question this device answered, until the server has moved on.
+  String? _answered;
+
+  /// The question this device last showed, to say who answered it.
+  String? _shown;
+
+  /// *Ada answered first: …*, for the question this device was showing.
+  String? _answeredFirst;
+
+  DateTime _now() => DateTime.now();
+
+  void _close() {
+    _closed = true;
+    _nextRead?.cancel();
+    _nextStrip?.cancel();
+    final bell = _bell;
+    final online = _online;
+    _bell = null;
+    _online = null;
+    unawaited(bell?.cancel());
+    unawaited(online?.cancel());
+  }
+
+  /// Opens the screen with [intent]: reads first, and starts a run only for
+  /// a *Plan* tap, once the read says nothing is going.
+  Future<void> open([FeastPlanIntent intent = FeastPlanIntent.show]) async {
+    if (_link == null) {
+      _link = FeastLink.opening(_now());
+      try {
+        _planner = await ref.read(feastPlannerProvider.future);
+        _signals = ref.read(feastSyncSignalsProvider);
+      } on Object catch (e) {
+        _draw(FeastPlanningFailed(null, feastPhoneFailure, error: e));
+        return;
+      }
+      if (_closed) return;
+      _listen();
+      unawaited(_loadLocal());
+    }
+    await _readNow();
+    if (_closed) return;
+    if (intent == FeastPlanIntent.show) return;
+    final read = _read;
+    if (read == null) return;
+    final going = read.run?.status.going ?? false;
+    if (going || read.gone || read.past) return;
+    if (intent == FeastPlanIntent.plan && (read.plan?.hasPlan ?? false)) {
+      return;
+    }
+    await _tap(
+      intent == FeastPlanIntent.plan
+          ? FeastStartMode.plan
+          : FeastStartMode.planAgain,
+    );
+  }
+
+  void _listen() {
+    final planner = _planner!;
+    _bell = planner
+        .changes(feastId)
+        .listen(
+          (bell) {
+            final link = _link;
+            if (link == null) return;
+            switch (bell) {
+              case FeastBell.ring:
+                unawaited(_readNow());
+              case FeastBell.subscribed:
+                _link = link.channelIs(FeastChannel.subscribed, _now());
+                unawaited(_readNow());
+              case FeastBell.lost:
+                _link = link.channelIs(FeastChannel.lost, _now());
+                _redraw();
+            }
+          },
+          onError: (Object _) {
+            final link = _link;
+            if (link == null) return;
+            _link = link.channelIs(FeastChannel.lost, _now());
+            _redraw();
+          },
+        );
+    _online = _signals!.backOnline().listen((_) => unawaited(_readNow()));
+  }
+
+  Future<void> _loadLocal() async {
+    final planner = _planner;
+    if (planner == null) return;
+    try {
+      _localFeast = await planner.local(feastId);
+      _localKitchen = await planner.localKitchen();
+      _names = await planner.memberNames();
+    } on Object {
+      // The words fall back to the server's read.
+    }
+    if (!_closed && _read != null && _readDraws(_read!)) {
+      _apply(_read!);
+      _redraw();
+    }
+  }
+
+  /// The app came back to the front: read at once.
+  void resumed() {
+    if (_link != null) unawaited(_readNow());
+  }
+
+  /// *Try now*.
+  Future<void> tryNow() => _readNow();
+
+  /// Reads now; a ring while a read is in flight queues one more behind it,
+  /// and every caller meanwhile waits for that one.
+  Future<void> _readNow() async {
+    if (_closed || _planner == null) return;
+    if (_reading != null) return (_queued ??= Completer<void>()).future;
+    final read = _readOnce();
+    _reading = read;
+    try {
+      await read;
+    } finally {
+      _reading = null;
+    }
+    final queued = _queued;
+    _queued = null;
+    if (queued == null) return;
+    if (!_closed) await _readNow();
+    queued.complete();
+  }
+
+  Future<void> _readOnce() async {
+    final planner = _planner!;
+    final last = _read;
+    // The plan's body is wanted unless a run is going; a read that says it
+    // has a plan but carried none is read again with it.
+    final withPlan = !(last?.run?.status.going ?? false);
+    final asked = _now();
+    try {
+      var read = await planner.read(feastId, withPlan: withPlan);
+      if (!withPlan && _wantsPlan(read)) {
+        read = await planner.read(feastId, withPlan: true);
+      }
+      if (_closed) return;
+      final now = _now();
+      _offset = read.now.difference(asked.add(now.difference(asked) ~/ 2));
+      _link = _link!.readOk(now);
+      _read = read;
+      if (_readDraws(read)) _apply(read);
+      _redraw();
+    } on Object catch (e) {
+      if (_closed) return;
+      _link = _link!.readFailed(_now());
+      if (_read == null && !_tapping) {
+        _body = e is FeastRefused
+            ? FeastPlanningFailed(null, feastPhoneFailure, error: e)
+            : FeastPlanningUnreachable(
+                nextTryAt: _link!.nextReadAt(going: false, now: _now()),
+              );
+      }
+      _redraw();
+    }
+    _schedule();
+  }
+
+  static bool _wantsPlan(FeastPlanningRead read) {
+    final status = read.run?.status;
+    final ended = status == null || !status.going;
+    return ended && (read.plan?.hasPlan ?? false) && read.plan?.plan == null;
+  }
+
+  void _schedule() {
+    _nextRead?.cancel();
+    final link = _link;
+    if (link == null || _closed) return;
+    final going = _read?.run?.status.going ?? false;
+    final at = link.nextReadAt(going: going, now: _now());
+    if (at == null) return;
+    final wait = at.difference(_now());
+    _nextRead = Timer(
+      wait.isNegative ? Duration.zero : wait,
+      () => unawaited(_readNow()),
+    );
+  }
+
+  /// Publishes the state with the strip as it stands now, and wakes again
+  /// when the strip will change on its own.
+  void _redraw() {
+    if (_closed) return;
+    final link = _link;
+    final now = _now();
+    state = FeastPlanningScreen(
+      _body,
+      strip: link?.strip(now) ?? const FeastStripNone(),
+      send: _send,
+    );
+    _nextStrip?.cancel();
+    final at = link?.stripChangesAt();
+    if (at != null && at.isAfter(now)) {
+      _nextStrip = Timer(at.difference(now), _redraw);
+    }
+  }
+
+  void _draw(FeastPlanningState body) {
+    _body = body;
+    _redraw();
+  }
+
+  // --- Words to the server ---------------------------------------------------
+
+  /// The question this device is showing, so an answer from another device
   /// can be told apart.
-  void showing(FeastQuestion question) => _shown = question.toolUseId;
+  void showing(FeastQuestion question) {
+    if (_shown != question.toolUseId) _answeredFirst = null;
+    _shown = question.toolUseId;
+  }
 
   /// A cook's answer to the question waiting. The first answer is the one
-  /// kept; one sent after it is put by on the server.
+  /// kept; one after it is told who answered first.
   Future<void> answer(String text) async {
-    final run = _run;
+    final run = _read?.run;
     final question = run?.question;
     if (run == null ||
         question == null ||
         run.status != FeastRunStatus.asking) {
       return;
     }
-    _answered = question.toolUseId;
-    _show();
-    await _send(
+    final outcome = await _say(
+      run,
       FeastReplyKind.answer,
       toolUseId: question.toolUseId,
       answer: text,
+      label: text,
     );
+    // The server has an answer to it, this one or another's: the sheet
+    // closes.
+    if (outcome is FeastReplySent || outcome is FeastReplyAnswered) {
+      _answered = question.toolUseId;
+    }
+    if (_read != null) _apply(_read!);
+    _redraw();
   }
 
   /// *Stop planning*: nothing more is spent; what was spent stays spent.
-  Future<void> stop() => _send(FeastReplyKind.stop);
+  Future<void> stop() async {
+    final run = _read?.run;
+    if (run == null || !run.status.going) return;
+    await _say(run, FeastReplyKind.stop);
+  }
 
   /// *Keep planning*: the same conversation with as many turns again.
   Future<void> keepPlanning() async {
-    final run = _run;
+    final run = _read?.run;
     if (run == null || run.round >= feastMaxRounds) return;
-    await _send(FeastReplyKind.keepPlanning, round: run.round);
+    await _say(run, FeastReplyKind.keepPlanning, round: run.round);
   }
 
   /// *Allow another $5*: the feast's cap raised, and Claude carries on.
-  Future<void> allowMore() => _send(FeastReplyKind.allowMore);
+  Future<void> allowMore() async {
+    final run = _read?.run;
+    if (run != null) await _say(run, FeastReplyKind.allowMore);
+  }
 
   /// *Use it as it is*: the best go kept, its clashes marked.
-  Future<void> useAsItIs() => _send(FeastReplyKind.useAsIs);
+  Future<void> useAsItIs() async {
+    final run = _read?.run;
+    if (run != null) await _say(run, FeastReplyKind.useAsIs);
+  }
 
   /// *Try again* after a failure: the server carries on from where it
-  /// stopped, or a new run when there is nothing to carry on.
+  /// stopped; a tap that never reached the server is sent again; and a
+  /// failure before anything started starts over.
   Future<void> tryAgain() async {
-    final run = _run;
+    final run = _read?.run;
+    if (_tapMode != null) return _tap(_tapMode!, replace: _tapReplace);
     if (run != null &&
         run.status == FeastRunStatus.stopped &&
-        run.error != null &&
-        run.fingerprint == _inputs?.fingerprint) {
-      return _send(FeastReplyKind.tryAgain);
+        run.error != null) {
+      await _say(run, FeastReplyKind.tryAgain);
+      return;
     }
     await startOver();
   }
 
-  /// *Start over*: a new run from the beginning; the recipes already gone
-  /// through are not paid for again, and the spend so far is carried.
-  Future<void> startOver() => _guard(() async {
-    final inputs = _inputs;
-    if (inputs == null || _runs == null) return _open();
-    await _start(inputs);
-  });
-
-  Future<FeastPlanner> _plannerNow() async {
-    if (_planner case final FeastPlanner planner) return planner;
-    final planner = await ref.read(feastPlannerProvider.future);
-    _planner = planner;
-    return planner;
+  /// *Start over*: a new run from the beginning, replacing the one shown;
+  /// the recipes already gone through are not paid for again, and the
+  /// spend so far is carried.
+  Future<void> startOver() async {
+    final run = _read?.run;
+    await _tap(FeastStartMode.startOver, replace: run?.id);
   }
 
-  /// Runs [step]; any throw becomes *Couldn't plan the feast*, in a
-  /// sentence.
-  Future<void> _guard(Future<void> Function() step) async {
-    _busy = true;
+  /// *Plan the feast* from *Not planned yet*.
+  Future<void> plan() => _tap(FeastStartMode.plan);
+
+  /// Saves the home's kitchen from the first-time sheet and carries on with
+  /// the tap that asked for it.
+  Future<void> kitchenSaved(HomeKitchen kitchen) async {
+    final planner = _planner;
+    if (planner == null) return;
     try {
-      await step();
+      await planner.kitchen(kitchen);
     } on Object catch (e) {
-      state = FeastPlanningFailed(
-        _inputs?.feast ?? _feastOf(state),
-        feastPhoneFailure,
-        error: e,
-      );
-    } finally {
-      _busy = false;
+      _draw(FeastPlanningFailed(_facts(), feastPhoneFailure, error: e));
+      return;
     }
+    _localKitchen = kitchen;
+    await _tap(_tapMode ?? FeastStartMode.plan, replace: _tapReplace);
   }
 
-  Future<void> _send(
+  /// Sends [kind] once; a failed send of the same word is retried with the
+  /// same reply id. The server's answer, or null when it was not reached.
+  Future<FeastReplyOutcome?> _say(
+    FeastRun run,
     FeastReplyKind kind, {
     String? toolUseId,
     String? answer,
     int? round,
+    String? label,
   }) async {
-    final run = _run;
-    if (run == null) return;
-    await _guard(
-      () async => (await _plannerNow()).reply(
+    final planner = _planner;
+    if (planner == null || !state.canSend) return null;
+    final last = _send;
+    final replyId = last != null && last.kind == kind && last.label == label
+        ? last.replyId
+        : _uuid.v4();
+    _send = FeastSend(
+      kind: kind,
+      replyId: replyId,
+      sending: true,
+      label: label,
+    );
+    _redraw();
+    try {
+      final outcome = await planner.reply(
         run.id,
         kind,
+        replyId: replyId,
         toolUseId: toolUseId,
         answer: answer,
         round: round,
-      ),
-    );
-  }
-
-  Future<void> _open() async {
-    final planner = await _plannerNow();
-    final opening = await planner.open(feastId);
-    switch (opening) {
-      case FeastOpenGone():
-        state = const FeastPlanningGone();
-      case FeastOpenKitchen(:final feast):
-        state = FeastPlanningKitchen(feast);
-      case FeastOpenInputs(:final inputs, :final record):
-        _inputs = inputs;
-        _names = await planner.memberNames();
-        final run = await planner.watchRun(feastId).first;
-        await _runs?.cancel();
-        _runs = null;
-        if (_wantsNewRun(run, inputs, record)) {
-          await _start(inputs);
-          if (state is FeastPlanningFailed) return;
-        }
-        _runs = planner.watchRun(feastId).listen(
-          (run) {
-            _run = run;
-            if (run != null && run.id == _asked) _asked = null;
-            unawaited(_follow());
-          },
-          onError: (Object e) => state = FeastPlanningFailed(
-            inputs.feast,
-            feastPhoneFailure,
-            error: e,
-          ),
-        );
+      );
+      if (_closed) return null;
+      _send = null;
+      switch (outcome) {
+        case FeastReplySent():
+          break;
+        case FeastReplyAnswered(:final by, :final answer):
+          _answeredFirst = _firstLine(by, answer);
+        case FeastReplyMoved():
+          break;
+      }
+      _redraw();
+      unawaited(_readNow());
+      return outcome;
+    } on Object {
+      if (_closed) return null;
+      _send = FeastSend(
+        kind: kind,
+        replyId: replyId,
+        sending: false,
+        label: label,
+      );
+      _redraw();
+      return null;
     }
   }
 
-  /// Whether [record] is a plan made from what the feast is now.
-  static bool _current(FeastPlanRecord? record, FeastPlanInputs inputs) =>
-      record != null &&
-      record.hasPlan &&
-      record.fingerprint == inputs.fingerprint;
-
-  /// No run is under way or waiting on a cook for what the feast is now,
-  /// and no plan is kept for it: opening the screen asks for one.
-  static bool _wantsNewRun(
-    FeastRun? run,
-    FeastPlanInputs inputs,
-    FeastPlanRecord? record,
-  ) {
-    if (run != null && run.status.going) return false;
-    if (_current(record, inputs)) return false;
-    final waiting =
-        run != null &&
-        run.fingerprint == inputs.fingerprint &&
-        (run.status == FeastRunStatus.notQuite ||
-            run.status == FeastRunStatus.capped ||
-            (run.status == FeastRunStatus.stopped && run.error != null));
-    return !waiting;
+  String _firstLine(String? by, String answer) {
+    if (_isMe(by)) return 'Claude has your answer: $answer.';
+    final name = _name(by) ?? 'Another cook';
+    return '$name answered first: $answer. Claude is carrying on.';
   }
 
-  Future<void> _start(FeastPlanInputs inputs) async {
-    if (inputs.missing.isNotEmpty) {
-      final message =
-          '${inputs.missing.first} isn’t in the Library any more. '
-          'Take it off the feast, or add it back.';
-      state = FeastPlanningFailed(
-        inputs.feast,
-        message,
-        error: FeastPlanningFailure(message, code: 'missing'),
-        canTryAgain: false,
-      );
+  /// A *Plan* tap: waits for this device to catch up, builds what the feast
+  /// is planned from, and asks the server, which decides.
+  Future<void> _tap(FeastStartMode mode, {String? replace}) async {
+    final planner = _planner;
+    final signals = _signals;
+    if (planner == null || signals == null || _tapping || state.frozen) {
       return;
     }
-    final planner = await _plannerNow();
-    _answered = null;
-    _shown = null;
-    _asked = await planner.start(inputs);
-    state = FeastPlanningRecipes(inputs.feast, [
-      for (final t in inputs.titles) FeastDishRow(t, FeastDishProgress.waiting),
-    ]);
-  }
-
-  /// The run as it stands, shown; a kept plan read from the feast.
-  Future<void> _follow() async {
-    final run = _run;
-    final inputs = _inputs;
-    if (inputs == null) return;
-    if (_asked == null && (run == null || !run.status.going)) {
-      final record = await (await _plannerNow()).plan(feastId);
-      if (!identical(run, _run)) return;
-      // The plan kept for what the feast is now, whichever run (or older
-      // build) made it.
-      if (_current(record, inputs) &&
-          (run == null ||
-              run.fingerprint != inputs.fingerprint ||
-              run.status == FeastRunStatus.ready ||
-              run.status == FeastRunStatus.kept ||
-              run.status == FeastRunStatus.replaced ||
-              (run.status == FeastRunStatus.stopped && run.error == null))) {
-        _ready(inputs, record!, run);
+    _tapping = true;
+    _holdTap = false;
+    if (_tapMode != mode || _tapReplace != replace) _tapRun = null;
+    _tapMode = mode;
+    _tapReplace = replace;
+    try {
+      _draw(FeastPlanningCatchingUp(_read?.feast?.name ?? _localFeast?.name));
+      if (!await signals.catchUp(feastCatchUpWait)) {
+        _draw(
+          FeastPlanningFailed(
+            _facts(),
+            feastCannotPlanOffline,
+            error: const FeastPlanningFailure(
+              feastCannotPlanOffline,
+              code: 'not_caught_up',
+            ),
+          ),
+        );
         return;
       }
+      if (_closed) return;
+      final opening = await planner.open(feastId);
+      switch (opening) {
+        case FeastOpenNotHere():
+          // Caught up, and still not here: the server says why.
+          _tapMode = null;
+          _tapping = false;
+          await _readNow();
+          return;
+        case FeastOpenKitchen(:final feast):
+          _localFeast = feast;
+          _draw(FeastPlanningKitchen(feast));
+          return;
+        case FeastOpenInputs(:final inputs):
+          _localFeast = inputs.feast;
+          _localKitchen = inputs.kitchen;
+          if (inputs.missing.isNotEmpty) {
+            final message =
+                '${inputs.missing.first} isn’t in the Library any more. '
+                'Take it off the feast, or add it back.';
+            _tapMode = null;
+            _draw(
+              FeastPlanningFailed(
+                _facts(),
+                message,
+                error: FeastPlanningFailure(message, code: 'missing'),
+                canTryAgain: false,
+              ),
+            );
+            return;
+          }
+          final runId = _tapRun ??= _uuid.v4();
+          final FeastStartOutcome outcome;
+          try {
+            outcome = await planner.start(
+              inputs,
+              runId: runId,
+              mode: mode,
+              replace: replace,
+            );
+          } on Object catch (e) {
+            if (_closed) return;
+            _draw(
+              FeastPlanningFailed(
+                _facts(),
+                e is FeastUnreachable
+                    ? feastStartUnreachable
+                    : feastPhoneFailure,
+                error: e,
+              ),
+            );
+            return;
+          }
+          if (_closed) return;
+          // The server has decided: the tap is done.
+          _tapRun = null;
+          _tapMode = null;
+          _tapReplace = null;
+          _answered = null;
+          _shown = null;
+          _answeredFirst = null;
+          switch (outcome) {
+            case FeastStartPast():
+              _draw(const FeastPlanningPast());
+            case FeastStartGone():
+              _draw(const FeastPlanningGone());
+            case FeastStarted() ||
+                FeastStartGoing() ||
+                FeastStartWaiting() ||
+                FeastStartPlanned():
+              _tapping = false;
+              await _readNow();
+          }
+      }
+    } on Object catch (e) {
+      if (!_closed) {
+        _draw(FeastPlanningFailed(_facts(), feastPhoneFailure, error: e));
+      }
+    } finally {
+      _tapping = false;
+      _holdTap = _body is FeastPlanningFailed || _body is FeastPlanningKitchen;
     }
-    _show();
   }
 
-  void _ready(FeastPlanInputs inputs, FeastPlanRecord record, FeastRun? run) {
-    final mine = run != null && run.fingerprint == inputs.fingerprint
-        ? run
-        : null;
-    state = FeastPlanningReady(
-      inputs,
-      plan: record.plan!,
-      spentUsd: record.spentUsd ?? 0,
-      sorted: mine?.answers.length ?? 0,
-      kept: record.clashes?.length ?? 0,
-      recipesTook: mine?.recipesTook,
-      timingsTook: switch ((mine?.planningStartedAt, mine?.finishedAt)) {
-        (final from?, final to?) => to.difference(from),
-        _ => null,
-      },
+  // --- What the read says ----------------------------------------------------
+
+  FeastPlanningFacts _facts() {
+    final local = _localFeast;
+    final read = _read;
+    return FeastPlanningFacts(
+      name: local?.name ?? read?.feast?.name ?? 'Feast',
+      dishes: local?.dishes.length ?? read?.run?.dishes.length ?? 0,
+      eatAt: local?.eatAt ?? read?.feast?.eatAt,
+      cooks: local?.cooks,
+      kitchen: _localKitchen,
     );
   }
 
-  void _show() {
-    final inputs = _inputs;
-    if (inputs == null) return;
-    final run = _run;
-    final waiting = [
-      for (final t in inputs.titles) FeastDishRow(t, FeastDishProgress.waiting),
-    ];
-    // The run this phone just asked for shows as asked until it syncs back.
-    if (run == null || (_asked != null && run.id != _asked)) {
-      if (state is! FeastPlanningRecipes) {
-        state = FeastPlanningRecipes(inputs.feast, waiting);
-      }
+  void _apply(FeastPlanningRead read) {
+    if (read.gone) {
+      _body = const FeastPlanningGone();
+      return;
+    }
+    final run = read.run;
+    final plan = read.plan;
+    final facts = _facts();
+    if (run == null || run.status == FeastRunStatus.replaced) {
+      _body = plan != null && plan.hasPlan && plan.plan != null
+          ? _ready(facts, plan, null)
+          : read.past
+          ? const FeastPlanningPast()
+          : FeastPlanningNotPlanned(facts.name);
       return;
     }
     final started = _startedLine(run);
     switch (run.status) {
       case FeastRunStatus.queued || FeastRunStatus.recipes:
-        state = FeastPlanningRecipes(
-          inputs.feast,
-          run.dishes.isEmpty
-              ? waiting
-              : [
-                  for (final d in run.dishes)
-                    FeastDishRow(d.title, d.progress, took: d.took),
-                ],
-          started: started,
-        );
+        _body = FeastPlanningRecipes(facts, [
+          for (final d in run.dishes)
+            FeastDishRow(d.title, d.progress, took: d.took),
+        ], started: started);
       case FeastRunStatus.planning || FeastRunStatus.asking:
         final question =
             run.status == FeastRunStatus.asking &&
@@ -536,9 +943,11 @@ class FeastPlanningController extends _$FeastPlanningController {
         final byOther = shown == null || question != null
             ? null
             : run.answers.where((a) => a.toolUseId == shown).firstOrNull;
-        state = FeastPlanningTimings(
-          inputs,
-          since: run.planningStartedAt ?? run.startedAt ?? run.createdAt,
+        _body = FeastPlanningTimings(
+          facts,
+          since: (run.planningStartedAt ?? run.startedAt ?? run.createdAt)
+              .toLocal()
+              .subtract(_offset),
           answers: [
             for (final a in run.answers)
               FeastAnswerRow(topic: a.topic, answer: a.answer, who: _who(a)),
@@ -546,16 +955,19 @@ class FeastPlanningController extends _$FeastPlanningController {
           recipesTook: run.recipesTook,
           question: question,
           started: started,
-          answeredBy: byOther == null || _isMe(byOther.memberId)
-              ? null
-              : _name(byOther.memberId) ?? 'another cook',
+          answeredFirst:
+              _answeredFirst ??
+              (byOther == null || _isMe(byOther.memberId)
+                  ? null
+                  : _firstLine(byOther.memberId, byOther.answer)),
         );
       case FeastRunStatus.ready || FeastRunStatus.kept:
-        // Planned, but the plan has not synced yet: it shows when it does.
-        break;
+        _body = plan != null && plan.hasPlan && plan.plan != null
+            ? _ready(facts, plan, run)
+            : const FeastPlanningOpening();
       case FeastRunStatus.notQuite || FeastRunStatus.capped:
-        state = FeastPlanningNotQuite(
-          inputs,
+        _body = FeastPlanningNotQuite(
+          facts,
           clashes: run.bestViolations,
           spentUsd: run.spentSoFarUsd,
           canKeepPlanning: run.round < feastMaxRounds,
@@ -564,18 +976,39 @@ class FeastPlanningController extends _$FeastPlanningController {
         );
       case FeastRunStatus.stopped:
         final error = run.error;
-        state = error == null
-            ? FeastPlanningStopped(inputs.feast)
+        _body = error == null
+            ? FeastPlanningStopped(
+                facts,
+                spentUsd: run.spentSoFarUsd,
+                by: _stoppedLine(run),
+              )
             : FeastPlanningFailed(
-                inputs.feast,
+                facts,
                 error.message,
                 error: FeastPlanningFailure(error.message, code: error.code),
               );
       case FeastRunStatus.replaced:
-        // A newer run took over; it is the one shown once it syncs.
         break;
     }
   }
+
+  FeastPlanningReady _ready(
+    FeastPlanningFacts facts,
+    FeastReadPlan plan,
+    FeastRun? run,
+  ) => FeastPlanningReady(
+    facts,
+    plan: plan.plan!,
+    plannedAt: plan.plannedAt,
+    spentUsd: plan.spentUsd ?? 0,
+    sorted: run?.answers.length ?? 0,
+    kept: plan.clashes?.length ?? 0,
+    recipesTook: run?.recipesTook,
+    timingsTook: switch ((run?.planningStartedAt, run?.finishedAt)) {
+      (final from?, final to?) => to.difference(from),
+      _ => null,
+    },
+  );
 
   bool _isMe(String? memberId) =>
       memberId != null && memberId == _planner?.memberId;
@@ -588,12 +1021,15 @@ class FeastPlanningController extends _$FeastPlanningController {
     return name == null ? 'chosen' : '$name chose';
   }
 
+  static String _clockOf(DateTime at) {
+    final local = at.toLocal();
+    return formatClock(local.hour * 60 + local.minute);
+  }
+
   /// `On Ada’s phone, 11:02`, `On this phone, 11:02`.
   String? _startedLine(FeastRun run) {
     final at = run.startedAt;
     if (at == null) return null;
-    final local = at.toLocal();
-    final clock = formatClock(local.hour * 60 + local.minute);
     final here =
         run.requestedDevice != null && run.requestedDevice == _planner?.device;
     final name = _name(run.requestedBy);
@@ -602,17 +1038,15 @@ class FeastPlanningController extends _$FeastPlanningController {
         : name == null
         ? 'another phone'
         : '$name’s phone';
-    return 'On $where, $clock';
+    return 'On $where, ${_clockOf(at)}';
   }
 
-  static Feast? _feastOf(FeastPlanningState s) => switch (s) {
-    FeastPlanningKitchen(:final feast) => feast,
-    FeastPlanningRecipes(:final feast) => feast,
-    FeastPlanningTimings(:final inputs) => inputs.feast,
-    FeastPlanningReady(:final inputs) => inputs.feast,
-    FeastPlanningNotQuite(:final inputs) => inputs.feast,
-    FeastPlanningStopped(:final feast) => feast,
-    FeastPlanningFailed(:final feast) => feast,
-    FeastPlanningOpening() || FeastPlanningGone() => null,
-  };
+  /// `Ada stopped it at 01:52.`
+  String? _stoppedLine(FeastRun run) {
+    final at = run.finishedAt;
+    final by = run.stoppedBy;
+    if (at == null) return null;
+    final who = _isMe(by) ? 'You' : _name(by) ?? 'A cook';
+    return '$who stopped it at ${_clockOf(at)}.';
+  }
 }
