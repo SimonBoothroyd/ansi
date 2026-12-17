@@ -1,6 +1,6 @@
 # Exec plan: The web app notices a new release and reloads
 
-- **Status:** built on branch `web-update`, not yet tagged; ships in the same release as the spinner fix. Drawn on [`errors-sync.html`](../../product-specs/board/errors-sync.html); every question ruled (see *Rulings*). Not yet seen on a phone
+- **Status:** shipped as `v0.48.0`, with the spinner fix. Drawn on [`errors-sync.html`](../../product-specs/board/errors-sync.html); every question ruled (see *Rulings*). Not yet seen on a phone
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask, after a stale tab planned a feast the old way)
 - **Created:** 2026-12-17

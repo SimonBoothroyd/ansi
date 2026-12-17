@@ -73,7 +73,7 @@ The detail is in the plan; the landing dates are in the
     on returning to the front, every half hour and on a refused write, a
     reload on its own at a safe moment (else a strip), and script addresses
     that carry the release so the reload runs the new code. Built with the
-    spinner fix, on branch `web-update`; not yet tagged.
+    spinner fix. Shipped as `v0.48.0`.
 
 The web app is served from GitHub Pages ([release.md §6.1](../release.md#61-the-host));
 one browser sign-in on it is still to be walked.
@@ -188,6 +188,9 @@ rows below, in that order.)
 | — | Feast plans on the server — the planning loop runs as steps in `feast-plan`, kicked by Postgres, so a locked phone loses nothing; every phone sees the same progress and question; a $5 cap per feast with *Allow another $5*; *Stop planning* (migration `0069`) | `v0.46.0` | [0070](./active/0070-feast.md) |
 | — | Feast timers by push — every device of the home rings with Ansi closed (Firebase on Android, Web Push on the iPad), *+1 min* everywhere and *Stop*; the question and the plan pushed too (migration `0070`) | `v0.46.0` | [0070](./active/0070-feast.md) |
 | — | Feast planning online — the phone starts, reads and answers a planning run through the server, never its synced copy, so a cold open from a push cannot start or replace a run; one going run per feast, enforced by the server; a connection strip while it can't reach Ansi; the feast form's save is checked by the server and a refusal shows on the form; Android asks for notifications after sign-in (migration `0071`) | `v0.47.0` | [0072](./active/0072-feast-planning-online.md) |
+| — | The web app notices a new release — stamped with its release, it checks on returning to the front, every half hour and on a refused write, and reloads on its own at a safe moment (else a strip); script addresses carry the release so the reload runs the new code. No migrations | `v0.48.0` | [0073](./active/0073-web-new-release-reload.md) |
+| — | Feast's oven questions asked whole — one question per stretch of the day, earliest first, each option a whole plan; an answer holds for the rest; every hot dish comes off the heat at serving, apart from its own rest; a moved dish's time is the cook's. No migrations | `v0.48.0` | [0074](./active/0074-feast-clash-questions.md) |
+| — | One spinner — every spinner turns on its own centre | `v0.48.0` | [0073](./active/0073-web-new-release-reload.md) |
 
 ## Stretch
 

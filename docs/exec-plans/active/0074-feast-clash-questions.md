@@ -1,6 +1,6 @@
 # Exec plan: Feast clash questions, asked whole
 
-- **Status:** active — built on branch `feast-clash-design`, not landed; the paid Christmas proof is the owner's to run (*Test plan*).
+- **Status:** shipped as `v0.48.0` — the paid Christmas proof is not yet run; it is the owner's to run (*Test plan*).
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask, after the first real Christmas run on `v0.47.0`)
 - **Created:** 2026-12-17
