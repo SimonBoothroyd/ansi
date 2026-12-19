@@ -156,7 +156,7 @@ Deno.test("clashes are asked whole: a question a stretch, earliest first, earlie
   const option = (ASK_COOK_SCHEMA.properties.options as {
     items: { required: string[] };
   }).items;
-  assertEquals(option.required, ["label", "description", "lines"]);
+  assertEquals(option.required, ["label", "description", "lines", "check"]);
   assertEquals(typeof example.ask_cook.when, "string");
   assert(
     example.ask_cook.options.every((o: { lines: unknown }) =>
@@ -165,6 +165,47 @@ Deno.test("clashes are asked whole: a question a stretch, earliest first, earlie
   );
   const check = FEAST_TOOLS.find((t) => t.name === "check_plan")!;
   assert(check.description.includes("clashes"), check.description);
+});
+
+Deno.test("check by patch: the whole plan once, then patches, options and the submit by check id", () => {
+  const checking = FEAST_COLLATE_PROMPT.slice(
+    FEAST_COLLATE_PROMPT.indexOf("<checking>"),
+    FEAST_COLLATE_PROMPT.indexOf("</checking>"),
+  );
+  assert(checking.includes("Write the whole plan once, for your first draft"));
+  assert(checking.includes("as a patch against the check it changes"));
+  assert(checking.includes("Never write the whole plan out again"));
+  assert(checking.includes("by its check's id"));
+  const asking = FEAST_COLLATE_PROMPT.slice(
+    FEAST_COLLATE_PROMPT.indexOf("<asking>"),
+    FEAST_COLLATE_PROMPT.indexOf("</asking>"),
+  );
+  assert(asking.includes("give each option the id of its check"));
+  assert(asking.includes("patch from it or submit it"));
+
+  const tool = (name: string) => FEAST_TOOLS.find((t) => t.name === name)!;
+  const check = tool("check_plan");
+  assertEquals(
+    Object.keys(check.input_schema.properties as object),
+    ["plan", "base", "upsert", "remove"],
+  );
+  assertEquals(check.input_schema.required, undefined);
+  assert(check.description.includes("{check, ok, violations, clashes}"));
+  assertEquals(
+    schemaProblems(check.input_schema, {
+      base: "c1",
+      upsert: [example.plan.tasks[0]],
+      remove: ["g-1"],
+    }),
+    [],
+  );
+  const submit = tool("submit_plan");
+  assertEquals(schemaProblems(submit.input_schema, { check: "c4" }), []);
+  assertEquals(
+    schemaProblems(submit.input_schema, { plan: example.plan }),
+    [],
+  );
+  assert(tool("ask_cook").description.includes("the id of the check"));
 });
 
 Deno.test("the prompts are plain text: no line-continuation slash left in", () => {

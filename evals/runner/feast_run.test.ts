@@ -1,5 +1,5 @@
-// The feast run helper's pure parts: what the agent is shown, and how a
-// reported token count is priced. Its commands shell out to `dart` and
+// The feast run helper's pure parts: what the agent is shown, how a
+// reported token count is priced, and the plans a transcript checked. Its commands shell out to `dart` and
 // write run directories, so they are exercised by a run, not here.
 
 import { assert, assertEquals } from "@std/assert";
@@ -16,10 +16,13 @@ import {
   brief,
   collateSetup,
   holdsFromBreakdowns,
+  lastPlan,
   priceReported,
   promptText,
   recipeTurns,
+  transcriptChecks,
 } from "./feast_run.ts";
+import type { TranscriptEntry } from "./score_feast.ts";
 
 Deno.test("the agent sees the setup whole, in the app's first turn", async () => {
   const c = syntheticMeal();
@@ -161,4 +164,48 @@ Deno.test("each breakdown task's hold is kept by its id, with its refs", () => {
     ]),
     { "old-1": { holds_minutes: 5, sources: ["step:old.1"], prep: false } },
   );
+});
+
+Deno.test("a transcript's checks are rebuilt from its check_plan calls: a patch and a submit by id score as their plans", () => {
+  const t = (id: string, start: string) => ({
+    id,
+    dish: "d",
+    label: id,
+    kind: "passive",
+    start,
+    minutes: 5,
+  });
+  const draft = { tasks: [t("d-1", "12:00"), t("d-2", "12:30")] };
+  const transcript: TranscriptEntry[] = [
+    { tool: "check_plan", input: { plan: draft }, result: { check: "c1" } },
+    // Unread: no id.
+    { tool: "check_plan", input: { base: "c9" }, result: { ok: false } },
+    {
+      tool: "check_plan",
+      input: { base: "c1", upsert: [t("d-2", "12:40")], remove: [] },
+      result: { check: "c2" },
+    },
+  ];
+  const checks = transcriptChecks(transcript);
+  assertEquals(checks.ids, ["c1", "c2"]);
+  const patched = { tasks: [t("d-1", "12:00"), t("d-2", "12:40")] };
+  // Never submitted: the last plan checked, the patch applied.
+  assertEquals(lastPlan(transcript), patched);
+  // Submitted by id: that check's plan.
+  assertEquals(
+    lastPlan([
+      ...transcript,
+      { tool: "submit_plan", input: { check: "c1" }, result: { ok: true } },
+    ]),
+    draft,
+  );
+  // A submit that names no check leaves the last plan read.
+  assertEquals(
+    lastPlan([
+      ...transcript,
+      { tool: "submit_plan", input: { check: "c7" }, result: { ok: false } },
+    ]),
+    patched,
+  );
+  assertEquals(lastPlan([]), null);
 });

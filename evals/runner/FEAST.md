@@ -19,7 +19,9 @@ adapter on the API, to compare the billed tokens with these.
   setup it checks against is the case's, whole, and the holds from the run's
   own `breakdowns/` (each breakdown task's hold by its id), so a plan can
   shorten a recipe's hold but never lengthen it. `score` builds the setup the
-  same way.
+  same way. A patch, a submit by id and an option's check are read as the
+  server reads them (`_shared/feast_checks.ts`), the checks rebuilt from the
+  transcript's `check_plan` calls.
 - **The setup arrives whole.** The collation's first turn (`meal`) carries the
   kitchen, the cooks and the time to eat, as the app sends them, so the agent
   asks only about clashes.

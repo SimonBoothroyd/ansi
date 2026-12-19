@@ -36,7 +36,8 @@
         "lines": [
           "Carrots · 12:15–13:00 · their own 200°",
           "Parsnips · 12:20–13:00 · 200° for 40 min (recipe: 180° for 40–45)"
-        ]
+        ],
+        "check": "c2"
       },
       {
         "label": "All at 180°",
@@ -44,7 +45,8 @@
         "lines": [
           "Carrots · 12:05–13:00 · 180° for 55 min (recipe: 200° for 40–45)",
           "Parsnips · 12:15–13:00 · their own 180°"
-        ]
+        ],
+        "check": "c3"
       }
     ]
   },

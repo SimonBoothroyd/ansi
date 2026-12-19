@@ -98,7 +98,9 @@ them all. Ask about the stretches in the order check_plan lists them, \
 earliest first.
 
 An answer holds for the rest of the planning. After each one, replan with \
-it kept and check again before you ask about the next stretch. When you \
+it kept and check again before you ask about the next stretch. When the \
+answer names a check, that check is the plan the cook picked: patch from it \
+or submit it, never write it out again. When you \
 plan a later stretch, keep every earlier answer as the cook gave it, and \
 look for ways out of the later clash that leave it standing; offer only \
 those. Never reopen an earlier answer, and never offer an option that would \
@@ -108,9 +110,10 @@ Each option is a whole plan for its stretch: the oven's temperature \
 through it, when each dish goes in and comes out, and how long each cooks. \
 When a dish would cook at a temperature its recipe does not give, say in \
 its line how long you would give it, shorter or longer, in your own words: \
-the cook decides, and may answer with their own times. Check every option before you offer \
-it, and offer only plans that would pass. Give 2 or 3 options; the cook may \
-always answer in their own words instead.
+the cook decides, and may answer with their own times. Check every option \
+before you offer it, each as a patch, and offer only plans that pass: give \
+each option the id of its check. Give 2 or 3 options; the cook may always \
+answer in their own words instead.
 
 Every hot dish comes off the heat at the serving time, all together, apart \
 from its recipe's own rest (a nut roast standing 10 minutes) and the work \
@@ -171,9 +174,17 @@ at the serving time, after only its own rest and finishing.
 </planning>
 
 <checking>
-check_plan returns every rule the plan breaks, one sentence each, and the \
-clashes among them that are the cook's, gathered into stretches. Fix the \
-rest and check again. submit_plan only a plan that passes: it checks once more \
+check_plan returns the check's id (c1, c2, …), every rule the plan breaks, \
+one sentence each, and the clashes among them that are the cook's, gathered \
+into stretches. Fix the rest and check again.
+
+Write the whole plan once, for your first draft. After that, send each \
+change as a patch against the check it changes: base is that check's id, \
+upsert the tasks you add or change, each whole, and remove the ids of tasks \
+you take out. Leave every other task out: it stays as it was. Never write \
+the whole plan out again.
+
+submit_plan only a plan that passes, by its check's id. It checks once more \
 and refuses one that fails.
 </checking>`;
 
@@ -314,39 +325,83 @@ const STATION = {
   ],
 };
 
+/** One plan task, as `FeastPlan.fromJson` reads it. */
+const PLAN_TASK = {
+  type: "object",
+  properties: {
+    id: { type: "string", description: "Unique in the plan." },
+    dish: { type: "string", description: "A dish id from the setup." },
+    label: { type: "string", description: "What the cook reads." },
+    kind: { type: "string", enum: ["hands", "passive"] },
+    start: {
+      type: "string",
+      description: '24-hour clock text on the day, "13:05".',
+    },
+    minutes: {
+      type: "integer",
+      description: "Whole minutes, 0 or more.",
+    },
+    station: STATION,
+    after: AFTER,
+    holds_minutes: nullable(HOLDS),
+    sources: SOURCES,
+    timer: nullable(TIMER),
+  },
+  required: ["id", "dish", "label", "kind", "start", "minutes"],
+  additionalProperties: false,
+};
+
 /** The plan, as `FeastPlan.fromJson` reads it. */
 export const FEAST_PLAN_SCHEMA = {
   type: "object",
   properties: {
-    tasks: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          id: { type: "string", description: "Unique in the plan." },
-          dish: { type: "string", description: "A dish id from the setup." },
-          label: { type: "string", description: "What the cook reads." },
-          kind: { type: "string", enum: ["hands", "passive"] },
-          start: {
-            type: "string",
-            description: '24-hour clock text on the day, "13:05".',
-          },
-          minutes: {
-            type: "integer",
-            description: "Whole minutes, 0 or more.",
-          },
-          station: STATION,
-          after: AFTER,
-          holds_minutes: nullable(HOLDS),
-          sources: SOURCES,
-          timer: nullable(TIMER),
-        },
-        required: ["id", "dish", "label", "kind", "start", "minutes"],
-        additionalProperties: false,
-      },
-    },
+    tasks: { type: "array", items: PLAN_TASK },
   },
   required: ["tasks"],
+  additionalProperties: false,
+};
+
+/** check_plan's input: the whole plan, or a patch against an earlier
+ *  check (`_shared/feast_checks.ts` applies it). */
+export const CHECK_PLAN_SCHEMA = {
+  type: "object",
+  properties: {
+    plan: {
+      ...FEAST_PLAN_SCHEMA,
+      description: "The whole plan: only for the first draft.",
+    },
+    base: {
+      type: "string",
+      description: "The id of the check this patch changes, as c3.",
+    },
+    upsert: {
+      type: "array",
+      items: PLAN_TASK,
+      description: "Tasks added or changed, each whole. One with the id of " +
+        "a task in base replaces it; a new id is added.",
+    },
+    remove: {
+      type: "array",
+      items: { type: "string" },
+      description: "Ids of base's tasks taken out.",
+    },
+  },
+  additionalProperties: false,
+};
+
+/** submit_plan's input: a check that passed, by its id, or the whole plan. */
+export const SUBMIT_PLAN_SCHEMA = {
+  type: "object",
+  properties: {
+    check: {
+      type: "string",
+      description: "The id of the check that passed, as c5.",
+    },
+    plan: {
+      ...FEAST_PLAN_SCHEMA,
+      description: "The whole plan, only when it was never checked.",
+    },
+  },
   additionalProperties: false,
 };
 
@@ -388,8 +443,13 @@ export const ASK_COOK_SCHEMA = {
               "in: the dish, its times, its temperature and minutes. Empty " +
               "when the question moves no dish.",
           },
+          check: {
+            type: "string",
+            description: "The id of the check of this option's plan, as c4. " +
+              "Empty when the option is not a plan you checked.",
+          },
         },
-        required: ["label", "description", "lines"],
+        required: ["label", "description", "lines", "check"],
         additionalProperties: false,
       },
     },
@@ -420,9 +480,10 @@ export const FEAST_TOOLS: FeastTool[] = [
       "Asks the cook one question about one stretch of the day and waits " +
       "for the answer. Give when (the stretch, as 12:50–14:00) and 2 or 3 " +
       "options, each a whole plan for the stretch: a few words, one short " +
-      "sentence, and a line per dish in it. The cook may pick one or answer " +
-      "in their own words. Returns {answer}, the label picked or the cook's " +
-      "words.",
+      "sentence, a line per dish in it, and the id of the check of its " +
+      "plan. The cook may pick one or answer in their own words. Returns " +
+      "{answer}, the label picked or the cook's words, with check, the " +
+      "picked option's check, when it named one.",
     input_schema: ASK_COOK_SCHEMA,
     strict: true,
   },
@@ -430,32 +491,28 @@ export const FEAST_TOOLS: FeastTool[] = [
     name: "check_plan",
     description:
       "Checks a plan against the kitchen, the number of cooks, the serving " +
-      "time and the recipes' work, and changes nothing. Returns " +
-      "{ok, violations, clashes}: each violation a rule and a sentence " +
-      "naming the tasks and times; clashes gathers the ones the cook " +
-      "decides into stretches of the day, earliest first, each with its " +
-      "when, what it is on and its tasks. Ask one question per stretch. " +
-      "Returns {error} naming the field when the plan cannot be read.",
-    input_schema: {
-      type: "object",
-      properties: { plan: FEAST_PLAN_SCHEMA },
-      required: ["plan"],
-      additionalProperties: false,
-    },
+      "time and the recipes' work, and changes nothing. Send plan, the " +
+      "whole plan, for the first draft only. After that send a patch: base, " +
+      "the id of the check it changes; upsert, the tasks added or changed, " +
+      "each whole; remove, the ids of tasks taken out. Returns " +
+      "{check, ok, violations, clashes}: check the id of the plan checked, " +
+      "to patch from, offer or submit; each violation a rule and a " +
+      "sentence naming the tasks and times; clashes gathers the ones the " +
+      "cook decides into stretches of the day, earliest first, each with " +
+      "its when, what it is on and its tasks. Ask one question per " +
+      "stretch. Returns {error} naming the field when the plan or the " +
+      "patch cannot be read.",
+    input_schema: CHECK_PLAN_SCHEMA,
     strict: false,
   },
   {
     name: "submit_plan",
     description:
-      "Hands the final plan to the cook. It is checked first: a plan that " +
-      "passes is saved and returns {ok: true}; one that fails is refused " +
-      "with its violations, as check_plan returns them.",
-    input_schema: {
-      type: "object",
-      properties: { plan: FEAST_PLAN_SCHEMA },
-      required: ["plan"],
-      additionalProperties: false,
-    },
+      "Hands the final plan to the cook: give check, the id of a check " +
+      "that passed. It is checked again first: a plan that passes is " +
+      "saved and returns {ok: true}; one that fails is refused with its " +
+      "violations, as check_plan returns them.",
+    input_schema: SUBMIT_PLAN_SCHEMA,
     strict: false,
   },
 ];

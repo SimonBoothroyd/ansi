@@ -25,6 +25,10 @@ import {
   type FeastCollateSetup,
 } from "../../supabase/functions/_shared/prompts/feast.ts";
 import { schemaProblems } from "../../supabase/functions/_shared/json_schema_lite.ts";
+import {
+  cookAnswer,
+  FeastChecks,
+} from "../../supabase/functions/_shared/feast_checks.ts";
 import type {
   AskCookResult,
   Breakdown,
@@ -335,15 +339,39 @@ export async function runChecker(
   return { violations: read.violations, clashes: read.clashes };
 }
 
+/** The checks a transcript's `check_plan` calls made, in order: what a
+ *  patch, a submit by id and an option's check name. */
+export function transcriptChecks(transcript: TranscriptEntry[]): FeastChecks {
+  return FeastChecks.replay(
+    transcript.filter((e) => e.tool === "check_plan").map((e) => e.input),
+  );
+}
+
+/**
+ * The plan of the last `check_plan` or `submit_plan` in [transcript], a
+ * patch applied and a check's id read: the run's best plan when it never
+ * submitted one.
+ */
+export function lastPlan(transcript: TranscriptEntry[]): FeastPlanJson | null {
+  const checks = new FeastChecks();
+  let last: FeastPlanJson | null = null;
+  for (const e of transcript) {
+    if (e.tool !== "check_plan" && e.tool !== "submit_plan") continue;
+    const read = e.tool === "check_plan"
+      ? checks.add(e.input)
+      : checks.submitted(e.input);
+    if (!("error" in read)) last = read.plan as unknown as FeastPlanJson;
+  }
+  return last;
+}
+
 /** check_plan and submit_plan, as the app answers them. */
 async function checkTool(
   c: FeastCase,
   dir: URL,
-  input: unknown,
+  plan: unknown,
 ): Promise<FeastCheckResult> {
   const setup = await checkSetup(c, dir);
-  const plan = (input as { plan?: unknown })?.plan;
-  if (plan === undefined) return { ok: false, error: "input.plan: required" };
   const out = await runChecker(setup, plan);
   if ("error" in out) return { ok: false, error: out.error };
   return out.violations.length === 0
@@ -400,6 +428,8 @@ export async function callTool(
       const problems = schemaProblems(def.input_schema, input);
       const n = (input as { options?: unknown[] }).options?.length ?? 0;
       if (n < 2 || n > 4) problems.push(`$.options: ${n}, not 2 to 4`);
+      const named = transcriptChecks(transcript).optionChecks(input);
+      if ("error" in named) problems.push(named.error);
       if (problems.length) {
         const result = { error: problems.join("; ") };
         await log(result);
@@ -415,18 +445,25 @@ export async function callTool(
         await log(null);
         return { pending: true };
       }
-      const result: AskCookResult = { answer: scripted.answer };
+      const result: AskCookResult = cookAnswer(scripted.answer, input);
       await log(result);
       return { result };
     }
     case "check_plan":
     case "submit_plan": {
-      const result = await checkTool(c, dir, input);
+      const checks = transcriptChecks(transcript);
+      const read = name === "check_plan"
+        ? checks.add(input)
+        : checks.submitted(input);
+      if ("error" in read) {
+        const result = { ok: false, error: read.error };
+        await log(result);
+        return { result };
+      }
+      const checked = await checkTool(c, dir, read.plan);
+      const result = read.check ? { check: read.check, ...checked } : checked;
       if (name === "submit_plan" && result.ok) {
-        await writeJson(
-          new URL("plan.json", dir),
-          (input as { plan: FeastPlanJson }).plan,
-        );
+        await writeJson(new URL("plan.json", dir), read.plan);
         (result as { saved?: boolean }).saved = true;
       }
       await log(result);
@@ -464,7 +501,7 @@ async function answer(args: string[]) {
   const { transcript } = await loadRun(dir);
   const pending = transcript.find((e) => e.result === null);
   if (!pending) die("no question is waiting");
-  const result: AskCookResult = { answer: words };
+  const result: AskCookResult = cookAnswer(words, pending.input);
   pending.result = result;
   await writeJson(new URL("transcript.json", dir), transcript);
   // What the orchestrator relays to the agent, as the tool's result.
@@ -523,10 +560,7 @@ export async function scoreRun(
     if (!(e instanceof Deno.errors.NotFound)) throw e;
     // Never submitted: score the last plan it checked, as the app would show
     // its best plan with what still clashes.
-    const last = transcript.findLast((e) =>
-      e.tool === "check_plan" || e.tool === "submit_plan"
-    );
-    plan = (last?.input as { plan?: FeastPlanJson } | undefined)?.plan ?? null;
+    plan = lastPlan(transcript);
   }
   const check = plan === null
     ? null

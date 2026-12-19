@@ -39,6 +39,11 @@ import { ImportError } from "../_shared/errors.ts";
 import { CLAUDE_FEAST_MODEL } from "../_shared/adapters/claude_feast.ts";
 import { FEAST_BREAKDOWN_SCHEMA_VERSION } from "../_shared/prompts/feast.ts";
 import {
+  checkInputs,
+  cookAnswer,
+  FeastChecks,
+} from "../_shared/feast_checks.ts";
+import {
   type FeastDomain,
   FeastUnreadable,
   type FeastViolation,
@@ -434,6 +439,10 @@ function firstStart(plan: Record<string, unknown>): string | null {
  * first time, asked. Returns what the commit sets: the question that pauses
  * the run, the plan a passing `submit_plan` keeps, or the user turn of tool
  * results that the next turn sends.
+ *
+ * The checks so far are rebuilt from the earlier turns' `check_plan` inputs
+ * (`_shared/feast_checks.ts`), so a patch, a submit by id and an option's
+ * check name the plans they named when they were sent.
  */
 export function runTools(
   state: RunState,
@@ -450,6 +459,7 @@ export function runTools(
     best ? { best_plan: best.plan, best_violations: best.violations } : {};
   const result = (id: string, text: string) =>
     results.push({ type: "tool_result", tool_use_id: id, content: text });
+  const checks = FeastChecks.replay(checkInputs(state.messages.slice(0, -1)));
 
   for (const call of toolUses(last.content)) {
     const id = String(call.id);
@@ -461,9 +471,14 @@ export function runTools(
           result(id, JSON.stringify({ error: read.error }));
           break;
         }
+        const named = checks.optionChecks(input);
+        if ("error" in named) {
+          result(id, JSON.stringify({ error: named.error }));
+          break;
+        }
         const given = run.answers.find((a) => a.tool_use_id === id);
         if (given) {
-          result(id, JSON.stringify({ answer: given.answer }));
+          result(id, JSON.stringify(cookAnswer(given.answer, input)));
           break;
         }
         const question: RunQuestion = { tool_use_id: id, ...read.question };
@@ -488,16 +503,23 @@ export function runTools(
       }
       case "check_plan":
       case "submit_plan": {
-        const plan = input && typeof input === "object"
-          ? input.plan
-          : undefined;
+        const read = call.name === "check_plan"
+          ? checks.add(input)
+          : checks.submitted(input);
+        if ("error" in read) {
+          result(id, JSON.stringify({ ok: false, error: read.error }));
+          break;
+        }
+        const plan = read.plan;
         const checked = domain.check(run.setup, plan);
-        result(id, checked.text);
-        if ("violations" in checked.value && plan && typeof plan === "object") {
-          best = {
-            plan: plan as Record<string, unknown>,
-            violations: checked.value.violations,
-          };
+        result(
+          id,
+          read.check
+            ? JSON.stringify({ check: read.check, ...checked.value })
+            : checked.text,
+        );
+        if ("violations" in checked.value) {
+          best = { plan, violations: checked.value.violations };
         }
         if (call.name === "submit_plan" && checked.value.ok && best) {
           const kept = best as {

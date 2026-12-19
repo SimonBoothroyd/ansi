@@ -15,7 +15,11 @@ import type { FeastRunNotice } from "../_shared/feast_run_notify.ts";
 import { KEY_FAILURES, type KeyFailureCode } from "../_shared/failures.ts";
 import { ProviderHttpError } from "../_shared/adapters/http.ts";
 import { FEAST_MAX_ROUNDS, FEAST_TURN_CAP } from "../feast/index.ts";
-import { type FeastDomain, FeastUnreadable } from "./domain.ts";
+import {
+  bundledFeastDomain,
+  type FeastDomain,
+  FeastUnreadable,
+} from "./domain.ts";
 import { FakeStore } from "./fake_store.ts";
 import { GOING, REPLACEABLE } from "./run.ts";
 import {
@@ -147,6 +151,7 @@ const check = (id: string): FeastReply => ({
 
 function harness(
   model: FeastAdapter | { code: KeyFailureCode } = new ScriptedModel(),
+  checker: FeastDomain = domain,
 ) {
   const clock = { now: Date.parse("2026-12-20T09:00:00Z") };
   const store = new FakeStore(clock);
@@ -154,7 +159,7 @@ function harness(
   let n = 0;
   const deps: FeastPlanDeps = {
     store,
-    domain,
+    domain: checker,
     openModel: () => Promise.resolve(model),
     notifier: {
       notify: (x) => {
@@ -799,4 +804,218 @@ Deno.test("a question with too few options is sent back, not asked", () => {
     readQuestion({ question: "Which?", options: [{ label: "One" }] }),
     { error: "input.options: give 2 to 4" },
   );
+});
+
+// --- Check by patch ----------------------------------------------------------
+
+const christmas = JSON.parse(
+  await Deno.readTextFile(
+    new URL(
+      "../_shared/prompts/__fixtures__/feast_christmas.json",
+      import.meta.url,
+    ),
+  ),
+) as {
+  setup: Record<string, unknown>;
+  plans: Record<string, { tasks: Record<string, unknown>[] }>;
+};
+
+/** The real checker, on the Christmas fixture's setup. */
+const christmasDomain: FeastDomain = {
+  ...domain,
+  check: bundledFeastDomain.check,
+  begin: () => ({ setup: christmas.setup, first_turn: "Plan these." }),
+};
+
+/** The tasks of [to] that are new or differ from [from]'s. */
+function changed(from: string, to: string): Record<string, unknown>[] {
+  const before = new Map(
+    christmas.plans[from].tasks.map((t) => [t.id, JSON.stringify(t)]),
+  );
+  return christmas.plans[to].tasks.filter((t) =>
+    before.get(String(t.id)) !== JSON.stringify(t)
+  );
+}
+
+const reply = (
+  ...calls: { id: string; name: string; input: unknown }[]
+): FeastReply => ({
+  content: calls.map((c) => ({ type: "tool_use", ...c })) as never,
+  stop_reason: "tool_use",
+  usage,
+});
+
+/** Each tool result of the user turn at [seq], read. */
+function resultsAt(
+  h: ReturnType<typeof harness>,
+  seq: number,
+): Record<string, unknown>[] {
+  const m = (h.store.messages.get("run-1") ?? []).find((m) => m.seq === seq)!;
+  return (m.content as { content: string }[]).map((b) => JSON.parse(b.content));
+}
+
+async function christmasRun(script: Turn[]) {
+  const model = new ScriptedModel(script);
+  const h = harness(model, christmasDomain);
+  h.store.breakdowns.set(
+    "fam-1",
+    new Map([[hex("potatoes"), { dish: "potatoes" }]]),
+  );
+  queue(h, "run-1", ["potatoes"]);
+  await h.pump();
+  return { h, model };
+}
+
+Deno.test("check by patch: the whole draft once, two patches, a question by its checks, a submit by id", async () => {
+  const { h, model } = await christmasRun([
+    reply({
+      id: "tu-1",
+      name: "check_plan",
+      input: { plan: christmas.plans.at_recipe },
+    }),
+    reply({
+      id: "tu-2",
+      name: "check_plan",
+      input: { base: "c1", upsert: changed("at_recipe", "all_200") },
+    }),
+    reply({
+      id: "tu-3",
+      name: "check_plan",
+      input: { base: "c2", upsert: changed("all_200", "then_220") },
+    }),
+    reply({
+      id: "tu-4",
+      name: "ask_cook",
+      input: {
+        topic: "oven",
+        when: "12:50–14:00",
+        question: "Which plan for the oven?",
+        options: [
+          {
+            label: "All at 200°",
+            description: "Oven on 200° from 12:40.",
+            lines: [],
+            check: "c2",
+          },
+          {
+            label: "200°, then 220°",
+            description: "Up to 220° at 13:50.",
+            lines: [],
+            check: "c3",
+          },
+        ],
+      },
+    }),
+    reply({ id: "tu-5", name: "submit_plan", input: { check: "c2" } }),
+  ]);
+
+  // The draft: c1, both stretches. Each patch: the next id, and it passes.
+  const [c1] = resultsAt(h, 2);
+  assertEquals(c1.check, "c1");
+  assertEquals(c1.ok, false);
+  assertEquals(
+    (c1.clashes as { when: string }[]).map((c) => c.when),
+    ["11:45–12:15", "12:50–14:00"],
+  );
+  assertEquals(resultsAt(h, 4)[0].check, "c2");
+  assertEquals(resultsAt(h, 4)[0].ok, true);
+  assertEquals(resultsAt(h, 6)[0].check, "c3");
+  assertEquals(resultsAt(h, 6)[0].ok, true);
+  // Each patch sent only what changed.
+  assert(changed("at_recipe", "all_200").length < 10);
+
+  const run = h.store.run("run-1");
+  assertEquals(run.status, "asking");
+  // The sheet's question is as before: no check on it.
+  assertEquals(
+    run.question?.options.map((o) => Object.keys(o).sort()),
+    [["description", "label", "lines"], ["description", "label", "lines"]],
+  );
+
+  h.store.reply("run-1", {
+    kind: "answer",
+    tool_use_id: "tu-4",
+    answer: "All at 200°",
+    member_id: "member-2",
+    round: null,
+  });
+  await h.pump();
+
+  // The answer names the plan the cook picked.
+  assertEquals(resultsAt(h, 8), [{ answer: "All at 200°", check: "c2" }]);
+  const done = h.store.run("run-1");
+  assertEquals(done.status, "ready");
+  assertEquals(model.turns, 5);
+  // Exactly the checked plan is kept: all_200, task for task.
+  assertEquals(h.store.plans.get("feast-1")!.plan, christmas.plans.all_200);
+  assertEquals(done.best_plan, christmas.plans.all_200);
+});
+
+Deno.test("a bad base, an unknown task or an unknown submit id is sent back, and the run goes on", async () => {
+  const { h } = await christmasRun([
+    reply(
+      { id: "tu-1", name: "check_plan", input: { base: "c1", remove: [] } },
+      {
+        id: "tu-2",
+        name: "check_plan",
+        input: { plan: christmas.plans.all_200 },
+      },
+      { id: "tu-3", name: "check_plan", input: { base: "c1", remove: ["x"] } },
+      { id: "tu-4", name: "submit_plan", input: { check: "c5" } },
+    ),
+    reply({ id: "tu-5", name: "submit_plan", input: { check: "c1" } }),
+  ]);
+  assertEquals(resultsAt(h, 2), [
+    {
+      ok: false,
+      error: 'input.base: no check "c1"; there is no check yet: send the ' +
+        "whole plan",
+    },
+    { check: "c1", ok: true, violations: [], clashes: [] },
+    { ok: false, error: "input.remove[0]: no task x in c1" },
+    { ok: false, error: 'input.check: no check "c5"; the latest is c1' },
+  ]);
+  assertEquals(h.store.run("run-1").status, "ready");
+  assertEquals(h.store.plans.get("feast-1")!.plan, christmas.plans.all_200);
+});
+
+Deno.test("a submit by id still has to pass", async () => {
+  const { h } = await christmasRun([
+    reply({
+      id: "tu-1",
+      name: "check_plan",
+      input: { plan: christmas.plans.at_recipe },
+    }),
+    reply({ id: "tu-2", name: "submit_plan", input: { check: "c1" } }),
+  ]);
+  const [refused] = resultsAt(h, 4);
+  assertEquals(refused.check, "c1");
+  assertEquals(refused.ok, false);
+  const run = h.store.run("run-1");
+  assertEquals(run.status, "planning");
+  assertEquals(h.store.plans.size, 0);
+  assertEquals(run.best_plan, christmas.plans.at_recipe);
+});
+
+Deno.test("an option naming a check that was never run is sent back, not asked", async () => {
+  const bad = ask("tu-2");
+  const input = (bad.content[0] as unknown as { input: { options: unknown[] } })
+    .input;
+  input.options = input.options.map((o, n) => ({
+    ...o as object,
+    check: `c${n + 1}`,
+  }));
+  const { h } = await christmasRun([
+    reply({
+      id: "tu-1",
+      name: "check_plan",
+      input: { plan: christmas.plans.all_200 },
+    }),
+    bad,
+  ]);
+  assertEquals(resultsAt(h, 4), [
+    { error: 'input.options[1].check: no check "c2"; the latest is c1' },
+  ]);
+  assertEquals(h.store.run("run-1").status, "planning");
+  assertEquals(h.store.run("run-1").question, null);
 });

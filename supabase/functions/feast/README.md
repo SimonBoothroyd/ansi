@@ -148,8 +148,11 @@ with a sentence). `_shared/timeouts.test.ts` asserts the order.
 seven). The message cap is exactly the turns' worth (31 a round), so a
 conversation at the cap is told `turn_cap` rather than that it is malformed. A
 collation may weigh 2 MB a round: the breakdowns are about 18 KB, a plan about
-12 KB sent twice a turn (`check_plan`, `submit_plan`), and each turn's thinking
-signature carries its reasoning sealed. One recipe may weigh 256 KB.
+12 KB, and each turn's thinking signature carries its reasoning sealed. The
+tools are `feast-plan`'s, so the prompt asks for a whole plan once and patches
+after it; a phone that runs the tools itself reads only `{plan}`, answers a
+patch or a submit by id with `input.plan: required`, and the model sends the
+plan whole. One recipe may weigh 256 KB.
 
 The prompts, the tools and the breakdown's schema are in
 `_shared/prompts/feast.ts`; the types are `_shared/feast_types.ts`. `ask_cook`

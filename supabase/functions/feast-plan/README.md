@@ -27,12 +27,12 @@ A step (`step.ts`, `feastPlanStep`) is at most one model call:
   `feastBegin`.
 - **a turn**: one collation call, then its tools in the same commit:
   `check_plan` and `submit_plan` by the bundle's checker
-  (`{ok, violations,
-  clashes}`, the cook's clashes gathered into stretches of
-  the day), `ask_cook` by pausing the run at `asking` with its question (its
-  stretch, `when`, and each option's `lines`). A passing submit writes the
-  feast's plan and ends the run `ready`. An answer keeps its question's `when`,
-  so a later question's sheet can show what is settled.
+  (`{check, ok,
+  violations, clashes}`, the cook's clashes gathered into
+  stretches of the day), `ask_cook` by pausing the run at `asking` with its
+  question (its stretch, `when`, and each option's `lines`). A passing submit
+  writes the feast's plan and ends the run `ready`. An answer keeps its
+  question's `when`, so a later question's sheet can show what is settled.
 - **a reply** (no call): the first fitting `feast_run_reply` applied (`answer`,
   `keep_planning`, `use_as_is`, `stop`, `allow_more`, `try_again`), the rest
   marked applied.
@@ -44,6 +44,30 @@ sequence number in `feast_run_message`), and a retried step uses the stored one.
 A lease is 420 s, longer than a worker lives; a busy or failed step is released
 with a 60 s hold, and a fourth try stops the run with _Couldn't reach Claude._
 `feastPlanStep` never throws.
+
+## Check by patch
+
+The model writes the whole plan once, its first draft, and every change after it
+as a patch, so a turn's output is the change, not the day.
+
+- `check_plan` takes `{plan}`, the whole plan, or `{base, upsert, remove}`:
+  `base` an earlier check's id, `upsert` whole tasks (one whose id is in the
+  base replaces it where it stands, a new one goes at the end), `remove` task
+  ids. The server applies the patch and checks the whole result; a plan it read
+  is the next check, `c1`, `c2`, … through the whole run, every round.
+- `submit_plan` takes `{check}`, a check's id, or `{plan}`: that plan is checked
+  again and kept only if it passes.
+- Each `ask_cook` option names its plan's `check` (`""` for none). An unknown id
+  is sent back, not asked; the sheet never sees it. The answer to a picked
+  option is `{answer, check}`, so the model submits or patches from it.
+- Nothing is stored for it: each step rebuilds the checks by replaying the
+  conversation's own `check_plan` inputs in order (`_shared/feast_checks.ts`),
+  so the same inputs give the same ids. A bad base, an unknown task id or a
+  malformed patch is a tool error the model corrects, never the run's end, and
+  takes no id.
+
+The eval runner (`evals/runner/feast_run.ts`) reads the tools through the same
+module, rebuilt from its transcript.
 
 ## The money
 
@@ -111,7 +135,10 @@ Vault values pointing at the served URL, and
 
 `step.test.ts` (the step machine over `fake_store.ts`, a fake model and a fake
 clock: each step, idempotency, leases, the cap, replies applied once, a stale
-answer, stopped and replaced runs, the turn cap, the key's failures),
-`index.test.ts` (the door), `domain.test.ts` (the bundle over the fixtures), and
-`_shared/timeouts.test.ts` (a step fits a worker; the lease outlives it). pgTAP:
+answer, stopped and replaced runs, the turn cap, the key's failures, and the
+Christmas fixture through the real checker drafted whole, patched twice, asked
+by its checks and submitted by id), `_shared/feast_checks.test.ts` (a patch
+applied and refused, the checks replayed), `index.test.ts` (the door),
+`domain.test.ts` (the bundle over the fixtures), and `_shared/timeouts.test.ts`
+(a step fits a worker; the lease outlives it). pgTAP:
 `supabase/tests/feast_run.sql`.

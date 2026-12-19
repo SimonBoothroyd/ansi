@@ -140,6 +140,8 @@ export interface AskCookInput {
 export interface AskCookResult {
   /** The option's label, or the cook's own words. */
   answer: string;
+  /** The picked option's check, when it named one. */
+  check?: string;
 }
 
 /** One broken rule, as `feast_check --json` prints it. */
@@ -161,16 +163,20 @@ export interface FeastClashJson {
   violations: number[];
 }
 
-/** What `check_plan` and `submit_plan` return. */
+/** What `check_plan` and `submit_plan` return, with `check`, the plan's
+ *  check id, on every plan `check_plan` read and every submit by id. */
 export type FeastCheckResult =
-  | { ok: true; violations: []; clashes?: []; saved?: boolean }
-  | {
-    ok: false;
-    violations: FeastViolationJson[];
-    clashes?: FeastClashJson[];
-    saved?: false;
-  }
-  | { ok: false; error: string };
+  & { check?: string }
+  & (
+    | { ok: true; violations: []; clashes?: []; saved?: boolean }
+    | {
+      ok: false;
+      violations: FeastViolationJson[];
+      clashes?: FeastClashJson[];
+      saved?: false;
+    }
+    | { ok: false; error: string }
+  );
 
 // --- The door's wire ----------------------------------------------------------
 //
