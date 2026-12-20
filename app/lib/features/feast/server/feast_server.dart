@@ -1,9 +1,9 @@
 /// What the `feast-plan` edge function asks of the app's own Dart, JSON in
 /// and JSON out: the checker, a breakdown's checks, the breakdown's cache
-/// key, and the setup with the first turn. Pure Dart, compiled to JS by
-/// `scripts/feast_bundle.sh` (`feast_server_main.dart`), so the server never
-/// keeps a second copy of a rule. Each answers `{error}` for input it cannot
-/// read, never a throw.
+/// key, the first draft, and the setup with the first turn. Pure Dart,
+/// compiled to JS by `scripts/feast_bundle.sh` (`feast_server_main.dart`), so
+/// the server never keeps a second copy of a rule. Each answers `{error}` for
+/// input it cannot read, never a throw.
 library;
 
 import 'dart:convert';
@@ -13,6 +13,7 @@ import '../domain/feast_breakdown_key.dart';
 import '../domain/feast_check.dart';
 import '../domain/feast_inputs.dart';
 import '../domain/feast_plan.dart';
+import '../domain/feast_plan_draft.dart';
 import '../domain/feast_recipe_payload.dart';
 import '../domain/feast_setup.dart';
 
@@ -69,6 +70,20 @@ String feastServerBreakdownKey(String input) => _guard(
   input,
   (decoded) => {'key': feastBreakdownKey(FeastRecipePayload.fromJson(decoded))},
 );
+
+/// `{setup, breakdowns}` → `{check, plan, ok, violations, clashes}`: code's
+/// first draft ([feastPlanDraft]), check `c1`, as the collation's first turn
+/// carries it. The eval runner builds its first turn with it.
+String feastServerDraft(String input) => _guard(input, (decoded) {
+  final breakdowns = decoded['breakdowns'];
+  if (breakdowns is! List) {
+    throw const FormatException('breakdowns: a list');
+  }
+  return feastPlanDraftCheck(FeastSetup.fromJson(decoded['setup']), [
+    for (final (i, b) in breakdowns.indexed)
+      FeastBreakdown.fromJson(b, 'breakdowns[$i]'),
+  ]);
+});
 
 /// `{inputs, payloads, breakdowns}` → `{setup, first_turn}`.
 String feastServerBegin(String input) => _guard(input, (decoded) {

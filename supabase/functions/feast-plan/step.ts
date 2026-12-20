@@ -39,9 +39,10 @@ import { ImportError } from "../_shared/errors.ts";
 import { CLAUDE_FEAST_MODEL } from "../_shared/adapters/claude_feast.ts";
 import { FEAST_BREAKDOWN_SCHEMA_VERSION } from "../_shared/prompts/feast.ts";
 import {
-  checkInputs,
   cookAnswer,
+  draftOf,
   FeastChecks,
+  unpassedOption,
 } from "../_shared/feast_checks.ts";
 import {
   type FeastDomain,
@@ -440,9 +441,11 @@ function firstStart(plan: Record<string, unknown>): string | null {
  * the run, the plan a passing `submit_plan` keeps, or the user turn of tool
  * results that the next turn sends.
  *
- * The checks so far are rebuilt from the earlier turns' `check_plan` inputs
- * (`_shared/feast_checks.ts`), so a patch, a submit by id and an option's
- * check name the plans they named when they were sent.
+ * The checks so far are rebuilt from the conversation before this turn (the
+ * first turn's draft, `c1`, then each `check_plan` input;
+ * `_shared/feast_checks.ts`), so a patch, a submit by id and an option's
+ * check name the plans they named when they were sent. A question is
+ * refused while an option's plan has not passed, as a failing submit is.
  */
 export function runTools(
   state: RunState,
@@ -459,7 +462,14 @@ export function runTools(
     best ? { best_plan: best.plan, best_violations: best.violations } : {};
   const result = (id: string, text: string) =>
     results.push({ type: "tool_result", tool_use_id: id, content: text });
-  const checks = FeastChecks.replay(checkInputs(state.messages.slice(0, -1)));
+  const checks = FeastChecks.fromConversation(state.messages.slice(0, -1));
+  const passes = new Map<string, boolean>();
+  const passed = (check: string) => {
+    if (!passes.has(check)) {
+      passes.set(check, domain.check(run.setup, checks.plan(check)).value.ok);
+    }
+    return passes.get(check)!;
+  };
 
   for (const call of toolUses(last.content)) {
     const id = String(call.id);
@@ -472,8 +482,11 @@ export function runTools(
           break;
         }
         const named = checks.optionChecks(input);
-        if ("error" in named) {
-          result(id, JSON.stringify({ error: named.error }));
+        const refused = "error" in named
+          ? named.error
+          : unpassedOption(input, named.checks, passed);
+        if (refused) {
+          result(id, JSON.stringify({ error: refused }));
           break;
         }
         const given = run.answers.find((a) => a.tool_use_id === id);
@@ -668,6 +681,8 @@ async function begin(
     }
     throw e;
   }
+  // Code's draft is the run's best plan until the model checks a better one.
+  const draft = readDraft(begun.first_turn);
   return {
     do: "commit",
     commit: {
@@ -675,6 +690,9 @@ async function begin(
         status: "planning",
         setup: begun.setup,
         planning_started_at: iso(now),
+        ...(draft
+          ? { best_plan: draft.plan, best_violations: draft.violations }
+          : {}),
       },
       progress: true,
       messages: [{
@@ -684,6 +702,21 @@ async function begin(
         usage: null,
       }],
     },
+  };
+}
+
+/** The first turn's draft plan and what the checker said of it, or null. */
+function readDraft(
+  firstTurn: string,
+): { plan: Record<string, unknown>; violations: FeastViolation[] } | null {
+  const plan = draftOf([{ role: "user", content: firstTurn }]);
+  if (!plan || typeof plan !== "object") return null;
+  const draft = JSON.parse(firstTurn).draft as { violations?: unknown };
+  return {
+    plan: plan as Record<string, unknown>,
+    violations: Array.isArray(draft.violations)
+      ? draft.violations as FeastViolation[]
+      : [],
   };
 }
 

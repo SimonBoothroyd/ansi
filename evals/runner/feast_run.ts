@@ -28,7 +28,12 @@ import { schemaProblems } from "../../supabase/functions/_shared/json_schema_lit
 import {
   cookAnswer,
   FeastChecks,
+  unpassedOption,
 } from "../../supabase/functions/_shared/feast_checks.ts";
+import {
+  bundledFeastDraft,
+  type FeastPlanDraft,
+} from "../../supabase/functions/feast-plan/domain.ts";
 import type {
   AskCookResult,
   Breakdown,
@@ -339,22 +344,30 @@ export async function runChecker(
   return { violations: read.violations, clashes: read.clashes };
 }
 
-/** The checks a transcript's `check_plan` calls made, in order: what a
- *  patch, a submit by id and an option's check name. */
-export function transcriptChecks(transcript: TranscriptEntry[]): FeastChecks {
+/** The checks of a run: code's draft, `c1`, then its transcript's
+ *  `check_plan` calls in order. What a patch, a submit by id and an
+ *  option's check name. */
+export function transcriptChecks(
+  transcript: TranscriptEntry[],
+  draft?: unknown,
+): FeastChecks {
   return FeastChecks.replay(
     transcript.filter((e) => e.tool === "check_plan").map((e) => e.input),
+    draft,
   );
 }
 
 /**
  * The plan of the last `check_plan` or `submit_plan` in [transcript], a
- * patch applied and a check's id read: the run's best plan when it never
- * submitted one.
+ * patch applied and a check's id read, or code's [draft] when there is
+ * none: the run's best plan when it never submitted one.
  */
-export function lastPlan(transcript: TranscriptEntry[]): FeastPlanJson | null {
-  const checks = new FeastChecks();
-  let last: FeastPlanJson | null = null;
+export function lastPlan(
+  transcript: TranscriptEntry[],
+  draft?: unknown,
+): FeastPlanJson | null {
+  const checks = FeastChecks.replay([], draft);
+  let last = (checks.plan("c1") ?? null) as FeastPlanJson | null;
   for (const e of transcript) {
     if (e.tool !== "check_plan" && e.tool !== "submit_plan") continue;
     const read = e.tool === "check_plan"
@@ -428,8 +441,22 @@ export async function callTool(
       const problems = schemaProblems(def.input_schema, input);
       const n = (input as { options?: unknown[] }).options?.length ?? 0;
       if (n < 2 || n > 4) problems.push(`$.options: ${n}, not 2 to 4`);
-      const named = transcriptChecks(transcript).optionChecks(input);
-      if ("error" in named) problems.push(named.error);
+      const checks = transcriptChecks(transcript, await savedDraft(dir));
+      const named = checks.optionChecks(input);
+      if ("error" in named) {
+        problems.push(named.error);
+      } else {
+        const passes = new Map<string, boolean>();
+        for (const id of new Set(named.checks.filter((c) => c !== ""))) {
+          passes.set(id, (await checkTool(c, dir, checks.plan(id))).ok);
+        }
+        const refused = unpassedOption(
+          input,
+          named.checks,
+          (id) => passes.get(id) === true,
+        );
+        if (refused) problems.push(refused);
+      }
       if (problems.length) {
         const result = { error: problems.join("; ") };
         await log(result);
@@ -451,7 +478,7 @@ export async function callTool(
     }
     case "check_plan":
     case "submit_plan": {
-      const checks = transcriptChecks(transcript);
+      const checks = transcriptChecks(transcript, await savedDraft(dir));
       const read = name === "check_plan"
         ? checks.add(input)
         : checks.submitted(input);
@@ -560,7 +587,7 @@ export async function scoreRun(
     if (!(e instanceof Deno.errors.NotFound)) throw e;
     // Never submitted: score the last plan it checked, as the app would show
     // its best plan with what still clashes.
-    plan = lastPlan(transcript);
+    plan = lastPlan(transcript, await savedDraft(dir));
   }
   const check = plan === null
     ? null
@@ -672,7 +699,22 @@ async function start(args: string[]) {
   }
 }
 
-/** The collation's first user turn, from the run's saved breakdowns. */
+/** Code's draft plan the run's first turn carried (`draft.json`), or
+ *  undefined before there is one. */
+async function savedDraft(dir: URL): Promise<unknown> {
+  try {
+    return (await readJson<FeastPlanDraft>(new URL("draft.json", dir))).plan;
+  } catch (e) {
+    if (e instanceof Deno.errors.NotFound) return undefined;
+    throw e;
+  }
+}
+
+/**
+ * The collation's first user turn, from the run's saved breakdowns: the
+ * app's, code's draft in it (the bundle's, checked as `c1` against the setup
+ * `check_plan` uses), which is saved as `draft.json`.
+ */
 export async function mealTurn(dir: URL): Promise<string> {
   const { c } = await loadRun(dir);
   const breakdowns = [];
@@ -688,12 +730,15 @@ export async function mealTurn(dir: URL): Promise<string> {
       throw e;
     }
   }
+  const draft = bundledFeastDraft(await checkSetup(c, dir), breakdowns);
+  await writeJson(new URL("draft.json", dir), draft);
   return collateUserTurn({
     title: c.title,
     day: c.day,
     servings: c.servings.target,
     setup: collateSetup(c),
     breakdowns,
+    draft,
   });
 }
 

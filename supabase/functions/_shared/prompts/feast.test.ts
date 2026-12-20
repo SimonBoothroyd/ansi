@@ -127,6 +127,7 @@ Deno.test("clashes are asked whole: a question a stretch, earliest first, earlie
   assert(asking.includes("offer whole plans for it"));
   assert(asking.includes("one answer settles them all"));
   assert(asking.includes("in the order check_plan lists them, earliest first"));
+  assert(asking.includes("begin with the first stretch the draft's check"));
   assert(asking.includes("An answer holds for the rest of the planning"));
   assert(asking.includes("keep every earlier answer as the cook gave it"));
   assert(asking.includes("never offer an option that would undo one"));
@@ -167,14 +168,19 @@ Deno.test("clashes are asked whole: a question a stretch, earliest first, earlie
   assert(check.description.includes("clashes"), check.description);
 });
 
-Deno.test("check by patch: the whole plan once, then patches, options and the submit by check id", () => {
+Deno.test("check by patch: code's draft is c1, then patches, options and the submit by check id", () => {
+  const meal = FEAST_COLLATE_PROMPT.slice(
+    FEAST_COLLATE_PROMPT.indexOf("<meal>"),
+    FEAST_COLLATE_PROMPT.indexOf("</meal>"),
+  );
+  assert(meal.includes("the plan already written for you and checked, as c1"));
+  assert(meal.includes("settles none of the cook's clashes"));
   const checking = FEAST_COLLATE_PROMPT.slice(
     FEAST_COLLATE_PROMPT.indexOf("<checking>"),
     FEAST_COLLATE_PROMPT.indexOf("</checking>"),
   );
-  assert(checking.includes("Write the whole plan once, for your first draft"));
+  assert(checking.includes("Never write a whole plan: the draft is c1"));
   assert(checking.includes("as a patch against the check it changes"));
-  assert(checking.includes("Never write the whole plan out again"));
   assert(checking.includes("by its check's id"));
   const asking = FEAST_COLLATE_PROMPT.slice(
     FEAST_COLLATE_PROMPT.indexOf("<asking>"),
@@ -206,6 +212,11 @@ Deno.test("check by patch: the whole plan once, then patches, options and the su
     [],
   );
   assert(tool("ask_cook").description.includes("the id of the check"));
+  assert(
+    tool("ask_cook").description.includes(
+      "refused while an option's check has not passed",
+    ),
+  );
 });
 
 Deno.test("the prompts are plain text: no line-continuation slash left in", () => {
@@ -292,7 +303,18 @@ Deno.test("the collation's first turn carries the setup whole: the example's", (
     "servings",
     "setup",
     "breakdowns",
+    "draft",
   ]);
+  // Code's draft, check c1, with what the checker says of it.
+  assertEquals(Object.keys(turn.draft), [
+    "check",
+    "plan",
+    "ok",
+    "violations",
+    "clashes",
+  ]);
+  assertEquals(turn.draft.check, "c1");
+  assertEquals(schemaProblems(FEAST_PLAN_SCHEMA, turn.draft.plan), []);
   // The setup the app checks with, less the checker's own extras: every
   // field known, the cooks a count, the kitchen given.
   const { timers: _, ...setup } = example.setup;

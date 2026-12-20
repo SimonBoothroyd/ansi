@@ -114,10 +114,11 @@ const ask = (id: string): FeastReply => ({
       when: "12:50–14:00",
       question: "The oven can't be at two temperatures. Which way?",
       options: [
+        // No lines: neither option is a plan, so neither names a check.
         {
           label: "All at 200°",
           description: "Everything shares 200°.",
-          lines: ["Stuffing · 13:35–14:00 · 200° for 25 min"],
+          lines: [],
         },
         { label: "Potatoes first", description: "Then the rest.", lines: [] },
       ],
@@ -820,11 +821,24 @@ const christmas = JSON.parse(
   plans: Record<string, { tasks: Record<string, unknown>[] }>;
 };
 
-/** The real checker, on the Christmas fixture's setup. */
+/** A first turn whose draft, c1, is [plan], checked by the real checker. */
+function firstTurn(plan: Record<string, unknown>): string {
+  const checked = bundledFeastDomain.check(christmas.setup, plan).value;
+  return JSON.stringify({
+    title: "Christmas",
+    draft: { check: "c1", plan, ...checked },
+  });
+}
+
+/** The real checker on the Christmas fixture's setup; the first turn's draft
+ *  is the hand-drawn one, `at_recipe`. */
 const christmasDomain: FeastDomain = {
   ...domain,
   check: bundledFeastDomain.check,
-  begin: () => ({ setup: christmas.setup, first_turn: "Plan these." }),
+  begin: () => ({
+    setup: christmas.setup,
+    first_turn: firstTurn(christmas.plans.at_recipe),
+  }),
 };
 
 /** The tasks of [to] that are new or differ from [from]'s. */
@@ -866,67 +880,66 @@ async function christmasRun(script: Turn[]) {
   return { h, model };
 }
 
-Deno.test("check by patch: the whole draft once, two patches, a question by its checks, a submit by id", async () => {
+/** An oven question whose options name [checks]: whole plans, with lines. */
+const ovenQuestion = (id: string, checks: [string, string]) =>
+  reply({
+    id,
+    name: "ask_cook",
+    input: {
+      topic: "oven",
+      when: "12:50–14:00",
+      question: "Which plan for the oven?",
+      options: [
+        {
+          label: "All at 200°",
+          description: "Oven on 200° from 12:40.",
+          lines: ["Stuffing · 13:35–14:00 · 200° for 25 min"],
+          check: checks[0],
+        },
+        {
+          label: "200°, then 220°",
+          description: "Up to 220° at 13:50.",
+          lines: ["Yorkshires · 13:25–14:00 · last 10 at their own 220°"],
+          check: checks[1],
+        },
+      ],
+    },
+  });
+
+Deno.test("check by patch: code's draft is c1, two patches, a question by its checks, a submit by id", async () => {
   const { h, model } = await christmasRun([
     reply({
       id: "tu-1",
       name: "check_plan",
-      input: { plan: christmas.plans.at_recipe },
+      input: { base: "c1", upsert: changed("at_recipe", "all_200") },
     }),
     reply({
       id: "tu-2",
       name: "check_plan",
-      input: { base: "c1", upsert: changed("at_recipe", "all_200") },
-    }),
-    reply({
-      id: "tu-3",
-      name: "check_plan",
       input: { base: "c2", upsert: changed("all_200", "then_220") },
     }),
-    reply({
-      id: "tu-4",
-      name: "ask_cook",
-      input: {
-        topic: "oven",
-        when: "12:50–14:00",
-        question: "Which plan for the oven?",
-        options: [
-          {
-            label: "All at 200°",
-            description: "Oven on 200° from 12:40.",
-            lines: [],
-            check: "c2",
-          },
-          {
-            label: "200°, then 220°",
-            description: "Up to 220° at 13:50.",
-            lines: [],
-            check: "c3",
-          },
-        ],
-      },
-    }),
-    reply({ id: "tu-5", name: "submit_plan", input: { check: "c2" } }),
+    ovenQuestion("tu-3", ["c2", "c3"]),
+    reply({ id: "tu-4", name: "submit_plan", input: { check: "c2" } }),
   ]);
 
-  // The draft: c1, both stretches. Each patch: the next id, and it passes.
-  const [c1] = resultsAt(h, 2);
-  assertEquals(c1.check, "c1");
-  assertEquals(c1.ok, false);
+  // The model was never asked for a whole plan: c1 came in the first turn.
+  const first = JSON.parse(model.seen[0][0].content as string);
+  assertEquals(first.draft.check, "c1");
   assertEquals(
-    (c1.clashes as { when: string }[]).map((c) => c.when),
+    (first.draft.clashes as { when: string }[]).map((c) => c.when),
     ["11:45–12:15", "12:50–14:00"],
   );
-  assertEquals(resultsAt(h, 4)[0].check, "c2");
+  // Each patch: the next id, and it passes. Each sent only what changed.
+  assertEquals(resultsAt(h, 2)[0].check, "c2");
+  assertEquals(resultsAt(h, 2)[0].ok, true);
+  assertEquals(resultsAt(h, 4)[0].check, "c3");
   assertEquals(resultsAt(h, 4)[0].ok, true);
-  assertEquals(resultsAt(h, 6)[0].check, "c3");
-  assertEquals(resultsAt(h, 6)[0].ok, true);
-  // Each patch sent only what changed.
   assert(changed("at_recipe", "all_200").length < 10);
 
   const run = h.store.run("run-1");
   assertEquals(run.status, "asking");
-  // The sheet's question is as before: no check on it.
+  // The sheet's question keeps its lines and never sees a check.
+  assertEquals(run.question?.options.map((o) => o.lines.length), [1, 1]);
   assertEquals(
     run.question?.options.map((o) => Object.keys(o).sort()),
     [["description", "label", "lines"], ["description", "label", "lines"]],
@@ -934,7 +947,7 @@ Deno.test("check by patch: the whole draft once, two patches, a question by its 
 
   h.store.reply("run-1", {
     kind: "answer",
-    tool_use_id: "tu-4",
+    tool_use_id: "tu-3",
     answer: "All at 200°",
     member_id: "member-2",
     round: null,
@@ -942,19 +955,58 @@ Deno.test("check by patch: the whole draft once, two patches, a question by its 
   await h.pump();
 
   // The answer names the plan the cook picked.
-  assertEquals(resultsAt(h, 8), [{ answer: "All at 200°", check: "c2" }]);
+  assertEquals(resultsAt(h, 6), [{ answer: "All at 200°", check: "c2" }]);
   const done = h.store.run("run-1");
   assertEquals(done.status, "ready");
-  assertEquals(model.turns, 5);
+  assertEquals(model.turns, 4);
   // Exactly the checked plan is kept: all_200, task for task.
   assertEquals(h.store.plans.get("feast-1")!.plan, christmas.plans.all_200);
   assertEquals(done.best_plan, christmas.plans.all_200);
 });
 
+Deno.test("a question whose option's plan has not passed is refused, and the run goes on", async () => {
+  const { h } = await christmasRun([
+    // c1, the draft, clashes: it cannot be offered.
+    ovenQuestion("tu-1", ["c1", "c1"]),
+    reply({
+      id: "tu-2",
+      name: "check_plan",
+      input: { base: "c1", upsert: changed("at_recipe", "all_200") },
+    }),
+    // An option with lines and no check is a plan nobody checked.
+    ovenQuestion("tu-3", ["c2", ""]),
+    // One that names a check never run.
+    ovenQuestion("tu-4", ["c2", "c9"]),
+  ]);
+  assertEquals(resultsAt(h, 2), [{
+    error: "input.options[0].check: c1 did not pass; fix the plan, check it " +
+      "again, and offer only plans that pass",
+  }]);
+  assertEquals(resultsAt(h, 6), [{
+    error: "input.options[1].check: this option is a plan; check it, and " +
+      "give the id of a check that passed",
+  }]);
+  assertEquals(resultsAt(h, 8), [{
+    error: 'input.options[1].check: no check "c9"; the latest is c2',
+  }]);
+  const run = h.store.run("run-1");
+  assertEquals(run.question, null);
+  assertEquals(h.notices.filter((n) => n.kind === "question"), []);
+  // The model ran out of script: the run waits to be tried again, planning.
+  assertEquals(run.status, "planning");
+});
+
+Deno.test("code's draft is the run's best plan until a check replaces it", async () => {
+  const { h } = await christmasRun([new Error("no turn")]);
+  const run = h.store.run("run-1");
+  assertEquals(run.best_plan, christmas.plans.at_recipe);
+  assert((run.best_violations ?? []).length > 0);
+});
+
 Deno.test("a bad base, an unknown task or an unknown submit id is sent back, and the run goes on", async () => {
   const { h } = await christmasRun([
     reply(
-      { id: "tu-1", name: "check_plan", input: { base: "c1", remove: [] } },
+      { id: "tu-1", name: "check_plan", input: { base: "c7", remove: [] } },
       {
         id: "tu-2",
         name: "check_plan",
@@ -963,59 +1015,28 @@ Deno.test("a bad base, an unknown task or an unknown submit id is sent back, and
       { id: "tu-3", name: "check_plan", input: { base: "c1", remove: ["x"] } },
       { id: "tu-4", name: "submit_plan", input: { check: "c5" } },
     ),
-    reply({ id: "tu-5", name: "submit_plan", input: { check: "c1" } }),
+    reply({ id: "tu-5", name: "submit_plan", input: { check: "c2" } }),
   ]);
   assertEquals(resultsAt(h, 2), [
-    {
-      ok: false,
-      error: 'input.base: no check "c1"; there is no check yet: send the ' +
-        "whole plan",
-    },
-    { check: "c1", ok: true, violations: [], clashes: [] },
+    { ok: false, error: 'input.base: no check "c7"; the latest is c1' },
+    // A whole plan is still read: the next check.
+    { check: "c2", ok: true, violations: [], clashes: [] },
     { ok: false, error: "input.remove[0]: no task x in c1" },
-    { ok: false, error: 'input.check: no check "c5"; the latest is c1' },
+    { ok: false, error: 'input.check: no check "c5"; the latest is c2' },
   ]);
   assertEquals(h.store.run("run-1").status, "ready");
   assertEquals(h.store.plans.get("feast-1")!.plan, christmas.plans.all_200);
 });
 
-Deno.test("a submit by id still has to pass", async () => {
+Deno.test("a submit by id still has to pass: the draft is refused", async () => {
   const { h } = await christmasRun([
-    reply({
-      id: "tu-1",
-      name: "check_plan",
-      input: { plan: christmas.plans.at_recipe },
-    }),
-    reply({ id: "tu-2", name: "submit_plan", input: { check: "c1" } }),
+    reply({ id: "tu-1", name: "submit_plan", input: { check: "c1" } }),
   ]);
-  const [refused] = resultsAt(h, 4);
+  const [refused] = resultsAt(h, 2);
   assertEquals(refused.check, "c1");
   assertEquals(refused.ok, false);
   const run = h.store.run("run-1");
   assertEquals(run.status, "planning");
   assertEquals(h.store.plans.size, 0);
   assertEquals(run.best_plan, christmas.plans.at_recipe);
-});
-
-Deno.test("an option naming a check that was never run is sent back, not asked", async () => {
-  const bad = ask("tu-2");
-  const input = (bad.content[0] as unknown as { input: { options: unknown[] } })
-    .input;
-  input.options = input.options.map((o, n) => ({
-    ...o as object,
-    check: `c${n + 1}`,
-  }));
-  const { h } = await christmasRun([
-    reply({
-      id: "tu-1",
-      name: "check_plan",
-      input: { plan: christmas.plans.all_200 },
-    }),
-    bad,
-  ]);
-  assertEquals(resultsAt(h, 4), [
-    { error: 'input.options[1].check: no check "c2"; the latest is c1' },
-  ]);
-  assertEquals(h.store.run("run-1").status, "planning");
-  assertEquals(h.store.run("run-1").question, null);
 });

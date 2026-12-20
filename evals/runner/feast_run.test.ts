@@ -23,6 +23,7 @@ import {
   transcriptChecks,
 } from "./feast_run.ts";
 import type { TranscriptEntry } from "./score_feast.ts";
+import { bundledFeastDraft } from "../../supabase/functions/feast-plan/domain.ts";
 
 Deno.test("the agent sees the setup whole, in the app's first turn", async () => {
   const c = syntheticMeal();
@@ -49,6 +50,7 @@ Deno.test("the agent sees the setup whole, in the app's first turn", async () =>
     servings: c.servings.target,
     setup: s,
     breakdowns: [],
+    draft: bundledFeastDraft(c.setup, []),
   }));
   assertEquals(Object.keys(turn), Object.keys(example.collate_turn));
   assertEquals(
@@ -208,4 +210,33 @@ Deno.test("a transcript's checks are rebuilt from its check_plan calls: a patch 
     patched,
   );
   assertEquals(lastPlan([]), null);
+
+  // Code's draft is c1: the transcript's checks follow it, and it is the
+  // plan when nothing was checked.
+  const seeded = [
+    {
+      tool: "check_plan" as const,
+      input: { base: "c1", remove: ["d-1"] },
+      result: { check: "c2" },
+    },
+  ];
+  assertEquals(transcriptChecks(seeded, draft).ids, ["c1", "c2"]);
+  assertEquals(lastPlan(seeded, draft), { tasks: [t("d-2", "12:30")] });
+  assertEquals(lastPlan([], draft), draft);
+});
+
+Deno.test("the eval's first turn carries code's draft, checked, as the app's does", () => {
+  const c = syntheticMeal();
+  const draft = bundledFeastDraft(c.setup, []);
+  assertEquals(draft.check, "c1");
+  assertEquals(Object.keys(draft), [
+    "check",
+    "plan",
+    "ok",
+    "violations",
+    "clashes",
+  ]);
+  // No breakdowns, no tasks: the checker says each dish has none.
+  assertEquals(draft.plan, { tasks: [] });
+  assert(draft.violations.some((v) => v.rule === "dishWithoutTasks"));
 });

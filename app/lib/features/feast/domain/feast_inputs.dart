@@ -24,9 +24,11 @@ import 'package:meta/meta.dart';
 import '../../recipes/domain/line_override.dart';
 import '../../recipes/domain/recipe.dart';
 import 'feast.dart';
+import 'feast_breakdown.dart';
 import 'feast_breakdown_key.dart';
 import 'feast_clock.dart';
 import 'feast_json.dart';
+import 'feast_plan_draft.dart';
 import 'feast_recipe_payload.dart';
 import 'feast_setup.dart';
 import 'home_kitchen.dart';
@@ -131,10 +133,13 @@ FeastSetup feastSetupFor({
 }
 
 /// The collation's first user turn, keys in the function's order: `{title,
-/// day, servings, setup, breakdowns}`. The setup is whole and none of it is
-/// null: `serve_at`, the `kitchen` (ring sizes summed into `hob_rings`), the
-/// `cooks` as a count, the `dishes` and the `required_sources`. The
-/// timers and holds stay out: they are the checker's, not the agent's.
+/// day, servings, setup, breakdowns, draft}`. The setup is whole and none of
+/// it is null: `serve_at`, the `kitchen` (ring sizes summed into
+/// `hob_rings`), the `cooks` as a count, the `dishes` and the
+/// `required_sources`. The timers and holds stay out: they are the
+/// checker's, not the agent's. The draft is code's first plan, check `c1`,
+/// with what the checker says of it ([feastPlanDraftCheck]); a breakdown that
+/// cannot be read throws a [FormatException].
 String feastCollateTurn({
   required String title,
   required DateTime day,
@@ -153,6 +158,10 @@ String feastCollateTurn({
     'required_sources': setup.requiredSources.toList(),
   },
   'breakdowns': breakdowns,
+  'draft': feastPlanDraftCheck(setup, [
+    for (final (i, b) in breakdowns.indexed)
+      FeastBreakdown.fromJson(b, 'breakdowns[$i]'),
+  ]),
 });
 
 /// What a plan depends on, as a lower-case hex sha-256: each dish's

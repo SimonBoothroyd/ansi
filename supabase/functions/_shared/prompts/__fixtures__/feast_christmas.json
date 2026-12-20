@@ -1,5 +1,5 @@
 {
-  "_why": "Christmas dinner as the owner ran it: six dishes, eaten at 14:00, one cook, one oven with four shelf places, five hob rings, and four oven temperatures (nut roast 180°C, stuffing 160°C, roasties 200°C, Yorkshires 220°C). Labels are our own words; the recipes stay local. `at_recipe` is the draft with every dish at its recipe's figure: one cook clash on the hands, 11:45–12:15, then one oven stretch, 12:50–14:00. `all_200` and `then_220` are two whole oven plans for that stretch, after the hands answer (onions first, prep from 10:15), with the minutes Claude might suggest; both pass. `moved_short` is `all_200` with the stuffing at 200°C for 20 min, under its recipe's 25: a dish moved off its recipe's figure cooks as long as the cook says, so it passes. `short_at_recipe` is the same 20 min at the recipe's own 160°C, which fails the timer's low end (and the oven's one figure). `baked_early` is `all_200` with the stuffing baked at 12:30, which fails: every hot dish comes off the heat at the table. The setup's holds carry each breakdown task's sources, prep mark and recipe oven figure. app/test/features/feast/feast_christmas_test.dart checks each; tool/feast_parity.dart puts them and their mutants in the bundle's parity corpus.",
+  "_why": "Christmas dinner as the owner ran it: six dishes, eaten at 14:00, one cook, one oven with four shelf places, five hob rings, and four oven temperatures (nut roast 180°C, stuffing 160°C, roasties 200°C, Yorkshires 220°C). Labels are our own words; the recipes stay local. `at_recipe` is the draft with every dish at its recipe's figure: one cook clash on the hands, 11:45–12:15, then one oven stretch, 12:50–14:00. `all_200` and `then_220` are two whole oven plans for that stretch, after the hands answer (onions first, prep from 10:15), with the minutes Claude might suggest; both pass. `moved_short` is `all_200` with the stuffing at 200°C for 20 min, under its recipe's 25: a dish moved off its recipe's figure cooks as long as the cook says, so it passes. `short_at_recipe` is the same 20 min at the recipe's own 160°C, which fails the timer's low end (and the oven's one figure). `baked_early` is `all_200` with the stuffing baked at 12:30, which fails: every hot dish comes off the heat at the table. The setup's holds carry each breakdown task's sources, prep mark and recipe oven figure. app/test/features/feast/feast_christmas_test.dart checks each; tool/feast_parity.dart puts them and their mutants in the bundle's parity corpus. `breakdowns` are the tasks `at_recipe` was drawn from, one breakdown a dish, as the model writes them: the drafter (`feast_plan_draft.dart`) times them back from serving into code's own draft, whose oven stretch is the same 12:50–14:00.",
   "setup": {
     "serve_at": "14:00",
     "kitchen": {
@@ -240,6 +240,421 @@
       }
     }
   },
+  "breakdowns": [
+    {
+      "dish": "nut-roast",
+      "tasks": [
+        {
+          "id": "nr-mix",
+          "label": "Fry the onion and garlic, grind the cashews, make the mix",
+          "kind": "hands",
+          "minutes_low": 30,
+          "minutes_high": 30,
+          "place": "hob",
+          "temp_c": null,
+          "after": [
+            "prep"
+          ],
+          "sources": [
+            "step:nut-roast.2"
+          ],
+          "holds_minutes": null,
+          "prep": false,
+          "timer": null
+        },
+        {
+          "id": "nr-tin",
+          "label": "Grease the tin, layer the mix and mushrooms, foil on",
+          "kind": "hands",
+          "minutes_low": 15,
+          "minutes_high": 15,
+          "place": "none",
+          "temp_c": null,
+          "after": [
+            "nr-mix"
+          ],
+          "sources": [
+            "step:nut-roast.3"
+          ],
+          "holds_minutes": null,
+          "prep": false,
+          "timer": null
+        },
+        {
+          "id": "oven-on",
+          "label": "Oven on",
+          "kind": "passive",
+          "minutes_low": 10,
+          "minutes_high": 10,
+          "place": "oven",
+          "temp_c": 180,
+          "after": [],
+          "sources": [
+            "step:nut-roast.1"
+          ],
+          "holds_minutes": null,
+          "prep": false,
+          "timer": null
+        },
+        {
+          "id": "nr-bake",
+          "label": "Nut roast in, foil on",
+          "kind": "passive",
+          "minutes_low": 60,
+          "minutes_high": 60,
+          "place": "oven",
+          "temp_c": 180,
+          "after": [
+            "nr-tin"
+          ],
+          "sources": [
+            "timer:nut-roast.3.1"
+          ],
+          "holds_minutes": null,
+          "prep": false,
+          "timer": {
+            "low_seconds": 3600,
+            "high_seconds": 3600
+          }
+        },
+        {
+          "id": "nr-stand",
+          "label": "Nut roast out, stands",
+          "kind": "passive",
+          "minutes_low": 10,
+          "minutes_high": 10,
+          "place": "none",
+          "temp_c": null,
+          "after": [
+            "nr-bake"
+          ],
+          "sources": [
+            "timer:nut-roast.3.2"
+          ],
+          "holds_minutes": null,
+          "prep": false,
+          "timer": {
+            "low_seconds": 600,
+            "high_seconds": 600
+          }
+        }
+      ]
+    },
+    {
+      "dish": "mash",
+      "tasks": [
+        {
+          "id": "mash-boil",
+          "label": "Boil the mash potatoes",
+          "kind": "passive",
+          "minutes_low": 20,
+          "minutes_high": 20,
+          "place": "hob",
+          "temp_c": null,
+          "after": [
+            "prep"
+          ],
+          "sources": [
+            "timer:mash.1.1"
+          ],
+          "holds_minutes": null,
+          "prep": false,
+          "timer": {
+            "low_seconds": 1200,
+            "high_seconds": 1200
+          }
+        },
+        {
+          "id": "mash-mash",
+          "label": "Drain and mash",
+          "kind": "hands",
+          "minutes_low": 13,
+          "minutes_high": 13,
+          "place": "none",
+          "temp_c": null,
+          "after": [
+            "mash-boil"
+          ],
+          "sources": [
+            "step:mash.2"
+          ],
+          "holds_minutes": null,
+          "prep": false,
+          "timer": null
+        },
+        {
+          "id": "mash-warm",
+          "label": "Mash keeps warm, lid on, low",
+          "kind": "passive",
+          "minutes_low": 2,
+          "minutes_high": 2,
+          "place": "hob",
+          "temp_c": null,
+          "after": [
+            "mash-mash"
+          ],
+          "sources": [
+            "step:mash.2"
+          ],
+          "holds_minutes": null,
+          "prep": false,
+          "timer": null
+        }
+      ]
+    },
+    {
+      "dish": "yorkshire-puddings",
+      "tasks": [
+        {
+          "id": "yo-batter",
+          "label": "Whisk the batter",
+          "kind": "hands",
+          "minutes_low": 10,
+          "minutes_high": 10,
+          "place": "none",
+          "temp_c": null,
+          "after": [],
+          "sources": [
+            "step:yorkshire-puddings.2"
+          ],
+          "holds_minutes": null,
+          "prep": false,
+          "timer": null
+        },
+        {
+          "id": "yo-fat",
+          "label": "Fat into the tins, in to smoke",
+          "kind": "passive",
+          "minutes_low": 5,
+          "minutes_high": 5,
+          "place": "oven",
+          "temp_c": 220,
+          "after": [
+            "yo-batter"
+          ],
+          "sources": [
+            "timer:yorkshire-puddings.5.1"
+          ],
+          "holds_minutes": null,
+          "prep": false,
+          "timer": {
+            "low_seconds": 300,
+            "high_seconds": 300
+          }
+        },
+        {
+          "id": "yo-bake",
+          "label": "Batter in, bake",
+          "kind": "passive",
+          "minutes_low": 20,
+          "minutes_high": 20,
+          "place": "oven",
+          "temp_c": 220,
+          "after": [
+            "yo-fat"
+          ],
+          "sources": [
+            "timer:yorkshire-puddings.6.1"
+          ],
+          "holds_minutes": null,
+          "prep": false,
+          "timer": {
+            "low_seconds": 1200,
+            "high_seconds": 1200
+          }
+        },
+        {
+          "id": "yo-finish",
+          "label": "Push down the middles, back in",
+          "kind": "passive",
+          "minutes_low": 10,
+          "minutes_high": 10,
+          "place": "oven",
+          "temp_c": 220,
+          "after": [
+            "yo-bake"
+          ],
+          "sources": [
+            "timer:yorkshire-puddings.7.1"
+          ],
+          "holds_minutes": null,
+          "prep": false,
+          "timer": {
+            "low_seconds": 600,
+            "high_seconds": 600
+          }
+        }
+      ]
+    },
+    {
+      "dish": "roasties",
+      "tasks": [
+        {
+          "id": "prep",
+          "label": "Peel and chop: 1.5 kg potatoes (roasties), 1 kg potatoes (mash), 2 onions (1 nut roast, 1 stuffing)",
+          "kind": "hands",
+          "minutes_low": 60,
+          "minutes_high": 60,
+          "place": "none",
+          "temp_c": null,
+          "after": [],
+          "sources": [
+            "line:roast-potatoes",
+            "line:mash-potatoes",
+            "line:nut-roast-onion",
+            "line:stuffing-onion"
+          ],
+          "holds_minutes": null,
+          "prep": true,
+          "timer": null
+        },
+        {
+          "id": "ro-oil",
+          "label": "Oil into the roasting pan, in to heat",
+          "kind": "passive",
+          "minutes_low": 10,
+          "minutes_high": 10,
+          "place": "oven",
+          "temp_c": 200,
+          "after": [],
+          "sources": [
+            "step:roasties.1"
+          ],
+          "holds_minutes": null,
+          "prep": false,
+          "timer": null
+        },
+        {
+          "id": "ro-roast",
+          "label": "Potatoes into the hot oil, roast, turn often",
+          "kind": "passive",
+          "minutes_low": 60,
+          "minutes_high": 60,
+          "place": "oven",
+          "temp_c": 200,
+          "after": [
+            "ro-oil"
+          ],
+          "sources": [
+            "timer:roasties.3.1"
+          ],
+          "holds_minutes": null,
+          "prep": false,
+          "timer": {
+            "low_seconds": 3600,
+            "high_seconds": 3600
+          }
+        }
+      ]
+    },
+    {
+      "dish": "easy-vegan-gravy",
+      "tasks": [
+        {
+          "id": "gr-boil",
+          "label": "Everything into the pan, bring to the boil",
+          "kind": "passive",
+          "minutes_low": 18,
+          "minutes_high": 18,
+          "place": "hob",
+          "temp_c": null,
+          "after": [],
+          "sources": [
+            "step:easy-vegan-gravy.1"
+          ],
+          "holds_minutes": null,
+          "prep": false,
+          "timer": null
+        },
+        {
+          "id": "gr-whisk",
+          "label": "Whisk till thick",
+          "kind": "hands",
+          "minutes_low": 2,
+          "minutes_high": 2,
+          "place": "hob",
+          "temp_c": null,
+          "after": [
+            "gr-boil"
+          ],
+          "sources": [
+            "timer:easy-vegan-gravy.2.1"
+          ],
+          "holds_minutes": null,
+          "prep": false,
+          "timer": {
+            "low_seconds": 120,
+            "high_seconds": 120
+          }
+        }
+      ]
+    },
+    {
+      "dish": "sage-onion-stuffing",
+      "tasks": [
+        {
+          "id": "st-fry",
+          "label": "Fry the onion and bay gently, then the garlic and sage",
+          "kind": "hands",
+          "minutes_low": 30,
+          "minutes_high": 30,
+          "place": "hob",
+          "temp_c": null,
+          "after": [
+            "prep"
+          ],
+          "sources": [
+            "timer:sage-onion-stuffing.1.1"
+          ],
+          "holds_minutes": null,
+          "prep": false,
+          "timer": {
+            "low_seconds": 900,
+            "high_seconds": 1800
+          }
+        },
+        {
+          "id": "st-roll",
+          "label": "Stir in the crumbs and egg, roll 18 balls",
+          "kind": "hands",
+          "minutes_low": 15,
+          "minutes_high": 15,
+          "place": "none",
+          "temp_c": null,
+          "after": [
+            "st-fry"
+          ],
+          "sources": [
+            "step:sage-onion-stuffing.2"
+          ],
+          "holds_minutes": null,
+          "prep": false,
+          "timer": null
+        },
+        {
+          "id": "st-bake",
+          "label": "Stuffing balls in",
+          "kind": "passive",
+          "minutes_low": 30,
+          "minutes_high": 30,
+          "place": "oven",
+          "temp_c": 160,
+          "after": [
+            "st-roll"
+          ],
+          "sources": [
+            "timer:sage-onion-stuffing.2.1"
+          ],
+          "holds_minutes": null,
+          "prep": false,
+          "timer": {
+            "low_seconds": 1500,
+            "high_seconds": 1800
+          }
+        }
+      ]
+    }
+  ],
   "plans": {
     "at_recipe": {
       "tasks": [

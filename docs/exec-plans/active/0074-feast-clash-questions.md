@@ -149,8 +149,8 @@ strings, one per dish in the stretch (*Nut roast · 12:50–13:50 · 200° for 6
 min, foil on*), empty for a question that moves no dish. Two or three
 options; the server still reads two to four, so a fourth is shown rather
 than sent back. A phone on `v0.47.0` ignores `when` and `lines` and shows the
-label and sentence. `check` is the option's plan's check id (*Check by patch*); the
-server keeps it off the sheet.
+label and sentence. `check` is the option's plan's check id, a check that
+passed (*Code drafts, the model patches*); the server keeps it off the sheet.
 
 ### Earlier answers carried forward
 
@@ -179,13 +179,13 @@ make. Never settle one yourself, however small: give the ways out as the
 options. Never ask what the setup, the recipes or an earlier answer already
 settle, or for permission to go on.
 
-Before you ask anything, draft the whole plan with every dish at its
-recipe's temperature and times, timed back from serving, and check it.
-check_plan gathers the clashes into stretches of the day: clashes that
-overlap in time, or chain into each other, are one stretch. Ask one question
-per stretch, never one per pair: work out every clash in the stretch
-together and offer whole plans for it, so that one answer settles them all.
-Ask about the stretches in the order check_plan lists them, earliest first.
+The draft is where you start. check_plan gathers the clashes into stretches
+of the day: clashes that overlap in time, or chain into each other, are one
+stretch. Ask one question per stretch, never one per pair: work out every
+clash in the stretch together and offer whole plans for it, so that one
+answer settles them all. Ask about the stretches in the order check_plan
+lists them, earliest first: begin with the first stretch the draft's check
+lists, and after each answer ask about the earliest one still open.
 
 An answer holds for the rest of the planning. After each one, replan with it
 kept and check again before you ask about the next stretch. When the answer
@@ -230,34 +230,80 @@ Beside it: the `<planning>` oven bullet sets *the recipe's figure, unless the
 cook's answer sets another*, and says an oven may change temperature during
 the day, every dish in it then cooking at the new figure; the waits bullet
 reads *every hot dish comes off the heat at the serving time, after only its
-own rest and finishing*; `<checking>` says check_plan also returns the
-clashes, gathered into stretches, and how to check by patch (*Check by
-patch*, below). `ask_cook`'s description asks for `when`
-and 2 or 3 whole plans with a line per dish; `check_plan`'s names
-`clashes`. The breakdown prompt is unchanged, so no cached breakdown is paid
-for again.
+own rest and finishing*; `<meal>` describes code's draft and `<checking>`
+says to work only in patches (*Code drafts, the model patches*, below).
+`ask_cook`'s description asks for `when` and 2 or 3 whole plans with a line
+per dish, and says a question is refused while an option's check has not
+passed; `check_plan`'s names `clashes` and asks for a patch. The breakdown
+prompt is unchanged, so no cached breakdown is paid for again.
 
-## Check by patch
+## Code drafts, the model patches
 
 The owner's run `65290123` on `v0.48.0` took six minutes to its first question:
 the collation sent the whole 48-task plan to `check_plan` four times (16k,
-11k, 9k and 7.5k output tokens, 60–90 s each), $1.27 by then, and would have
-written it again to submit. The owner ruled: *"Check only the changes."*
+11k, 9k and 7.5k output tokens, 60–90 s each). The owner ruled *"Check only
+the changes."* The paid proof of that showed the patches at 10–20 s each, but
+the model's own first draft still took two minutes (13–16k output tokens),
+and one run offered three oven plans none of which had passed. The owner
+ruled that code writes the draft, and that such a question is refused.
 
-- `check_plan` takes the whole plan once, for the first draft, then patches:
-  `{base, upsert, remove}`, `base` an earlier check's id, `upsert` whole
-  tasks (replacing by id, or new), `remove` task ids. The server applies the
-  patch and checks the whole result, which is the next check (`c1`, `c2`, …).
-- `submit_plan` takes `{check}`; the plan is checked again and kept only if
-  it passes. `{plan}` stays as a fallback.
-- Each `ask_cook` option carries `check`, its plan's id (`""` for none),
-  strict like the rest; the sheet does not show it. A picked option's answer
-  is `{answer, check}`.
-- No table or column: each step rebuilds the checks by replaying the
-  conversation's `check_plan` inputs (`_shared/feast_checks.ts`). A bad base
-  or unknown task id is a tool error the model corrects.
+- **Code writes the first draft** (`feast_plan_draft.dart`, `feastPlanDraft`,
+  in the bundle as `ansiFeastDraft`). Every breakdown task under its own id.
+  A task with a recipe timer runs its range's low end (never under the
+  timer's), any other task its high end. Each task ends as late as the tasks
+  that wait on it allow; a task nothing waits on ends at serving, so each
+  dish's last heat ends at serving less its rest and finishing. A warm-up
+  nothing waits on ends when its dish first goes in. Dry prep (hands-on, no
+  station, a prep mark or only the recipe's own lines, after nothing but dry
+  prep) moves before the first heat, packed back from it across as many lanes
+  as there are cooks. Each oven task at its recipe's figure (the dish's first
+  oven figure when it gives none, else 180°), on the dish's last shelf or
+  ring when that is free, else the first free one. Holds as the setup gives
+  them. It settles no clash and groups no like prep: the cook's clashes and
+  any shared prep are the model's, by patch.
+- **The first turn carries it, checked**, as `draft: {check: "c1", plan, ok,
+  violations, clashes}` after `breakdowns` (`feastCollateTurn`, so the server's
+  `begin` and the eval runner build the same turn). It is the run's
+  `best_plan` until a check replaces it.
+- **`check_plan` takes a patch** `{base, upsert, remove}`: `base` an earlier
+  check's id, `upsert` whole tasks (replacing by id, or new), `remove` task
+  ids. The server applies it and checks the whole result, the next check
+  (`c2`, `c3`, …). `{plan}` is still read.
+- **`submit_plan` takes `{check}`**; the plan is checked again and kept only
+  if it passes. `{plan}` stays as a fallback.
+- **Each `ask_cook` option carries `check`**, its plan's id, strict like the
+  rest; the sheet does not show it. The question is refused, as an ordinary
+  tool error, while an option with lines names no check, or names one that
+  did not pass or was never run: the model fixes the plan, checks it, then
+  asks. A picked option's answer is `{answer, check}`.
+- **No table or column**: each step rebuilds the checks from the
+  conversation (`_shared/feast_checks.ts`): the first turn's draft, then each
+  `check_plan` input. A bad base or unknown task id is a tool error the model
+  corrects.
 
-The prompt's `<checking>`:
+On the owner's six-dish Christmas (the paid proof's breakdowns), code's draft
+is 51 tasks in 13 ms, prep 10:56–12:13, every dish off the heat at 14:00 after
+its rest, and breaks only the cook's rules: three stretches, `11:03–14:00`
+mixed (the oven and the hands), `13:19–13:35` and `13:54–14:00` on the hands.
+
+On the committed fixture it keeps the hand-drawn draft's oven stretch to the
+minute (12:50–14:00, every oven task's start and shelf as `at_recipe`); its
+hands stretch is 12:35–13:30 rather than 11:45–12:15, since code times the
+nut roast mix back from the oven rather than early.
+
+The prompt's `<meal>` ends:
+
+```
+The turn also holds the draft: the plan already written for you and checked,
+as c1. Every breakdown task is in it under its own id, each dish at its
+recipe's temperature and times, timed back from serving, the dry prep before
+the heat, and each shelf and ring the first one free. It settles none of the
+cook's clashes and groups no prep. With it comes what check_plan said of it:
+its violations, and its clashes gathered into stretches.
+</meal>
+```
+
+and its `<checking>`:
 
 ```
 <checking>
@@ -265,11 +311,10 @@ check_plan returns the check's id (c1, c2, …), every rule the plan breaks,
 one sentence each, and the clashes among them that are the cook's, gathered
 into stretches. Fix the rest and check again.
 
-Write the whole plan once, for your first draft. After that, send each
-change as a patch against the check it changes: base is that check's id,
-upsert the tasks you add or change, each whole, and remove the ids of tasks
-you take out. Leave every other task out: it stays as it was. Never write
-the whole plan out again.
+Never write a whole plan: the draft is c1. Send each change as a patch
+against the check it changes: base is that check's id, upsert the tasks you
+add or change, each whole, and remove the ids of tasks you take out. Leave
+every other task out: it stays as it was.
 
 submit_plan only a plan that passes, by its check's id. It checks once more
 and refuses one that fails.
@@ -277,8 +322,8 @@ and refuses one that fails.
 ```
 
 A phone before `v0.47.0`, which runs the tools itself through the old
-`feast` relay, reads only `{plan}`: it answers a patch with `input.plan:
-required`, and the model sends the plan whole.
+`feast` relay, reads only `{plan}` and sends no draft: it answers a patch with
+`input.plan: required`, and the model sends the plan whole.
 
 ## The Christmas question
 
@@ -331,15 +376,26 @@ Baking the stuffing at 12:30 to wait (`baked_early`) fails
   every line.
 - `feast_widgets_test.dart`: the stretch and the lines on the sheet, a tap on
   a line sends its plan, and the *Settled* card on a later question.
+- `feast_plan_draft_test.dart`: timing back from serving with a rest, dry
+  prep packed before the heat (one cook and two), shelves and rings first
+  free, a warm-up nothing waits on, the Christmas fixture's draft (its oven
+  stretch as `at_recipe`'s), and the checked draft as the first turn carries
+  it. `feast_collate_turn_test.dart`: the turn's keys end with `draft`, as the
+  example's. `tool/feast_parity.dart` adds six `draft` lines: Christmas as
+  run, with two cooks, with one shelf and one ring, the example, and two
+  unreadable inputs.
 - Deno: `feast.test.ts` (the asking rules, no rule of thumb in the prompt,
-  `when`, `lines` and `check` required, the example's shape, check by
-  patch), `feast_checks.test.ts` (a patch applied, refused and replayed; a
-  submit and an option by id), `step.test.ts` (a question keeps `when` and
-  `lines`; an answer carries `when`; the Christmas fixture through the real
-  checker drafted whole, patched twice, asked by its checks and submitted by
-  id; a submit by id that fails is refused),
+  `when`, `lines` and `check` required, the example's shape and its draft,
+  code's draft as c1), `feast_checks.test.ts` (a patch applied, refused and
+  replayed; the draft as c1; a submit and an option by id; the refusal of an
+  option not passed), `step.test.ts` (a question keeps `when` and `lines`; an
+  answer carries `when`; the Christmas fixture through the real checker from a
+  draft in the first turn, patched twice, asked by its checks and submitted by
+  id; a question offering a failing check, an unchecked plan or an unknown
+  check refused and the run going on; the draft as the best plan; a submit by
+  id that fails is refused),
   `feast_run.test.ts` (a transcript's patches and submit by id score as their
-  plans),
+  plans, from the draft; the eval's first turn carries the bundle's draft),
   `score_feast.test.ts` (questions asked in pairs, out of time order, or
   without `when`; the picked plan's figures count as the cook's).
 
@@ -359,7 +415,10 @@ deno run --allow-read --allow-write --allow-env=ANTHROPIC_API_KEY \
   runner/run_feast_live.ts --case christmas-six --runs 3 --max-usd 6
 ```
 
-What to read in each: questions asked whole (`ASKED IN PAIRS` and `OUT OF
+What to read in each: no whole plan written (every `check_plan` a patch
+from `c1` or later), the first question asked about the draft's first
+stretch, no `ask_cook` refused for an option that did not pass, questions
+asked whole (`ASKED IN PAIRS` and `OUT OF
 TIME ORDER` absent from the summary), one oven question for the last hour,
 2 or 3 options with lines, no option cooking a dish early (read the
 transcript), and a plan that passes. A run that misbehaves is fixed in the
@@ -384,6 +443,12 @@ model's words.
   to its first question, writing the whole plan for every check. The owner
   ruled *"Check only the changes."* Built as check by patch: the whole plan
   once, then patches, options and the submit by check id.
+- 2026-12-19 — The paid proof of check by patch: the patches took 10–20 s,
+  but the model's own first draft still took two minutes, and one run
+  offered three oven plans none of which had passed. The owner ruled: code
+  writes the first draft (timed back from serving, prep first, shelves first
+  free, no clash settled, no prep grouped), the first turn carries it as
+  c1, and a question whose option has not passed is refused.
 
 ## Step-done checklist
 

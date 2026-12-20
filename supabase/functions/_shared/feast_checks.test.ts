@@ -1,9 +1,14 @@
 // The checks of one conversation: a patch applied against an earlier check,
-// a submit by id, an option's check, and the checks rebuilt from the
-// conversation's own inputs.
+// a submit by id, an option's check and its refusal, code's draft as c1, and
+// the checks rebuilt from the conversation itself.
 
 import { assertEquals } from "@std/assert";
-import { checkInputs, cookAnswer, FeastChecks } from "./feast_checks.ts";
+import {
+  checkInputs,
+  cookAnswer,
+  FeastChecks,
+  unpassedOption,
+} from "./feast_checks.ts";
 
 const task = (id: string, start = "12:00") => ({
   id,
@@ -200,4 +205,71 @@ Deno.test("the answer carries the picked option's check; the cook's own words ca
   assertEquals(cookAnswer("All at 200°C, checked by eye", input), {
     answer: "All at 200°C, checked by eye",
   });
+});
+
+Deno.test("code's draft in the first turn is c1, and the conversation's checks follow it", () => {
+  const messages = [
+    {
+      role: "user",
+      content: JSON.stringify({
+        title: "Christmas",
+        draft: { check: "c1", plan: draft, ok: false },
+      }),
+    },
+    {
+      role: "assistant",
+      content: [{
+        type: "tool_use",
+        id: "t1",
+        name: "check_plan",
+        input: { base: "c1", remove: ["b-1"] },
+      }],
+    },
+  ];
+  const checks = FeastChecks.fromConversation(messages);
+  assertEquals(checks.ids, ["c1", "c2"]);
+  assertEquals(checks.plan("c1"), draft);
+  assertEquals(ids(checks.plan("c2")!), ["a-1", "a-2"]);
+  // A first turn with no draft (or not JSON) seeds nothing.
+  assertEquals(
+    FeastChecks.fromConversation([{ role: "user", content: "Plan these." }])
+      .ids,
+    [],
+  );
+});
+
+Deno.test("a question is refused while an option's plan has not passed", () => {
+  const input = (...o: { lines: string[]; check: string }[]) => ({
+    options: o.map((x, n) => ({ label: `O${n}`, ...x })),
+  });
+  const passed = (c: string) => c === "c2";
+  const plan = ["Stuffing · 13:35–14:00 · 200°"];
+  assertEquals(
+    unpassedOption(
+      input({ lines: plan, check: "c2" }, { lines: [], check: "" }),
+      ["c2", ""],
+      passed,
+    ),
+    null,
+  );
+  assertEquals(
+    unpassedOption(
+      input({ lines: plan, check: "c2" }, { lines: plan, check: "c1" }),
+      ["c2", "c1"],
+      passed,
+    ),
+    "input.options[1].check: c1 did not pass; fix the plan, check it " +
+      "again, and offer only plans that pass",
+  );
+  assertEquals(
+    unpassedOption(input({ lines: plan, check: "" }), [""], passed),
+    "input.options[0].check: this option is a plan; check it, and give " +
+      "the id of a check that passed",
+  );
+  // An option with no lines that names a check is held to it too.
+  assertEquals(
+    unpassedOption(input({ lines: [], check: "c1" }), ["c1"], passed),
+    "input.options[0].check: c1 did not pass; fix the plan, check it " +
+      "again, and offer only plans that pass",
+  );
 });

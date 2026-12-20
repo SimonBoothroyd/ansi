@@ -23,8 +23,8 @@ A step (`step.ts`, `feastPlanStep`) is at most one model call:
 - **a recipe**: the cache (`feast_breakdown`) looked up by the key the bundle
   computes, a breakdown on a miss, checked with the bundle's
   `feastBreakdownProblems`, cached and its spend added. Three at once.
-- **the start** (no call): the setup and the first turn, by the bundle's
-  `feastBegin`.
+- **the start** (no call): the setup and the first turn, code's draft in it as
+  check `c1`, by the bundle's `feastBegin`.
 - **a turn**: one collation call, then its tools in the same commit:
   `check_plan` and `submit_plan` by the bundle's checker
   (`{check, ok,
@@ -45,29 +45,43 @@ A lease is 420 s, longer than a worker lives; a busy or failed step is released
 with a 60 s hold, and a fourth try stops the run with _Couldn't reach Claude._
 `feastPlanStep` never throws.
 
-## Check by patch
+## Code drafts, the model patches
 
-The model writes the whole plan once, its first draft, and every change after it
-as a patch, so a turn's output is the change, not the day.
+The model never writes a whole plan.
 
-- `check_plan` takes `{plan}`, the whole plan, or `{base, upsert, remove}`:
-  `base` an earlier check's id, `upsert` whole tasks (one whose id is in the
-  base replaces it where it stands, a new one goes at the end), `remove` task
-  ids. The server applies the patch and checks the whole result; a plan it read
-  is the next check, `c1`, `c2`, … through the whole run, every round.
-- `submit_plan` takes `{check}`, a check's id, or `{plan}`: that plan is checked
-  again and kept only if it passes.
-- Each `ask_cook` option names its plan's `check` (`""` for none). An unknown id
-  is sent back, not asked; the sheet never sees it. The answer to a picked
-  option is `{answer, check}`, so the model submits or patches from it.
-- Nothing is stored for it: each step rebuilds the checks by replaying the
-  conversation's own `check_plan` inputs in order (`_shared/feast_checks.ts`),
-  so the same inputs give the same ids. A bad base, an unknown task id or a
-  malformed patch is a tool error the model corrects, never the run's end, and
-  takes no id.
+- **Code writes the first draft**
+  (`app/lib/features/feast/domain/
+  feast_plan_draft.dart`, in the bundle as
+  `ansiFeastDraft`): every breakdown task under its own id, a recipe timer at
+  its low end and any other task at its range's high end, each task ending as
+  late as what waits on it allows and what nothing waits on ending at serving,
+  dry prep moved before the first heat across as many lanes as there are cooks,
+  each oven task at its recipe's figure, and shelves and rings first free. It
+  settles no clash and groups no prep. `begin`'s first turn carries it, checked,
+  as `draft: {check: "c1", plan, ok, violations, clashes}`; it is the run's
+  `best_plan` until a check replaces it.
+- **`check_plan` takes a patch** against an earlier check:
+  `{base, upsert,
+  remove}`, `upsert` whole tasks (one whose id is in the base
+  replaces it where it stands, a new one goes at the end), `remove` task ids.
+  The server applies it and checks the whole result, the next check, `c2`, `c3`,
+  … through the whole run, every round. `{plan}`, a whole plan, is still read.
+- **`submit_plan` takes `{check}`** (or `{plan}`): that plan is checked again
+  and kept only if it passes.
+- **Each `ask_cook` option names its plan's `check`.** The question is refused,
+  as an ordinary tool error, while an option with lines names no check, or names
+  one that did not pass or was never run; the model fixes the plan, checks it,
+  then asks. The sheet never sees the check. The answer to a picked option is
+  `{answer, check}`, so the model submits or patches from it.
+- **Nothing is stored for it.** Each step rebuilds the checks from the
+  conversation (`_shared/feast_checks.ts`): the first turn's draft as `c1`, then
+  each `check_plan` input in order, so the same conversation gives the same ids.
+  A bad base, an unknown task id or a malformed patch is a tool error the model
+  corrects, never the run's end, and takes no id.
 
-The eval runner (`evals/runner/feast_run.ts`) reads the tools through the same
-module, rebuilt from its transcript.
+The eval runner (`evals/runner/feast_run.ts`) builds its first turn with the
+same bundle and reads the tools through the same module, rebuilt from its
+`draft.json` and transcript.
 
 ## The money
 
@@ -82,12 +96,12 @@ last plan was kept (`carried_usd`), and refuses to start a call at or past
 ## The checker
 
 `feast_domain.js` is the app's Dart (`app/lib/features/feast/server/`) compiled
-to JS at `-O2`; `domain.ts` loads it and wraps its four calls.
-`make feast-bundle` (`scripts/feast_bundle.sh`) rebuilds it and the parity
-corpus `testdata/parity.jsonl` (the repo's fixtures and their mutants, answered
-by the Dart VM), then runs the bundle over every line in Deno. Both files are
-committed and excluded from `deno fmt` and `lint`; `app.yml` fails when either
-is stale.
+to JS at `-O2`; `domain.ts` loads it and wraps its five calls (the checker, a
+breakdown's problems, its key, the draft and the start). `make feast-bundle`
+(`scripts/feast_bundle.sh`) rebuilds it and the parity corpus
+`testdata/parity.jsonl` (the repo's fixtures and their mutants, answered by the
+Dart VM), then runs the bundle over every line in Deno. Both files are committed
+and excluded from `deno fmt` and `lint`; `app.yml` fails when either is stale.
 
 ## The contract
 

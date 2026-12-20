@@ -49,6 +49,11 @@ feast/
     feast_inputs.dart  a recipe as this week cooks it · the setup · the
                        first turn · feastFingerprint() · FeastRunInputs ·
                        feastBegin() — the setup and first turn from a run
+    feast_plan_draft.dart  feastPlanDraft() — code's first plan: every
+                       dish at its recipe's figures, timed back from
+                       serving, dry prep before the heat, shelves and rings
+                       first free · feastPlanDraftCheck() — it as check c1,
+                       for the first turn
     feast_run.dart     FeastRun and its dishes, question and answers, as
                        the server writes them · FeastRunRepository
     feast_planner.dart FeastPlanner — what a feast is planned from, read as

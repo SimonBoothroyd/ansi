@@ -7,9 +7,11 @@
 // (the app's checker, `app/tool/feast_check.dart`) and `submit_plan`.
 //
 // The setup (the kitchen, how many are cooking, the time to eat) arrives
-// whole in the collation's first turn, so `ask_cook` is only for clashes:
-// one question for each stretch of the day the checker gathers them into,
-// earliest first, each option a whole plan for the stretch.
+// whole in the collation's first turn, with code's draft of the plan
+// (`feast_plan_draft.dart`) already checked as `c1`, so the model works only in
+// patches and `ask_cook` is only for clashes: one question for each stretch
+// of the day the checker gathers them into, earliest first, each option a
+// whole plan for the stretch that has passed.
 //
 // The model plans; the app checks. The rules a plan keeps are the Dart
 // checker's, so the prompt names them only so the model aims at them; the
@@ -77,6 +79,14 @@ whole and settled: the time to eat (serve_at), the kitchen (ovens with their \
 shelves, hob rings) and how many are cooking (cooks, a number from 1 to 4). \
 Never ask about it. Every id in the plan comes from the setup and the \
 breakdowns.
+
+The turn also holds the draft: the plan already written for you and \
+checked, as c1. Every breakdown task is in it under its own id, each dish \
+at its recipe's temperature and times, timed back from serving, the dry \
+prep before the heat, and each shelf and ring the first one free. It \
+settles none of the cook's clashes and groups no prep. With it comes what \
+check_plan said of it: its violations, and its clashes gathered into \
+stretches.
 </meal>
 
 <asking>
@@ -88,14 +98,14 @@ cook can make. Never settle one yourself, however small: give the ways out \
 as the options. Never ask what the setup, the recipes or an earlier answer \
 already settle, or for permission to go on.
 
-Before you ask anything, draft the whole plan with every dish at its \
-recipe's temperature and times, timed back from serving, and check it. \
-check_plan gathers the clashes into stretches of the day: clashes that \
-overlap in time, or chain into each other, are one stretch. Ask one \
-question per stretch, never one per pair: work out every clash in the \
-stretch together and offer whole plans for it, so that one answer settles \
-them all. Ask about the stretches in the order check_plan lists them, \
-earliest first.
+The draft is where you start. check_plan gathers the clashes into \
+stretches of the day: clashes that overlap in time, or chain into each \
+other, are one stretch. Ask one question per stretch, never one per pair: \
+work out every clash in the stretch together and offer whole plans for it, \
+so that one answer settles them all. Ask about the stretches in the order \
+check_plan lists them, earliest first: begin with the first stretch the \
+draft's check lists, and after each answer ask about the earliest one \
+still open.
 
 An answer holds for the rest of the planning. After each one, replan with \
 it kept and check again before you ask about the next stretch. When the \
@@ -178,11 +188,10 @@ check_plan returns the check's id (c1, c2, …), every rule the plan breaks, \
 one sentence each, and the clashes among them that are the cook's, gathered \
 into stretches. Fix the rest and check again.
 
-Write the whole plan once, for your first draft. After that, send each \
-change as a patch against the check it changes: base is that check's id, \
-upsert the tasks you add or change, each whole, and remove the ids of tasks \
-you take out. Leave every other task out: it stays as it was. Never write \
-the whole plan out again.
+Never write a whole plan: the draft is c1. Send each change as a patch \
+against the check it changes: base is that check's id, upsert the tasks you \
+add or change, each whole, and remove the ids of tasks you take out. Leave \
+every other task out: it stays as it was.
 
 submit_plan only a plan that passes, by its check's id. It checks once more \
 and refuses one that fails.
@@ -368,7 +377,7 @@ export const CHECK_PLAN_SCHEMA = {
   properties: {
     plan: {
       ...FEAST_PLAN_SCHEMA,
-      description: "The whole plan: only for the first draft.",
+      description: "A whole plan: only when there is no check to patch.",
     },
     base: {
       type: "string",
@@ -445,8 +454,8 @@ export const ASK_COOK_SCHEMA = {
           },
           check: {
             type: "string",
-            description: "The id of the check of this option's plan, as c4. " +
-              "Empty when the option is not a plan you checked.",
+            description: "The id of the check of this option's plan, as c4, " +
+              "which passed. Empty only for an option with no lines.",
           },
         },
         required: ["label", "description", "lines", "check"],
@@ -481,7 +490,9 @@ export const FEAST_TOOLS: FeastTool[] = [
       "for the answer. Give when (the stretch, as 12:50–14:00) and 2 or 3 " +
       "options, each a whole plan for the stretch: a few words, one short " +
       "sentence, a line per dish in it, and the id of the check of its " +
-      "plan. The cook may pick one or answer in their own words. Returns " +
+      "plan. It is refused while an option's check has not passed: fix the " +
+      "plan and check it first. The cook may pick one or answer in their " +
+      "own words. Returns " +
       "{answer}, the label picked or the cook's words, with check, the " +
       "picked option's check, when it named one.",
     input_schema: ASK_COOK_SCHEMA,
@@ -491,10 +502,10 @@ export const FEAST_TOOLS: FeastTool[] = [
     name: "check_plan",
     description:
       "Checks a plan against the kitchen, the number of cooks, the serving " +
-      "time and the recipes' work, and changes nothing. Send plan, the " +
-      "whole plan, for the first draft only. After that send a patch: base, " +
-      "the id of the check it changes; upsert, the tasks added or changed, " +
-      "each whole; remove, the ids of tasks taken out. Returns " +
+      "time and the recipes' work, and changes nothing. Send a patch: base, " +
+      "the id of the check it changes (c1 is the draft); upsert, the tasks " +
+      "added or changed, each whole; remove, the ids of tasks taken out. " +
+      "Returns " +
       "{check, ok, violations, clashes}: check the id of the plan checked, " +
       "to patch from, offer or submit; each violation a rule and a " +
       "sentence naming the tasks and times; clashes gathers the ones the " +
@@ -541,14 +552,16 @@ export type FeastCollateSetup = Pick<
   "serve_at" | "kitchen" | "cooks" | "dishes" | "required_sources"
 >;
 
-/** The collation's first user turn: the meal, its breakdowns and the whole
- *  setup. */
+/** The collation's first user turn: the meal, its breakdowns, the whole
+ *  setup and code's draft, check `c1` (the bundle's `draft`), keys in the
+ *  app's order (`feastCollateTurn`). */
 export function collateUserTurn(meal: {
   title: string;
   day: string;
   servings: number;
   setup: FeastCollateSetup;
   breakdowns: unknown[];
+  draft: unknown;
 }): string {
   return JSON.stringify(meal);
 }

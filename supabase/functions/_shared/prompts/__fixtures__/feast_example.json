@@ -142,7 +142,72 @@
           }
         ]
       }
-    ]
+    ],
+    "draft": {
+      "check": "c1",
+      "plan": {
+        "tasks": [
+          {
+            "id": "gravy-1",
+            "dish": "gravy",
+            "label": "Chop 1 onion",
+            "kind": "hands",
+            "start": "12:45",
+            "minutes": 5,
+            "sources": [
+              "line:l-onion"
+            ]
+          },
+          {
+            "id": "gravy-2",
+            "dish": "gravy",
+            "label": "Fry the onion, add 500 ml stock, simmer",
+            "kind": "hands",
+            "start": "12:50",
+            "minutes": 10,
+            "station": {
+              "hob": 1
+            },
+            "after": [
+              "gravy-1"
+            ],
+            "holds_minutes": 20,
+            "sources": [
+              "step:gravy.1",
+              "timer:gravy.1.1"
+            ],
+            "timer": {
+              "low_seconds": 600,
+              "high_seconds": 900
+            }
+          }
+        ]
+      },
+      "ok": false,
+      "violations": [
+        {
+          "rule": "dishWithoutTasks",
+          "message": "Roast Veg has no tasks. Every dish on the menu needs a way to the table."
+        },
+        {
+          "rule": "notCovered",
+          "message": "No task covers line:l-carrot. Every step, timer and prepared line needs one."
+        },
+        {
+          "rule": "notCovered",
+          "message": "No task covers step:roast-veg.1. Every step, timer and prepared line needs one."
+        },
+        {
+          "rule": "notCovered",
+          "message": "No task covers step:roast-veg.2. Every step, timer and prepared line needs one."
+        },
+        {
+          "rule": "notCovered",
+          "message": "No task covers timer:roast-veg.2.1. Every step, timer and prepared line needs one."
+        }
+      ],
+      "clashes": []
+    }
   },
   "plan": {
     "tasks": [

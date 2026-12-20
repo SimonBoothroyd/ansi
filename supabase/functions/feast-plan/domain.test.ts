@@ -3,7 +3,11 @@
 // the way the step relies on.
 
 import { assert, assertEquals, assertThrows } from "@std/assert";
-import { bundledFeastDomain, FeastUnreadable } from "./domain.ts";
+import {
+  bundledFeastDomain,
+  bundledFeastDraft,
+  FeastUnreadable,
+} from "./domain.ts";
 
 const lines = Deno.readTextFileSync(
   new URL("./testdata/parity.jsonl", import.meta.url),
@@ -22,7 +26,7 @@ Deno.test("the checker's answers are the VM's", () => {
   }
 });
 
-Deno.test("a breakdown's problems, its key and the setup are the VM's", () => {
+Deno.test("a breakdown's problems, its key, the draft and the setup are the VM's", () => {
   for (const c of lines) {
     const input = JSON.parse(c.input);
     const expected = JSON.parse(c.expected);
@@ -37,6 +41,8 @@ Deno.test("a breakdown's problems, its key and the setup are the VM's", () => {
           };
         case "key":
           return { key: bundledFeastDomain.key(input) };
+        case "draft":
+          return bundledFeastDraft(input.setup, input.breakdowns);
         case "begin":
           return bundledFeastDomain.begin(
             input.inputs,

@@ -17,6 +17,7 @@ const fns: Record<string, string> = {
   check: "ansiFeastCheck",
   problems: "ansiFeastBreakdownProblems",
   key: "ansiFeastBreakdownKey",
+  draft: "ansiFeastDraft",
   begin: "ansiFeastBegin",
 };
 for (const name of Object.values(fns)) {
