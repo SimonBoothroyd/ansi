@@ -1,14 +1,12 @@
-// The plans checked in one conversation, by id, so the model works only in
-// patches: code's draft is `c1`, carried whole in the first turn, and every
-// change after it is a `check_plan` patch against an earlier check; a
-// question's options name their checks, and the plan is submitted by id.
+// The plans `check_plan` has checked in one conversation, by id, so the model
+// writes the whole plan once and every change after it as a patch, offers a
+// question's options by their checks, and submits by id.
 //
-// Nothing is stored for it. The checks are rebuilt from the conversation
-// itself (`FeastChecks.fromConversation`): the first turn's draft, then each
-// `check_plan` input in order. The same conversation gives the same ids and
-// plans every time, so a step that runs a turn's tools again, after a
-// question is answered, finds them where they were. Ids count up through the
-// whole conversation, every round.
+// Nothing is stored for it. The checks are rebuilt by replaying the
+// conversation's own `check_plan` inputs in order (`FeastChecks.replay`): the
+// same inputs give the same ids and plans every time, so a step that runs a
+// turn's tools again, after a question is answered, finds them where they
+// were. Ids count up from `c1` through the whole conversation, every round.
 //
 // The server (`feast-plan/step.ts`) and the eval runner (`feast_run.ts`) both
 // read the tools' inputs here, so a patch means the same thing to each.
@@ -34,22 +32,12 @@ function idOf(task: unknown): string | null {
 export class FeastChecks {
   #plans = new Map<string, FeastPlanObject>();
 
-  /** The checks of a conversation whose draft, `c1`, is [draft] (none
-   *  before the draft was code's) and whose `check_plan` inputs, in order,
-   *  are [inputs]. One that could not be read takes no id, as it did then. */
-  static replay(inputs: Iterable<unknown>, draft?: unknown): FeastChecks {
+  /** The checks of a conversation whose `check_plan` inputs, in order, are
+   *  [inputs]. One that could not be read takes no id, as it did then. */
+  static replay(inputs: Iterable<unknown>): FeastChecks {
     const checks = new FeastChecks();
-    if (isObject(draft)) checks.add({ plan: draft });
     for (const input of inputs) checks.add(input);
     return checks;
-  }
-
-  /** The checks of a conversation, from its first turn's draft and its
-   *  assistant turns' `check_plan` inputs. */
-  static fromConversation(
-    messages: readonly { role: string; content: unknown }[],
-  ): FeastChecks {
-    return FeastChecks.replay(checkInputs(messages), draftOf(messages));
   }
 
   /** The plan checked as [id], or undefined. */
@@ -258,22 +246,6 @@ export function unpassedOption(
     }
   }
   return null;
-}
-
-/** The draft plan the first turn carries, or undefined. */
-export function draftOf(
-  messages: readonly { role: string; content: unknown }[],
-): unknown {
-  const first = messages[0];
-  if (!first || first.role !== "user" || typeof first.content !== "string") {
-    return undefined;
-  }
-  try {
-    const turn = JSON.parse(first.content);
-    return isObject(turn) && isObject(turn.draft) ? turn.draft.plan : undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 /** Every `check_plan` input in a conversation's assistant turns, in order. */

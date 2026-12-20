@@ -1,8 +1,8 @@
 // The app's own Dart, compiled to JS (`feast_domain.js`, built by
 // `scripts/feast_bundle.sh`): the checker, a breakdown's checks, the
-// breakdown cache's key, code's first draft, and the setup with the first
-// turn (the draft in it). Every answer is the one the phone's Dart gives
-// (`testdata/parity.jsonl`), so the server keeps no second copy of a rule.
+// breakdown cache's key and the setup with the first turn. Every answer is
+// the one the phone's Dart gives (`testdata/parity.jsonl`), so the server
+// keeps no second copy of a rule.
 
 import "./feast_domain.js";
 
@@ -27,16 +27,7 @@ export type FeastCheck =
   | { ok: boolean; violations: FeastViolation[]; clashes: FeastClash[] }
   | { ok: false; error: string };
 
-/** Code's first draft, check `c1`, with what the checker says of it. */
-export type FeastPlanDraft = {
-  check: string;
-  plan: Record<string, unknown>;
-  ok: boolean;
-  violations: FeastViolation[];
-  clashes: FeastClash[];
-};
-
-/** The four answers the step asks for, each from JSON the run carries. */
+/** The four answers, each from JSON the run carries. */
 export interface FeastDomain {
   /** The checker on `plan` against `setup`, as the JSON text the agent is
    *  sent back and its reading. */
@@ -46,7 +37,7 @@ export interface FeastDomain {
   problems(breakdown: unknown, payload: unknown): string[];
   /** The breakdown cache's key for a dish's payload. */
   key(payload: unknown): string;
-  /** The setup and the collation's first turn, the draft in it. */
+  /** The setup and the collation's first turn. */
   begin(
     inputs: unknown,
     payloads: unknown[],
@@ -103,19 +94,3 @@ export const bundledFeastDomain: FeastDomain = {
     };
   },
 };
-
-/**
- * Code's first draft of the plan from the setup and the breakdowns,
- * checked: `{check: "c1", plan, ok, violations, clashes}`, as the first turn
- * carries it. The step gets it inside `begin`'s first turn; the eval runner
- * builds its own first turn with this.
- */
-export function bundledFeastDraft(
-  setup: unknown,
-  breakdowns: unknown[],
-): FeastPlanDraft {
-  return call("ansiFeastDraft", {
-    setup,
-    breakdowns,
-  }) as unknown as FeastPlanDraft;
-}

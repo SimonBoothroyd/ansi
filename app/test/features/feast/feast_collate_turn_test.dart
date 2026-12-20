@@ -54,16 +54,9 @@ void main() {
           )
           as Map<String, Object?>;
 
-  test('the turn is title, day, servings, setup, breakdowns, draft', () {
+  test('the turn is title, day, servings, setup, breakdowns', () {
     final t = turn();
-    expect(t.keys, [
-      'title',
-      'day',
-      'servings',
-      'setup',
-      'breakdowns',
-      'draft',
-    ]);
+    expect(t.keys, ['title', 'day', 'servings', 'setup', 'breakdowns']);
     expect(t['day'], '2026-12-20');
     expect((t['setup']! as Map).keys, [
       'serve_at',
@@ -83,18 +76,6 @@ void main() {
     final s = turn()['setup']! as Map<String, Object?>;
     expect(s.containsKey('timers'), isFalse);
     expect(s.containsKey('holds'), isFalse);
-  });
-
-  test("the draft is code's, check c1, with what the checker says", () {
-    final draft = turn()['draft']! as Map<String, Object?>;
-    expect(draft.keys, ['check', 'plan', 'ok', 'violations', 'clashes']);
-    expect(draft['check'], 'c1');
-    final tasks = (draft['plan']! as Map)['tasks']! as List;
-    expect([for (final t in tasks) (t as Map)['id']], ['gravy-1', 'gravy-2']);
-    // The same draft as the fixture's, to the letter: the function and the
-    // eval runner read it the way this phone's Dart writes it.
-    final want = fixture['collate_turn']! as Map<String, Object?>;
-    expect(jsonEncode(draft), jsonEncode(want['draft']));
   });
 
   test('nothing in the setup is null', () {

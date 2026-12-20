@@ -20,11 +20,9 @@ adapter on the API, to compare the billed tokens with these.
   own `breakdowns/` (each breakdown task's hold by its id), so a plan can
   shorten a recipe's hold but never lengthen it. `score` builds the setup the
   same way. A patch, a submit by id and an option's check are read as the
-  server reads them (`_shared/feast_checks.ts`), the checks rebuilt from
-  `draft.json` and the transcript's `check_plan` calls.
-- **Code writes the first draft.** `meal` builds the first turn with the
-  bundle's own drafter (`feast-plan/feast_domain.js`, `ansiFeastDraft`),
-  checked as `c1`, exactly as the server's first turn carries it.
+  server reads them (`_shared/feast_checks.ts`), the checks rebuilt from the
+  transcript's `check_plan` calls. A question whose option's plan has not
+  passed is refused, as the server refuses it.
 - **The setup arrives whole.** The collation's first turn (`meal`) carries the
   kitchen, the cooks and the time to eat, as the app sends them, so the agent
   asks only about clashes.
@@ -114,7 +112,6 @@ brief.md          what the subagent was given
 run.json          case, model, effort, n, git rev, prompt_sha, times,
                   the reported usage and its price
 transcript.json   every tool call and its result, in order (breakdowns too)
-draft.json        code's draft, check c1, as the first turn carried it
 breakdowns/       each saved breakdown, by dish
 plan.json         the plan submit_plan accepted (absent if none was)
 check.json        feast_check's output on the scored plan

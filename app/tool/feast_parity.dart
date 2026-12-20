@@ -9,8 +9,7 @@
 //
 // The corpus is synthetic: the three committed fixtures, and mutants of them
 // that break each of the checker's rules, a breakdown's checks, the key's
-// inputs and the setup's, and code's first draft over Christmas's
-// breakdowns. The owner's household never goes in it.
+// inputs and the setup's. The owner's household never goes in it.
 import 'dart:convert';
 import 'dart:io';
 
@@ -35,7 +34,6 @@ void main(List<String> args) {
       'check' => feastServerCheck(text),
       'problems' => feastServerBreakdownProblems(text),
       'key' => feastServerBreakdownKey(text),
-      'draft' => feastServerDraft(text),
       _ => feastServerBegin(text),
     };
     out.writeln(jsonEncode({'fn': fn, 'input': text, 'expected': expected}));
@@ -49,10 +47,6 @@ void main(List<String> args) {
 
   for (final mutant in _christmasMutants(christmas)) {
     emit('check', mutant);
-  }
-
-  for (final input in _draftInputs(christmas, example)) {
-    emit('draft', input);
   }
 
   final breakdown = _object(jsonEncode(example['breakdown']));
@@ -125,47 +119,6 @@ void main(List<String> args) {
     'inputs': {...inputs, 'kitchen': null},
   });
   stdout.write(out);
-}
-
-/// Code's first draft over Christmas's breakdowns: as the owner ran it,
-/// with two cooks, with one shelf and one ring (the clashes it keeps move),
-/// and over the example's one breakdown; then input it cannot read.
-List<Object?> _draftInputs(
-  Map<String, Object?> christmas,
-  Map<String, Object?> example,
-) {
-  final setup = Map<String, Object?>.from(christmas['setup']! as Map);
-  final breakdowns = christmas['breakdowns'];
-  return [
-    {'setup': setup, 'breakdowns': breakdowns},
-    {
-      'setup': {...setup, 'cooks': 2},
-      'breakdowns': breakdowns,
-    },
-    {
-      'setup': {
-        ...setup,
-        'kitchen': {
-          'ovens': [
-            {'id': 'oven', 'name': 'the oven', 'shelves': 1},
-          ],
-          'hob_rings': 1,
-        },
-      },
-      'breakdowns': breakdowns,
-    },
-    {
-      'setup': example['setup'],
-      'breakdowns': [example['breakdown']],
-    },
-    {'setup': setup, 'breakdowns': 'none'},
-    {
-      'setup': setup,
-      'breakdowns': [
-        {'dish': 'x'},
-      ],
-    },
-  ];
 }
 
 Map<String, Object?> _object(String text) =>

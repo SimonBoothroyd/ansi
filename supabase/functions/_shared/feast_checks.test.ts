@@ -1,6 +1,6 @@
 // The checks of one conversation: a patch applied against an earlier check,
-// a submit by id, an option's check and its refusal, code's draft as c1, and
-// the checks rebuilt from the conversation itself.
+// a submit by id, an option's check and its refusal, and the checks rebuilt
+// from the conversation's own inputs.
 
 import { assertEquals } from "@std/assert";
 import {
@@ -205,37 +205,6 @@ Deno.test("the answer carries the picked option's check; the cook's own words ca
   assertEquals(cookAnswer("All at 200°C, checked by eye", input), {
     answer: "All at 200°C, checked by eye",
   });
-});
-
-Deno.test("code's draft in the first turn is c1, and the conversation's checks follow it", () => {
-  const messages = [
-    {
-      role: "user",
-      content: JSON.stringify({
-        title: "Christmas",
-        draft: { check: "c1", plan: draft, ok: false },
-      }),
-    },
-    {
-      role: "assistant",
-      content: [{
-        type: "tool_use",
-        id: "t1",
-        name: "check_plan",
-        input: { base: "c1", remove: ["b-1"] },
-      }],
-    },
-  ];
-  const checks = FeastChecks.fromConversation(messages);
-  assertEquals(checks.ids, ["c1", "c2"]);
-  assertEquals(checks.plan("c1"), draft);
-  assertEquals(ids(checks.plan("c2")!), ["a-1", "a-2"]);
-  // A first turn with no draft (or not JSON) seeds nothing.
-  assertEquals(
-    FeastChecks.fromConversation([{ role: "user", content: "Plan these." }])
-      .ids,
-    [],
-  );
 });
 
 Deno.test("a question is refused while an option's plan has not passed", () => {
