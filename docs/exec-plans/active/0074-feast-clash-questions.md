@@ -1,6 +1,6 @@
 # Exec plan: Feast clash questions, asked whole
 
-- **Status:** shipped as `v0.48.0` — the paid Christmas proof is not yet run; it is the owner's to run (*Test plan*).
+- **Status:** shipped as `v0.48.0`; check by patch shipped as `v0.49.0`. The paid Christmas proofs ran on the patch branch (runs 1–6, decision log).
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask, after the first real Christmas run on `v0.47.0`)
 - **Created:** 2026-12-17
