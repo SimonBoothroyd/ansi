@@ -483,8 +483,12 @@ void main() {
     final firstFingerprint = saved['fingerprint'];
 
     // ------------------------------------------------------------------
-    // The plan's timeline: a lane per dish, and only dishes.
+    // The plan's timeline: a lane per dish, and only dishes. Read the day
+    // before the feast: the feast is this week's Sunday, so on a Sunday
+    // afternoon the real clock would put it already eaten.
     // ------------------------------------------------------------------
+    final feastDay = WeekShape.monday.dateFor(weekStart, dayIndex);
+    clockAt = DateTime(feastDay.year, feastDay.month, feastDay.day - 1, 12);
     await openFeastTimeline(tester);
     if (isWide(tester)) {
       // Frame A: a lane for each of the four dishes, holding everything
@@ -585,13 +589,13 @@ void main() {
       await shoot(tester, 'timeline-phone-serving');
     }
     await leaveFeastTimeline(tester);
+    clockAt = null;
 
     // ------------------------------------------------------------------
     // The same page on the day, mid-cook: the clock set to 13:47, the nut
     // roast three minutes from done, the stuffing and the roasties still in,
     // the gravy simmering, and the prep long ended.
     // ------------------------------------------------------------------
-    final feastDay = WeekShape.monday.dateFor(weekStart, dayIndex);
     DateTime onTheDay(int hour, int minute) =>
         DateTime(feastDay.year, feastDay.month, feastDay.day, hour, minute);
     clockAt = onTheDay(13, 47);
