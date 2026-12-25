@@ -196,7 +196,7 @@ const _tag = 'ON\u00A0THE\u00A0TOUR';
 
 /// A later note with no stops: seen, so the sheet these read is the Feast
 /// note's, whose tour has them.
-const _newest = 'v0.50.0';
+const _newer = ['v0.51.0', 'v0.50.0'];
 
 void main() {
   // The sheet's buttons are measured: the test font's square glyphs would
@@ -286,7 +286,7 @@ void main() {
   group("what's new", () {
     testWidgets('the sheet lists every bullet, marks the stops, and counts '
         'them', (tester) async {
-      _seen(welcome: true, notes: [_newest]);
+      _seen(welcome: true, notes: _newer);
       await _pump(tester);
       await _launch(tester);
 
@@ -327,7 +327,7 @@ void main() {
       tester,
     ) async {
       // The homes note, whose longest title fills a 402-point line.
-      _seen(welcome: true, notes: [_newest, 'v0.45.0']);
+      _seen(welcome: true, notes: [..._newer, 'v0.45.0']);
       await _pump(tester);
       await _launch(tester);
 
@@ -360,7 +360,7 @@ void main() {
 
     testWidgets('Take the tour walks only the new things, with no feast '
         'planned', (tester) async {
-      _seen(welcome: true, notes: [_newest]);
+      _seen(welcome: true, notes: _newer);
       await _pump(tester);
       await _launch(tester);
       await tester.tap(find.text('Take the tour · 3 stops'));
