@@ -87,7 +87,7 @@ operator statement is owed there.
 
 ## On main, not yet tagged
 
-- Every search field clears in one tap ([plan 0075](./active/0075-recipes-without-servings.md), phase 0).
+Nothing.
 
 ## Shipped
 
@@ -199,6 +199,7 @@ rows below, in that order.)
 | — | One spinner — every spinner turns on its own centre | `v0.48.0` | [0073](./active/0073-web-new-release-reload.md) |
 | — | A feast you can read — the plan opens on Steps in full with their amounts, an Ingredients list of what to get out, the lanes under Timeline. No migrations | `v0.50.0` | [0070](./active/0070-feast.md) |
 | — | Feast timers and editing — put in and take out as two steps, with *It's in* starting the timer and *It's out* ending it on every device; a late start moves what follows; *Edit plan* reorders, changes, adds and removes steps, in place of *Nudge*; a step opens its recipe (migration `0072`) | `v0.51.0` | [0070](./active/0070-feast.md) |
+| — | Every search field clears in one tap (phase 0) | `v0.51.0` | [0075](./active/0075-recipes-without-servings.md) |
 
 ## Stretch
 
