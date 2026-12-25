@@ -648,7 +648,9 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('feast-foot-timers')));
       await pumpUntilFound(tester, find.text('Timers'));
       await settleBriefly(tester);
-      expect(keyedCount('feast-timer-'), 3, reason: 'the three in the ovens');
+      for (final id in ['nut-roast', 'stuffing-bake', 'roasties-roast']) {
+        expect(find.byKey(ValueKey('feast-timer-$id')), findsOneWidget);
+      }
       await shoot(tester, 'timeline-live-timers');
       await tester.tap(find.text('Close').last);
       await settleBriefly(tester);
