@@ -192,6 +192,7 @@ rows below, in that order.)
 | — | Feast's oven questions asked whole — one question per stretch of the day, earliest first, each option a whole plan; an answer holds for the rest; every hot dish comes off the heat at serving, apart from its own rest; a moved dish's time is the cook's. No migrations | `v0.48.0` | [0074](./active/0074-feast-clash-questions.md) |
 | — | Feast plans by patch — the whole plan written once, then each check sends only the jobs that move; options and the hand-in name a passed check, and an option whose plan has not passed is refused. No migrations | `v0.49.0` | [0074](./active/0074-feast-clash-questions.md) |
 | — | One spinner — every spinner turns on its own centre | `v0.48.0` | [0073](./active/0073-web-new-release-reload.md) |
+| — | A feast you can read — the plan opens on Steps in full with their amounts, an Ingredients list of what to get out, the lanes under Timeline. No migrations | `v0.50.0` | [0070](./active/0070-feast.md) |
 
 ## Stretch
 
