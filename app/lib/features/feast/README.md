@@ -12,10 +12,11 @@ writes the plan on the server (`supabase/functions/feast-plan`) and the
 app's own checker, compiled for it, holds the plan to the rules. So far: the
 domain and the checker, each recipe's breakdown with its synced cache, the
 feast on the Week with its form, the home's kitchen, planning on the server
-up to a saved plan, and the plan's timeline, live on the feast's day: ticks,
-*Nudge*, the kitchen's Now card, the plan's own timers and prompts on this
-device, and every timer ringing on every device of the home by push
-([`features/push`](../push/README.md)).
+up to a saved plan, and the plan itself, live on the feast's day: what cooks is
+put in and taken out with a tap, the kitchen's Now card, its timers and prompts
+on this device, every timer ringing on every device of the home by push
+([`features/push`](../push/README.md)), and *Edit plan*, ahead of the day or
+on it.
 
 ## Layout
 
@@ -30,7 +31,7 @@ feast/
     feast_plan.dart    FeastPlan · FeastTask (hands or passive, a start and a
                        length, a station, what it waits on, how long
                        its result holds, the recipe work it covers, its timer)
-                       · nudged()
+                       · rings
     feast_check.dart   checkFeast() — every rule, one message each ·
                        feastClashStretches() — the cook's clashes in
                        stretches of the day · feastClashesLeft() — what a
@@ -56,9 +57,15 @@ feast/
                        planning opens, and the request that asks for it
     feast_spend.dart   formatFeastSpend() — what it cost, in words
     feast_repository.dart      FeastRepository · HomeKitchenRepository
-    feast_live.dart    FeastLive — ticks and nudges, replayed over the plan ·
-                       feastKeptAt() · feastNow() — the Now card's reading ·
-                       feastTimersDue() · feastJobsStarting() · feastJobsLine()
+    feast_live.dart    FeastLive — ticks, starts, minutes and edits, replayed
+                       over the plan · FeastKitchenNow — what a tap would
+                       write (FeastTap) · FeastDay — the plan as it now is
+    feast_steps.dart   feastSteps() — a task that cooks is two steps, put in
+                       and take out · each one's state, words and button
+    feast_now.dart     feastNow() — the Now card's reading ·
+                       feastTimersRunning() · feastStepsStarting()
+    feast_edit.dart    FeastEditor — a step dropped, changed or taken out,
+                       and what that clashes with
     feast_timeline.dart        FeastTimeline — a lane per dish, where each
                        task sits across it (FeastSlot), each task's place
                        in the kitchen's words, the kitchen's free time and
@@ -75,6 +82,7 @@ feast/
     feast_repository_impl.dart feasts, plans and the kitchen on PowerSync
     feast_run_repository_impl.dart    a run asked, read and replied to
     feast_saver_impl.dart      the form's save, through `feast_save`
+    feast_taps.dart    a notification's button, kept from a cold start
     feast_providers.dart       the wiring
   presentation/
     feast_week_row.dart        the Week's row, and where its title goes
@@ -94,9 +102,13 @@ feast/
     feast_timeline_lanes.dart  the Timeline tab's drawing: dish lanes, blocks, free time,
                        the oven strips and pills, the serving and now lines
     feast_timers_list.dart     the Timers, and the phone's Timers sheet
-    feast_now_card.dart        the Now card, After that, and Nudge
+    feast_now_card.dart        the Now card, its buttons, and After that
+    feast_hands.dart           FeastHands — what a tap does · the line that
+                       says dinner moved, with Undo
+    feast_edit_view.dart       Edit plan: drag, change, add, take out
+    feast_step_sheet.dart      one step, everything on it changeable
     feast_on_the_day.dart      FeastOnTheDay — the feast armed on this
-                       device: its timers start themselves, its jobs prompt
+                       device: what is in rings, its steps prompt
     feast_dish_palette.dart    the five hues, their patterns, the words
                        on them, and the dish key
     feast_view_models.dart     the live reads, and a feast's standing
@@ -152,57 +164,97 @@ whole minutes, stations as `{"oven": "main", "shelf": 1, "temp_c": 200}` or
 among them. The setup's `cooks` is a whole number from 1 to 4; a list (an
 old setup's named cooks) reads as its length, held to 1..4.
 
-## Ticks and Nudge
+## In, out and done
 
-`FeastPlan.nudged(minutes, started:)` slides every task that has not started
-by the nudge, later or earlier. A started task stays where it is. Nothing is
-replanned: a clash the shift causes is what `checkFeast` reports.
+A task that cooks or heats is two steps (`feastSteps`): *put in* at its start
+and *take out* at its end, each at its own time in the list. *It's in* writes a
+start and the take-out step counts down from it; *It's out* is the tick. A job
+for the hands, or one with no place, is one step. Something that goes on in the
+same place within a few minutes (the oil heats, then the potatoes go in it) has
+no way out between: the next step's button ends the first. A rest that waits on
+something starts itself with the tap that takes that out. **Nothing else starts
+by itself**: a timer runs from when someone said so, never from the plan's
+clock.
 
-Ticks, nudges and a timer's extra minutes are kept apart from the plan, in
-small synced tables, so two phones never overwrite each other's: `feast_tick`, one row per feast
-and task (a UUIDv5 of both; an undo sets `deleted_at`, a tick again clears
-it), and `feast_nudge`, one row per nudge with its `minutes` and `kept`, the
-task ids that stayed put (started by then, or ticked: `feastKeptAt`), and
-`feast_extension`, one row per *+1 min* (or −1 min) on one task's timer with
-its `minutes` (`FeastRepository.extend`), which lengthens that task, its
-start unmoved (`FeastLive.extended`, applied after the nudges). Each
-row carries the plan's `planned_at`, and `watchLive` keeps only the rows of
-the plan the feast has now, so a plan made again starts clean. `FeastLive`
-replays the nudges over the saved plan in the order they were made; the page
-and the device's runner both read that plan. Anyone can tick any job, and
-only on the feast's day; a nudge needs no connection and never calls the
-agent.
+Every tap is a `FeastTap`: the tasks it ends, the tasks it starts, and the
+minutes it costs dinner (`slip`). The plan follows what happened. Something in
+six minutes late comes out six minutes late, and only what that pushes past the
+serving time moves dinner; everything not yet started slides by the same
+minutes, so it still lands together. Slack is used first, and early costs
+nothing. The page says so once, with *Undo*, which takes the whole tap back.
+*+5 min* on something ready lengthens it from now, and what waits on it moves.
+
+These are kept apart from the plan, in small synced tables, so two phones never
+overwrite each other's:
+
+| Table | A row | Id |
+|---|---|---|
+| `feast_tick` | a task done | UUIDv5 of feast and task |
+| `feast_start` | a task in, on or begun, and when | UUIDv5 of feast and task |
+| `feast_nudge` | minutes everything not in `kept` slid by | UUIDv5 of the tap that cost them |
+| `feast_extension` | minutes added to one task | its own |
+| `feast_edit` | one change to the plan: tasks as they now are (null: taken out), dinner's time | its own |
+
+An undo sets `deleted_at`. Each row carries the plan's `planned_at`, and
+`watchLive` keeps only the rows of the plan the feast has now, so a plan made
+again starts clean. `FeastDay.of` replays them over the saved plan: the edits
+in order, then the starts, the minutes and the slips. The page, the runner and
+the server's rings read the same result. Anyone can tap any step, only on the
+feast's day; none of it needs a connection or calls the agent.
 
 ## On the day
 
-The page leads with one Now card for the kitchen (`feastNow`): a hands job
-not ticked by its end holds it in amber (*N minutes over*, the longest over
-first); a tick before a job's end is *N minutes ahead* until that end, with
-what is due next and what is still going; else the job under way with its
-progress, or how long is free till the next, or *Nothing left to do*. Under
-it, on a wide screen only, the soft *After that* card; then *Nudge*. A nudged
-plan has the checker run on it again, and what clashes now replaces the
-clashes kept with it. Only what a cook can still act on is said
-(`feastClashesLeft`): clashes between jobs still to do, never one about a job
-ticked or a cooking time that is over, and nothing about the table, since a
-plan moved on purpose lands early or late by as much.
+The page leads with one Now card for the kitchen (`feastNow`): what has to come
+out, the longest waiting first; then what is due in; both with their buttons on
+the card. Then a hands job not ticked by its end, in amber (*N minutes over*);
+a tick before a job's end is *N minutes ahead* until that end; else the job
+under way, or how long is free till the next, or *Nothing left to do*. Its
+*Then* names whatever else is due by now before what is still to come, and
+never the way out of something nobody has put in. On a wide screen the soft
+*After that* card is under it. On a phone the foot always shows the next thing
+out and its countdown; a tap goes to its step.
+
+A plan the kitchen has moved has the checker run on it again, and what clashes
+now replaces the clashes kept with it. Only what a cook can still act on is
+said (`feastClashesLeft`): clashes between steps still to do, never one about
+what is done, and nothing about the table.
 
 The Now card arms `FeastOnTheDay` wherever it shows, so the clock's own
 reading decides, as it does for the card (keep-alive, so it stays armed with
-the page closed; each arming starts fresh). Every 15 seconds and on every change it reads
-`clockProvider` and the live plan: it starts each ringing task
-(`FeastTask.rings`: a timer, or a rest with no place) that is running and not
-ticked, with what its plan has left of it (`CookTimers.startFeast`); it stops
-the timer of a task ticked anywhere; it fires each job's *start by* prompt
-once as its start comes round (`TimerPlatform.prompt`); a feast timer the
-cook stops is a tick; a held timer follows its plan's end (`CookTimers
-.retime`), so *+1 min* pressed anywhere moves it here; and a minute the cook
-gives or takes a held timer here is written as an extension, so it moves
-everywhere. The server also rings every timer by push on every device of
-the home as it ends (`features/push`, `feast-ring`): a phone that holds the
-timer shows no push for it. *Ring on this phone* is the Timers sheet's foot;
-on a wide screen *Ring on this tablet* sits under *Also ringing on*, below
-the side column's timers.
+the page closed; each arming starts fresh). Every 15 seconds and on every
+change it reads `clockProvider` and the live plan: it holds a timer for each
+task that is in and rings (`FeastTask.rings`: passive, with a length), with
+what it has left (`CookTimers.startFeast`), and stops it once it is ticked or
+the start is taken back; it prompts each step once as its time comes round
+(`TimerPlatform.prompt`), with *It's in* on the notification where that is what
+the step wants; a feast timer the cook stops is *It's out*; a held timer
+follows its plan's end (`CookTimers.retime`), so a minute given anywhere moves
+it here; and a minute given to a held timer here is written as an extension.
+The server also rings every timer by push on every device of the home as it
+ends (`features/push`, `feast-ring`): a phone that holds the timer shows no
+push for it. *Ring on this phone* is the Timers sheet's foot; on a wide screen
+*Ring on this tablet* sits under *Also ringing on*, below the side column's
+timers.
+
+## Edit plan
+
+The pencil (*Edit* on a wide screen) turns the steps into cards to drag. The
+cook picks the order and `FeastEditor` works out the times, on this device: a
+step dropped takes the first time that fits between its new neighbours, what
+waits on it follows no further than it must, and its way out keeps its cooking
+time after it. It never goes into the past or above what it needs. What is
+cooking is locked; what is done is not shown.
+
+A change that fits is kept at once, with one line and *Undo*. One that clashes
+waits, amber where it was put, with the clash in a sentence about this move
+only, the nearest time that works (*Move to 13:33*), *Put it back*, or *Keep it
+here anyway*. A tap on a step opens `showFeastStepSheet`: its words, when it
+starts, how long, where, the oven's figure and what has to come first. *Add a
+step* is the same sheet, empty. Taking out a step the recipe asks for says
+which step nothing covers any more, and asks.
+
+Edits replace nothing in `feast_plan`. *Plan again* does: a feast with edits
+asks first (`sureToPlanAgain`), on the Week row, the plan's page and the form.
 
 ## Breakdowns and their cache
 
@@ -308,17 +360,21 @@ The plan's page has a switch, *Steps · Ingredients · Timeline*, over the
 right-hand side on a wide screen and under the Now card on a phone. It opens
 on Steps on both.
 
-**Steps** is every task, hands-on and passive, in start order, a full-width
-row each: its start, a bar in its dish's colour, the dish with its place and
-length, the instruction with no line limit (never an ellipsis), then its
-ingredients, amount first. Hands rows are white, passive ones tinted; the job
-due now is edged in green and a hands job not ticked by its end is amber. The
-oven coming on or changing, five minutes or more free, and the table are
-dividers. A ticked row is struck and faded where it stands, so nothing moves
-under a finger. It opens at the first job not done. The dish's name, with its
-chevron, opens that recipe at the step the job comes from (`feastStepOf`), at
-the feast's servings with the week's changes, and ticks nothing; on a wide
-screen the dish key's rows open the recipes too.
+**Steps** is every step in time order, a full-width row each: its time (and
+the planned one struck through when it has moved), a bar in its dish's colour,
+the dish with its place and length, the instruction with no line limit (never
+an ellipsis), then its ingredients, amount first. What goes in or comes out has
+its button on the row, *It's in* or *It's out*, filled once it is due; a job
+for the hands has a circle to tick. A take-out row is tinted and counts down,
+and is amber with *+5 min* once time's up. What is due is edged in green, a
+hands job not ticked by its end is amber. The oven coming on or changing, five
+minutes or more free, and the table are dividers. A done row is struck and
+faded where it stands, so nothing moves under a finger, and a tap on its tick
+takes it back. The list opens at the first step not done, once what the kitchen
+has done is known. The dish's name, with its chevron, opens that recipe at the
+step the job comes from (`feastStepOf`), at the feast's servings with the
+week's changes, and ticks nothing; on a wide screen the dish key's rows open
+the recipes too.
 
 **Ingredients** is everything the feast needs, at its servings with the
 week's changes: one row per ingredient, alphabetical, and under it each dish
@@ -356,8 +412,8 @@ Free time is the kitchen's: a stretch when no dish needs hands, hatched
 behind every lane, its words in the first lane with nothing in it
 (`freeLane`), and none when every lane is busy. The phone's column puts
 jobs that overlap side by side (`feastSideBySide`), never more than the
-cooks. A task that waits alone with no station (resting, cooling) is in the
-Timers with an hourglass.
+cooks. A task that waits alone with no station (resting, cooling) has an
+hourglass.
 
 From 1024 it is frame A, full screen: the wide shell drops its rail on
 `/feasts/:id` (`ansiFullScreenLocation` in `shared/ansi_wide_shell.dart`),
@@ -373,9 +429,10 @@ too narrow for its words (about 44 points inside) shows its dish's letter,
 from about a dozen dishes, and a word too long for its block is cut with
 "…". Below 1024 it is frame C: the whole plan in one column, the same for
 everyone.
-The clock (`clockProvider`) moves the now line, fades what has ended and
-fills a running timer; on any other day nothing moves and nothing ticks. A
-ticked job is ruled through and greyed, and leaves the Timers. A plan kept
+The clock (`clockProvider`) moves the now line, fades what is over and fills
+what is in; on any other day nothing moves and nothing ticks. A tap on a job
+ticks it; on something cooking it opens its steps, with their buttons. A ticked
+job is ruled through and greyed. The Timers list only what is in. A plan kept
 with its clashes shows them in amber, and a plan the feast has moved on from
 shows *plan again*, which plans again.
 
@@ -412,7 +469,7 @@ keeps a second copy of the rules.
 
 ## Tests
 
-`test/features/feast/`: the clock, reading and writing a plan, the nudge, and
+`test/features/feast/`: the clock, reading and writing a plan, and
 each rule against one small passing dinner (`feast_fixture.dart`) changed
 one field at a time. The payload against the shared fixture; the key, each
 input missing it; reading and checking a breakdown. The feast's
@@ -429,8 +486,11 @@ run, and only a tap starts one (`test/structure/feast_absence_test.dart`); the f
 function's `collate_turn`; the row, the form, the kitchen and the question
 sheet. What each job needs (`feast_ingredients_test.dart`); *Steps* and
 *Ingredients* on a tablet and a phone (`feast_steps_test.dart`): every
-instruction whole, amounts, dividers, ticks that move nothing, late rows and
-where it opens. The timeline's layout
+instruction whole, amounts, dividers, putting in and taking out, time's up,
+a tap that moves dinner and its *Undo*, late rows and where it opens. *Edit
+plan* over a kitchen that keeps what is tapped (`feast_kitchen.dart`,
+`feast_edit_view_test.dart`), and the editor's times and clashes
+(`feast_edit_test.dart`). The timeline's layout
 (`feast_timeline_test.dart`) and its page on a tablet and a phone
 (`feast_timeline_view_test.dart`): a lane per dish and only dishes, place
 words, the oven's strips and pills, a job over its dish's cooking and how a
@@ -438,19 +498,19 @@ stretched one meets the next, the one
 column and jobs side by side, narrow lanes, clashes kept, out of date, a
 sixty-task plan, the palette and its contrast, the dish key, and the words
 read in the real fonts at five dishes on 1180 and four on a portrait 1032,
-and on the day the Now card in each state, After that, a tick and its undo,
-*Nudge* and what it keeps, a nudged plan re-checked, and nothing live on
-another day. A copied week, ticks and nudges and a re-plan's reset in
-`feast_repository_impl_test.dart`; every Now card, the timers due and the
-*start by* points in `feast_live_test.dart`; the runner over fakes in
-`feast_on_the_day_test.dart`. The simulator smoke
+and on the day the Now card in each state, After that, a tick and its undo, a
+moved plan re-checked, and nothing live on another day. A copied week, every
+tap, edit and undo and a re-plan's reset in `feast_repository_impl_test.dart`;
+what each tap writes, every Now card, the timers running and the prompts in
+`feast_live_test.dart`; each step's words in `feast_step_words_test.dart`; the
+runner over fakes in `feast_on_the_day_test.dart`. The simulator smoke
 (`integration_test/feast_test.dart`) drives the whole flow over the real
 stack with the server played in the app (`support/feast_server.dart`), the
 timeline included: its dish lanes,
 the ovens' strips and each oven block's place, the phone's one column and its Timers, the page on the
-day mid-cook with `clockProvider` set (the ovens' timers started by
-themselves), the day's first jobs prompting, ticked and nudged, and next
-week copied with the feast.
+day mid-cook with `clockProvider` set (what is in the ovens counting down),
+the day's first steps prompting and started, and next week copied with the
+feast.
 Its scripted plan reads as a real one: two cooks, never three jobs at once,
 both ovens and two rings,
 the dry prep grouped first, every job named for its dish.

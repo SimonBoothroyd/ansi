@@ -11,21 +11,27 @@ import '../core/theme/ansi_tokens.dart';
 /// drag, so a scroll cannot become a move. [index] is the row's position in
 /// the flat list it drags within.
 class DragGrip extends StatelessWidget {
-  const DragGrip({required this.index, super.key});
+  const DragGrip({required this.index, this.large = false, super.key});
 
   final int index;
+
+  /// Bigger and darker, with room round it for a busy hand: the row's one
+  /// control, at its right.
+  final bool large;
 
   @override
   Widget build(BuildContext context) => ReorderableDragStartListener(
     index: index,
     child: Semantics(
       label: 'Reorder',
-      child: const Padding(
-        padding: EdgeInsets.only(right: 6, top: 2),
+      child: Padding(
+        padding: large
+            ? const EdgeInsets.fromLTRB(14, 4, 4, 18)
+            : const EdgeInsets.only(right: 6, top: 2),
         child: Icon(
           FLucideIcons.gripVertical,
-          size: 15,
-          color: AnsiColors.line,
+          size: large ? 22 : 15,
+          color: large ? AnsiColors.muted : AnsiColors.line,
         ),
       ),
     ),

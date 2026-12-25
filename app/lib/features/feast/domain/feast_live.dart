@@ -1,20 +1,23 @@
-/// A feast being cooked: the jobs ticked off, the nudges that slid the plan,
-/// and what the kitchen does next. Pure Dart.
+/// A feast being cooked: what has started and what is done, how the plan
+/// moved for it, and what the kitchen does next. Pure Dart.
 ///
-/// Nothing here moves the saved plan. A tick says a job is done; it moves
-/// the Now card on, never the plan. A nudge slides every task not yet
-/// started by its minutes, and the live plan is the saved one with every
-/// nudge replayed over it in order ([FeastLive.apply]), so every phone draws
-/// the same times. A nudge never replans: a clash it causes is for
-/// `checkFeast` to show.
+/// Nothing here writes the saved plan. Everything the kitchen does is a small
+/// row of its own, and the live plan is the saved one with all of them
+/// replayed over it ([FeastLive.apply]), so every phone draws the same times.
+/// A start says when something went in, and its whole time runs from there; a
+/// tick says a job is done, or that what cooked is out; an edit changes a
+/// task or moves it. What starts late moves everything not started, and
+/// dinner, by what it costs ([FeastKitchenNow]): that is a nudge, which never
+/// replans.
 library;
 
 import 'package:meta/meta.dart';
 
 import 'feast_plan.dart';
+import 'feast_setup.dart';
 
-/// One nudge: everything not yet started slid by [minutes], later when
-/// positive; what had started, or was ticked, [kept] where it was.
+/// One slide of the plan: everything not yet started moved by [minutes],
+/// later when positive; what had started, or was ticked, [kept] where it was.
 @immutable
 class FeastNudge {
   const FeastNudge({
@@ -27,21 +30,49 @@ class FeastNudge {
   final String id;
   final int minutes;
 
-  /// The task ids that stayed put: a running timer stays where it is.
+  /// The task ids that stayed put: what is cooking stays where it is.
   final Set<String> kept;
 
   /// When it was made, which orders it among the others.
   final DateTime at;
 }
 
-/// What the kitchen has done to a plan so far: its ticks, its nudges and
-/// the minutes its timers were given (*+1 min*).
+/// One edit of the plan by a cook: the tasks it changed, as they are after
+/// it, and when dinner is, if that moved.
+@immutable
+class FeastEdit {
+  const FeastEdit({
+    required this.id,
+    required this.at,
+    this.changes = const {},
+    this.serveAt,
+  });
+
+  final String id;
+
+  /// When it was made, which orders it among the others.
+  final DateTime at;
+
+  /// Each task it changed or added, by id; null for one it removed. Times
+  /// are the plan's own, before any nudge or extra minute: those are added
+  /// over an edit as they are over the saved plan.
+  final Map<String, FeastTask?> changes;
+
+  /// When dinner is, before any nudge; null when the edit left it.
+  final int? serveAt;
+}
+
+/// What the kitchen has done to a plan so far: what it has started and
+/// ticked off, what moved for it, the minutes its timers were given
+/// (*+1 min*) and the cooks' edits.
 @immutable
 class FeastLive {
   const FeastLive({
     this.ticks = const {},
     this.nudges = const [],
     this.extended = const {},
+    this.starts = const {},
+    this.edits = const [],
   });
 
   static const none = FeastLive();
@@ -56,32 +87,100 @@ class FeastLive {
   /// starts where it did.
   final Map<String, int> extended;
 
-  bool isTicked(String taskId) => ticks.containsKey(taskId);
+  /// When each task that runs on a timer was started, by its id: *It's in*.
+  /// Nothing starts by itself but a rest whose wait is over, which is
+  /// started by the tap that ended the wait.
+  final Map<String, DateTime> starts;
 
-  /// How far the nudges moved what has not started, in all.
+  /// In the order they were made.
+  final List<FeastEdit> edits;
+
+  bool isTicked(String taskId) => ticks.containsKey(taskId);
+  bool isStarted(String taskId) => starts.containsKey(taskId);
+
+  /// How far what has not started has moved, in all, and dinner with it.
   int get nudgedBy => nudges.fold(0, (sum, n) => sum + n.minutes);
 
-  /// [plan] with every nudge replayed over it, in order, and each timer's
-  /// extra minutes added.
-  FeastPlan apply(FeastPlan plan) => nudges
-      .fold(plan, (moved, n) => moved.nudged(n.minutes, started: n.kept))
-      .extended(extended);
+  /// How far [taskId] has moved: every nudge that did not keep it.
+  int nudgedFor(String taskId) => nudges.fold(
+    0,
+    (sum, n) => n.kept.contains(taskId) ? sum : sum + n.minutes,
+  );
 
-  /// The ticks as minutes since [day]'s midnight, for [feastNow].
+  /// [plan] with the cooks' edits over it, and nothing else.
+  FeastPlan edited(FeastPlan plan) {
+    if (edits.isEmpty) return plan;
+    final changed = <String, FeastTask?>{for (final e in edits) ...e.changes};
+    final there = {for (final t in plan.tasks) t.id};
+    return FeastPlan(
+      tasks: [
+        for (final t in plan.tasks)
+          if (!changed.containsKey(t.id)) t else ?changed[t.id],
+        for (final MapEntry(:key, :value) in changed.entries)
+          if (!there.contains(key)) ?value,
+      ],
+    );
+  }
+
+  /// [plan] as the kitchen has it on [day]: edited, then moved by every
+  /// nudge, each timer's extra minutes added, and everything started where
+  /// it started.
+  FeastPlan apply(FeastPlan plan, {required DateTime day}) => FeastPlan(
+    tasks: [
+      for (final t in edited(plan).tasks)
+        t.copyWith(
+          start: switch (starts[t.id]) {
+            final at? => feastMinuteOf(at, day),
+            null => t.start + nudgedFor(t.id),
+          },
+          minutes: switch (t.minutes + (extended[t.id] ?? 0)) {
+            final m when m > 0 => m,
+            _ => 0,
+          },
+        ),
+    ],
+  );
+
+  /// When dinner is now, for a plan made for [planned]: where the last edit
+  /// put it, moved with the plan.
+  int serveAt(int planned) {
+    var at = planned;
+    for (final e in edits) {
+      at = e.serveAt ?? at;
+    }
+    return at + nudgedBy;
+  }
+
+  /// The ticks as minutes since [day]'s midnight, for the Now card.
   Map<String, int> ticksOn(DateTime day) => {
     for (final MapEntry(:key, :value) in ticks.entries)
       key: feastMinuteOf(value, day),
   };
+
+  /// The moment [task] (of the live plan) ends: the whole of its time from
+  /// the tap that started it, to the second, or its planned end.
+  DateTime endOf(FeastTask task, DateTime day) => switch (starts[task.id]) {
+    final at? => at.toLocal().add(Duration(minutes: task.minutes)),
+    null => DateTime(
+      day.year,
+      day.month,
+      day.day,
+    ).add(Duration(minutes: task.end)),
+  };
 }
 
-/// How many minutes *+1 min* adds to a timer that ends at [end], pressed at
-/// [now]: one, or, on a timer already over, enough that a whole minute is
-/// left from now. The plan keeps whole minutes, so an overdue press may give
-/// a few seconds more.
-int feastExtraMinutes({required DateTime end, required DateTime now}) {
+/// How many minutes a press adds to a timer that ends at [end], pressed at
+/// [now]: [add], or, on a timer already over, enough that [add] whole
+/// minutes are left from now. The plan keeps whole minutes, so an overdue
+/// press may give a few seconds more.
+int feastExtraMinutes({
+  required DateTime end,
+  required DateTime now,
+  int add = 1,
+}) {
   final over = now.difference(end);
-  if (over.isNegative) return 1;
-  final seconds = over.inSeconds + 60;
+  if (over.isNegative) return add;
+  final seconds = over.inSeconds + add * 60;
   return (seconds + 59) ~/ 60;
 }
 
@@ -90,242 +189,250 @@ int feastExtraMinutes({required DateTime end, required DateTime now}) {
 int feastMinuteOf(DateTime at, DateTime day) =>
     at.toLocal().difference(DateTime(day.year, day.month, day.day)).inMinutes;
 
-/// What a nudge made at [now] leaves where it is: every task of [plan] (the
-/// live plan) started by then, and every one ticked.
-Set<String> feastKeptAt(
-  FeastPlan plan, {
-  required int now,
-  required Set<String> ticked,
-}) => {
-  for (final t in plan.tasks)
-    if (t.start <= now || ticked.contains(t.id)) t.id,
-};
-
-/// Jobs for hands that start together, as the Now card names them.
+/// What one tap says: what is done and what has started by it, and how far
+/// it moves the rest of the plan.
 @immutable
-class FeastJobs {
-  const FeastJobs({required this.at, required this.tasks});
-
-  /// When they start.
-  final int at;
-  final List<FeastTask> tasks;
-}
-
-enum FeastNowKind {
-  /// A job is under way: the card names it and how far it is through.
-  doing,
-
-  /// A job ran past its end unticked: the card stays on it, in amber.
-  over,
-
-  /// A job was ticked before its end: the card says how far ahead, and
-  /// what is next.
-  ahead,
-
-  /// Nobody's hands are needed until the next job.
-  free,
-
-  /// No job is left.
-  done,
-}
-
-/// The kitchen's one Now card, and the soft *After that* card under it.
-@immutable
-class FeastNowCard {
-  const FeastNowCard({
-    required this.kind,
-    this.jobs = const [],
-    this.minutes = 0,
-    this.progress,
-    this.next,
-    this.after,
-    this.afterNext,
+class FeastTap {
+  const FeastTap({
+    required this.cause,
+    this.finishes = const {},
+    this.starts = const {},
+    this.slip = 0,
+    this.kept = const {},
   });
 
-  final FeastNowKind kind;
+  /// The task tapped, which names the slip it causes: tapping it again
+  /// writes the same rows.
+  final String cause;
 
-  /// [FeastNowKind.doing]: the jobs under way. [FeastNowKind.over]: the
-  /// jobs past their end, the longest over first. [FeastNowKind.ahead]: the
-  /// jobs still going at the same time (*Still going*), which may be none.
-  final List<FeastTask> jobs;
+  /// The tasks it ticks off.
+  final Set<String> finishes;
 
-  /// [FeastNowKind.doing]: the minutes left of the first job.
-  /// [FeastNowKind.over]: how far over it is. [FeastNowKind.ahead]: how far
-  /// ahead the tick was. [FeastNowKind.free]: the minutes free.
-  final int minutes;
+  /// The tasks whose timers it starts: its own, or the rests that waited
+  /// only on what it finished.
+  final Set<String> starts;
 
-  /// How far through the job, or the free stretch, from 0 to 1; null when
-  /// there is no bar to draw.
-  final double? progress;
+  /// How many minutes everything not started moves later, and dinner with
+  /// it. Zero when the tap cost nothing.
+  final int slip;
 
-  /// The next jobs to start, after now.
-  final FeastJobs? next;
+  /// What stays where it is while the rest moves.
+  final Set<String> kept;
 
-  /// The jobs after those, for the *After that* card.
-  final FeastJobs? after;
-
-  /// And the jobs after those, its *then*.
-  final FeastJobs? afterNext;
+  /// What names the slip it causes. A job on a timer can be started late and
+  /// then finished late, and each may move the plan.
+  String get slipKey =>
+      starts.contains(cause) ? 'start:$cause' : 'finish:$cause';
 }
 
-/// The Now card for [plan] (the live plan) at [now], minutes since the
-/// feast day's midnight, with the jobs ticked at [ticked] (by id, in the
-/// same minutes).
-///
-/// Only jobs for hands make the card: what cooks by itself is a timer. A
-/// ticked job is done whenever its time; one unticked by its end keeps the
-/// card on it ([FeastNowKind.over]) until someone ticks it. A tick before a
-/// job's end says how far ahead, until the job's planned end comes round.
-FeastNowCard feastNow(
-  FeastPlan plan, {
-  required int now,
-  required Map<String, int> ticked,
-}) {
-  final jobs = [
-    for (final t in plan.tasks)
-      if (t.kind == FeastTaskKind.hands) t,
-  ]..sort((a, b) => a.start.compareTo(b.start));
-  final open = [
-    for (final t in jobs)
-      if (!ticked.containsKey(t.id)) t,
-  ];
-  final groups = _groupsAfter(open, now);
-  FeastJobs? group(int i) => i < groups.length ? groups[i] : null;
-  final under = [
-    for (final t in open)
-      if (t.start <= now && now < t.end) t,
-  ]..sort((a, b) => a.end.compareTo(b.end));
+/// The kitchen at one moment, for working out what a tap does.
+@immutable
+class FeastKitchenNow {
+  const FeastKitchenNow({
+    required this.plan,
+    required this.live,
+    required this.serveAt,
+    required this.now,
+  });
 
-  final over = [
-    for (final t in open)
-      if (t.end <= now) t,
-  ]..sort((a, b) => a.end.compareTo(b.end));
-  if (over.isNotEmpty) {
-    return FeastNowCard(
-      kind: FeastNowKind.over,
-      jobs: over,
-      minutes: now - over.first.end,
-      next: group(0),
-      after: group(1),
-      afterNext: group(2),
-    );
-  }
+  /// The live plan ([FeastLive.apply]) and what made it.
+  final FeastPlan plan;
+  final FeastLive live;
 
-  // The latest tick that beat its job's end, while that end is still to
-  // come.
-  FeastTask? early;
-  var earlyAt = 0;
-  for (final t in jobs) {
-    final at = ticked[t.id];
-    if (at == null || at >= t.end || now >= t.end) continue;
-    if (early == null || at > earlyAt) {
-      early = t;
-      earlyAt = at;
-    }
-  }
-  if (early != null) {
-    return FeastNowCard(
-      kind: FeastNowKind.ahead,
-      jobs: under,
-      minutes: early.end - earlyAt,
-      next: group(0),
-      after: group(1),
-      afterNext: group(2),
-    );
-  }
+  /// When dinner is now ([FeastLive.serveAt]).
+  final int serveAt;
 
-  if (under.isNotEmpty) {
-    final first = under.first;
-    return FeastNowCard(
-      kind: FeastNowKind.doing,
-      jobs: under,
-      minutes: first.end - now,
-      progress: first.minutes == 0 ? 1 : (now - first.start) / first.minutes,
-      next: group(0),
-      after: group(1),
-      afterNext: group(2),
-    );
-  }
+  /// Minutes since the feast day's midnight.
+  final int now;
 
-  final next = group(0);
-  if (next == null) return const FeastNowCard(kind: FeastNowKind.done);
-  // Free since the last job before now ended, ticked or not.
-  int? since;
-  for (final t in jobs) {
-    if (t.end <= now && (since == null || t.end > since)) since = t.end;
-  }
-  final stretch = since == null ? 0 : next.at - since;
-  return FeastNowCard(
-    kind: FeastNowKind.free,
-    minutes: next.at - now,
-    progress: stretch <= 0 ? null : (now - since!) / stretch,
-    next: next,
-    after: group(1),
-    afterNext: group(2),
+  /// Ticked, or a rest or a warm-up whose time has run.
+  bool isDone(FeastTask t) =>
+      live.isTicked(t.id) ||
+      (live.isStarted(t.id) &&
+          t.kind == FeastTaskKind.passive &&
+          (t.station == null || t.isWarmUp) &&
+          t.end <= now);
+
+  /// *It's in*, on [task]: its timer runs from now. What heated in its place
+  /// for it ([before]) is done with the same tap, and so is the oven's
+  /// warming, if nobody said it was on: something is in it.
+  FeastTap starting(FeastTask task, {FeastTask? before}) => _tap(
+    task.id,
+    finishes: {
+      ?before?.id,
+      for (final t in plan.tasks)
+        if (t.id != task.id &&
+            t.isWarmUp &&
+            _sameOven(t, task) &&
+            t.start <= task.start &&
+            !live.isStarted(t.id) &&
+            !live.isTicked(t.id))
+          t.id,
+    },
+    starts: {task.id: task.movedTo(now)},
   );
-}
 
-/// The [open] jobs (in start order) still to start after [now], grouped by
-/// their start.
-List<FeastJobs> _groupsAfter(List<FeastTask> open, int now) {
-  final out = <FeastJobs>[];
-  for (final t in open) {
-    if (t.start <= now) continue;
-    if (out.isNotEmpty && out.last.at == t.start) {
-      out.last.tasks.add(t);
-    } else {
-      out.add(FeastJobs(at: t.start, tasks: [t]));
+  /// *It's out*, or a tick, on [task]: the rests that waited only on it
+  /// start.
+  FeastTap finishing(FeastTask task) => _tap(task.id, finishes: {task.id});
+
+  /// [minutes] more for [task]: how far that moves the rest.
+  FeastTap extending(FeastTask task, int minutes) {
+    final (:slip, :kept) = _moving({task.id: task.lengthenedBy(minutes)});
+    return FeastTap(cause: task.id, slip: slip, kept: kept);
+  }
+
+  /// What takes back [task]'s tick, or its start when it is not ticked, and
+  /// all that the same tap did. One tap writes one instant everywhere.
+  FeastTap undoing(FeastTask task) {
+    final ticked = live.ticks[task.id];
+    final at = ticked ?? live.starts[task.id];
+    Set<String> then(Map<String, DateTime> of) => {
+      for (final MapEntry(:key, :value) in of.entries)
+        if (at != null && value.isAtSameMomentAs(at)) key,
+    };
+    final starts = then(live.starts);
+    return FeastTap(cause: task.id, finishes: then(live.ticks), starts: starts);
+  }
+
+  FeastTap _tap(
+    String cause, {
+    required Set<String> finishes,
+    Map<String, FeastTask> starts = const {},
+  }) {
+    final all = {
+      ...starts,
+      for (final t in plan.tasks)
+        if (t.kind == FeastTaskKind.passive &&
+            t.station == null &&
+            t.minutes > 0 &&
+            t.after.any(finishes.contains) &&
+            !live.isStarted(t.id) &&
+            !live.isTicked(t.id) &&
+            t.after.every(
+              (id) => switch (plan.taskById(id)) {
+                null => true,
+                final d => finishes.contains(id) || isDone(d),
+              },
+            ))
+          t.id: t.movedTo(now),
+    };
+    final (:slip, :kept) = _moving(all, done: finishes);
+    return FeastTap(
+      cause: cause,
+      finishes: finishes,
+      starts: all.keys.toSet(),
+      slip: slip,
+      kept: kept,
+    );
+  }
+
+  /// How far everything not started has to move for the [changed] tasks as
+  /// they now are: until nothing starts before what it waits on has ended,
+  /// or in a place still taken, and dinner is not before the last of them.
+  /// Never earlier: a start before its time moves nothing.
+  ({int slip, Set<String> kept}) _moving(
+    Map<String, FeastTask> changed, {
+    Set<String> done = const {},
+  }) {
+    final kept = {
+      ...live.starts.keys,
+      ...live.ticks.keys,
+      ...changed.keys,
+      ...done,
+    };
+    for (final t in plan.tasks) {
+      // A job in someone's hands stays, unless it waits on what changed.
+      if (t.kind == FeastTaskKind.hands &&
+          t.start <= now &&
+          !t.after.any(changed.containsKey)) {
+        kept.add(t.id);
+      }
     }
+    var slip = 0;
+    void atLeast(int minutes) {
+      if (minutes > slip) slip = minutes;
+    }
+
+    for (final x in changed.values) {
+      final was = plan.taskById(x.id)!;
+      atLeast(x.end - serveAt);
+      for (final t in plan.tasks) {
+        if (kept.contains(t.id)) continue;
+        final waits =
+            t.after.contains(x.id) ||
+            (_samePlace(t.station, x.station) && t.start >= was.start) ||
+            (x.isWarmUp && _sameOven(t, x) && t.start >= was.end);
+        if (waits) atLeast(x.end - t.start);
+      }
+    }
+    return (slip: slip, kept: slip == 0 ? const {} : kept);
   }
-  return out;
 }
 
-/// The plan's own timers (see [FeastTask.rings]) that should be running at
-/// [now]: started, not yet ended, and not ticked. They start themselves.
-List<FeastTask> feastTimersDue(
-  FeastPlan plan, {
-  required int now,
-  required Set<String> ticked,
-}) => [
-  for (final t in plan.tasks)
-    if (t.rings && t.start <= now && now < t.end && !ticked.contains(t.id)) t,
-];
+bool _samePlace(FeastStation? a, FeastStation? b) => switch ((a, b)) {
+  (final OvenStation a, final OvenStation b) =>
+    a.ovenId == b.ovenId && a.shelf == b.shelf,
+  (final HobStation a, final HobStation b) => a.ring == b.ring,
+  _ => false,
+};
 
-/// The jobs for hands whose start came round after [from] and by [to]
-/// (minutes since the feast day's midnight) and that nobody has ticked:
-/// each one's *start by* prompt.
-List<FeastTask> feastJobsStarting(
-  FeastPlan plan, {
-  required int from,
-  required int to,
-  required Set<String> ticked,
-}) => [
-  for (final t in plan.tasks)
-    if (t.kind == FeastTaskKind.hands &&
-        from < t.start &&
-        t.start <= to &&
-        !ticked.contains(t.id))
-      t,
-]..sort((a, b) => a.start.compareTo(b.start));
+bool _sameOven(FeastTask a, FeastTask b) => switch ((a.station, b.station)) {
+  (final OvenStation a, final OvenStation b) => a.ovenId == b.ovenId,
+  _ => false,
+};
 
-/// [tasks]' words as one line: *Thicken the gravy, and push the Yorkshires’
-/// centres down*. Each after the first starts lower case, and the first too
-/// when the line goes [midSentence], unless its first word is a name in
-/// capitals (two capitals running, as *OK*).
-String feastJobsLine(List<FeastTask> tasks, {bool midSentence = false}) {
-  final words = [
-    for (final (i, t) in tasks.indexed)
-      if (i == 0 && !midSentence) t.label else _lowerFirst(t.label),
-  ];
-  if (words.length < 2) return words.join();
-  return '${words.sublist(0, words.length - 1).join(', ')}, and ${words.last}';
-}
+/// A saved plan as the kitchen has it on [day]: what the page draws, the
+/// timers follow and a tap is worked out from.
+@immutable
+class FeastDay {
+  const FeastDay._({
+    required this.day,
+    required this.setup,
+    required this.saved,
+    required this.plan,
+    required this.live,
+  });
 
-String _lowerFirst(String s) {
-  if (s.length < 2) return s.toLowerCase();
-  final second = s[1];
-  if (second.toUpperCase() == second && second.toLowerCase() != second) {
-    return s;
+  /// Throws a [FormatException] for a plan or a setup this build cannot
+  /// read.
+  factory FeastDay.of({
+    required DateTime day,
+    required Object? setup,
+    required Object? plan,
+    required FeastLive live,
+  }) {
+    final read = FeastSetup.fromJson(setup);
+    final saved = FeastPlan.fromJson(plan);
+    return FeastDay._(
+      day: day,
+      setup: read.servingAt(live.serveAt(read.serveAt)),
+      saved: saved,
+      plan: live.apply(saved, day: day),
+      live: live,
+    );
   }
-  return s[0].toLowerCase() + s.substring(1);
+
+  final DateTime day;
+
+  /// The setup, with dinner where it is now.
+  final FeastSetup setup;
+
+  /// The plan as it was made.
+  final FeastPlan saved;
+
+  /// The plan as the kitchen has it now.
+  final FeastPlan plan;
+  final FeastLive live;
+
+  /// Whether [now] is on the feast's day.
+  bool isToday(DateTime now) =>
+      now.year == day.year && now.month == day.month && now.day == day.day;
+
+  FeastKitchenNow at(DateTime now) => FeastKitchenNow(
+    plan: plan,
+    live: live,
+    serveAt: setup.serveAt,
+    now: feastMinuteOf(now, day),
+  );
 }

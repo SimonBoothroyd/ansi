@@ -146,3 +146,13 @@ String input({Object? setupOverride, Object? planOverride}) => jsonEncode({
   'setup': setupOverride ?? setupJson(),
   'plan': planOverride ?? {'tasks': taskJson().values.toList()},
 });
+
+/// Slides everything but what has started, for a plan in the wrong place.
+extension NudgedPlan on FeastPlan {
+  FeastPlan nudged(int minutes, {required Set<String> started}) => FeastPlan(
+    tasks: [
+      for (final t in tasks)
+        if (started.contains(t.id)) t else t.movedTo(t.start + minutes),
+    ],
+  );
+}

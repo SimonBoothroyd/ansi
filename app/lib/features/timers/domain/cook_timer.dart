@@ -18,8 +18,8 @@ const kTimerNudge = Duration(minutes: 1);
 /// Where a timer stands at a given moment.
 enum CookTimerState { running, paused, due }
 
-/// A feast's timer: one task of its plan, started by the plan itself at its
-/// planned time rather than from a chip.
+/// A feast's timer: one task of its plan, started from the plan (*It's in*)
+/// rather than from a chip.
 @immutable
 class CookTimerFeast {
   const CookTimerFeast({
@@ -27,6 +27,7 @@ class CookTimerFeast {
     required this.taskId,
     required this.label,
     required this.letter,
+    this.does = 'Stop',
   });
 
   factory CookTimerFeast.fromJson(Map<String, Object?> json) => CookTimerFeast(
@@ -34,22 +35,27 @@ class CookTimerFeast {
     taskId: json['taskId']! as String,
     label: json['label']! as String,
     letter: json['letter']! as String,
+    does: json['does'] as String? ?? 'Stop',
   );
 
   final String feastId;
   final String taskId;
 
-  /// What the task is, in the plan's words: *Roast cooks*.
+  /// What to do as it ends, in the plan's words: *Take out the nut roast*.
   final String label;
 
   /// Its dish's letter, as the plan's thin bars carry it.
   final String letter;
+
+  /// What its notification's button says ends it: *It's out*.
+  final String does;
 
   Map<String, Object?> toJson() => {
     'feastId': feastId,
     'taskId': taskId,
     'label': label,
     'letter': letter,
+    'does': does,
   };
 
   @override
@@ -58,10 +64,11 @@ class CookTimerFeast {
       other.feastId == feastId &&
       other.taskId == taskId &&
       other.label == label &&
-      other.letter == letter;
+      other.letter == letter &&
+      other.does == does;
 
   @override
-  int get hashCode => Object.hash(feastId, taskId, label, letter);
+  int get hashCode => Object.hash(feastId, taskId, label, letter, does);
 }
 
 @immutable
@@ -331,6 +338,27 @@ String timerIdFor(String recipeId, int step, int ordinal) =>
 
 /// The key a feast task's timer is held under.
 String feastTimerId(String feastId, String taskId) => 'feast:$feastId:$taskId';
+
+/// The key a feast step's *time to start* prompt goes under, here and from
+/// the server, so the two are never both up.
+String feastStartKey(String feastId, String taskId) =>
+    '${feastTimerId(feastId, taskId)}:start';
+
+/// The feast and task a feast timer's id or a step's prompt key names; null
+/// for any other timer's id.
+({String feastId, String taskId})? feastTaskOf(String key) {
+  if (!key.startsWith('feast:')) return null;
+  final rest = key.substring('feast:'.length);
+  final at = rest.indexOf(':');
+  if (at < 1) return null;
+  final task = rest.substring(at + 1);
+  return (
+    feastId: rest.substring(0, at),
+    taskId: task.endsWith(':start')
+        ? task.substring(0, task.length - ':start'.length)
+        : task,
+  );
+}
 
 /// The middle of a printed range, to the second.
 int midpointSeconds(int lowSeconds, int highSeconds) =>

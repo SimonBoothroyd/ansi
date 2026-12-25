@@ -1,6 +1,6 @@
-/// The feast on its day, kept going on this device: the plan's own timers
-/// start themselves at their planned times, each job's *start by* prompt
-/// fires as its start comes round, and a feast timer stopped is a tick.
+/// The feast on its day, kept going on this device: whatever the kitchen has
+/// started rings here as its time runs out, each step prompts as its time
+/// comes round, and a feast timer stopped is a tick. Nothing starts by itself.
 ///
 /// It is armed by opening the plan's page on the feast's day, and stays
 /// armed for the rest of the session, the page closed or not: whoever opened
@@ -19,12 +19,13 @@ import '../../planning/presentation/week_view_models.dart';
 import '../../timers/data/timer_providers.dart';
 import '../../timers/domain/cook_timer.dart';
 import '../data/feast_providers.dart';
+import '../data/feast_taps.dart';
 import '../domain/feast.dart';
 import '../domain/feast_clock.dart';
 import '../domain/feast_live.dart';
-import '../domain/feast_plan.dart';
+import '../domain/feast_now.dart';
 import '../domain/feast_repository.dart';
-import '../domain/feast_setup.dart';
+import '../domain/feast_steps.dart';
 import '../domain/feast_timeline.dart';
 
 part 'feast_on_the_day.g.dart';
@@ -32,15 +33,23 @@ part 'feast_on_the_day.g.dart';
 /// How often the kitchen looks at the clock between changes to the plan.
 const kFeastOnTheDayEvery = Duration(seconds: 15);
 
-/// The prompt's title and line for [task] of [timeline], due at its start.
-({String title, String body}) feastStartByWords(
+/// The prompt for [step], due now: what it is, and for something to put in,
+/// the button that says it is.
+({String title, String body, String? does}) feastStartByWords(
   FeastTimeline timeline,
-  FeastTask task,
-) => (
-  title: task.label,
-  body:
-      '${timeline.dishTitle(task.dish)} · start by ${formatClock(task.start)}',
-);
+  FeastStep step,
+) {
+  final dish = timeline.dishTitle(step.task.dish);
+  final asks =
+      step.kind == FeastStepKind.putIn || step.kind == FeastStepKind.warmUp;
+  return (
+    title: step.said,
+    body: asks
+        ? '$dish · tap “${step.does}” once it is'
+        : '$dish · start by ${formatClock(step.at)}',
+    does: asks ? step.does : null,
+  );
+}
 
 /// Armed: true. Watch it to arm the feast on this device.
 @Riverpod(keepAlive: true)
@@ -50,7 +59,7 @@ class FeastOnTheDay extends _$FeastOnTheDay {
   /// The last minute looked at, so each start is prompted once.
   int? _last;
 
-  /// The jobs prompted, by id and start: a nudged job is a new start.
+  /// The steps prompted, by id and time: a step moved is a new prompt.
   final _prompted = <String>{};
 
   /// Timers stopped here whose tick is still on its way: not restarted.
@@ -118,15 +127,7 @@ class FeastOnTheDay extends _$FeastOnTheDay {
 
   /// What the kitchen reads, when everything has come in and it is the
   /// feast's day.
-  ({
-    Feast feast,
-    FeastPlan plan,
-    FeastTimeline timeline,
-    FeastLive live,
-    DateTime now,
-    int minute,
-  })?
-  _read() {
+  ({FeastDay day, FeastKitchenNow kitchen, DateTime now})? _read() {
     final feast = _feast;
     final record = _record;
     final live = _live;
@@ -134,26 +135,19 @@ class FeastOnTheDay extends _$FeastOnTheDay {
       return null;
     }
     final now = ref.read(clockProvider)();
-    final day = feast.day;
-    if (now.year != day.year || now.month != day.month || now.day != day.day) {
-      return null;
-    }
-    final FeastPlan plan;
-    final FeastTimeline timeline;
     try {
-      plan = live.apply(FeastPlan.fromJson(record.plan));
-      timeline = FeastTimeline.of(FeastSetup.fromJson(record.setup), plan);
+      final day = FeastDay.of(
+        day: feast.day,
+        setup: record.setup,
+        plan: record.plan,
+        live: live,
+      );
+      return day.isToday(now)
+          ? (day: day, kitchen: day.at(now), now: now)
+          : null;
     } on FormatException {
       return null;
     }
-    return (
-      feast: feast,
-      plan: plan,
-      timeline: timeline,
-      live: live,
-      now: now,
-      minute: feastMinuteOf(now, day),
-    );
   }
 
   /// Looks at the clock and the plan, after [change] if it brings one in.
@@ -165,70 +159,63 @@ class FeastOnTheDay extends _$FeastOnTheDay {
       _last = null;
       return;
     }
-    final (:feast, :plan, :timeline, :live, :now, :minute) = read;
+    final (:day, :kitchen, :now) = read;
+    final live = day.live;
     final timers = ref.read(cookTimersProvider.notifier);
-    final ticked = live.ticks.keys.toSet();
-    _stopped.removeWhere(ticked.contains);
+    _stopped.removeWhere(live.isTicked);
 
-    // A ticked task's timer stops, wherever it was ticked.
+    // A timer whose task is done, or was never started after all, stops,
+    // wherever that was said. One that is held follows its end, which
+    // *+1 min* anywhere moves.
     for (final t in ref.read(cookTimersProvider).byId.values) {
       final f = t.feast;
-      if (f == null || f.feastId != feastId || !ticked.contains(f.taskId)) {
+      if (f == null || f.feastId != feastId) continue;
+      final task = day.plan.taskById(f.taskId);
+      if (task == null || live.isTicked(task.id) || !live.isStarted(task.id)) {
+        _stopping.add(t.id);
+        timers.stop(t.id);
         continue;
       }
-      _stopping.add(t.id);
-      timers.stop(t.id);
-    }
-
-    final dayStart = DateTime(now.year, now.month, now.day);
-
-    // A held timer follows its plan's end, which *+1 min* anywhere moves.
-    final byId = {for (final t in plan.tasks) t.id: t};
-    for (final t in ref.read(cookTimersProvider).byId.values) {
-      final f = t.feast;
       final held = t.endsAt;
-      if (f == null || f.feastId != feastId || held == null) continue;
-      if (_extending.contains(t.id)) continue;
-      final task = byId[f.taskId];
-      if (task == null) continue;
-      final end = dayStart.add(Duration(minutes: task.end));
+      if (held == null || _extending.contains(t.id)) continue;
+      final end = live.endOf(task, day.day);
       if (held.isAtSameMomentAs(end)) continue;
       _retimed[t.id] = end;
       timers.retime(t.id, end);
     }
 
-    for (final t in feastTimersDue(plan, now: minute, ticked: ticked)) {
+    final timeline = FeastTimeline.of(day.setup, day.plan);
+    for (final t in feastTimersRunning(kitchen)) {
       if (_stopped.contains(t.id)) continue;
+      final end = feastEndOf(t, day.plan);
       timers.startFeast(
         feast: CookTimerFeast(
           feastId: feastId,
           taskId: t.id,
-          label: t.label,
+          label: end.said,
           letter: timeline.letterOf(t.dish),
+          does: feastEndDoes(end),
         ),
         recipeId: t.dish,
         dishTitle: timeline.dishTitle(t.dish),
         total: Duration(minutes: t.minutes),
-        left: dayStart.add(Duration(minutes: t.end)).difference(now),
+        left: live.endOf(t, day.day).difference(now),
       );
     }
 
-    // On arming, a job starting this very minute still prompts, and so it
-    // does when the clock has been set back.
+    // On arming, a step due this very minute still prompts, and so it does
+    // when the clock has been set back.
+    final minute = kitchen.now;
     final last = _last;
     final from = last == null || last > minute ? minute - 1 : last;
-    for (final t in feastJobsStarting(
-      plan,
-      from: from,
-      to: minute,
-      ticked: ticked,
-    )) {
-      if (!_prompted.add('${t.id}@${t.start}')) continue;
-      final words = feastStartByWords(timeline, t);
+    for (final s in feastStepsStarting(kitchen, from: from, to: minute)) {
+      if (!_prompted.add('${s.id}@${s.at}')) continue;
+      final words = feastStartByWords(timeline, s);
       timers.prompt(
-        key: 'feast:${feast.id}:${t.id}:start',
+        key: feastStartKey(feastId, s.task.id),
         title: words.title,
         body: words.body,
+        does: words.does,
       );
     }
     _last = minute;
@@ -248,13 +235,16 @@ class FeastOnTheDay extends _$FeastOnTheDay {
       }
       if (_stopping.remove(t.id)) continue;
       final read = _read();
-      if (read == null || read.live.isTicked(f.taskId)) continue;
+      final tap = read == null
+          ? null
+          : feastEndTap(read.day, f.taskId, read.now);
+      if (read == null || tap == null) continue;
       _stopped.add(f.taskId);
       final crashes = ref.read(crashSinkProvider);
       unawaited(
         ref
             .read(feastRepositoryProvider)
-            .setTick(feastId, f.taskId, done: true, at: read.now)
+            .tap(feastId, tap, at: read.now)
             .catchError((Object error, StackTrace stack) {
               debugPrint('feast: a stopped timer was not ticked: $error');
               crashes.note(error, stack);
@@ -276,7 +266,8 @@ class FeastOnTheDay extends _$FeastOnTheDay {
     }
     final read = _read();
     final f = now.feast!;
-    if (read == null || read.live.isTicked(f.taskId)) return;
+    final task = read?.day.plan.taskById(f.taskId);
+    if (read == null || task == null || read.day.live.isTicked(task.id)) return;
     final seconds = to.difference(from).inSeconds;
     final minutes = seconds > 0
         ? (seconds + 59) ~/ 60
@@ -287,7 +278,14 @@ class FeastOnTheDay extends _$FeastOnTheDay {
     unawaited(
       ref
           .read(feastRepositoryProvider)
-          .extend(feastId, f.taskId, minutes: minutes, at: read.now)
+          .extend(
+            feastId,
+            task.id,
+            minutes: minutes,
+            at: read.now,
+            move: read.kitchen.extending(task, minutes),
+          )
+          .then<void>((_) {})
           .catchError((Object error, StackTrace stack) {
             debugPrint('feast: a timer’s minute was not kept: $error');
             crashes.note(error, stack);

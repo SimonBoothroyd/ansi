@@ -1,8 +1,8 @@
-/// The feast's Timers: what is running now, with the time left and when it
-/// ends, then what is still to come, each by its dish's dot. A timer with no
-/// place on the stove (cooling, resting, standing) has an hourglass instead
-/// of a dot, and no lane. Read from the plan and the clock: nothing here
-/// starts or stops a timer.
+/// The feast's Timers: what the kitchen has started, soonest to end first,
+/// each with when it comes out and the time left, by its dish's dot. A timer
+/// with no place on the stove (cooling, resting, standing) has an hourglass
+/// instead of a dot, and no lane. A tap goes to the step that ends it:
+/// nothing here starts or stops a timer.
 library;
 
 import 'dart:async';
@@ -19,7 +19,10 @@ import '../../../shared/ansi_sheet_shell.dart';
 import '../../planning/presentation/week_view_models.dart';
 import '../../push/presentation/ring_here.dart';
 import '../domain/feast_clock.dart';
+import '../domain/feast_live.dart';
+import '../domain/feast_now.dart';
 import '../domain/feast_plan.dart';
+import '../domain/feast_steps.dart';
 import '../domain/feast_timeline.dart';
 import 'feast_dish_palette.dart';
 
@@ -50,33 +53,35 @@ DateTime? useFeastClock(
   return today ? now : null;
 }
 
-/// The list itself: the running timers, then those to come. A ticked one
-/// is done and gone from it.
+/// The list itself: what is in, or a line saying nothing is.
 class FeastTimersList extends HookConsumerWidget {
   const FeastTimersList({
     required this.timeline,
     required this.day,
-    this.ticked = const {},
+    this.onStep,
     super.key,
   });
 
   final FeastTimeline timeline;
+  final FeastDay day;
 
-  /// The feast's day, for the clock.
-  final DateTime day;
-
-  /// The tasks ticked off.
-  final Set<String> ticked;
+  /// Goes to the step with this id.
+  final void Function(String stepId)? onStep;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final at = useFeastClock(ref, day, every: const Duration(seconds: 1));
-    final now = at == null ? null : at.hour * 60 + at.minute;
-    final running = feastRunning(timeline, now, ticked);
-    final coming = [
-      for (final t in timeline.comingAfter(now))
-        if (!ticked.contains(t.id)) t,
-    ];
+    final at = useFeastClock(ref, day.day, every: const Duration(seconds: 1));
+    final running = feastRunning(day, at);
+    if (running.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Text(
+          feastNothingInLine(timeline, day, at),
+          key: const ValueKey('feast-timers-none'),
+          style: ansiSans(size: 13, color: AnsiColors.muted),
+        ),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -85,63 +90,41 @@ class FeastTimersList extends HookConsumerWidget {
             key: ValueKey('feast-timer-${t.id}'),
             timeline: timeline,
             task: t,
-            left: _left(at!, t),
-            progress: (now! - t.start) / (t.minutes == 0 ? 1 : t.minutes),
-          ),
-        for (final t in coming)
-          _Row(
-            key: ValueKey('feast-timer-${t.id}'),
-            timeline: timeline,
-            task: t,
+            words: feastEndShort(t, day.plan),
+            left: day.live.endOf(t, day.day).difference(at!),
+            onTap: switch (onStep) {
+              null => null,
+              final go => () => go(feastEndOf(t, day.plan).id),
+            },
           ),
       ],
     );
   }
-
-  /// `4 min`: the time to the task's end ([formatTimeLeft]).
-  static String _left(DateTime at, FeastTask t) => feastTimeLeft(at, t);
 }
 
-/// The timers running at [now] and not ticked, soonest done first; none
-/// when [now] is null (any day but the feast's).
-List<FeastTask> feastRunning(
-  FeastTimeline timeline,
-  int? now,
-  Set<String> ticked,
-) => now == null
-    ? const []
-    : [
-        for (final t in timeline.runningAt(now))
-          if (!ticked.contains(t.id)) t,
-      ];
+/// The timers running at [at]; none when it is null (any day but the
+/// feast's).
+List<FeastTask> feastRunning(FeastDay day, DateTime? at) =>
+    at == null ? const [] : feastTimersRunning(day.at(at));
 
-/// The time from [at] to [t]'s end, as a span ([formatTimeLeft]): it sits
-/// beside clock times, so it must never read as one.
-String feastTimeLeft(DateTime at, FeastTask t) => formatTimeLeft(
-  DateTime(
-    at.year,
-    at.month,
-    at.day,
-  ).add(Duration(minutes: t.end)).difference(at),
-);
+/// What the Timers say with none running.
+String feastNothingInLine(FeastTimeline timeline, FeastDay day, DateTime? at) =>
+    switch (timeline.firstHeat) {
+      final heat? when day.live.starts.isEmpty =>
+        'Nothing cooking yet. First pan on at ${formatClock(heat)}.',
+      _ => 'Nothing’s in.',
+    };
 
 /// `TIMERS · 3`, the count being those running.
 class FeastTimersHeading extends HookConsumerWidget {
-  const FeastTimersHeading({
-    required this.timeline,
-    required this.day,
-    this.ticked = const {},
-    super.key,
-  });
+  const FeastTimersHeading({required this.day, super.key});
 
-  final FeastTimeline timeline;
-  final DateTime day;
-  final Set<String> ticked;
+  final FeastDay day;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final now = useFeastMinute(ref, day, every: const Duration(seconds: 30));
-    final running = feastRunning(timeline, now, ticked).length;
+    final at = useFeastClock(ref, day.day, every: const Duration(seconds: 30));
+    final running = feastRunning(day, at).length;
     return Text(
       running == 0 ? 'TIMERS' : 'TIMERS · $running',
       style: ansiMono(size: 10, color: AnsiColors.muted, letterSpacing: 1.4),
@@ -149,30 +132,68 @@ class FeastTimersHeading extends HookConsumerWidget {
   }
 }
 
+/// How far a timer is through, as a thin bar.
+class FeastTimerBar extends StatelessWidget {
+  const FeastTimerBar({
+    required this.share,
+    required this.fill,
+    required this.track,
+    super.key,
+  });
+
+  final double share;
+  final Color fill;
+  final Color track;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(2),
+    // The track takes the row's width and the fill is positioned on it: a
+    // bare fill in a Stack gets loose constraints and paints nothing.
+    child: SizedBox(
+      key: const ValueKey('feast-timer-track'),
+      height: 4,
+      width: double.infinity,
+      child: Stack(
+        children: [
+          Positioned.fill(child: ColoredBox(color: track)),
+          Positioned.fill(
+            child: FractionallySizedBox(
+              key: const ValueKey('feast-timer-fill'),
+              alignment: Alignment.centerLeft,
+              widthFactor: share.clamp(0.0, 1.0),
+              child: ColoredBox(color: fill),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class _Row extends StatelessWidget {
   const _Row({
     required this.timeline,
     required this.task,
-    this.left,
-    this.progress,
+    required this.words,
+    required this.left,
+    this.onTap,
     super.key,
   });
 
   final FeastTimeline timeline;
   final FeastTask task;
-
-  /// The time left, while it runs.
-  final String? left;
-  final double? progress;
+  final String words;
+  final Duration left;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final look = timeline.lookOf(task.dish);
     final hue = feastHueOf(look);
-    final idle = left == null;
-    final stove = task.station != null;
+    final whole = Duration(minutes: task.minutes).inSeconds;
     final row = Container(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 9),
       decoration: const BoxDecoration(
         border: Border(top: BorderSide(color: AnsiColors.line)),
       ),
@@ -181,7 +202,7 @@ class _Row extends StatelessWidget {
           SizedBox(
             width: 12,
             child: Center(
-              child: stove
+              child: task.station != null
                   ? FeastDishDot(look: look)
                   : Icon(FLucideIcons.hourglass, size: 12, color: hue.onTint),
             ),
@@ -191,38 +212,13 @@ class _Row extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  task.label,
-                  style: ansiSans(size: 12.5, weight: FontWeight.w600),
+                Text(words, style: ansiSans(size: 14, weight: FontWeight.w600)),
+                const SizedBox(height: 5),
+                FeastTimerBar(
+                  share: whole == 0 ? 1 : 1 - left.inSeconds / whole,
+                  fill: hue.solid,
+                  track: hue.tint,
                 ),
-                if (progress case final p?)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 5),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(2),
-                      // The track takes the row's width and the fill is
-                      // positioned on it: a bare fill in a Stack gets loose
-                      // constraints and paints nothing.
-                      child: SizedBox(
-                        key: const ValueKey('feast-timer-track'),
-                        height: 4,
-                        width: double.infinity,
-                        child: Stack(
-                          children: [
-                            Positioned.fill(child: ColoredBox(color: hue.tint)),
-                            Positioned.fill(
-                              child: FractionallySizedBox(
-                                key: const ValueKey('feast-timer-fill'),
-                                alignment: Alignment.centerLeft,
-                                widthFactor: p.clamp(0.0, 1.0),
-                                child: ColoredBox(color: hue.solid),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),
@@ -231,35 +227,36 @@ class _Row extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                left ?? formatClock(task.start),
-                style: ansiMono(size: idle ? 12 : 14, weight: FontWeight.w500),
+                feastLeftSaid(left),
+                style: ansiMono(size: 15, weight: FontWeight.w500),
               ),
-              if (!idle)
-                Text(
-                  'till ${formatClock(task.end)}',
-                  style: ansiMono(size: 9.5, color: AnsiColors.muted),
-                )
-              else if (!stove)
-                Text(
-                  '${task.minutes} min',
-                  style: ansiMono(size: 9.5, color: AnsiColors.muted),
-                ),
+              Text(
+                'at ${formatClock(task.end)}',
+                style: ansiMono(size: 11, color: AnsiColors.muted),
+              ),
             ],
           ),
         ],
       ),
     );
-    return idle ? Opacity(opacity: 0.6, child: row) : row;
+    final tap = onTap;
+    return tap == null
+        ? row
+        : FTappable(behavior: HitTestBehavior.opaque, onPress: tap, child: row);
   }
 }
 
-/// The phone's Timers, from the foot of the lane, with the dish key under
-/// them.
+/// `13 min`, or that it is over.
+String feastLeftSaid(Duration left) =>
+    left <= Duration.zero ? 'time’s up' : formatTimeLeft(left);
+
+/// The phone's Timers, from the foot of the page, with the dish key under
+/// them. A tap on one closes the sheet and goes to its step.
 Future<void> showFeastTimersSheet(
   BuildContext context, {
   required FeastTimeline timeline,
-  required DateTime day,
-  Set<String> ticked = const {},
+  required FeastDay day,
+  void Function(String stepId)? onStep,
 }) => showAnsiSheet<void>(
   context: context,
   builder: (context) => AnsiSheetShell(
@@ -268,7 +265,16 @@ Future<void> showFeastTimersSheet(
     dismiss: AnsiSheetDismiss.close,
     scrollable: true,
     children: [
-      FeastTimersList(timeline: timeline, day: day, ticked: ticked),
+      FeastTimersList(
+        timeline: timeline,
+        day: day,
+        onStep: onStep == null
+            ? null
+            : (id) {
+                popIfCurrent<void>(context);
+                onStep(id);
+              },
+      ),
       const SizedBox(height: 18),
       // The phone has no side column: its colours and its rails' letters are
       // named here.

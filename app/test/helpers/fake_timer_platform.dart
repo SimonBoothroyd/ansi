@@ -23,7 +23,7 @@ class FakeTimerPlatform implements TimerPlatform {
   bool? awake;
   final announced = <String>[];
 
-  /// Each [prompt], as `key: title · body`.
+  /// Each [prompt], as `key: title · body [button]`.
   final prompted = <String>[];
 
   /// What the last [sync] was handed.
@@ -55,7 +55,9 @@ class FakeTimerPlatform implements TimerPlatform {
     required String key,
     required String title,
     required String body,
-  }) async => prompted.add('$key: $title · $body');
+    String? does,
+  }) async =>
+      prompted.add('$key: $title · $body${does == null ? '' : ' [$does]'}');
 
   @override
   Future<void> chime() async {

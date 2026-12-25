@@ -6,6 +6,7 @@ import 'package:meta/meta.dart';
 
 import 'feast.dart';
 import 'feast_live.dart';
+import 'feast_plan.dart';
 import 'home_kitchen.dart';
 
 /// A feast's current plan, as saved. The server (`feast-plan`) writes it.
@@ -65,39 +66,48 @@ abstract interface class FeastRepository {
 
   Future<FeastPlanRecord?> loadPlan(String feastId);
 
-  /// What the kitchen has done to the feast's current plan, live: its ticks
-  /// and its nudges. Those made on an earlier plan are not read, so a plan
-  /// made again starts with none.
+  /// What the kitchen has done to the feast's current plan, live: what has
+  /// started and is ticked, what moved, and the cooks' edits. Those made on
+  /// an earlier plan are not read, so a plan made again starts with none.
   Stream<FeastLive> watchLive(String feastId);
 
-  /// Ticks [taskId] off the current plan, as done at [at], or undoes its
-  /// tick when [done] is false. One row per feast and task, so two phones
-  /// ticking one job write one row.
-  Future<void> setTick(
-    String feastId,
-    String taskId, {
-    required bool done,
-    required DateTime at,
-  });
+  /// Writes what one tap says on the current plan, made at [at]: a tick for
+  /// each task it finishes, a start for each it starts, and the slip it
+  /// costs, together. One row per feast and task, so two phones making one
+  /// tap write one row of each.
+  Future<void> tap(String feastId, FeastTap tap, {required DateTime at});
 
-  /// Slides every task of the current plan not in [kept] by [minutes],
-  /// later when positive. A row of its own, never merged into the plan.
-  Future<void> nudge(
-    String feastId, {
-    required int minutes,
-    required Set<String> kept,
-    required DateTime at,
-  });
+  /// Takes [tap] back: its ticks, its starts and its slip.
+  Future<void> untap(String feastId, FeastTap tap);
 
   /// Makes [taskId]'s timer [minutes] longer (shorter when negative) on the
   /// current plan, everywhere: *+1 min*. One row per press, so two phones
-  /// pressing at once both count.
-  Future<void> extend(
+  /// pressing at once both count. [move] is what it costs the rest of the
+  /// plan. Returns the press's id, for [undoExtend].
+  Future<String> extend(
     String feastId,
     String taskId, {
     required int minutes,
     required DateTime at,
+    FeastTap? move,
   });
+
+  /// Takes back the press [id], and what it moved.
+  Future<void> undoExtend(String id);
+
+  /// Changes the current plan by hand: each task of [changes] as it is now
+  /// to be (null to take it out), before any nudge or extra minute, and
+  /// dinner at [serveAt] if that moved. A row of its own, never merged into
+  /// the plan. Returns the edit's id, for [undoEdit].
+  Future<String> edit(
+    String feastId, {
+    required Map<String, FeastTask?> changes,
+    required DateTime at,
+    int? serveAt,
+  });
+
+  /// Takes back the edit [id].
+  Future<void> undoEdit(String id);
 }
 
 abstract interface class HomeKitchenRepository {

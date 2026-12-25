@@ -1,6 +1,6 @@
-// The feast on its day, kept going on this device: the plan's timers start
-// themselves at their planned times, each job prompts as its start comes
-// round, a feast timer stopped is a tick, and a tick stops its timer.
+// The feast on its day, kept going on this device: what the kitchen has said
+// is in rings here, nothing starts by itself, each step prompts as its time
+// comes round, a feast timer stopped is a tap, and a tick stops its timer.
 import 'dart:async';
 
 import 'package:ansi/features/feast/data/feast_providers.dart';
@@ -80,22 +80,26 @@ const _record = FeastPlanRecord(
         'kind': 'passive',
         'start': '13:30',
         'minutes': 10,
+        'after': ['in'],
       },
     ],
   },
   fingerprint: 'fp',
 );
 
-/// The feast, its plan and its ticks and nudges as the repository streams
+/// The feast, its plan and what the kitchen has done as the repository streams
 /// them (each reader first gets what is there now, as a watch does), and
-/// the ticks it is asked for.
+/// the taps it is asked for.
 class _Feasts implements FeastRepository {
   FeastLive _now = FeastLive.none;
   final _changes = StreamController<FeastLive>.broadcast();
 
-  /// The kitchen ticks or nudges: every reader hears it.
+  @override
+  Future<FeastPlanRecord?> loadPlan(String feastId) async => _record;
+
+  /// The kitchen taps: every reader hears it.
   void live(FeastLive live) => _changes.add(_now = live);
-  final ticks = <String>[];
+  final taps = <String>[];
 
   @override
   Stream<Feast?> watchFeast(String feastId) => Stream.value(_feast);
@@ -111,23 +115,31 @@ class _Feasts implements FeastRepository {
   });
 
   @override
-  Future<void> setTick(
+  Future<void> tap(
     String feastId,
-    String taskId, {
-    required bool done,
+    FeastTap tap, {
     required DateTime at,
-  }) async => ticks.add('$feastId:$taskId:$done');
+  }) async => taps.add(
+    '${tap.starts.isEmpty ? '' : 'starts ${tap.starts.join(',')} '}'
+            '${tap.finishes.isEmpty ? '' : 'ends ${tap.finishes.join(',')} '}'
+            '${tap.slip == 0 ? '' : '+${tap.slip}'}'
+        .trim(),
+  );
 
   /// The minutes given to timers, as each press wrote them.
   final extended = <String>[];
 
   @override
-  Future<void> extend(
+  Future<String> extend(
     String feastId,
     String taskId, {
     required int minutes,
     required DateTime at,
-  }) async => extended.add('$feastId:$taskId:$minutes');
+    FeastTap? move,
+  }) async {
+    extended.add('$taskId:$minutes');
+    return 'x-1';
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -183,75 +195,114 @@ void _onTheDay(
 Map<String, CookTimer> _held(ProviderContainer c) =>
     c.read(cookTimersProvider).byId;
 
+DateTime _at(int hour, int minute, [int second = 0]) =>
+    DateTime(2026, 12, 25, hour, minute, second);
+
+/// The roasties said to be in at 12:30.
+final _in = FeastLive(starts: {'in': _at(12, 30)});
+
 void main() {
   _onTheDay(
-    'a running timer of the plan starts itself with what is left '
-    'of it, and the next at its start',
-    DateTime(2026, 12, 25, 12, 40),
+    'nothing starts by itself: a timer rings once someone says it is '
+    'in, for its whole time',
+    _at(12, 40),
     (tester, k) async {
-      final roast = _held(k.container)[feastTimerId('f-1', 'in')];
-      expect(roast, isNotNull);
-      expect(roast!.feast?.label, 'Roasties in');
-      expect(roast.feast?.letter, 'R');
-      expect(roast.left(DateTime(2026, 12, 25, 12, 40)).inMinutes, 50);
-      // The oven heating is a place, not a timer; the rest is still to come.
-      expect(_held(k.container), hasLength(1));
+      expect(_held(k.container), isEmpty);
       expect(k.platform.asked, 1, reason: 'asked as the feast is armed');
-
-      k.setClock(DateTime(2026, 12, 25, 13, 31));
-      await tester.pump(kFeastOnTheDayEvery);
-      expect(_held(k.container), contains(feastTimerId('f-1', 'rest')));
+      k.live(FeastLive(starts: {'in': _at(12, 39, 30)}));
+      await tester.pump();
+      await tester.pump();
+      final roast = _held(k.container)[feastTimerId('f-1', 'in')]!;
+      expect(roast.feast?.label, 'Take out the roasties');
+      expect(roast.feast?.does, 'It’s out');
+      expect(roast.feast?.letter, 'R');
+      expect(roast.endsAt, _at(13, 39, 30));
+      expect(_held(k.container), hasLength(1));
     },
   );
 
   _onTheDay(
-    'a job prompts once as its start comes round',
-    DateTime(2026, 12, 25, 12, 14),
+    'each step prompts once as its time comes round, with the button '
+    'that says it is in',
+    _at(12, 14),
     (tester, k) async {
       expect(k.platform.prompted, isEmpty);
-      k.setClock(DateTime(2026, 12, 25, 12, 15));
+      k.setClock(_at(12, 15));
       await tester.pump(kFeastOnTheDayEvery);
       expect(k.platform.prompted, [
         'feast:f-1:peel:start: Peel the potatoes · Roasties · start by 12:15',
       ]);
-      k.setClock(DateTime(2026, 12, 25, 12, 16));
+      k.setClock(_at(12, 16));
       await tester.pump(kFeastOnTheDayEvery);
       expect(k.platform.prompted, hasLength(1));
+      k.setClock(_at(12, 30));
+      await tester.pump(kFeastOnTheDayEvery);
+      expect(
+        k.platform.prompted.last,
+        'feast:f-1:in:start: Roasties in · Roasties · tap “It’s in” once it is '
+        '[It’s in]',
+      );
     },
   );
 
-  _onTheDay('a feast timer stopped is a tick', DateTime(2026, 12, 25, 12, 40), (
-    tester,
-    k,
-  ) async {
-    k.container
-        .read(cookTimersProvider.notifier)
-        .stop(feastTimerId('f-1', 'in'));
-    await tester.pump();
-    expect(k.feasts.ticks, ['f-1:in:true']);
-    // Not started again while the tick is on its way.
-    await tester.pump(kFeastOnTheDayEvery);
-    expect(_held(k.container), isEmpty);
-  });
+  _onTheDay(
+    'what was put in early does not prompt, nor does a rest',
+    _at(12, 29),
+    (tester, k) async {
+      k.live(FeastLive(starts: {'in': _at(12, 28)}));
+      await tester.pump();
+      k.setClock(_at(13, 40));
+      await tester.pump(kFeastOnTheDayEvery);
+      expect(k.platform.prompted, isEmpty);
+    },
+  );
 
   _onTheDay(
-    'a tick from anywhere stops its timer, and writes nothing back',
-    DateTime(2026, 12, 25, 12, 40),
+    'a feast timer stopped is It’s out, which starts the rest',
+    _at(13, 29),
     (tester, k) async {
-      expect(_held(k.container), hasLength(1));
-      k.live(FeastLive(ticks: {'in': DateTime(2026, 12, 25, 12, 41)}));
+      k.live(_in);
       await tester.pump();
       await tester.pump();
+      k.container
+          .read(cookTimersProvider.notifier)
+          .stop(feastTimerId('f-1', 'in'));
+      await tester.pump();
+      await tester.pump();
+      expect(k.feasts.taps, ['starts rest ends in']);
+      // Not started again while the tick is on its way.
+      await tester.pump(kFeastOnTheDayEvery);
       expect(_held(k.container), isEmpty);
-      expect(k.feasts.ticks, isEmpty);
+    },
+  );
+
+  _onTheDay(
+    'a tick from anywhere, or the start taken back, stops its timer '
+    'and writes nothing back',
+    _at(12, 40),
+    (tester, k) async {
+      for (final after in [
+        FeastLive(starts: _in.starts, ticks: {'in': _at(12, 41)}),
+        FeastLive.none,
+      ]) {
+        k.live(_in);
+        await tester.pump();
+        await tester.pump();
+        expect(_held(k.container), hasLength(1));
+        k.live(after);
+        await tester.pump();
+        await tester.pump();
+        expect(_held(k.container), isEmpty);
+      }
+      expect(k.feasts.taps, isEmpty);
     },
   );
 
   _onTheDay(
     'armed again with the clock set back, a job prompts as it starts',
-    DateTime(2026, 12, 25, 12, 40),
+    _at(12, 40),
     (tester, k) async {
-      k.setClock(DateTime(2026, 12, 25, 12, 15));
+      k.setClock(_at(12, 15));
       k.container
         ..invalidate(feastOnTheDayProvider('f-1'))
         // As the page reads it when it opens again.
@@ -267,37 +318,47 @@ void main() {
     tester,
     k,
   ) async {
+    k.live(_in);
+    await tester.pump();
     expect(_held(k.container), isEmpty);
     await tester.pump(kFeastOnTheDayEvery);
     expect(k.platform.prompted, isEmpty);
   });
+
   _onTheDay(
     'a held timer follows its plan when +1 min is pressed anywhere',
-    DateTime(2026, 12, 25, 12, 40),
+    _at(12, 40),
     (tester, k) async {
-      k.live(const FeastLive(extended: {'in': 2}));
+      k.live(_in);
+      await tester.pump();
+      await tester.pump();
+      k.live(FeastLive(starts: _in.starts, extended: const {'in': 2}));
+      await tester.pump();
       await tester.pump();
       final roast = _held(k.container)[feastTimerId('f-1', 'in')]!;
-      expect(roast.endsAt, DateTime(2026, 12, 25, 13, 32));
+      expect(roast.endsAt, _at(13, 32));
       expect(k.feasts.extended, isEmpty, reason: 'following is not pressing');
     },
   );
 
   _onTheDay(
     '+1 min on a timer held here is a minute for everyone',
-    DateTime(2026, 12, 25, 12, 40),
+    _at(12, 40),
     (tester, k) async {
+      k.live(_in);
+      await tester.pump();
+      await tester.pump();
       k.container
           .read(cookTimersProvider.notifier)
           .adjust(feastTimerId('f-1', 'in'), kTimerNudge);
       await tester.pump();
-      expect(k.feasts.extended, ['f-1:in:1']);
+      expect(k.feasts.extended, ['in:1']);
       // The plan hears of it, and the timer stays at its new end.
-      k.live(const FeastLive(extended: {'in': 1}));
+      k.live(FeastLive(starts: _in.starts, extended: const {'in': 1}));
       await tester.pump(kFeastOnTheDayEvery);
       expect(
         _held(k.container)[feastTimerId('f-1', 'in')]!.endsAt,
-        DateTime(2026, 12, 25, 13, 31),
+        _at(13, 31),
       );
       expect(k.feasts.extended, hasLength(1));
     },

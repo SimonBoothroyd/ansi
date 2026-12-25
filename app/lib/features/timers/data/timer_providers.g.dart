@@ -215,6 +215,73 @@ abstract class _$TimerOpenRequest extends $Notifier<CookTimer?> {
   }
 }
 
+/// A button pressed on a feast's own notification (*It's in*, *It's out*,
+/// *+1 min*). It is the plan's to keep, whether or not the feast is open here,
+/// so `features/push` writes it as it does one pressed on a push.
+
+@ProviderFor(FeastTimerRequest)
+const feastTimerRequestProvider = FeastTimerRequestProvider._();
+
+/// A button pressed on a feast's own notification (*It's in*, *It's out*,
+/// *+1 min*). It is the plan's to keep, whether or not the feast is open here,
+/// so `features/push` writes it as it does one pressed on a push.
+final class FeastTimerRequestProvider
+    extends $NotifierProvider<FeastTimerRequest, TimerAction?> {
+  /// A button pressed on a feast's own notification (*It's in*, *It's out*,
+  /// *+1 min*). It is the plan's to keep, whether or not the feast is open here,
+  /// so `features/push` writes it as it does one pressed on a push.
+  const FeastTimerRequestProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'feastTimerRequestProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$feastTimerRequestHash();
+
+  @$internal
+  @override
+  FeastTimerRequest create() => FeastTimerRequest();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(TimerAction? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<TimerAction?>(value),
+    );
+  }
+}
+
+String _$feastTimerRequestHash() => r'f8c0a51eef6093e9066feec2c1a349a803db93c8';
+
+/// A button pressed on a feast's own notification (*It's in*, *It's out*,
+/// *+1 min*). It is the plan's to keep, whether or not the feast is open here,
+/// so `features/push` writes it as it does one pressed on a push.
+
+abstract class _$FeastTimerRequest extends $Notifier<TimerAction?> {
+  TimerAction? build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final created = build();
+    final ref = this.ref as $Ref<TimerAction?, TimerAction?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<TimerAction?, TimerAction?>,
+              TimerAction?,
+              Object?,
+              Object?
+            >;
+    element.handleValue(ref, created);
+  }
+}
+
 @ProviderFor(MethodStepFocus)
 const methodStepFocusProvider = MethodStepFocusProvider._();
 
@@ -362,7 +429,7 @@ final class CookTimersProvider
   }
 }
 
-String _$cookTimersHash() => r'dd386b085f2e9dd60fdbf2506779eaf0bc103dcf';
+String _$cookTimersHash() => r'9f54950c4755a51d8df5225e51cf3f5041f5529a';
 
 abstract class _$CookTimers extends $Notifier<CookTimersState> {
   CookTimersState build();

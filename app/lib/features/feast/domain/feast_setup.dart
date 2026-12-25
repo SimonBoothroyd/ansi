@@ -257,6 +257,17 @@ class FeastSetup {
   /// go by, and only its line-note tasks as prep.
   final Map<String, FeastHold> holds;
 
+  /// This setup with the table laid at [at]: dinner moves with the plan.
+  FeastSetup servingAt(int at) => FeastSetup(
+    serveAt: at,
+    kitchen: kitchen,
+    cooks: cooks,
+    dishes: dishes,
+    requiredSources: requiredSources,
+    timers: timers,
+    holds: holds,
+  );
+
   FeastDish? dishById(String id) {
     for (final dish in dishes) {
       if (dish.id == id) return dish;

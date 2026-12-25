@@ -185,7 +185,7 @@ List<Override> _overrides({
   DateTime? now,
   DateTime? today,
   String? me = 'm-ada',
-  FeastLive live = FeastLive.none,
+  FeastLive? live,
   FakeTimerPlatform? platform,
   _Writes? feasts,
   HomeKitchen kitchen = const HomeKitchen(
@@ -194,6 +194,7 @@ List<Override> _overrides({
   ),
 }) {
   final at = now ?? DateTime(2026, 12, 25, 13, 23);
+  final kitchenLive = live ?? (at.day == 25 ? _going() : FeastLive.none);
   return [
     feastByIdProvider('f-1').overrideWith((ref) => Stream.value(_feast)),
     feastPlanRecordProvider(
@@ -209,18 +210,18 @@ List<Override> _overrides({
     membersProvider.overrideWith((ref) => Stream.value(_members)),
     weekShapeProvider.overrideWithValue(WeekShape.monday),
     homeKitchenProvider.overrideWith((ref) => Stream.value(kitchen)),
-    feastLiveProvider('f-1').overrideWith((ref) => Stream.value(live)),
+    feastLiveProvider('f-1').overrideWith((ref) => Stream.value(kitchenLive)),
     feastRepositoryProvider.overrideWithValue(
       (feasts ?? _Writes())
         ..record = record ?? _record()
-        ..live = live,
+        ..live = kitchenLive,
     ),
     ...timerOverrides(platform: platform ?? FakeTimerPlatform()),
   ];
 }
 
-/// What the page and the day's runner read, and the ticks and nudges the
-/// page writes.
+/// What the page and the day's runner read, and the taps the page
+/// writes.
 class _Writes implements FeastRepository {
   FeastPlanRecord record = _record();
   FeastLive live = FeastLive.none;
@@ -235,23 +236,20 @@ class _Writes implements FeastRepository {
   @override
   Stream<FeastLive> watchLive(String feastId) => Stream.value(live);
 
-  final nudges = <({int minutes, Set<String> kept})>[];
-
   @override
-  Future<void> setTick(
+  Future<void> tap(
     String feastId,
-    String taskId, {
-    required bool done,
+    FeastTap tap, {
     required DateTime at,
-  }) async => ticks.add('$taskId:$done');
+  }) async => ticks.addAll([
+    for (final id in tap.starts) '$id:in',
+    for (final id in tap.finishes) '$id:true',
+  ]);
 
   @override
-  Future<void> nudge(
-    String feastId, {
-    required int minutes,
-    required Set<String> kept,
-    required DateTime at,
-  }) async => nudges.add((minutes: minutes, kept: kept));
+  Future<void> untap(String feastId, FeastTap tap) async => ticks.addAll([
+    for (final id in {...tap.starts, ...tap.finishes}) '$id:false',
+  ]);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -272,13 +270,24 @@ class _TabletRunner extends PushRunner {
   }
 }
 
-/// Christmas at 13:23 with every job before it ticked off at its end.
-FeastLive _onTime() => FeastLive(
+/// Christmas at 13:23, everything that cooks put in at its time.
+FeastLive _going({Set<String> ticked = const {}}) => FeastLive(
+  starts: {
+    'pre': DateTime(2026, 12, 25, 12, 25),
+    'r1': DateTime(2026, 12, 25, 12, 40),
+    'n2': DateTime(2026, 12, 25, 12, 47),
+    'r2': DateTime(2026, 12, 25, 12, 53),
+    'y2': DateTime(2026, 12, 25, 13, 20),
+  },
   ticks: {
-    for (final id in ['s1', 'n1', 's2', 'y1'])
-      id: DateTime(2026, 12, 25, 13, 20),
+    'r1': DateTime(2026, 12, 25, 12, 53),
+    // Each its own tap: what one tap did is taken back together.
+    for (final (i, id) in ticked.indexed) id: DateTime(2026, 12, 25, 13, 19, i),
   },
 );
+
+/// And every job before it ticked off at its end.
+FeastLive _onTime() => _going(ticked: {'s1', 'n1', 's2', 'y1'});
 
 Future<void> _pump(
   WidgetTester tester,
@@ -559,7 +568,7 @@ void main() {
       // Now, on the feast's day: the line's pill, and the Now card's.
       expect(find.text('13:23'), findsNWidgets(2));
 
-      // The Timers: three running, and the rest to come, under the Now
+      // The Timers: the three that are in, under the Now
       // cards.
       expect(_key('feast-now'), findsOneWidget);
       expect(_key('feast-after'), findsOneWidget);
@@ -576,16 +585,7 @@ void main() {
       // Time left is a span, never a clock time beside the clock times.
       expect(find.text('4 min'), findsOneWidget, reason: 'tins till 13:27');
       expect(find.text('4:00'), findsNothing);
-      expect(find.text('till 13:27'), findsOneWidget);
-      expect(
-        find.descendant(
-          of: _key('feast-timer-n3'),
-          matching: find.byIcon(FLucideIcons.hourglass),
-        ),
-        findsOneWidget,
-        reason: 'a rest has no station: an hourglass in the Timers',
-      );
-
+      expect(find.text('at 13:27'), findsOneWidget);
       // A running timer fills up to now: the tins, 13:20 to 13:27, are
       // three minutes of seven in at 13:23.
       final tins = find.descendant(
@@ -992,6 +992,7 @@ void main() {
         tester,
         _tablet,
         overrides: _overrides(
+          live: FeastLive.none,
           record: _record(
             clashes: [
               {
@@ -1222,7 +1223,10 @@ void main() {
       // The foot: the next timer to go off, and how many more run.
       expect(_key('feast-timeline-foot'), findsOneWidget);
       expect(
-        find.textContaining('Tins heating', findRichText: true),
+        find.descendant(
+          of: _key('feast-timeline-foot'),
+          matching: find.text('Tins heating · at 13:27', findRichText: true),
+        ),
         findsOneWidget,
       );
       expect(find.text('+2'), findsOneWidget);
@@ -1274,18 +1278,35 @@ void main() {
       await _done(tester);
     });
 
-    testWidgets('the foot opens the Timers', (tester) async {
-      await _pump(tester, _phone);
-      await tester.tap(_key('feast-timeline-foot'));
-      await tester.pumpAndSettle();
-      expect(find.text('Timers'), findsOneWidget);
-      expect(find.text('Close'), findsOneWidget);
-      expect(_key('feast-timer-n2'), findsOneWidget);
-      // The phone has no side column: the Timers name each dish's colour.
-      expect(find.text('DISHES'), findsOneWidget);
-      expect(_key('feast-key-gravy'), findsOneWidget);
-      await _done(tester);
-    });
+    testWidgets(
+      'the foot opens the Timers, and goes to the step that is next out',
+      (tester) async {
+        await _pump(tester, _phone);
+        await tester.tap(_key('feast-foot-timers'));
+        await tester.pumpAndSettle();
+        expect(find.text('Timers'), findsOneWidget);
+        expect(find.text('Close'), findsOneWidget);
+        expect(_key('feast-timer-n2'), findsOneWidget);
+        // The phone has no side column: the Timers name each dish's colour.
+        expect(find.text('DISHES'), findsOneWidget);
+        expect(_key('feast-key-gravy'), findsOneWidget);
+        await tester.tap(_key('feast-timer-n2'));
+        await tester.pumpAndSettle();
+        expect(find.text('Timers'), findsNothing);
+        Rect view() => tester.getRect(_key('feast-timeline-scroll'));
+        void seen(String step) {
+          final row = tester.getRect(_key('feast-step-$step'));
+          expect(row.top, greaterThanOrEqualTo(view().top), reason: step);
+          expect(row.top, lessThan(view().bottom), reason: step);
+        }
+
+        seen('n2-out');
+        await tester.tap(_key('feast-timeline-foot'));
+        await tester.pumpAndSettle();
+        seen('y2-out');
+        await _done(tester);
+      },
+    );
 
     testWidgets('before the day the foot says when the first pan goes on', (
       tester,
@@ -1310,6 +1331,7 @@ void main() {
         tester,
         _phone,
         overrides: _overrides(
+          live: FeastLive.none,
           record: _record(
             clashes: [
               {
@@ -1339,6 +1361,7 @@ void main() {
         tester,
         _phone,
         overrides: _overrides(
+          live: FeastLive.none,
           record: _record(
             clashes: [
               {
@@ -1719,20 +1742,21 @@ void main() {
           find.descendant(of: now, matching: find.text(text));
       expect(inNow('NOW'), findsOneWidget);
       expect(inNow('13:23'), findsOneWidget);
-      expect(inNow('4 minutes free'), findsOneWidget);
-      expect(inNow('THEN, AT 13:27'), findsOneWidget);
-      expect(inNow('Pour the batter'), findsOneWidget);
+      expect(inNow('2 minutes free'), findsOneWidget);
+      expect(inNow('THEN, AT 13:25'), findsOneWidget);
+      expect(inNow('Stuffing'), findsOneWidget);
       final after = _key('feast-after');
       expect(
-        find.descendant(of: after, matching: find.text('Whisk the gravy')),
+        find.descendant(
+          of: after,
+          matching: find.textContaining('pour the batter'),
+        ),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: after, matching: find.text('13:40')),
+        find.descendant(of: after, matching: find.text('13:27')),
         findsOneWidget,
       );
-      expect(_key('feast-nudge'), findsOneWidget);
-      expect(_key('feast-nudge-moved'), findsNothing);
       await _done(tester);
     });
 
@@ -1742,14 +1766,7 @@ void main() {
       await _pump(
         tester,
         _phone,
-        overrides: _overrides(
-          live: FeastLive(
-            ticks: {
-              for (final id in ['s1', 'n1', 's2'])
-                id: DateTime(2026, 12, 25, 13),
-            },
-          ),
-        ),
+        overrides: _overrides(live: _going(ticked: {'s1', 'n1', 's2'})),
       );
       final now = _key('feast-now');
       expect(
@@ -1780,9 +1797,9 @@ void main() {
         overrides: _overrides(
           now: DateTime(2026, 12, 25, 13, 16),
           live: FeastLive(
+            starts: _going().starts,
             ticks: {
-              for (final id in ['s1', 'n1', 's2'])
-                id: DateTime(2026, 12, 25, 13),
+              ..._going(ticked: {'s1', 'n1', 's2'}).ticks,
               'y1': DateTime(2026, 12, 25, 13, 17),
             },
           ),
@@ -1794,7 +1811,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(of: now, matching: find.text('NEXT, DUE AT 13:27')),
+        find.descendant(of: now, matching: find.text('NEXT, DUE AT 13:25')),
         findsOneWidget,
       );
       expect(
@@ -1838,29 +1855,27 @@ void main() {
       await _done(tester);
     });
 
-    testWidgets('Nudge moves what has not started; what has stays put', (
-      tester,
-    ) async {
+    testWidgets('a tap on something cooking opens its steps, with their '
+        'buttons', (tester) async {
       final writes = _Writes();
       await _pump(
         tester,
         _tablet,
         overrides: _overrides(live: _onTime(), feasts: writes),
       );
-      await tester.tap(_key('feast-nudge-later'));
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(writes.nudges, hasLength(1));
-      final (:minutes, :kept) = writes.nudges.single;
-      expect(minutes, 5);
-      // Started by 13:23, or ticked: the nut roast and the tins are going.
-      expect(kept, containsAll(['n2', 'y2', 'y1', 'r2']));
-      expect(kept, isNot(contains('y4')));
-      expect(kept, isNot(contains('g1')));
+      await tester.tap(_key('feast-passive-n2'));
+      await tester.pumpAndSettle();
+      expect(writes.ticks, isEmpty);
+      expect(_key('feast-block-n2'), findsOneWidget);
+      await tester.tap(_key('feast-do-n2-out'));
+      await tester.pumpAndSettle();
+      expect(writes.ticks, ['n2:true']);
       await _done(tester);
     });
 
-    testWidgets('a nudged plan reads moved, and its clashes are checked '
-        'again', (tester) async {
+    testWidgets('a plan that moved has its clashes checked again', (
+      tester,
+    ) async {
       await _pump(
         tester,
         _tablet,
@@ -1874,6 +1889,7 @@ void main() {
             ],
           ),
           live: FeastLive(
+            starts: _going().starts,
             ticks: _onTime().ticks,
             nudges: [
               FeastNudge(
@@ -1886,15 +1902,15 @@ void main() {
           ),
         ),
       );
-      expect(find.text('moved 5 min later'), findsOneWidget);
       expect(find.text('A clash the nudge has left behind'), findsNothing);
+      Finder inNow(String text) =>
+          find.descendant(of: _key('feast-now'), matching: find.text(text));
+      // What is in comes out when it did; what is ahead waited five minutes.
+      expect(inNow('THEN, AT 13:27'), findsOneWidget);
       expect(
-        find.descendant(
-          of: _key('feast-now'),
-          matching: find.text('THEN, AT 13:32'),
-        ),
+        inNow('Take it out of the oven: Tins heating'),
         findsOneWidget,
-        reason: 'the batter is poured at 13:32, five minutes on',
+        reason: 'a label naming no one thing is said whole',
       );
       await _done(tester);
     });
@@ -1917,14 +1933,12 @@ void main() {
         containsAll([
           for (final id in ['n2', 'r2', 'y2']) feastTimerId('f-1', id),
         ]),
-        reason: 'the timers running at 13:23 start themselves',
+        reason: 'what is in at 13:23 rings here',
       );
       await _done(tester);
     });
 
-    testWidgets('any other day: no Now card, no Nudge, nothing to tick', (
-      tester,
-    ) async {
+    testWidgets('any other day: no Now card, nothing to tick', (tester) async {
       final writes = _Writes();
       await _pump(
         tester,
@@ -1932,7 +1946,6 @@ void main() {
         overrides: _overrides(now: DateTime(2026, 12, 24, 18), feasts: writes),
       );
       expect(_key('feast-now'), findsNothing);
-      expect(_key('feast-nudge'), findsNothing);
       await tester.tap(_key('feast-task-g1'), warnIfMissed: false);
       await tester.pump(const Duration(milliseconds: 200));
       expect(writes.ticks, isEmpty);

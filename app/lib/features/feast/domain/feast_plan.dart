@@ -200,36 +200,37 @@ class FeastTask {
   /// Whether it puts food on the heat: any oven or hob job but a warm-up.
   bool get isHeated => station != null && !isWarmUp;
 
-  /// Whether it is one of the plan's timers: on a recipe timer, or cooking
-  /// or waiting by itself with no place on the stove (resting, cooling). It
-  /// is in the Timers, starts itself on the day, and rings at its end.
+  /// Whether it is one of the plan's timers: anything that cooks, heats or
+  /// waits by itself, and a job for hands on a recipe timer. It is in the
+  /// Timers, runs from when the kitchen says it started, and rings at its
+  /// end.
   bool get rings =>
-      timer != null || (kind == FeastTaskKind.passive && station == null);
+      minutes > 0 && (kind == FeastTaskKind.passive || timer != null);
 
   /// This task [extra] minutes longer, its start unmoved: *+1 min*.
-  FeastTask lengthenedBy(int extra) => FeastTask(
-    id: id,
-    dish: dish,
-    label: label,
-    kind: kind,
-    start: start,
-    minutes: minutes + extra < 0 ? 0 : minutes + extra,
-    station: station,
-    after: after,
-    holdsMinutes: holdsMinutes,
-    sources: sources,
-    timer: timer,
-  );
+  FeastTask lengthenedBy(int extra) =>
+      copyWith(minutes: minutes + extra < 0 ? 0 : minutes + extra);
 
-  FeastTask movedTo(int newStart) => FeastTask(
+  FeastTask movedTo(int newStart) => copyWith(start: newStart);
+
+  /// This task with what is given changed. [station] is a function, so that
+  /// it can be taken away (`() => null`).
+  FeastTask copyWith({
+    String? label,
+    FeastTaskKind? kind,
+    int? start,
+    int? minutes,
+    FeastStation? Function()? station,
+    List<String>? after,
+  }) => FeastTask(
     id: id,
     dish: dish,
-    label: label,
-    kind: kind,
-    start: newStart,
-    minutes: minutes,
-    station: station,
-    after: after,
+    label: label ?? this.label,
+    kind: kind ?? this.kind,
+    start: start ?? this.start,
+    minutes: minutes ?? this.minutes,
+    station: station == null ? this.station : station(),
+    after: after ?? this.after,
     holdsMinutes: holdsMinutes,
     sources: sources,
     timer: timer,
@@ -272,36 +273,6 @@ class FeastPlan {
     }
     return null;
   }
-
-  /// The plan after the cooks fell behind ([minutes] > 0) or got ahead
-  /// ([minutes] < 0).
-  ///
-  /// Only tasks that have not started move. A task in [started] stays where
-  /// it is: what is in the oven or on the hob is a fact, and a clash the
-  /// shift causes is for [checkFeast] to show, not for the shift to hide.
-  /// Nothing is replanned.
-  FeastPlan nudged(int minutes, {required Set<String> started}) => FeastPlan(
-    tasks: [
-      for (final task in tasks)
-        if (started.contains(task.id))
-          task
-        else
-          task.movedTo(task.start + minutes),
-    ],
-  );
-
-  /// Each task in [extra] made that many minutes longer.
-  FeastPlan extended(Map<String, int> extra) => extra.isEmpty
-      ? this
-      : FeastPlan(
-          tasks: [
-            for (final task in tasks)
-              if (extra[task.id] case final m? when m != 0)
-                task.lengthenedBy(m)
-              else
-                task,
-          ],
-        );
 
   Map<String, Object?> toJson() => {
     'tasks': [for (final t in tasks) t.toJson()],

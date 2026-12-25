@@ -7,9 +7,10 @@
 /// browser only once *Ring on this phone* has been turned on there, as it
 /// must ask for notifications from a tap.
 ///
-/// A feast timer's buttons: **Stop** ticks its job and **+1 min** makes its
-/// timer a minute longer, each everywhere. A tap opens the feast, or the
-/// push's `route`.
+/// A feast timer's buttons: what ends it (*It's out*) ticks its job and
+/// **+1 min** makes its timer a minute longer; something due to go in has
+/// *It's in*, which starts its timer. Each holds everywhere. A tap opens the
+/// feast, or the push's `route`.
 library;
 
 import 'dart:async';
@@ -22,12 +23,11 @@ import '../../../core/config/env.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/sync/session.dart';
 import '../../feast/data/feast_providers.dart';
-import '../../feast/domain/feast_live.dart';
-import '../../feast/domain/feast_plan.dart';
-import '../../feast/domain/feast_repository.dart';
+import '../../feast/data/feast_taps.dart';
 import '../../planning/presentation/week_view_models.dart';
 import '../../timers/data/timer_providers.dart';
 import '../../timers/domain/cook_timer.dart';
+import '../../timers/domain/timer_platform.dart';
 import '../data/push_providers.dart';
 import '../domain/push.dart';
 
@@ -71,6 +71,22 @@ class PushRunner extends _$PushRunner {
 
   @override
   PushHere build() {
+    // A feast's own notifications answer here too, push or no push.
+    ref.listen(feastTimerRequestProvider, fireImmediately: true, (_, asked) {
+      final task = asked == null ? null : feastTaskOf(asked.timerId);
+      if (asked == null || task == null) return;
+      final kind = switch (asked.kind) {
+        TimerActionKind.stop => PushActionKind.stop,
+        TimerActionKind.addMinute => PushActionKind.addMinute,
+        TimerActionKind.start => PushActionKind.start,
+        TimerActionKind.open => PushActionKind.open,
+      };
+      scheduleMicrotask(() {
+        if (!ref.mounted) return;
+        ref.read(feastTimerRequestProvider.notifier).clear();
+        unawaited(_onFeast(kind, task.feastId, task.taskId));
+      });
+    });
     // No cloud (dev, tests): no session to register under.
     if (!Env.isConfigured) return PushHere.none;
     final session = ref.watch(sessionControllerProvider);
@@ -158,50 +174,82 @@ class PushRunner extends _$PushRunner {
 
   Future<void> _onTap(PushTap tap) async {
     if (!ref.mounted) return;
-    if (!tap.isFeastTimer) {
+    if (!tap.isFeastTimer && !tap.isFeastStart) {
       if (tap.route case final route?) _open(route);
       return;
     }
     final feastId = tap.feastId;
     final taskId = tap.taskId;
     if (feastId == null || taskId == null) return;
-    final timers = ref.read(cookTimersProvider.notifier);
+    await _onFeast(tap.kind, feastId, taskId);
+  }
+
+  /// A button on a feast's notification, pushed or this device's own.
+  Future<void> _onFeast(
+    PushActionKind kind,
+    String feastId,
+    String taskId,
+  ) async {
     final feasts = ref.read(feastRepositoryProvider);
+    final now = ref.read(clockProvider)();
+    Future<bool> caughtUp() =>
+        ref.read(feastSyncSignalsProvider).catchUp(kPushedTapWait);
     try {
-      switch (tap.kind) {
-        case PushActionKind.open:
-          _open('/feasts/$feastId');
-        case PushActionKind.stop:
-          await stopPushedFeastTimer(
-            timers: timers,
+      final (kept, failed) = switch (kind) {
+        PushActionKind.open => (true, ''),
+        PushActionKind.stop => (
+          await endFeastTimer(
             feasts: feasts,
-            now: ref.read(clockProvider)(),
+            now: now,
             feastId: feastId,
             taskId: taskId,
-          );
-        case PushActionKind.addMinute:
-          final signals = ref.read(feastSyncSignalsProvider);
-          final added = await addPushedFeastMinute(
+            caughtUp: caughtUp,
+          ),
+          'Couldn’t say that’s done.',
+        ),
+        PushActionKind.start => (
+          await startFeastStep(
             feasts: feasts,
-            now: ref.read(clockProvider)(),
+            now: now,
             feastId: feastId,
             taskId: taskId,
-            caughtUp: () => signals.catchUp(kPushedMinuteWait),
-          );
-          if (!added && ref.mounted) {
-            await ref
-                .read(timerPlatformProvider)
-                .prompt(
-                  key: 'feast-minute:$feastId:$taskId',
-                  title: 'Couldn’t add a minute.',
-                  body: 'Open the feast.',
-                );
-          }
+            caughtUp: caughtUp,
+          ),
+          'Couldn’t start that timer.',
+        ),
+        PushActionKind.addMinute => (
+          await extendFeastTimer(
+            feasts: feasts,
+            now: now,
+            feastId: feastId,
+            taskId: taskId,
+            caughtUp: caughtUp,
+          ),
+          'Couldn’t add a minute.',
+        ),
+      };
+      if (!ref.mounted) return;
+      if (kind == PushActionKind.open) return _open('/feasts/$feastId');
+      if (!kept) return await _say(failed, feastId, taskId);
+      // Kept first: this device's own timer going is then no news.
+      if (kind == PushActionKind.stop) {
+        ref
+            .read(cookTimersProvider.notifier)
+            .stop(feastTimerId(feastId, taskId));
       }
     } on Exception catch (e) {
       debugPrint('push: the timer was not changed ($e)');
     }
   }
+
+  /// The tap was not kept: the feast never came to this device.
+  Future<void> _say(String failed, String feastId, String taskId) => ref
+      .read(timerPlatformProvider)
+      .prompt(
+        key: 'tap:$feastId:$taskId',
+        title: failed,
+        body: 'Open the feast.',
+      );
 
   void _open(String route) {
     if (!route.startsWith('/')) return;
@@ -209,21 +257,6 @@ class PushRunner extends _$PushRunner {
     if (router.state.uri.path == Uri.parse(route).path) return;
     unawaited(router.push<void>(route));
   }
-}
-
-/// A pushed timer's **Stop**: its job ticked, so it stops on every device,
-/// and this device's own timer for it, if it holds one, stopped.
-Future<void> stopPushedFeastTimer({
-  required CookTimers timers,
-  required FeastRepository feasts,
-  required DateTime now,
-  required String feastId,
-  required String taskId,
-}) async {
-  timers.stop(feastTimerId(feastId, taskId));
-  final live = await feasts.watchLive(feastId).first;
-  if (live.isTicked(taskId)) return;
-  await feasts.setTick(feastId, taskId, done: true, at: now);
 }
 
 /// Whether notifications may show on this device, read again each time the
@@ -235,56 +268,6 @@ Future<bool?> pushNotificationsAllowed(Ref ref) {
   return ref.watch(pushPlatformProvider).notificationsAllowed();
 }
 
-/// How long a pushed **+1 min** waits for this device to catch up when the
-/// feast or its plan is not here yet (a cold start from the notification).
-const kPushedMinuteWait = Duration(seconds: 30);
-
-/// A pushed timer's **+1 min**: the job's timer a minute longer everywhere
-/// (a `feast_extension` row), so its end moves on every device, on the
-/// timeline and in the server's ring. On a timer already over it is a whole
-/// minute from now. This device then behaves like any other: a timer it
-/// holds follows the plan, and the server pushes the new end.
-///
-/// A feast or plan missing here means *not here yet*: it waits for
-/// [caughtUp] and reads again. False when they never came, so the press
-/// was not kept; true otherwise, a job already ticked or gone included.
-Future<bool> addPushedFeastMinute({
-  required FeastRepository feasts,
-  required DateTime now,
-  required String feastId,
-  required String taskId,
-  Future<bool> Function()? caughtUp,
-}) async {
-  var feast = await feasts.watchFeast(feastId).first;
-  var record = await feasts.loadPlan(feastId);
-  if ((feast == null || record == null || !record.hasPlan) &&
-      caughtUp != null &&
-      await caughtUp()) {
-    feast = await feasts.watchFeast(feastId).first;
-    record = await feasts.loadPlan(feastId);
-  }
-  if (feast == null || record == null || !record.hasPlan) return false;
-  final live = await feasts.watchLive(feastId).first;
-  if (live.isTicked(taskId)) return true;
-  final FeastPlan plan;
-  try {
-    plan = live.apply(FeastPlan.fromJson(record.plan));
-  } on FormatException {
-    return false;
-  }
-  final task = plan.tasks.where((t) => t.id == taskId).firstOrNull;
-  if (task == null) return true;
-  final day = feast.day;
-  final end = DateTime(
-    day.year,
-    day.month,
-    day.day,
-  ).add(Duration(minutes: task.end));
-  await feasts.extend(
-    feastId,
-    taskId,
-    minutes: feastExtraMinutes(end: end, now: now),
-    at: now,
-  );
-  return true;
-}
+/// How long a tap on a push waits for this device to catch up when the feast
+/// or its plan is not here yet (a cold start from the notification).
+const kPushedTapWait = Duration(seconds: 30);

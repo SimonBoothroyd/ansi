@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:ansi/features/feast/data/feast_repository_impl.dart';
 import 'package:ansi/features/feast/domain/feast.dart';
 import 'package:ansi/features/feast/domain/feast_live.dart';
+import 'package:ansi/features/feast/domain/feast_plan.dart';
 import 'package:ansi/features/feast/domain/home_kitchen.dart';
 import 'package:ansi/features/planning/data/planning_repository_impl.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -170,7 +171,7 @@ void main() {
     expect(saved.clashes?.single['rule'], 'ovenClash');
   });
 
-  group('ticks and nudges', () {
+  group('what the kitchen does', () {
     Future<String> planned() async {
       final id = await insertFeastRows(
         db,
@@ -185,41 +186,122 @@ void main() {
 
     final at = DateTime.utc(2026, 12, 25, 11, 29);
 
+    const peeled = FeastTap(cause: 'peel', finishes: {'peel'});
+
     test('a tick, a second phone’s tick of it, and its undo', () async {
       final id = await planned();
       expect(await repo.watchLive(id).first, isA<FeastLive>());
-      await repo.setTick(id, 'peel', done: true, at: at);
+      await repo.tap(id, peeled, at: at);
       // Another phone ticks the same job: the same row.
-      await repo.setTick(id, 'peel', done: true, at: at);
+      await repo.tap(id, peeled, at: at);
       final rows = await db.getAll('SELECT id FROM feast_tick');
       expect(rows.map((r) => r['id']), [feastTickRowId(id, 'peel')]);
       final live = await repo.watchLive(id).first;
       expect(live.ticks.keys, ['peel']);
       expect(live.ticks['peel']!.isAtSameMomentAs(at), isTrue);
 
-      await repo.setTick(id, 'peel', done: false, at: at);
+      await repo.untap(id, peeled);
       expect((await repo.watchLive(id).first).ticks, isEmpty);
-      await repo.setTick(id, 'peel', done: true, at: at);
+      await repo.tap(id, peeled, at: at);
       expect((await repo.watchLive(id).first).ticks.keys, ['peel']);
+    });
+
+    test('one tap: what it ends, what it starts and what it costs, and all '
+        'of it back', () async {
+      final id = await planned();
+      const out = FeastTap(
+        cause: 'roast',
+        finishes: {'roast'},
+        starts: {'rest'},
+        slip: 6,
+        kept: {'roast', 'rest', 'yorks'},
+      );
+      await repo.tap(id, out, at: at);
+      await repo.tap(id, out, at: at);
+      final live = await repo.watchLive(id).first;
+      expect(live.ticks.keys, ['roast']);
+      expect(live.starts.keys, ['rest']);
+      expect(live.starts['rest']!.isAtSameMomentAs(at), isTrue);
+      expect(live.nudgedBy, 6, reason: 'two phones, one tap, one slip');
+      expect(live.nudgedFor('rest'), 0);
+      expect(live.nudgedFor('gravy'), 6);
+
+      await repo.untap(id, out);
+      final back = await repo.watchLive(id).first;
+      expect(back.ticks, isEmpty);
+      expect(back.starts, isEmpty);
+      expect(back.nudgedBy, 0);
     });
 
     test('nudges come back in the order they were made', () async {
       final id = await planned();
-      await repo.nudge(
+      await repo.tap(
         id,
-        minutes: -5,
-        kept: const {'b', 'a'},
+        const FeastTap(cause: 'b', starts: {'b'}, slip: 5, kept: {'b', 'a'}),
         at: at.add(const Duration(minutes: 1)),
       );
-      await repo.nudge(id, minutes: 10, kept: const {'a'}, at: at);
+      await repo.tap(
+        id,
+        const FeastTap(cause: 'a', starts: {'a'}, slip: 10, kept: {'a'}),
+        at: at,
+      );
       final live = await repo.watchLive(id).first;
-      expect([for (final n in live.nudges) n.minutes], [10, -5]);
+      expect([for (final n in live.nudges) n.minutes], [10, 5]);
       expect(live.nudges.last.kept, {'a', 'b'});
-      expect(live.nudgedBy, 5);
+      expect(live.nudgedBy, 15);
       final kept = await db.get(
-        'SELECT kept FROM feast_nudge WHERE minutes = -5',
+        'SELECT kept FROM feast_nudge WHERE minutes = 5',
       );
       expect(jsonDecode(kept['kept'] as String), ['a', 'b']);
+    });
+
+    test('longer costs dinner too, and Undo takes both back', () async {
+      final id = await planned();
+      final press = await repo.extend(
+        id,
+        'roast',
+        minutes: 5,
+        at: at,
+        move: const FeastTap(cause: 'roast', slip: 5, kept: {'roast'}),
+      );
+      var live = await repo.watchLive(id).first;
+      expect(live.extended, {'roast': 5});
+      expect(live.nudgedBy, 5);
+      await repo.undoExtend(press);
+      live = await repo.watchLive(id).first;
+      expect(live.extended, isEmpty);
+      expect(live.nudgedBy, 0);
+    });
+
+    test('an edit: changed, added, taken out and dinner, in order; and '
+        'taken back', () async {
+      final id = await planned();
+      const mine = FeastTask(
+        id: 'own-1',
+        dish: 'roast',
+        label: 'Baste it',
+        kind: FeastTaskKind.hands,
+        start: 780,
+        minutes: 5,
+        after: ['roast'],
+      );
+      await repo.edit(id, changes: const {'own-1': mine, 'peel': null}, at: at);
+      final second = await repo.edit(
+        id,
+        changes: {'own-1': mine.movedTo(790)},
+        serveAt: 850,
+        at: at.add(const Duration(minutes: 1)),
+      );
+      var live = await repo.watchLive(id).first;
+      expect(live.edits, hasLength(2));
+      expect(live.edits.first.changes['own-1']!.toJson(), mine.toJson());
+      expect(live.edits.first.changes, containsPair('peel', null));
+      expect(live.edits.first.serveAt, isNull);
+      expect(live.edits.last.changes['own-1']!.start, 790);
+      expect(live.serveAt(840), 850);
+      await repo.undoEdit(second);
+      live = await repo.watchLive(id).first;
+      expect(live.edits.single.changes['own-1']!.start, 780);
     });
 
     test('each +1 min adds to its timer, two phones at once both', () async {
@@ -231,17 +313,28 @@ void main() {
       expect(live.extended, {'roast': 2, 'yorks': -1});
     });
 
-    test('a plan made again starts with no ticks and no nudges', () async {
+    test('a plan made again starts with nothing done to it', () async {
       final id = await planned();
-      await repo.setTick(id, 'peel', done: true, at: at);
-      await repo.nudge(id, minutes: 5, kept: const {}, at: at);
+      await repo.tap(
+        id,
+        const FeastTap(
+          cause: 'peel',
+          finishes: {'peel'},
+          starts: {'roast'},
+          slip: 5,
+        ),
+        at: at,
+      );
       await repo.extend(id, 'peel', minutes: 1, at: at);
+      await repo.edit(id, changes: const {'peel': null}, at: at);
       expect((await repo.watchLive(id).first).ticks, isNotEmpty);
       await _savePlan(db, id, fingerprint: 'e' * 64, spentUsd: 0.6);
       final live = await repo.watchLive(id).first;
       expect(live.ticks, isEmpty);
       expect(live.nudges, isEmpty);
       expect(live.extended, isEmpty);
+      expect(live.starts, isEmpty);
+      expect(live.edits, isEmpty);
     });
 
     test('a tick or a nudge the server sent back still reads', () async {
@@ -270,10 +363,7 @@ void main() {
         dayOfWeek: 4,
         draft: _draft(),
       );
-      await expectLater(
-        repo.setTick(id, 'peel', done: true, at: at),
-        throwsStateError,
-      );
+      await expectLater(repo.tap(id, peeled, at: at), throwsStateError);
       expect(await repo.watchLive(id).first, same(FeastLive.none));
     });
   });

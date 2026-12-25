@@ -37,6 +37,17 @@ const _runningChannel = 'ansi_timer_running';
 const _darwinCategory = 'ansi_timer';
 const _stopAction = 'stop';
 const _addAction = 'add_minute';
+const _startAction = 'start';
+
+/// What a feast's buttons say (`features/feast`, `FeastStep.does`). iOS takes
+/// a notification's buttons from a category named when the app starts, so
+/// each wording has one of its own.
+const _feastDoes = ['It’s out', 'It’s off', 'It’s in', 'It’s on', 'Done'];
+
+String _darwinTimerCategory(String? does) =>
+    _feastDoes.contains(does) ? '$_darwinCategory:$does' : _darwinCategory;
+
+String _darwinPromptCategory(String does) => 'ansi_feast_prompt:$does';
 
 /// Android's `Notification.FLAG_INSISTENT`: the sound repeats until the
 /// notification is answered or withdrawn.
@@ -83,6 +94,7 @@ class LocalTimerPlatform implements TimerPlatform {
         TimerAction(switch (response.actionId) {
           _stopAction => TimerActionKind.stop,
           _addAction => TimerActionKind.addMinute,
+          _startAction => TimerActionKind.start,
           _ => TimerActionKind.open,
         }, id),
       );
@@ -98,21 +110,33 @@ class LocalTimerPlatform implements TimerPlatform {
             requestSoundPermission: false,
             requestBadgePermission: false,
             notificationCategories: [
-              DarwinNotificationCategory(
-                _darwinCategory,
-                actions: [
-                  DarwinNotificationAction.plain(
-                    _addAction,
-                    '+1 min',
-                    options: {DarwinNotificationActionOption.foreground},
-                  ),
-                  DarwinNotificationAction.plain(
-                    _stopAction,
-                    'Stop',
-                    options: {DarwinNotificationActionOption.foreground},
-                  ),
-                ],
-              ),
+              for (final does in [null, ..._feastDoes])
+                DarwinNotificationCategory(
+                  _darwinTimerCategory(does),
+                  actions: [
+                    DarwinNotificationAction.plain(
+                      _addAction,
+                      '+1 min',
+                      options: {DarwinNotificationActionOption.foreground},
+                    ),
+                    DarwinNotificationAction.plain(
+                      _stopAction,
+                      does ?? 'Stop',
+                      options: {DarwinNotificationActionOption.foreground},
+                    ),
+                  ],
+                ),
+              for (final does in _feastDoes)
+                DarwinNotificationCategory(
+                  _darwinPromptCategory(does),
+                  actions: [
+                    DarwinNotificationAction.plain(
+                      _startAction,
+                      does,
+                      options: {DarwinNotificationActionOption.foreground},
+                    ),
+                  ],
+                ),
             ],
           ),
         ),
@@ -253,21 +277,21 @@ class LocalTimerPlatform implements TimerPlatform {
           additionalFlags: Int32List.fromList([_flagInsistent]),
           // The ring is a minute; the timer stays due in the app after.
           timeoutAfter: kTimerRingFor.inMilliseconds,
-          actions: const [
-            AndroidNotificationAction(
+          actions: [
+            const AndroidNotificationAction(
               _addAction,
               '+1 min',
               showsUserInterface: true,
             ),
             AndroidNotificationAction(
               _stopAction,
-              'Stop',
+              timer.feast?.does ?? 'Stop',
               showsUserInterface: true,
             ),
           ],
         ),
-        iOS: const DarwinNotificationDetails(
-          categoryIdentifier: _darwinCategory,
+        iOS: DarwinNotificationDetails(
+          categoryIdentifier: _darwinTimerCategory(timer.feast?.does),
           // In the foreground the app chimes for the whole minute instead.
           presentSound: false,
           presentBanner: true,
@@ -338,6 +362,7 @@ class LocalTimerPlatform implements TimerPlatform {
     required String key,
     required String title,
     required String body,
+    String? does,
   }) async {
     if (kIsWeb) {
       if (browserTabHidden) showBrowserNotification(title: title, body: body);
@@ -350,15 +375,26 @@ class LocalTimerPlatform implements TimerPlatform {
         title: title,
         body: body,
         payload: key,
-        notificationDetails: const NotificationDetails(
+        notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             _promptChannel,
             'Feast jobs',
             channelDescription: 'A job in a feast’s plan, due to start.',
             importance: Importance.high,
             priority: Priority.high,
+            actions: [
+              if (does != null)
+                AndroidNotificationAction(
+                  _startAction,
+                  does,
+                  showsUserInterface: true,
+                ),
+            ],
           ),
           iOS: DarwinNotificationDetails(
+            categoryIdentifier: does == null || !_feastDoes.contains(does)
+                ? null
+                : _darwinPromptCategory(does),
             presentBanner: true,
             presentList: true,
             presentSound: true,

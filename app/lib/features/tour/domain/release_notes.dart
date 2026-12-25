@@ -120,6 +120,36 @@ const kNoteOnTheTour = 'on the tour';
 /// Every release note, newest first. The first entry is the one a phone that
 /// has not seen it shows.
 const releaseNotes = <ReleaseNote>[
+  // A plan's page needs a feast's id, which a note cannot hold, so it is read
+  // on the sheet and has no stop.
+  ReleaseNote(
+    id: 'v0.51.0',
+    title: 'Cook the plan your way',
+    bullets: [
+      NoteBullet(
+        title: 'Say when it’s in',
+        line:
+            'Tap ‘It’s in’ as something goes in the oven and its timer '
+            'starts. Tap ‘It’s out’ when you take it out. Nothing starts by '
+            'itself.',
+        mark: NoteMark.utensils,
+      ),
+      NoteBullet(
+        title: 'Change the plan',
+        line:
+            'The pencil on a plan lets you drag steps into another order, '
+            'change one, add one or take one out, before the day or on it.',
+        mark: NoteMark.listChecks,
+      ),
+      NoteBullet(
+        title: 'Late moves dinner with it',
+        line:
+            'When something goes in late, what waits on it moves too and the '
+            'plan says when you’ll eat. Undo takes it back.',
+        mark: NoteMark.chefHat,
+      ),
+    ],
+  ),
   // Its page needs a feast's id, which a note cannot hold, so it is read on
   // the sheet and has no stop.
   ReleaseNote(

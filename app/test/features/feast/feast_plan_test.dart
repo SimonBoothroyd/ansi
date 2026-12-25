@@ -153,24 +153,6 @@ void main() {
     });
   });
 
-  group('nudged', () {
-    test('moves every task that has not started, and only those', () {
-      final p = plan().nudged(10, started: {'r1', 'r2'});
-      expect(p.taskById('r1')!.start, 12 * 60);
-      expect(p.taskById('r2')!.start, 12 * 60 + 5);
-      expect(p.taskById('r3')!.start, 13 * 60 + 40);
-      expect(p.taskById('g1')!.start, 13 * 60 + 10);
-    });
-
-    test('runs early too, and keeps everything else about a task', () {
-      final before = plan().taskById('y2')!;
-      final after = plan().nudged(-15, started: const {}).taskById('y2')!;
-      expect(after.start, before.start - 15);
-      expect(after.minutes, before.minutes);
-      expect(after.toJson()..remove('start'), before.toJson()..remove('start'));
-    });
-  });
-
   group('what counts as cooking', () {
     FeastTask oven({
       List<String> after = const [],

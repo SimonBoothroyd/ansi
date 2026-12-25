@@ -20,6 +20,7 @@ import '../../../core/week_shape.dart';
 import '../domain/feast.dart';
 import '../domain/feast_clock.dart';
 import '../domain/feast_live.dart';
+import '../domain/feast_plan.dart';
 import '../domain/feast_repository.dart';
 import '../domain/home_kitchen.dart';
 
@@ -28,6 +29,18 @@ const _uuid = Uuid();
 /// The `feast_plan` row of [feastId], on every phone.
 String feastPlanRowId(String feastId) =>
     _uuid.v5(Namespace.url.value, 'ansi:feast_plan:$feastId');
+
+/// The `feast_start` row of [taskId] in [feastId]'s plan, on every phone.
+String feastStartRowId(String feastId, String taskId) =>
+    _uuid.v5(Namespace.url.value, 'ansi:feast_start:$feastId:$taskId');
+
+/// The `feast_nudge` row of what one tap ([FeastTap.slipKey]) or one press of
+/// *+5 min* cost the plan, so two phones making one tap move it once.
+String feastSlipRowId(String feastId, String slipKey) =>
+    _uuid.v5(Namespace.url.value, 'ansi:feast_slip:$feastId:$slipKey');
+
+String _extensionSlipId(String extensionId) =>
+    _uuid.v5(Namespace.url.value, 'ansi:feast_slip:extension:$extensionId');
 
 /// The `feast_tick` row of [taskId] in [feastId]'s plan, on every phone.
 String feastTickRowId(String feastId, String taskId) =>
@@ -204,13 +217,18 @@ class SqliteFeastRepository implements FeastRepository {
   @override
   Stream<FeastLive> watchLive(String feastId) => _db
       .watch(
-        // One column from each table the read takes, so a tick, a nudge or a
-        // new plan re-fires it.
+        // One column from each table the read takes, so anything the
+        // kitchen does, or a new plan, re-fires it.
         'SELECT t.id FROM feast_tick t WHERE t.feast_id = ? '
         'UNION ALL SELECT n.id FROM feast_nudge n WHERE n.feast_id = ? '
         'UNION ALL SELECT e.id FROM feast_extension e WHERE e.feast_id = ? '
+        'UNION ALL SELECT s.id FROM feast_start s WHERE s.feast_id = ? '
+        'UNION ALL SELECT d.id FROM feast_edit d WHERE d.feast_id = ? '
         'UNION ALL SELECT p.updated_at FROM feast_plan p WHERE p.id = ?',
-        parameters: [feastId, feastId, feastId, feastPlanRowId(feastId)],
+        parameters: [
+          for (var i = 0; i < 5; i++) feastId,
+          feastPlanRowId(feastId),
+        ],
       )
       .asyncMap((_) => _loadLive(feastId));
 
@@ -238,6 +256,16 @@ class SqliteFeastRepository implements FeastRepository {
       'WHERE feast_id = ? AND deleted_at IS NULL',
       [feastId],
     );
+    final starts = await _db.getAll(
+      'SELECT task_id, plan_planned_at, started_at FROM feast_start '
+      'WHERE feast_id = ? AND deleted_at IS NULL',
+      [feastId],
+    );
+    final edits = await _db.getAll(
+      'SELECT id, plan_planned_at, changes, serve_at, edited_at '
+      'FROM feast_edit WHERE feast_id = ? AND deleted_at IS NULL',
+      [feastId],
+    );
     final extended = <String, int>{};
     for (final r in extensions) {
       if (!onThisPlan(r)) continue;
@@ -246,6 +274,27 @@ class SqliteFeastRepository implements FeastRepository {
     }
     return FeastLive(
       extended: extended,
+      starts: {
+        for (final r in starts)
+          if (onThisPlan(r))
+            if (_instant(r['started_at']) case final at?)
+              r['task_id'] as String: at,
+      },
+      edits:
+          [
+            for (final r in edits)
+              if (onThisPlan(r))
+                if (_instant(r['edited_at']) case final at?)
+                  FeastEdit(
+                    id: r['id'] as String,
+                    at: at,
+                    changes: feastChangesFrom(r['changes']),
+                    serveAt: r['serve_at'] as int?,
+                  ),
+          ]..sort((a, b) {
+            final byAt = a.at.compareTo(b.at);
+            return byAt != 0 ? byAt : a.id.compareTo(b.id);
+          }),
       ticks: {
         for (final r in ticks)
           if (onThisPlan(r))
@@ -271,99 +320,182 @@ class SqliteFeastRepository implements FeastRepository {
   }
 
   @override
-  Future<void> setTick(
+  Future<void> tap(String feastId, FeastTap tap, {required DateTime at}) =>
+      _db.writeTransaction((tx) async {
+        final plannedAt = await _plannedAt(tx, feastId);
+        final when = at.toUtc().toIso8601String();
+        for (final id in tap.finishes) {
+          await _put(tx, 'feast_tick', feastTickRowId(feastId, id), {
+            'feast_id': feastId,
+            'task_id': id,
+            'plan_planned_at': plannedAt,
+            'ticked_at': when,
+          });
+        }
+        for (final id in tap.starts) {
+          await _put(tx, 'feast_start', feastStartRowId(feastId, id), {
+            'feast_id': feastId,
+            'task_id': id,
+            'plan_planned_at': plannedAt,
+            'started_at': when,
+          });
+        }
+        await _slip(
+          tx,
+          feastSlipRowId(feastId, tap.slipKey),
+          feastId,
+          tap,
+          plannedAt: plannedAt,
+          when: when,
+        );
+      });
+
+  @override
+  Future<void> untap(String feastId, FeastTap tap) =>
+      _db.writeTransaction((tx) async {
+        for (final id in tap.finishes) {
+          await _drop(tx, 'feast_tick', feastTickRowId(feastId, id));
+        }
+        for (final id in tap.starts) {
+          await _drop(tx, 'feast_start', feastStartRowId(feastId, id));
+        }
+        // Whichever of the tap's tasks it was made on named the slip.
+        for (final key in {
+          tap.slipKey,
+          for (final id in tap.starts) 'start:$id',
+          for (final id in tap.finishes) 'finish:$id',
+        }) {
+          await _drop(tx, 'feast_nudge', feastSlipRowId(feastId, key));
+        }
+      });
+
+  @override
+  Future<String> extend(
     String feastId,
     String taskId, {
-    required bool done,
+    required int minutes,
     required DateTime at,
+    FeastTap? move,
   }) => _db.writeTransaction((tx) async {
-    final id = feastTickRowId(feastId, taskId);
+    final id = _uuid.v4();
+    final plannedAt = await _plannedAt(tx, feastId);
+    final when = at.toUtc().toIso8601String();
+    await _put(tx, 'feast_extension', id, {
+      'feast_id': feastId,
+      'task_id': taskId,
+      'plan_planned_at': plannedAt,
+      'minutes': minutes.clamp(-240, 240),
+      'extended_at': when,
+    });
+    if (move != null) {
+      await _slip(
+        tx,
+        _extensionSlipId(id),
+        feastId,
+        move,
+        plannedAt: plannedAt,
+        when: when,
+      );
+    }
+    return id;
+  });
+
+  @override
+  Future<void> undoExtend(String id) => _db.writeTransaction((tx) async {
+    await _drop(tx, 'feast_extension', id);
+    await _drop(tx, 'feast_nudge', _extensionSlipId(id));
+  });
+
+  @override
+  Future<String> edit(
+    String feastId, {
+    required Map<String, FeastTask?> changes,
+    required DateTime at,
+    int? serveAt,
+  }) => _db.writeTransaction((tx) async {
+    final id = _uuid.v4();
+    await _put(tx, 'feast_edit', id, {
+      'feast_id': feastId,
+      'plan_planned_at': await _plannedAt(tx, feastId),
+      'changes': jsonEncode([
+        for (final MapEntry(:key, :value) in changes.entries)
+          {'id': key, 'task': value?.toJson()},
+      ]),
+      'serve_at': serveAt,
+      'edited_at': at.toUtc().toIso8601String(),
+    });
+    return id;
+  });
+
+  @override
+  Future<void> undoEdit(String id) =>
+      _db.writeTransaction((tx) => _drop(tx, 'feast_edit', id));
+
+  /// Moves what has not started by what [tap] cost, if anything.
+  Future<void> _slip(
+    SqliteWriteContext tx,
+    String id,
+    String feastId,
+    FeastTap tap, {
+    required String plannedAt,
+    required String when,
+  }) async {
+    // A tap made again (undone, then done) costs what it costs now.
+    if (tap.slip == 0) return _drop(tx, 'feast_nudge', id);
+    await _put(tx, 'feast_nudge', id, {
+      'feast_id': feastId,
+      'plan_planned_at': plannedAt,
+      'minutes': tap.slip.clamp(-240, 240),
+      'kept': jsonEncode(tap.kept.toList()..sort()),
+      'nudged_at': when,
+    });
+  }
+
+  /// Writes the row [id] of [table], there or not (a synced table is a view,
+  /// which takes no UPSERT), bringing back one that was taken out.
+  Future<void> _put(
+    SqliteWriteContext tx,
+    String table,
+    String id,
+    Map<String, Object?> values,
+  ) async {
     final now = _now();
-    final there = await tx.getOptional(
-      'SELECT id FROM feast_tick WHERE id = ?',
-      [id],
-    );
-    if (!done) {
-      if (there != null) {
-        await tx.execute(
-          'UPDATE feast_tick SET deleted_at = ?, updated_at = ? WHERE id = ?',
-          [now, now, id],
-        );
-      }
+    final there = await tx.getOptional('SELECT id FROM $table WHERE id = ?', [
+      id,
+    ]);
+    if (there == null) {
+      final row = {
+        'id': id,
+        'household_id': _householdId,
+        ...values,
+        'created_at': now,
+        'updated_at': now,
+      };
+      await tx.execute(
+        'INSERT INTO $table (${row.keys.join(', ')}) '
+        'VALUES (${row.keys.map((_) => '?').join(', ')})',
+        row.values.toList(),
+      );
       return;
     }
-    final plannedAt = await _plannedAt(tx, feastId);
-    final tickedAt = at.toUtc().toIso8601String();
-    if (there == null) {
-      await tx.execute(
-        'INSERT INTO feast_tick (id, household_id, feast_id, task_id, '
-        'plan_planned_at, ticked_at, created_at, updated_at) '
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [id, _householdId, feastId, taskId, plannedAt, tickedAt, now, now],
-      );
-    } else {
-      await tx.execute(
-        'UPDATE feast_tick SET plan_planned_at = ?, ticked_at = ?, '
-        'deleted_at = NULL, updated_at = ? WHERE id = ?',
-        [plannedAt, tickedAt, now, id],
-      );
-    }
-  });
+    await tx.execute(
+      'UPDATE $table SET ${values.keys.map((k) => '$k = ?').join(', ')}, '
+      'deleted_at = NULL, updated_at = ? WHERE id = ?',
+      [...values.values, now, id],
+    );
+  }
 
-  @override
-  Future<void> nudge(
-    String feastId, {
-    required int minutes,
-    required Set<String> kept,
-    required DateTime at,
-  }) => _db.writeTransaction((tx) async {
+  Future<void> _drop(SqliteWriteContext tx, String table, String id) async {
     final now = _now();
     await tx.execute(
-      'INSERT INTO feast_nudge (id, household_id, feast_id, plan_planned_at, '
-      'minutes, kept, nudged_at, created_at, updated_at) '
-      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [
-        _uuid.v4(),
-        _householdId,
-        feastId,
-        await _plannedAt(tx, feastId),
-        minutes,
-        jsonEncode(kept.toList()..sort()),
-        at.toUtc().toIso8601String(),
-        now,
-        now,
-      ],
+      'UPDATE $table SET deleted_at = ?, updated_at = ? '
+      'WHERE id = ? AND deleted_at IS NULL',
+      [now, now, id],
     );
-  });
+  }
 
-  @override
-  Future<void> extend(
-    String feastId,
-    String taskId, {
-    required int minutes,
-    required DateTime at,
-  }) => _db.writeTransaction((tx) async {
-    final now = _now();
-    await tx.execute(
-      'INSERT INTO feast_extension (id, household_id, feast_id, task_id, '
-      'plan_planned_at, minutes, extended_at, created_at, updated_at) '
-      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [
-        _uuid.v4(),
-        _householdId,
-        feastId,
-        taskId,
-        await _plannedAt(tx, feastId),
-        minutes.clamp(-240, 240),
-        at.toUtc().toIso8601String(),
-        now,
-        now,
-      ],
-    );
-  });
-
-  /// The current plan's `planned_at`, as stored: what a tick or a nudge
-  /// names it by.
+  /// The current plan's `planned_at`, as stored: what everything
+  /// done to it names it by.
   Future<String> _plannedAt(SqliteReadContext tx, String feastId) async {
     final row = await tx.getOptional(
       'SELECT planned_at FROM feast_plan WHERE id = ? AND deleted_at IS NULL',
@@ -373,6 +505,35 @@ class SqliteFeastRepository implements FeastRepository {
     if (plannedAt == null) throw StateError('that feast has no plan yet');
     return plannedAt;
   }
+}
+
+/// The tasks an edit's `changes` holds. One this build cannot read is left
+/// as the plan has it, rather than taking the page down.
+Map<String, FeastTask?> feastChangesFrom(Object? stored) {
+  var json = stored;
+  if (stored is String) {
+    try {
+      json = jsonDecode(stored);
+    } on FormatException {
+      return const {};
+    }
+  }
+  if (json is! List) return const {};
+  final out = <String, FeastTask?>{};
+  for (final c in json) {
+    if (c is! Map || c['id'] is! String) continue;
+    final id = c['id'] as String;
+    if (c['task'] == null) {
+      out[id] = null;
+      continue;
+    }
+    try {
+      out[id] = FeastTask.fromJson(c['task'], 'changes.$id');
+    } on FormatException {
+      continue;
+    }
+  }
+  return out;
 }
 
 class SqliteHomeKitchenRepository implements HomeKitchenRepository {

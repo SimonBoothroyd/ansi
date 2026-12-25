@@ -111,6 +111,7 @@ class FeastTimelineMarks {
     this.now,
     this.clashes = const {},
     this.ticked = const {},
+    this.started = const {},
     this.onTap,
   });
 
@@ -124,11 +125,16 @@ class FeastTimelineMarks {
   /// The tasks ticked off: ruled through and greyed.
   final Set<String> ticked;
 
-  /// Ticks a job off, or undoes its tick; null where nothing is ticked (any
-  /// day but the feast's).
+  /// The tasks whose timers the kitchen has started: only those fill.
+  final Set<String> started;
+
+  /// Ticks a job for hands off, or undoes its tick, and opens what cooks;
+  /// null on any day but the feast's.
   final void Function(FeastTask task)? onTap;
 
-  bool isPast(FeastTask t) => now != null && t.end <= now!;
+  /// Its time has gone and nobody is waiting for it: what cooks is not past
+  /// until someone says it is out.
+  bool isPast(FeastTask t) => now != null && t.end <= now! && !t.isHeated;
 
   bool isTicked(FeastTask t) => ticked.contains(t.id);
 
@@ -160,12 +166,16 @@ class FeastTimelineMarks {
     );
   }
 
-  /// How far a running task is through, or null when it is not running.
+  /// How far a running task is through, or null when it is not running. One
+  /// on a timer runs from when it was started until it is out.
   double? progress(FeastTask t) {
     final at = now;
-    if (at == null || t.minutes == 0 || at < t.start || at >= t.end) {
-      return null;
+    if (at == null || t.minutes == 0 || isTicked(t)) return null;
+    if (t.rings) {
+      if (!started.contains(t.id)) return null;
+      return ((at - t.start) / t.minutes).clamp(0.0, 1.0);
     }
+    if (at < t.start || at >= t.end) return null;
     return (at - t.start) / t.minutes;
   }
 }

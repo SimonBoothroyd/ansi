@@ -16,6 +16,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
+import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_tap.dart';
 import '../../../shared/ansi_toast.dart';
 import '../../../shared/guarded_navigation.dart';
@@ -65,6 +66,36 @@ void openFeastPlanning(
   String feastId,
   FeastPlanIntent intent,
 ) => context.pushOnce(feastPlanningRoute(feastId), extra: intent);
+
+/// Whether to plan [feastId] again: a plan the cooks have changed by hand asks
+/// first, since the new one starts without their changes.
+Future<bool> sureToPlanAgain(
+  BuildContext context,
+  WidgetRef ref,
+  String feastId,
+) async {
+  final live = await ref.read(feastRepositoryProvider).watchLive(feastId).first;
+  if (live.edits.isEmpty) return true;
+  if (!context.mounted) return false;
+  return askAnsi(
+    context,
+    title: 'Plan it again?',
+    body: 'The new plan replaces the changes you made to this one.',
+    confirm: 'Plan again',
+  );
+}
+
+/// *plan again*: planning from the recipes, those gone through before read
+/// from the cache.
+Future<void> planFeastAgain(
+  BuildContext context,
+  WidgetRef ref,
+  String feastId,
+) async {
+  final sure = await sureToPlanAgain(context, ref, feastId);
+  if (!sure || !context.mounted) return;
+  openFeastPlanning(context, feastId, FeastPlanIntent.planAgain);
+}
 
 /// The phone Week's row for [feastId]; [wide] lays it out as the day pane's
 /// meals are, with [slot] over it.
@@ -241,10 +272,8 @@ class FeastWeekRow extends ConsumerWidget {
     return Opacity(opacity: dimmed ? 0.38 : 1, child: body);
   }
 
-  /// *plan again*: planning from the recipes, those gone through before
-  /// read from the cache.
   void _planAgain(BuildContext context, WidgetRef ref) =>
-      openFeastPlanning(context, feastId, FeastPlanIntent.planAgain);
+      unawaited(planFeastAgain(context, ref, feastId));
 }
 
 /// Whether [state] says a run is going; null while it does not know yet.

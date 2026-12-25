@@ -1506,18 +1506,23 @@ from Steps and Ingredients. What turned up, and where each stands:
   clashes between jobs still to do are said (`feastClashesLeft`).
 - **The recipe from the plan — built.** A job's dish name opens its recipe at
   that step.
-- **What a tick means on something cooking — open.** A timer starts itself at
-  its planned time and a tick says the thing is done, so a tick as it goes in
-  the oven stops its timer before it runs. The owner would rather tap as it goes in,
-  and have that start the timer. First drawn as one row with
-  *Start* and *Done*; the owner asked for two, put in and take out, so the
-  countdown sits where the cook will be and nobody scrolls back. Drawn as *In
-  and out* on `feast.html`, awaiting the owner. It needs a synced row per start, and the server's rings
-  (`feast_rings_between`) reading a timer's end from its start, not the plan.
-- **Editing the plan, ahead and on the day — open.** Above all reordering the
-  jobs to suit the moment. Drawn as *Editing the plan* on `feast.html`,
-  awaiting the owner; it stands on the starts above, which say what is
-  cooking and cannot move.
+- **What a tick means on something cooking — built.** A timer started itself
+  at its planned time and a tick said the thing was done, so a tick as it went
+  in the oven stopped its timer before it ran. The owner would rather tap as it
+  goes in, and have that start the timer. First drawn as one row with *Start*
+  and *Done*; the owner asked for two, put in and take out, so the countdown
+  sits where the cook will be and nobody scrolls back. Nothing starts by itself
+  now. Ruled by the owner: something that goes in late moves dinner, by only
+  what the plan's slack does not take up. A synced row per start
+  (`feast_start`), and the server's rings count from it.
+- **Editing the plan, ahead and on the day — built.** Above all reordering the
+  steps to suit the moment. The cook picks the order and the device works out
+  the times; a clash is said under the step that was moved, with the nearest
+  time that works. Ruled by the owner: it takes the place of *Nudge*. Kept as
+  `feast_edit` rows, so *Plan again* asks before it replaces them.
+- **Older builds in a home.** A phone on v0.50.0 still starts the plan's timers
+  itself and does not write starts, so what it holds rings only there. The home
+  should update together.
 - **One ingredient in two units — open, minor.** Breadcrumbs read 4 oz for one
   dish and 270 g for another, as their recipes do.
 

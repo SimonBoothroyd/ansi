@@ -481,8 +481,8 @@ void main() {
       expect(formatClock(spans.single.end), '13:30');
     });
 
-    test('the Timers: what is on a recipe timer, and what waits alone with '
-        'no station', () {
+    test('the Timers: everything that runs by itself, on a recipe timer or '
+        'not', () {
       final t = FeastTimeline.of(
         setup(),
         plan((tasks) {
@@ -498,10 +498,10 @@ void main() {
           };
         }),
       );
-      expect(t.timers.map((x) => x.id), ['rest', 'y2']);
-      expect(t.runningAt(13 * 60 + 12).map((x) => x.id), ['rest', 'y2']);
+      expect(t.timers.map((x) => x.id), ['r2', 'g1', 'rest', 'y2']);
+      expect(t.runningAt(13 * 60 + 12).map((x) => x.id), ['rest', 'y2', 'g1']);
       expect(t.comingAfter(13 * 60 + 6).map((x) => x.id), ['y2']);
-      expect(t.comingAfter(null).map((x) => x.id), ['rest', 'y2']);
+      expect(t.comingAfter(null).map((x) => x.id), ['r2', 'g1', 'rest', 'y2']);
     });
 
     test("the phone's thin bars: every dish with something cooking or "

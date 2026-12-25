@@ -1,5 +1,5 @@
-/// The kitchen's one Now card, the soft *After that* card under it on a
-/// wide screen, and *Nudge*: what the plan's page says on the feast's day.
+/// The kitchen's one Now card, and the soft *After that* card under it on a
+/// wide screen: what the plan's page says on the feast's day.
 ///
 /// One card for the kitchen, never one per cook: whoever is free takes the
 /// next job. What it says is [feastNow]'s reading; here it is only drawn.
@@ -12,10 +12,11 @@ import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
 import '../../../core/words.dart';
 import '../domain/feast_clock.dart';
-import '../domain/feast_live.dart';
-
-/// How far a nudge moves the plan, either way.
-const kFeastNudgeStep = 5;
+import '../domain/feast_now.dart';
+import '../domain/feast_plan.dart';
+import '../domain/feast_steps.dart';
+import 'feast_hands.dart';
+import 'feast_steps_list.dart' show feastStepLength;
 
 const _onDeepMuted = Color(0xFFCFE3D2);
 const _barFill = Color(0xFF9FD3A8);
@@ -29,13 +30,16 @@ String feastSpan(int minutes) {
   return m == 0 ? '$h h' : '$h h $m min';
 }
 
-/// The Now card: what the kitchen is doing, or how long is free, and what
-/// is next.
+/// The Now card: what to put in or take out, with the button that says it is
+/// done; else what the kitchen is doing, or how long is free. Then what is
+/// next.
 class FeastNowCardView extends StatelessWidget {
   const FeastNowCardView({
     required this.card,
     required this.now,
     required this.serveAt,
+    this.place,
+    this.hands,
     this.whole = false,
     super.key,
   });
@@ -46,9 +50,39 @@ class FeastNowCardView extends StatelessWidget {
   final int now;
   final int serveAt;
 
+  /// Where [FeastNowCard.act] goes, in the kitchen's words.
+  final String? place;
+
+  /// What its buttons do; null draws none.
+  final FeastHands? hands;
+
   /// Says its jobs in full, however long. The phone's card keeps them short:
   /// it is fixed over the steps, which say them whole.
   final bool whole;
+
+  /// Whether [step] is a timer that has run, rather than something to start.
+  bool _isTimeUp(FeastStep step) =>
+      step.kind == FeastStepKind.takeOut ||
+      (hands?.day.live.isStarted(step.task.id) ?? false);
+
+  /// Where it goes and for how long, or how long it has been ready.
+  String _about(FeastStep step) {
+    if (_isTimeUp(step)) {
+      return card.minutes == 0
+          ? 'time’s up'
+          : 'time’s up, ${card.minutes} min ago';
+    }
+    final t = step.task;
+    return [
+      ?place,
+      if (t.minutes > 0)
+        switch (t.station) {
+          OvenStation(:final tempC) =>
+            '${feastStepLength(t.minutes)} at $tempC°C',
+          _ => feastStepLength(t.minutes),
+        },
+    ].join(' · ');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -79,7 +113,7 @@ class FeastNowCardView extends StatelessWidget {
         Text('$head ${formatClock(jobs.at)}', style: then),
         const SizedBox(height: 2),
         Text(
-          feastJobsLine(jobs.tasks),
+          feastJobsLine(jobs.steps),
           key: const ValueKey('feast-now-next'),
           maxLines: whole ? null : 2,
           overflow: whole ? null : TextOverflow.ellipsis,
@@ -90,6 +124,11 @@ class FeastNowCardView extends StatelessWidget {
 
     final children = <Widget>[
       switch (card.kind) {
+        FeastNowKind.act => Text(
+          card.act!.said,
+          key: const ValueKey('feast-now-big'),
+          style: task,
+        ),
         FeastNowKind.doing => Text(
           feastJobsLine(card.jobs),
           key: const ValueKey('feast-now-big'),
@@ -118,9 +157,19 @@ class FeastNowCardView extends StatelessWidget {
           style: big,
         ),
       },
+      if (card.act case final step?) ...[
+        if (_about(step) case final about when about.isNotEmpty) ...[
+          const SizedBox(height: 3),
+          Text(about, style: small),
+        ],
+        if (hands case final hands?) ...[
+          const SizedBox(height: 11),
+          _ActButtons(step: step, timeUp: _isTimeUp(step), hands: hands),
+        ],
+      ],
       if (card.kind == FeastNowKind.doing) ...[
         const SizedBox(height: 3),
-        Text('till ${formatClock(card.jobs.first.end)}', style: small),
+        Text('till ${formatClock(card.jobs.first.task.end)}', style: small),
       ],
       if (card.progress case final p?) _Bar(share: p),
       if (card.kind == FeastNowKind.over) ...[
@@ -142,12 +191,12 @@ class FeastNowCardView extends StatelessWidget {
             Text('Start it now if you like.', style: small),
           ],
         ] else
-          next('THEN, AT', n),
+          next(n.at < now ? 'THEN, DUE AT' : 'THEN, AT', n),
       if (card.kind == FeastNowKind.ahead && card.jobs.isNotEmpty) ...[
         const SizedBox(height: 8),
         Text(
           'Still going: ${feastJobsLine(card.jobs, midSentence: true)}, '
-          'till ${formatClock(card.jobs.first.end)}',
+          'till ${formatClock(card.jobs.first.task.end)}',
           maxLines: whole ? null : 2,
           overflow: whole ? null : TextOverflow.ellipsis,
           style: small,
@@ -174,6 +223,76 @@ class FeastNowCardView extends StatelessWidget {
           ...children,
         ],
       ),
+    );
+  }
+}
+
+/// The one or two buttons on the Now card, big enough for a floury thumb.
+class _ActButtons extends StatelessWidget {
+  const _ActButtons({
+    required this.step,
+    required this.timeUp,
+    required this.hands,
+  });
+
+  final FeastStep step;
+  final bool timeUp;
+  final FeastHands hands;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget button(
+      String label, {
+      required Key key,
+      required VoidCallback onPress,
+      required bool filled,
+    }) => FTappable(
+      key: key,
+      semanticsLabel: label,
+      onPress: onPress,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: filled ? AnsiColors.surface : null,
+          border: Border.all(color: filled ? AnsiColors.surface : _onDeepMuted),
+          borderRadius: BorderRadius.circular(AnsiRadii.card),
+        ),
+        child: Text(
+          label,
+          style: ansiSans(
+            size: 16,
+            weight: FontWeight.w600,
+            color: filled ? AnsiColors.herbDeep : AnsiColors.surface,
+          ),
+        ),
+      ),
+    );
+
+    return Row(
+      children: [
+        if (timeUp) ...[
+          Expanded(
+            child: button(
+              '+$kFeastMoreMinutes min',
+              key: const ValueKey('feast-now-more'),
+              onPress: () => hands.more(step),
+              filled: false,
+            ),
+          ),
+          const SizedBox(width: 10),
+        ],
+        Expanded(
+          flex: 2,
+          child: button(
+            timeUp && step.starts ? 'Done' : step.does,
+            key: const ValueKey('feast-now-do'),
+            onPress: () => hands.act(step),
+            filled: true,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -205,7 +324,7 @@ class FeastAfterCard extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          feastJobsLine(after.tasks),
+          feastJobsLine(after.steps),
           style: ansiSans(
             size: 17,
             weight: FontWeight.w600,
@@ -225,85 +344,13 @@ class FeastAfterCard extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            feastJobsLine(t.tasks),
+            feastJobsLine(t.steps),
             style: ansiSans(size: 14.5, weight: FontWeight.w600),
           ),
         ],
       ],
     ),
   );
-}
-
-/// *Nudge*: everything not yet started, five minutes later or earlier. It
-/// never replans and needs no connection.
-class FeastNudgeRow extends StatelessWidget {
-  const FeastNudgeRow({
-    required this.nudgedBy,
-    required this.onNudge,
-    super.key,
-  });
-
-  /// How far the nudges have moved the plan so far, in all.
-  final int nudgedBy;
-  final void Function(int minutes) onNudge;
-
-  @override
-  Widget build(BuildContext context) {
-    final moved = nudgedBy == 0
-        ? null
-        : '${nudgedBy.abs()} min ${nudgedBy > 0 ? 'later' : 'earlier'}';
-    final kicker = ansiMono(
-      size: 10,
-      color: AnsiColors.muted,
-      letterSpacing: 1.4,
-    );
-    return Column(
-      key: const ValueKey('feast-nudge'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Text('NUDGE', style: kicker),
-            const SizedBox(width: 8),
-            if (moved != null)
-              Expanded(
-                child: Text(
-                  'moved $moved',
-                  key: const ValueKey('feast-nudge-moved'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: ansiSans(size: 12, color: AnsiColors.muted),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            Expanded(
-              child: FButton(
-                key: const ValueKey('feast-nudge-earlier'),
-                size: FButtonSizeVariant.sm,
-                variant: FButtonVariant.outline,
-                onPress: () => onNudge(-kFeastNudgeStep),
-                child: const Text('−$kFeastNudgeStep min'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: FButton(
-                key: const ValueKey('feast-nudge-later'),
-                size: FButtonSizeVariant.sm,
-                variant: FButtonVariant.outline,
-                onPress: () => onNudge(kFeastNudgeStep),
-                child: const Text('+$kFeastNudgeStep min'),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
 }
 
 class _Kicker extends StatelessWidget {

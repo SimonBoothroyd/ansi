@@ -186,6 +186,11 @@ class FeastFormSheet extends HookConsumerWidget {
 
     Future<void> submit() async {
       if (saving.value || !ready) return;
+      if (action == FeastFormAction.planAgain &&
+          !await sureToPlanAgain(context, ref, feast!.id)) {
+        return;
+      }
+      if (!context.mounted || saving.value) return;
       saving.value = true;
       refusal.value = null;
       final host = hostContextOf(context);

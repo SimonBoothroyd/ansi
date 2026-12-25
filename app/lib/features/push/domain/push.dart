@@ -140,7 +140,7 @@ String andList(List<String> items) => switch (items.length) {
 };
 
 /// What the cook did to a pushed notification.
-enum PushActionKind { open, stop, addMinute }
+enum PushActionKind { open, stop, addMinute, start }
 
 /// A tap or a button on a pushed notification, with the push's own data.
 @immutable
@@ -154,6 +154,9 @@ class PushTap {
 
   /// A feast timer's push (`feast_timer`).
   bool get isFeastTimer => data['kind'] == 'feast_timer';
+
+  /// A push for something due to go in (`feast_start`).
+  bool get isFeastStart => data['kind'] == 'feast_start';
 
   String? get feastId => data['feast_id'];
   String? get taskId => data['task_id'];
@@ -170,6 +173,7 @@ PushTap? pushTapFrom(Object? raw) {
     'open' => PushActionKind.open,
     'stop' => PushActionKind.stop,
     'add_minute' => PushActionKind.addMinute,
+    'start' => PushActionKind.start,
     _ => null,
   };
   final data = raw['data'];

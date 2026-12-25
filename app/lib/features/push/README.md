@@ -29,7 +29,8 @@ push/
                                   forgetPushDevice
   presentation/
     push_runner.dart          PushRunner (register; answer a tap) ·
-                              stopPushedFeastTimer · addPushedFeastMinute
+                              a feast notification's buttons, pushed or
+                              this device's own
     ring_here.dart            RingHereRow · AlsoRingingLine
 ```
 
@@ -49,11 +50,14 @@ push/
 - **Ringing twice is avoided on Android:** a phone that holds the timer (the
   feast open there) shows no push for it. A browser shows every push it is
   sent, as Safari requires.
-- **The buttons.** *Stop* ticks the job unless it is ticked already, and
-  stops this device's timer for it. *+1 min* makes the job's timer a minute
-  longer everywhere (`FeastRepository.extend`, a `feast_extension` row), a
-  whole minute from now once it is over; this device then follows the plan
-  like any other. A tap opens `/feasts/<id>`, or the push's `route`.
+- **The buttons.** *It's out* (or *Done*) ticks the task unless it is ticked
+  already; *It's in* starts its timer unless someone has; *+1 min* makes it a
+  minute longer everywhere, a whole minute from now once it is over. The same
+  three answer this device's own feast notifications
+  (`feastTimerRequestProvider`), and all go through `features/feast/data/
+  feast_taps.dart`, which waits for the feast to sync after a cold start and
+  says so if it never comes. A tap opens `/feasts/<id>`, or the push's `route`.
+- **What is due and not in** rings too, once: *It's in* is on that push.
 - ***Ring on this phone*** (*tablet*, *computer*: the noun follows the
   device) is shown only where push reaches: at the foot of the phone's
   Timers sheet, and under ***Also ringing on***, which names the home's

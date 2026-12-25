@@ -5,6 +5,7 @@ library;
 import 'package:ansi/core/theme/ansi_tokens.dart';
 import 'package:ansi/features/feast/data/feast_providers.dart';
 import 'package:ansi/features/feast/domain/feast.dart';
+import 'package:ansi/features/feast/domain/feast_live.dart';
 import 'package:ansi/features/feast/domain/feast_repository.dart';
 import 'package:ansi/features/feast/domain/feast_run.dart'
     show FeastRunStatus, FeastUnreachable;
@@ -26,6 +27,7 @@ import 'package:hooks_riverpod/misc.dart' show Override;
 
 import '../../helpers/forui_semantics.dart';
 import '../../helpers/pump_app.dart';
+import 'feast_kitchen.dart';
 
 const _members = [
   Member(id: 'm-ada', displayName: 'Ada'),
@@ -210,7 +212,11 @@ void main() {
     late _Saver saver;
     late _Planning planning;
 
-    Future<void> pumpEdit(WidgetTester tester, {required bool planned}) async {
+    Future<void> pumpEdit(
+      WidgetTester tester, {
+      required bool planned,
+      FeastLive live = FeastLive.none,
+    }) async {
       saver = _Saver();
       planning = _Planning(
         FeastPlanningTimings(
@@ -236,6 +242,7 @@ void main() {
         overrides: [
           membersProvider.overrideWith((ref) => Stream.value(_members)),
           feastSaverProvider.overrideWithValue(saver),
+          feastRepositoryProvider.overrideWithValue(FeastKitchen(live)),
           feastPlanningControllerProvider.overrideWith(() => planning),
           feastPlanRecordProvider(feast.id).overrideWith(
             (ref) => Stream.value(
@@ -398,6 +405,24 @@ void main() {
       expect(find.byKey(const ValueKey('feast-form-locked')), findsOneWidget);
       expect(planning.calls.opened, isTrue, reason: 'it reads the server');
       expect(find.byKey(const ValueKey('feast-door-stop')), findsOneWidget);
+    });
+
+    testWidgets('a plan the kitchen has changed asks before a new one '
+        'replaces it', (tester) async {
+      await pumpEdit(
+        tester,
+        planned: true,
+        live: FeastLive(
+          edits: [FeastEdit(id: 'e', at: DateTime(2026, 12, 24, 9))],
+        ),
+      );
+      await saveAGuestMore(tester);
+      expect(find.text('Plan it again?'), findsOneWidget);
+      expect(saver.saved, isEmpty);
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+      expect(saver.saved, isEmpty);
+      expect(guests(tester), '3', reason: 'the form is as it was');
     });
 
     testWidgets('a new feast keeps its id across a save tried again', (

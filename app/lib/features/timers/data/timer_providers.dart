@@ -68,6 +68,21 @@ class TimerOpenRequest extends _$TimerOpenRequest {
   void clear() => state = null;
 }
 
+/// A button pressed on a feast's own notification (*It's in*, *It's out*,
+/// *+1 min*). It is the plan's to keep, whether or not the feast is open here,
+/// so `features/push` writes it as it does one pressed on a push.
+@Riverpod(keepAlive: true)
+class FeastTimerRequest extends _$FeastTimerRequest {
+  @override
+  TimerAction? build() => null;
+
+  // A verb, as its sibling's: it asks, and another part answers.
+  // ignore: use_setters_to_change_properties
+  void ask(TimerAction action) => state = action;
+
+  void clear() => state = null;
+}
+
 /// A request for a recipe page already on screen to show one of its steps:
 /// a dock row tapped on that recipe's own page scrolls rather than pushing
 /// the page again. The serial makes a second tap on the same step a new ask.
@@ -174,8 +189,8 @@ class CookTimers extends _$CookTimers {
     }
   }
 
-  /// Starts a feast task's timer as its plan says, with [left] of [total]
-  /// to run, unless it is already held or has nothing left.
+  /// Holds a feast task's timer, which the kitchen has started, with [left] of
+  /// [total] to run, unless it is already held or has nothing left.
   void startFeast({
     required CookTimerFeast feast,
     required String recipeId,
@@ -198,17 +213,19 @@ class CookTimers extends _$CookTimers {
   }
 
   /// Asks, once on this device, for what a timer needs to ring with the
-  /// phone asleep: before a feast's own timers start themselves.
+  /// phone asleep: before a feast's timers are started.
   void askOnce() => unawaited(_platform.askOnce());
 
-  /// A feast job's *start by* prompt: one buzz and a notification.
+  /// A feast step's prompt as its time comes round: one buzz and a
+  /// notification, with [does] on its button when one tap says it is done.
   void prompt({
     required String key,
     required String title,
     required String body,
+    String? does,
   }) {
     unawaited(_platform.buzz());
-    unawaited(_platform.prompt(key: key, title: title, body: body));
+    unawaited(_platform.prompt(key: key, title: title, body: body, does: does));
   }
 
   void pause(String id) => _update(id, (t, now) => t.pause(now));
@@ -283,12 +300,19 @@ class CookTimers extends _$CookTimers {
   }
 
   void _onAction(TimerAction action) {
+    if (action.kind != TimerActionKind.open &&
+        feastTaskOf(action.timerId) != null) {
+      ref.read(feastTimerRequestProvider.notifier).ask(action);
+      return;
+    }
     final timer = state.byId[action.timerId];
     switch (action.kind) {
       case TimerActionKind.stop:
         stop(action.timerId);
       case TimerActionKind.addMinute:
         adjust(action.timerId, kTimerNudge);
+      case TimerActionKind.start:
+        break; // Only a feast's prompt has it.
       case TimerActionKind.open:
         if (timer != null) {
           ref.read(timerOpenRequestProvider.notifier).ask(timer);

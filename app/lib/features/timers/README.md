@@ -42,15 +42,17 @@ states: ready (the recipe's words), running (a herb wash draining), paused
 - **One timer per chip** (`<recipe>:s<step>:t<ordinal>`): tapping a running
   chip opens its sheet rather than starting a second.
 - **A feast's timer** (`feast:<feast>:<task>`, `CookTimer.forFeast`) is
-  started by the feast's runner (`features/feast/presentation/
-  feast_on_the_day.dart`) at its planned time, with what the plan has left
-  of it, and carries its task's words and its dish's letter in place of a
-  step: *Time’s up: Roasties in*. Its row opens the plan. Stopping it ticks
-  the task, and a tick anywhere stops it. Its end is the plan's: ±1 min on
-  it is written to the plan for every device, and it follows the plan's end
-  when another device moves it (`CookTimers.retime`). The same runner fires each job's
-  *start by* prompt (`CookTimers.prompt`: a buzz, and a notification of its
-  own channel, `ansi_feast_prompt`). The server also pushes a feast's timers
+  held by the feast's runner (`features/feast/presentation/
+  feast_on_the_day.dart`) once the kitchen says something is in, never from the
+  plan's clock, with what it has left. It carries its step's words and its
+  dish's letter in place of a step (*Time’s up: Take out the roasties*) and
+  what its button says (`CookTimerFeast.does`: *It’s out*). Its row opens the
+  plan. Stopping it is *It's out*, and a tick anywhere stops it. Its end is the
+  plan's: ±1 min on it is written for every device, and it follows the plan's
+  end when another device moves it (`CookTimers.retime`). The same runner
+  prompts each step as its time comes round (`CookTimers.prompt`: a buzz, and a
+  notification of its own channel, `ansi_feast_prompt`, with *It’s in* on it
+  where that is what the step wants). The server also pushes a feast's timers
   to every device of the home (`features/push`): on Android the push uses
   this timer's channel and notification id, and is not shown on a phone that
   holds the timer.

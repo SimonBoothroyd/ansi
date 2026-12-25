@@ -23,10 +23,11 @@
 /// answered by tap and one by typing, Ready; the plan's timeline (a phone's
 /// one column of every job, its Timers and the serving line; a tablet's lane
 /// per dish, the ovens' strips and where each thing is), and the same page
-/// on the day mid-cook with the clock set (the ovens' timers started by
-/// themselves, the Now card amber with a job over), and at the day's first
-/// jobs (each prompting as it starts, both ticked fifteen minutes ahead,
-/// *Nudge* five minutes on); Edit's *Plan again* and *Done*; a week line
+/// on the day mid-cook with the clock set (what is in the ovens counting
+/// down once it is said to be in, the Now card amber with a job over), and
+/// at the day's first jobs (each prompting as it starts, both ticked fifteen
+/// minutes ahead), the nut roast put in six minutes late and undone, and
+/// *Edit plan*; Edit's *Plan again* and *Done*; a week line
 /// edit, the timeline out of date and the row's *plan again*; the limit
 /// (*Keep planning* sends the next round), the cap (*Allow another $5*),
 /// *Start over*, *Use it as it is* and the timeline with its clashes kept; a
@@ -56,6 +57,7 @@ import 'package:ansi/features/feast/data/feast_providers.dart';
 import 'package:ansi/features/feast/data/feast_repository_impl.dart';
 import 'package:ansi/features/feast/domain/feast.dart';
 import 'package:ansi/features/feast/domain/feast_check.dart';
+import 'package:ansi/features/feast/domain/feast_live.dart';
 import 'package:ansi/features/feast/domain/feast_plan.dart';
 import 'package:ansi/features/feast/domain/feast_run.dart';
 import 'package:ansi/features/feast/domain/feast_setup.dart';
@@ -565,10 +567,10 @@ void main() {
       expect(keyedCount('feast-rail-'), 3);
       await shoot(tester, 'timeline-phone');
 
-      await tester.tap(find.byKey(const ValueKey('feast-timeline-foot')));
+      await tester.tap(find.byKey(const ValueKey('feast-foot-timers')));
       await pumpUntilFound(tester, find.text('Timers'));
       await settleBriefly(tester);
-      expect(keyedCount('feast-timer-'), 3, reason: 'the three in the ovens');
+      expect(keyedCount('feast-timer-'), 0, reason: 'nothing is in yet');
       expect(keyedCount('feast-key-'), dishes.length, reason: 'the dish key');
       await shoot(tester, 'timeline-timers');
       await tester.tap(find.text('Close').last);
@@ -600,18 +602,26 @@ void main() {
         DateTime(feastDay.year, feastDay.month, feastDay.day, hour, minute);
     clockAt = onTheDay(13, 47);
     await openFeastTimeline(tester);
-    expect(find.text('3 min'), findsWidgets, reason: 'the roast’s time left');
     final container = ProviderScope.containerOf(
       tester.element(find.byKey(const ValueKey('feast-timeline'))),
       listen: false,
     );
-    // Opened on its day, the plan's own timers start themselves: the three
-    // in the ovens, each with what its plan has left of it.
+    // Nothing starts by itself: the three in the ovens ring here once the
+    // kitchen has said each is in, with what is left of it.
     final ovenTimers = [
       for (final id in ['nut-roast', 'stuffing-bake', 'roasties-roast'])
         feastTimerId(feastId, id),
     ];
     await pumpUntilFound(tester, find.byKey(const ValueKey('feast-now')));
+    expect(container.read(cookTimersProvider).byId, isEmpty);
+    final feasts = container.read(feastRepositoryProvider);
+    const nutIn = FeastTap(cause: 'nut-roast', starts: {'nut-roast'});
+    const restIn = FeastTap(
+      cause: 'roasties-roast',
+      starts: {'roasties-roast', 'stuffing-bake'},
+    );
+    await feasts.tap(feastId, nutIn, at: onTheDay(12, 50));
+    await feasts.tap(feastId, restIn, at: onTheDay(13, 20));
     // The runner reads the plan on its own, so give its reads a moment.
     await _pumpUntil(
       tester,
@@ -622,6 +632,7 @@ void main() {
       unorderedEquals(ovenTimers),
     );
     expect(timers.asked, greaterThan(0), reason: 'asked as the feast arms');
+    await pumpUntilFound(tester, find.text('3 min'));
     // Nothing ticked by 13:47: the card holds the longest over, in amber.
     expect(
       find.descendant(
@@ -634,9 +645,10 @@ void main() {
       await shoot(tester, 'timeline-live-tablet');
     } else {
       await shoot(tester, 'timeline-live-phone');
-      await tester.tap(find.byKey(const ValueKey('feast-timeline-foot')));
+      await tester.tap(find.byKey(const ValueKey('feast-foot-timers')));
       await pumpUntilFound(tester, find.text('Timers'));
       await settleBriefly(tester);
+      expect(keyedCount('feast-timer-'), 3, reason: 'the three in the ovens');
       await shoot(tester, 'timeline-live-timers');
       await tester.tap(find.text('Close').last);
       await settleBriefly(tester);
@@ -652,11 +664,13 @@ void main() {
     }
 
     disarm();
+    // Taken back, as *Undo* does: the day starts again below.
+    await feasts.untap(feastId, nutIn);
+    await feasts.untap(feastId, restIn);
 
     // ------------------------------------------------------------------
     // The day's first jobs at 12:15: each prompts as its start comes
-    // round; both ticked at once are fifteen minutes ahead; *Nudge* moves
-    // everything not started five minutes on.
+    // round; both ticked at once are fifteen minutes ahead.
     // ------------------------------------------------------------------
     clockAt = onTheDay(12, 15);
     await openFeastTimeline(tester);
@@ -688,31 +702,46 @@ void main() {
     );
     await shoot(tester, 'timeline-ticked-early');
 
-    final later = find.byKey(const ValueKey('feast-nudge-later'));
-    await tester.ensureVisible(later);
+    await leaveFeastTimeline(tester);
+    disarm();
+
+    // ------------------------------------------------------------------
+    // The nut roast goes in six minutes late: *It's in* on the Now card
+    // starts its timer and dinner moves by what that costs; *Undo* takes
+    // both back. Then the same plan in *Edit*.
+    // ------------------------------------------------------------------
+    clockAt = onTheDay(12, 56);
+    await openFeastTimeline(tester);
+    await pumpUntilFound(tester, find.byKey(const ValueKey('feast-now-do')));
+    await tester.tap(find.byKey(const ValueKey('feast-now-do')));
+    await pumpUntilFound(tester, find.byKey(const ValueKey('feast-said')));
+    Future<List<Object?>> live(String table, String column) async => [
+      for (final row in await db.getAll(
+        'SELECT $column FROM $table WHERE feast_id = ? AND deleted_at IS NULL',
+        [feastId],
+      ))
+        row[column],
+    ];
+    expect(await live('feast_start', 'task_id'), ['nut-roast']);
+    expect(await live('feast_nudge', 'minutes'), [6]);
+    await shoot(tester, 'timeline-in-late');
+    await tester.tap(find.byKey(const ValueKey('feast-said-undo')));
+    await pumpUntilGone(tester, find.byKey(const ValueKey('feast-said')));
+    await _pumpUntil(
+      tester,
+      () => container.read(cookTimersProvider).byId.isEmpty,
+    );
+    expect(await live('feast_start', 'task_id'), isEmpty);
+    expect(await live('feast_nudge', 'minutes'), isEmpty);
+
+    await tester.tap(find.byKey(const ValueKey('feast-edit-open')));
+    await pumpUntilFound(tester, find.byKey(const ValueKey('feast-edit')));
     await settleBriefly(tester);
-    await tester.tap(later);
-    await pumpUntilFound(tester, find.text('moved 5 min later'));
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('feast-now')),
-        matching: find.text('NEXT, DUE AT 12:35'),
-      ),
-      findsOneWidget,
-      reason: 'the onion softens five minutes on',
-    );
-    final nudges = await db.getAll(
-      'SELECT minutes, kept FROM feast_nudge '
-      'WHERE feast_id = ? AND deleted_at IS NULL',
-      [feastId],
-    );
-    expect(nudges, hasLength(1));
-    expect(nudges.single['minutes'], 5);
-    expect((jsonDecode(nudges.single['kept'] as String) as List).toSet(), {
-      'nut-chop',
-      'onions-prep',
-    });
-    await shoot(tester, 'timeline-nudged');
+    await shoot(tester, 'plan-edit');
+    await tester.tap(find.byKey(const ValueKey('feast-edit-done')));
+    await pumpUntilGone(tester, find.byKey(const ValueKey('feast-edit')));
+    await tester.tap(find.byKey(const ValueKey('feast-view-timeline')));
+    await pumpUntilFound(tester, find.byKey(const ValueKey('feast-timeline')));
     await leaveFeastTimeline(tester);
     disarm();
     clockAt = null;

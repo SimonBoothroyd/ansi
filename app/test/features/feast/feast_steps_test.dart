@@ -30,6 +30,7 @@ import 'package:hooks_riverpod/misc.dart' show Override;
 import '../../helpers/fake_timer_platform.dart';
 import '../../helpers/fonts.dart';
 import '../../helpers/pump_app.dart';
+import 'feast_kitchen.dart';
 
 const _tablet = Size(1180, 820);
 const _phone = Size(390, 844);
@@ -214,7 +215,7 @@ class _Repo implements FeastRepository {
   _Repo(this.live);
 
   final FeastLive live;
-  final ticks = <String>[];
+  final taps = <String>[];
 
   @override
   Stream<Feast?> watchFeast(String feastId) => Stream.value(_feast);
@@ -226,12 +227,34 @@ class _Repo implements FeastRepository {
   Stream<FeastLive> watchLive(String feastId) => Stream.value(live);
 
   @override
-  Future<void> setTick(
+  Future<void> tap(
+    String feastId,
+    FeastTap tap, {
+    required DateTime at,
+  }) async => taps.add(
+    '${tap.starts.isEmpty ? '' : 'starts ${tap.starts.join(',')} '}'
+            '${tap.finishes.isEmpty ? '' : 'ends ${tap.finishes.join(',')} '}'
+            '${tap.slip == 0 ? '' : '+${tap.slip}'}'
+        .trim(),
+  );
+
+  @override
+  Future<void> untap(String feastId, FeastTap tap) async =>
+      taps.add('back ${{...tap.starts, ...tap.finishes}.join(',')}');
+
+  @override
+  Future<String> extend(
     String feastId,
     String taskId, {
-    required bool done,
+    required int minutes,
     required DateTime at,
-  }) async => ticks.add('$taskId:$done');
+    FeastTap? move,
+  }) async {
+    extended.add('$taskId:$minutes');
+    return 'x-1';
+  }
+
+  final extended = <String>[];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -249,6 +272,7 @@ Future<_Repo> _pump(
   Size window, {
   DateTime? now,
   Set<String> ticked = const {},
+  Map<String, DateTime> started = const {},
   List<FeastNudge> nudges = const [],
   bool reading = false,
   void Function(GoRouter router)? router,
@@ -257,6 +281,7 @@ Future<_Repo> _pump(
   final live = FeastLive(
     ticks: {for (final id in ticked) id: at},
     nudges: nudges,
+    starts: started,
   );
   final repo = _Repo(live);
   tester.view.physicalSize = window;
@@ -326,14 +351,22 @@ void main() {
 
   for (final (name, window) in [('tablet', _tablet), ('phone', _phone)]) {
     group('on a $name', () {
-      testWidgets('it opens on Steps: every job once, in start order, each '
+      testWidgets('it opens on Steps: every step once, in time order, each '
           'instruction whole', (tester) async {
         await _pump(tester, window, now: DateTime(2026, 12, 24, 12));
         expect(tester.takeException(), isNull);
         expect(_key('feast-steps'), findsOneWidget);
         expect(_key('feast-timeline'), findsNothing);
         var above = double.negativeInfinity;
-        for (final id in ['peel', 'mush', 'grind', 'boil', 'oven', 'tip']) {
+        for (final id in [
+          'peel',
+          'mush',
+          'grind',
+          'boil',
+          'boil-out',
+          'oven',
+          'tip',
+        ]) {
           final row = _key('feast-step-$id');
           expect(row, findsOneWidget, reason: id);
           expect(tester.getTopLeft(row).dy, greaterThan(above), reason: id);
@@ -358,7 +391,7 @@ void main() {
           'first', (tester) async {
         await _pump(tester, window, now: DateTime(2026, 12, 24, 12));
         expect(
-          _in('feast-step-boil', ' · Hob · ring 1 · 15 min · till 12'),
+          _in('feast-step-boil', ' · Hob · ring 1 · 15 min'),
           findsOneWidget,
         );
         expect(_in('feast-need-grind-cash', '8 oz Cashews'), findsOneWidget);
@@ -428,7 +461,7 @@ void main() {
         router.state.uri.toString(),
         '/recipes/r2?week=2026-12-21&step=0&servings=4',
       );
-      expect(repo.ticks, isEmpty);
+      expect(repo.taps, isEmpty);
       await _done(tester);
     }
   });
@@ -462,7 +495,6 @@ void main() {
         ),
       ],
     );
-    expect(find.text('moved 35 min earlier'), findsOneWidget);
     expect(find.textContaining('clash'), findsNothing);
     expect(_key('feast-timeline-clashes'), findsNothing);
     await _done(tester);
@@ -488,7 +520,7 @@ void main() {
     await tester.pump();
     await tester.tap(_key('feast-step-peel'));
     await tester.pump();
-    expect(repo.ticks, ['mush:true', 'peel:false']);
+    expect(repo.taps, ['ends mush', 'back peel']);
     await _done(tester);
     await _pump(tester, _tablet, ticked: {'peel', 'mush'});
     expect(tester.getSize(_key('feast-step-mush')), before);
@@ -518,7 +550,7 @@ void main() {
     );
     await tester.tap(_key('feast-step-peel'));
     await tester.pump();
-    expect(repo.ticks, isEmpty);
+    expect(repo.taps, isEmpty);
     expect(find.textContaining('late', findRichText: true), findsNothing);
     await _done(tester);
   });
@@ -531,6 +563,125 @@ void main() {
     await tester.tap(_key('feast-view-ingredients'));
     await tester.pump();
     expect(find.text('Reading the recipes…'), findsOneWidget);
+    await _done(tester);
+  });
+
+  testWidgets('what cooks is put in with its button, early or late, and its '
+      'way out waits further down', (tester) async {
+    final repo = await _pump(tester, _phone);
+    expect(_in('feast-step-boil-out', '15 min, once it’s on'), findsOneWidget);
+    await tester.ensureVisible(_key('feast-do-boil'));
+    await tester.pump();
+    await tester.tap(_key('feast-do-boil'));
+    await tester.pump();
+    expect(repo.taps, ['starts boil']);
+    await _done(tester);
+  });
+
+  testWidgets('once in, the way out counts down and takes it out; the foot '
+      'says it wherever the list is', (tester) async {
+    for (final window in [_tablet, _phone]) {
+      final repo = await _pump(
+        tester,
+        window,
+        now: DateTime(2026, 12, 25, 12, 14),
+        ticked: {'peel', 'mush', 'grind'},
+        started: {'boil': DateTime(2026, 12, 25, 12, 10)},
+      );
+      expect(_in('feast-step-boil-out', '11 min left'), findsOneWidget);
+      if (window == _phone) {
+        expect(_in('feast-timeline-foot', 'at 12:25'), findsOneWidget);
+        expect(_in('feast-timeline-foot', '11 min'), findsOneWidget);
+      } else {
+        expect(_in('feast-timer-boil', 'at 12:25'), findsOneWidget);
+      }
+      // The way in is done, and a second tap takes it back.
+      await tester.ensureVisible(_key('feast-ticked-boil'));
+      await tester.pump();
+      await tester.tap(_key('feast-ticked-boil'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.ensureVisible(_key('feast-do-boil-out'));
+      await tester.pump();
+      await tester.tap(_key('feast-do-boil-out'));
+      await tester.pump();
+      expect(repo.taps, ['back boil', 'ends boil']);
+      await _done(tester);
+    }
+  });
+
+  testWidgets('time’s up: the Now card and its step both say so, with five '
+      'more minutes or out', (tester) async {
+    final repo = await _pump(
+      tester,
+      _phone,
+      now: DateTime(2026, 12, 25, 12, 26),
+      ticked: {'peel', 'mush', 'grind'},
+      started: {'boil': DateTime(2026, 12, 25, 12, 10)},
+    );
+    expect(_in('feast-now', 'time’s up, 1 min ago'), findsOneWidget);
+    expect(_in('feast-step-boil-out', 'time’s up'), findsOneWidget);
+    await tester.tap(_key('feast-now-more'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(_key('feast-now-do'));
+    await tester.pump();
+    expect(repo.extended, ['boil:6'], reason: 'five from now');
+    expect(repo.taps, ['ends boil']);
+    await _done(tester);
+  });
+
+  testWidgets('a tap that moves dinner says so once, with Undo', (
+    tester,
+  ) async {
+    final repo = await _pump(
+      tester,
+      _phone,
+      now: DateTime(2026, 12, 25, 14, 20),
+      ticked: {'peel', 'mush', 'grind', 'oven', 'tip'},
+    );
+    await tester.tap(_key('feast-now-do'));
+    await tester.pump();
+    await tester.pump();
+    expect(repo.taps, ['starts boil +5']);
+    expect(
+      _in(
+        'feast-said',
+        'Nut roast parsnips on 130 min late, so dinner’s at 14:35.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(_key('feast-said-undo'));
+    await tester.pump();
+    expect(repo.taps.last, 'back boil');
+    expect(_key('feast-said'), findsNothing);
+    await _done(tester);
+  });
+
+  testWidgets('it opens where the kitchen is, once that is known, with the '
+      'step that is due in view', (tester) async {
+    final kitchen = FeastKitchen(
+      FeastLive(
+        ticks: {
+          for (final id in ['peel', 'heat', 'press'])
+            id: DateTime(2026, 12, 25, 12, 56),
+        },
+        starts: {'heat': DateTime(2026, 12, 25, 12, 40)},
+      ),
+    );
+    await pumpFeastKitchen(
+      tester,
+      feastPhone,
+      kitchen,
+      now: DateTime(2026, 12, 25, 13, 6),
+    );
+    final view = tester.getRect(_key('feast-timeline-scroll'));
+    final due = tester.getRect(_key('feast-step-nut-in'));
+    expect(due.top, greaterThanOrEqualTo(view.top));
+    expect(due.bottom, lessThan(view.center.dy));
+    // Two things should be on: the first leads, the other is next, and no
+    // way out is named of what is not in.
+    expect(_in('feast-now', 'Bake the nut roast'), findsOneWidget);
+    expect(_in('feast-now', 'THEN, DUE AT 13:02'), findsOneWidget);
+    expect(_in('feast-now', 'Boil the potatoes'), findsOneWidget);
     await _done(tester);
   });
 }

@@ -15,12 +15,17 @@ enum TimerActionKind {
 
   /// Its +1 min button.
   addMinute,
+
+  /// *It's in*, on a feast step's prompt.
+  start,
 }
 
 class TimerAction {
   const TimerAction(this.kind, this.timerId);
 
   final TimerActionKind kind;
+
+  /// The timer's id, or for [TimerActionKind.start] the prompt's key.
   final String timerId;
 }
 
@@ -61,11 +66,13 @@ abstract interface class TimerPlatform {
   /// Says once, now, that a job is due to start: a feast's *start by*
   /// prompt. A plain notification under [key] (one per job, so a second
   /// prompt for it replaces the first), never an alarm; on the web, only
-  /// while the tab is hidden.
+  /// while the tab is hidden. [does] is a button that says it is done
+  /// ([TimerActionKind.start]).
   Future<void> prompt({
     required String key,
     required String title,
     required String body,
+    String? does,
   });
 
   /// Starts the in-app chime, repeating until [hush].
