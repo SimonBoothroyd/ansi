@@ -740,7 +740,7 @@ final class RecipeEditorProvider
   }
 }
 
-String _$recipeEditorHash() => r'e1ff716f53a9d0234598b16f9a84b4f7f4b43bcf';
+String _$recipeEditorHash() => r'66744eae06f5f6b03bfff79057475e4ae4051d25';
 
 /// Editable recipe state. `build` loads an existing recipe or starts a blank
 /// one with a fresh id and one empty group.
