@@ -361,7 +361,10 @@ class _Need extends StatelessWidget {
             if (line.said.isNotEmpty)
               TextSpan(
                 text: '${line.said} ',
-                style: style.copyWith(fontWeight: FontWeight.w700),
+                style: ansiMono(
+                  size: wide ? 14 : 12.5,
+                  weight: FontWeight.w600,
+                ),
               ),
             TextSpan(text: line.name),
             if (forDish case final dish?)

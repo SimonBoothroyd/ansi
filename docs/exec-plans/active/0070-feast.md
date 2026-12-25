@@ -1492,7 +1492,8 @@ that cards say their jobs in full on a wide screen. Nothing changes in the
 plan, the server or the database: the amounts are read from the recipes on
 the device through each task's `sources`, and a dish whose steps have
 changed since the plan was made shows none on its steps rather than guessed
-ones. Behaviour: `features/feast/README.md`; frames: `feast.html`.
+ones. The owner then found the first Ingredients page out of style
+with the app, so it reads as Shop does. Behaviour: `features/feast/README.md`; frames: `feast.html`.
 
 ## Open questions
 

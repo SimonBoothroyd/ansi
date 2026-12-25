@@ -315,8 +315,10 @@ under a finger. It opens at the first job not done.
 
 **Ingredients** is everything the feast needs, at its servings with the
 week's changes: one row per ingredient, alphabetical, and under it each dish
-that uses it with its own amount. A tap marks it got out, on this device
-while the page is open; nothing is saved. Two columns on a wide screen.
+that uses it with its own amount, never summed. It reads as Shop does: the
+shared `AnsiCheckBox`, the amount in mono down the right, a note as on the
+recipe's page, struck through when got out. A tap marks it got out, on this
+device while the page is open; nothing is saved. Two columns on a wide screen.
 
 `FeastIngredients` joins a task's sources (`step:`, `timer:`, `line:`) to
 the recipe's lines. A step's lines go to the hands jobs that cover it, or to

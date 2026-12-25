@@ -20,6 +20,7 @@ import 'package:ansi/features/planning/domain/planning.dart';
 import 'package:ansi/features/planning/presentation/week_view_models.dart';
 import 'package:ansi/features/recipes/domain/method_step.dart';
 import 'package:ansi/features/recipes/domain/recipe.dart';
+import 'package:ansi/shared/ansi_check_box.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -366,29 +367,32 @@ void main() {
         await tester.pump();
         expect(tester.takeException(), isNull);
         expect(_key('feast-steps'), findsNothing);
+        // One dish: its amount beside the name. Two: each beside its dish.
+        expect(_in('feast-ingredient-i-cashews', '8 oz'), findsOneWidget);
         const parsnips = 'feast-ingredient-i-parsnips';
-        expect(
-          _in(parsnips, '3 Nut Roast · peeled and chopped'),
-          findsOneWidget,
-        );
-        expect(_in(parsnips, '4 Roasties · peeled'), findsOneWidget);
+        for (final words in ['3', '4', 'Nut Roast', 'Roasties']) {
+          expect(_in(parsnips, words), findsOneWidget, reason: words);
+        }
+        expect(_in(parsnips, 'peeled and chopped'), findsOneWidget);
         final row = _key(parsnips);
         await tester.ensureVisible(row);
-        double faded() => tester
-            .widget<Opacity>(
-              find.descendant(of: row, matching: find.byType(Opacity)).first,
+        bool out() => tester
+            .widget<AnsiCheckBox>(
+              find.descendant(of: row, matching: find.byType(AnsiCheckBox)),
             )
-            .opacity;
-        expect(faded(), 1);
+            .checked;
+        expect(out(), isFalse);
+        expect(find.text('TO GET OUT · 5'), findsOneWidget);
         await tester.tap(row);
         await tester.pump();
-        expect(faded(), lessThan(1));
+        expect(out(), isTrue);
+        expect(find.text('TO GET OUT · 1 OF 5'), findsOneWidget);
         // It is still out after a look at the steps.
         await tester.tap(_key('feast-view-steps'));
         await tester.pump();
         await tester.tap(_key('feast-view-ingredients'));
         await tester.pump();
-        expect(faded(), lessThan(1));
+        expect(out(), isTrue);
         await _done(tester);
       });
     });

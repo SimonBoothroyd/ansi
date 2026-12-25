@@ -14,6 +14,7 @@ import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
 import '../../../core/units/units.dart';
 import '../../../core/words.dart';
+import '../../../shared/ansi_check_box.dart';
 import '../../../shared/ansi_error_state.dart';
 import '../../../shared/ansi_layout.dart';
 import '../../../shared/ansi_modals.dart';
@@ -1039,7 +1040,7 @@ class _ItemRowState extends ConsumerState<_ItemRow> {
                   height: 44,
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: _CheckBox(key: _box, checked: item.checked),
+                    child: AnsiCheckBox(key: _box, checked: item.checked),
                   ),
                 ),
               ),
@@ -1130,7 +1131,7 @@ class _ItemRowState extends ConsumerState<_ItemRow> {
             children: [
               Padding(
                 padding: pad,
-                child: _CheckBox(key: _box, checked: item.checked),
+                child: AnsiCheckBox(key: _box, checked: item.checked),
               ),
               const SizedBox(width: 11),
               Expanded(
@@ -1506,33 +1507,6 @@ class _ProvenanceLine extends StatelessWidget {
 /// contribution id.
 ValueKey<String> shopTopUpKey(String contributionId) =>
     ValueKey('shop-top-up-$contributionId');
-
-/// The check box: a rounded square, filled herb-green with a white tick when
-/// on.
-class _CheckBox extends StatelessWidget {
-  const _CheckBox({required this.checked, super.key});
-
-  final bool checked;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 20,
-      height: 20,
-      decoration: BoxDecoration(
-        color: checked ? AnsiColors.herb : AnsiColors.surface,
-        border: Border.all(
-          color: checked ? AnsiColors.herb : AnsiColors.line,
-          width: 1.6,
-        ),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: checked
-          ? const Icon(FLucideIcons.check, size: 13, color: AnsiColors.surface)
-          : null,
-    );
-  }
-}
 
 /// Nothing to buy, said inside the list chrome; the add field above stays on
 /// screen.
