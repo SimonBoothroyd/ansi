@@ -69,16 +69,14 @@ class FeastIngredientsList extends StatelessWidget {
     );
     // Read down the first column, then the second.
     final half = (all.length / 2).ceil();
-    final out = all.where((i) => gotOut.contains(i.id)).length;
+    final left = all.where((i) => !gotOut.contains(i.id)).length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(2, 6, 2, 8),
           child: Text(
-            out == 0
-                ? 'TO GET OUT · ${all.length}'
-                : 'TO GET OUT · $out OF ${all.length}',
+            left == 0 ? 'NOTHING LEFT TO GET OUT' : 'TO GET OUT · $left',
             key: const ValueKey('feast-ingredients-count'),
             style: ansiLabel(),
           ),

@@ -386,13 +386,21 @@ void main() {
         await tester.tap(row);
         await tester.pump();
         expect(out(), isTrue);
-        expect(find.text('TO GET OUT · 1 OF 5'), findsOneWidget);
+        expect(find.text('TO GET OUT · 4'), findsOneWidget);
         // It is still out after a look at the steps.
         await tester.tap(_key('feast-view-steps'));
         await tester.pump();
         await tester.tap(_key('feast-view-ingredients'));
         await tester.pump();
         expect(out(), isTrue);
+        final boxes = find.byType(AnsiCheckBox);
+        for (var i = 0; i < 5; i++) {
+          if (tester.widget<AnsiCheckBox>(boxes.at(i)).checked) continue;
+          await tester.ensureVisible(boxes.at(i));
+          await tester.tap(boxes.at(i));
+          await tester.pump();
+        }
+        expect(find.text('NOTHING LEFT TO GET OUT'), findsOneWidget);
         await _done(tester);
       });
     });
