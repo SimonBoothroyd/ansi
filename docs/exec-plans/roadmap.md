@@ -193,6 +193,7 @@ rows below, in that order.)
 | — | Feast plans by patch — the whole plan written once, then each check sends only the jobs that move; options and the hand-in name a passed check, and an option whose plan has not passed is refused. No migrations | `v0.49.0` | [0074](./active/0074-feast-clash-questions.md) |
 | — | One spinner — every spinner turns on its own centre | `v0.48.0` | [0073](./active/0073-web-new-release-reload.md) |
 | — | A feast you can read — the plan opens on Steps in full with their amounts, an Ingredients list of what to get out, the lanes under Timeline. No migrations | `v0.50.0` | [0070](./active/0070-feast.md) |
+| — | Feast timers and editing — put in and take out as two steps, with *It's in* starting the timer and *It's out* ending it on every device; a late start moves what follows; *Edit plan* reorders, changes, adds and removes steps, in place of *Nudge*; a step opens its recipe (migration `0072`) | `v0.51.0` | [0070](./active/0070-feast.md) |
 
 ## Stretch
 
