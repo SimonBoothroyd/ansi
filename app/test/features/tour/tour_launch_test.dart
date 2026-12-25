@@ -194,6 +194,10 @@ void _seen({bool welcome = false, List<String> notes = const []}) =>
 /// The sheet's tag, its words held together by no-break spaces.
 const _tag = 'ON\u00A0THE\u00A0TOUR';
 
+/// A later note with no stops: seen, so the sheet these read is the Feast
+/// note's, whose tour has them.
+const _newest = 'v0.50.0';
+
 void main() {
   // The sheet's buttons are measured: the test font's square glyphs would
   // overflow a label that fits a phone.
@@ -282,7 +286,7 @@ void main() {
   group("what's new", () {
     testWidgets('the sheet lists every bullet, marks the stops, and counts '
         'them', (tester) async {
-      _seen(welcome: true);
+      _seen(welcome: true, notes: [_newest]);
       await _pump(tester);
       await _launch(tester);
 
@@ -323,7 +327,7 @@ void main() {
       tester,
     ) async {
       // The homes note, whose longest title fills a 402-point line.
-      _seen(welcome: true, notes: ['v0.45.0']);
+      _seen(welcome: true, notes: [_newest, 'v0.45.0']);
       await _pump(tester);
       await _launch(tester);
 
@@ -356,7 +360,7 @@ void main() {
 
     testWidgets('Take the tour walks only the new things, with no feast '
         'planned', (tester) async {
-      _seen(welcome: true);
+      _seen(welcome: true, notes: [_newest]);
       await _pump(tester);
       await _launch(tester);
       await tester.tap(find.text('Take the tour · 3 stops'));
@@ -394,7 +398,7 @@ void main() {
       await tester.tap(find.text('Got it'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Take the tour · 3 stops'), findsNothing);
+      expect(find.text('Got it'), findsNothing);
       expect(find.byType(TourCardView), findsNothing);
     });
   });

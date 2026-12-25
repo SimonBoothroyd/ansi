@@ -399,9 +399,13 @@ Map<String, Object?> feastClashingPlan(
   return plan;
 }
 
-/// Opens the saved plan's timeline from planning's *See the plan*.
+/// Opens the saved plan from planning's *See the plan*, which shows its
+/// steps first, then its *Timeline*.
 Future<void> openFeastTimeline(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('feast-see-plan')));
+  await pumpUntilFound(tester, find.byKey(const ValueKey('feast-steps')));
+  await settleBriefly(tester);
+  await tester.tap(find.byKey(const ValueKey('feast-view-timeline')));
   await pumpUntilFound(tester, find.byKey(const ValueKey('feast-timeline')));
   await settleBriefly(tester);
 }

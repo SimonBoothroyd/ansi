@@ -44,7 +44,7 @@ void main() {
   group('a note', () {
     test('kicker is the minor version', () {
       expect(_new.kicker, 'New in 0.41');
-      expect(releaseNotes.first.kicker, 'New in 0.45');
+      expect(releaseNotes.first.kicker, 'New in 0.50');
     });
 
     test('a bullet without an anchor has no stop', () {
@@ -67,10 +67,26 @@ void main() {
     });
   });
 
-  group('the feast note', () {
-    final feast = releaseNotes.first;
+  group('the readable feast note', () {
+    final note = releaseNotes.first;
 
-    test('is the newest note, and ships in v0.45.0', () {
+    test('is the newest, and is read on the sheet only', () {
+      expect(note.id, 'v0.50.0');
+      expect(note.title, 'A feast you can read');
+      expect(note.bullets.map((b) => b.title), [
+        'The plan opens on Steps',
+        'Ingredients, to get out',
+        'The lanes are under Timeline',
+      ]);
+      expect(note.stops, isEmpty);
+      expect(note.tourButton, isNull);
+    });
+  });
+
+  group('the feast note', () {
+    final feast = releaseNotes.firstWhere((n) => n.id == 'v0.45.0');
+
+    test('ships in v0.45.0', () {
       expect(feast.id, 'v0.45.0');
       expect(feast.kicker, 'New in 0.45');
       expect(feast.title, 'Feast');

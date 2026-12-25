@@ -200,6 +200,7 @@ List<Override> _overrides({
       'f-1',
     ).overrideWith((ref) => Stream.value(record ?? _record())),
     feastStandingProvider('f-1').overrideWith((ref) => standing),
+    feastCookedProvider('f-1').overrideWith((ref) => null),
     todayProvider.overrideWithBuild(
       (ref, notifier) => today ?? DateTime(at.year, at.month, at.day),
     ),
@@ -291,6 +292,10 @@ Future<void> _pump(
     const FeastTimelineView(feastId: 'f-1'),
     overrides: overrides ?? _overrides(),
   );
+  await tester.pump();
+  await tester.pump();
+  // The page opens on Steps (`feast_steps_test.dart`); these read the lanes.
+  await tester.tap(_key('feast-view-timeline'));
   await tester.pump();
   await tester.pump();
 }
@@ -1204,7 +1209,9 @@ void main() {
           reason: id,
         );
       }
-      expect(find.byType(AnsiChip), findsNothing);
+      // Only the page's own three ways to read the plan.
+      expect(find.byType(AnsiChip), findsNWidgets(3));
+      expect(keyedLanes('feast-view-'), 3);
       expect(keyedLanes('feast-cook-'), 0);
       // A thin bar per dish with something cooking, lettered at its head.
       for (final dish in ['nut', 'york', 'stuff', 'roast', 'gravy']) {

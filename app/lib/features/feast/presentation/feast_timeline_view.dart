@@ -1,4 +1,8 @@
-/// The plan's page: the timeline you cook from.
+/// The plan's page: what you cook from, read three ways ([FeastReading]).
+///
+/// It opens on *Steps*, every job in full with its amounts
+/// ([FeastStepsList]); *Ingredients* is what to get out
+/// ([FeastIngredientsList]); *Timeline* is the day at a glance, in lanes.
 ///
 /// On a wide screen (frame A) it fills the window: the app's rail steps
 /// aside, *‹ Week* is the way back, the feast and the Timers sit on the
@@ -30,6 +34,7 @@ import '../../../core/theme/ansi_tokens.dart';
 import '../../../core/words.dart';
 import '../../../shared/ansi_back.dart';
 import '../../../shared/ansi_callout.dart';
+import '../../../shared/ansi_chip.dart';
 import '../../../shared/ansi_layout.dart';
 import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_sheet_shell.dart';
@@ -43,16 +48,20 @@ import '../data/feast_providers.dart';
 import '../domain/feast.dart';
 import '../domain/feast_check.dart';
 import '../domain/feast_clock.dart';
+import '../domain/feast_ingredients.dart';
 import '../domain/feast_live.dart';
 import '../domain/feast_plan.dart';
 import '../domain/feast_repository.dart';
 import '../domain/feast_setup.dart';
 import '../domain/feast_timeline.dart';
+import '../domain/home_kitchen.dart';
 import 'feast_dish_palette.dart';
+import 'feast_ingredients_list.dart';
 import 'feast_now_card.dart';
 import 'feast_on_the_day.dart';
 import 'feast_planning_controller.dart';
 import 'feast_planning_view.dart' show FeastServerStrip, feastPlanningName;
+import 'feast_steps_list.dart';
 import 'feast_timeline_lanes.dart';
 import 'feast_timers_list.dart';
 import 'feast_view_models.dart';
@@ -101,7 +110,15 @@ class FeastTimelineView extends ConsumerWidget {
         !past &&
         ref.watch(feastStandingProvider(feastId)) ==
             FeastStanding.changedElsewhere;
-    final page = _Page(feast: feast, read: read, outOfDate: outOfDate);
+    final cooked = ref.watch(feastCookedProvider(feastId));
+    final page = _Page(
+      feast: feast,
+      read: read,
+      outOfDate: outOfDate,
+      ingredients: cooked == null
+          ? null
+          : FeastIngredients.of(read.timeline.setup, read.plan, cooked),
+    );
     return AnsiLayout.of(context) == AnsiLayout.expanded
         ? _WideTimeline(page: page)
         : _PhoneTimeline(page: page);
@@ -176,6 +193,7 @@ class _Page {
     required this.feast,
     required this.read,
     required this.outOfDate,
+    required this.ingredients,
   });
 
   final Feast feast;
@@ -183,6 +201,9 @@ class _Page {
 
   /// The feast changed outside its form since this plan was made.
   final bool outOfDate;
+
+  /// What the jobs need, or null while the recipes are still being read.
+  final FeastIngredients? ingredients;
 
   FeastTimeline get timeline => read.timeline;
 
@@ -250,7 +271,12 @@ class _Live extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FeastNowCardView(card: card, now: now, serveAt: page.timeline.serveAt),
+        FeastNowCardView(
+          card: card,
+          now: now,
+          serveAt: page.timeline.serveAt,
+          whole: after,
+        ),
         if (after)
           if (card.after case final a?) ...[
             const SizedBox(height: 10),
@@ -512,18 +538,130 @@ class _Missing extends HookConsumerWidget {
   }
 }
 
-/// Scrolls the now line into view once, when the page first opens on the
-/// feast's day; on any other day the timeline opens at its top.
-void _useOpenOnNow(GlobalKey nowKey, {required bool today}) {
-  useEffect(() {
-    if (!today) return null;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final at = nowKey.currentContext;
-      if (at == null || !at.mounted) return;
-      Scrollable.ensureVisible(at, alignment: 0.25);
-    });
-    return null;
-  }, const []);
+/// The three ways the page reads one plan.
+enum FeastReading {
+  steps('Steps'),
+  ingredients('Ingredients'),
+  timeline('Timeline');
+
+  const FeastReading(this.label);
+
+  final String label;
+}
+
+/// *Steps · Ingredients · Timeline*, over the plan.
+class _ReadingSwitch extends StatelessWidget {
+  const _ReadingSwitch({required this.reading});
+
+  final ValueNotifier<FeastReading> reading;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 6,
+    children: [
+      for (final r in FeastReading.values)
+        AnsiChip(
+          key: ValueKey('feast-view-${r.name}'),
+          label: r.label,
+          selected: reading.value == r,
+          tone: AnsiChipTone.ink,
+          onTap: () => reading.value = r,
+        ),
+    ],
+  );
+}
+
+/// The plan's scroll. On the feast's day it opens where the kitchen is, at
+/// whatever [builder] puts the key on; on any other day, at its top.
+class _PlanScroll extends HookWidget {
+  const _PlanScroll({
+    required this.today,
+    required this.padding,
+    required this.builder,
+    super.key,
+  });
+
+  final bool today;
+  final EdgeInsets padding;
+  final Widget Function(GlobalKey openAt) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final openAt = useMemoized(GlobalKey.new);
+    useEffect(() {
+      if (!today) return null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final at = openAt.currentContext;
+        if (at == null || !at.mounted) return;
+        Scrollable.ensureVisible(at, alignment: 0.25);
+      });
+      return null;
+    }, const []);
+    return SingleChildScrollView(
+      key: const ValueKey('feast-timeline-scroll'),
+      padding: padding,
+      child: builder(openAt),
+    );
+  }
+}
+
+/// *Steps* or *Ingredients*, in either form of the page.
+class _Reading extends StatelessWidget {
+  const _Reading({
+    required this.page,
+    required this.reading,
+    required this.marks,
+    required this.gotOut,
+    required this.openAt,
+    required this.wide,
+    this.kitchen,
+  });
+
+  final _Page page;
+  final FeastReading reading;
+  final FeastTimelineMarks marks;
+  final ValueNotifier<Set<String>> gotOut;
+  final GlobalKey openAt;
+  final bool wide;
+  final HomeKitchen? kitchen;
+
+  @override
+  Widget build(BuildContext context) {
+    if (reading == FeastReading.steps) {
+      return FeastStepsList(
+        key: const ValueKey('feast-steps'),
+        timeline: page.timeline,
+        ingredients: page.ingredients ?? FeastIngredients.none,
+        marks: marks,
+        kitchen: kitchen,
+        nextKey: openAt,
+        wide: wide,
+      );
+    }
+    final ingredients = page.ingredients;
+    if (ingredients == null || ingredients.all.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 24),
+        child: Text(
+          ingredients == null
+              ? 'Reading the recipes…'
+              : 'These recipes list no ingredients.',
+          style: ansiSans(size: 14, color: AnsiColors.muted),
+        ),
+      );
+    }
+    return FeastIngredientsList(
+      key: const ValueKey('feast-ingredients'),
+      timeline: page.timeline,
+      ingredients: ingredients,
+      gotOut: gotOut.value,
+      onTap: (id) => gotOut.value = gotOut.value.contains(id)
+          ? ({...gotOut.value}..remove(id))
+          : {...gotOut.value, id},
+      wide: wide,
+    );
+  }
 }
 
 /// Frame A: full screen, the feast and its Timers on the left, the lanes on
@@ -542,8 +680,8 @@ class _WideTimeline extends HookConsumerWidget {
       feast.day,
       every: const Duration(seconds: 30),
     );
-    final nowKey = useMemoized(GlobalKey.new);
-    _useOpenOnNow(nowKey, today: now != null);
+    final reading = useState(FeastReading.steps);
+    final gotOut = useState(const <String>{});
     final shape = ref.watch(weekShapeProvider);
     final kitchen = ref.watch(homeKitchenProvider).asData?.value;
     final dishes = timeline.setup.dishes.length;
@@ -669,19 +807,35 @@ class _WideTimeline extends HookConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    FeastWideHeads(timeline: timeline),
-                    const SizedBox(height: 8),
+                    _ReadingSwitch(reading: reading),
+                    const SizedBox(height: 12),
+                    if (reading.value == FeastReading.timeline) ...[
+                      FeastWideHeads(timeline: timeline),
+                      const SizedBox(height: 8),
+                    ],
                     Expanded(
-                      child: SingleChildScrollView(
-                        key: const ValueKey('feast-timeline-scroll'),
-                        padding: const EdgeInsets.only(bottom: 14),
-                        child: FeastWideCanvas(
-                          key: const ValueKey('feast-timeline'),
-                          timeline: timeline,
-                          marks: page.marks(context, ref, now),
-                          kitchen: kitchen,
-                          nowKey: nowKey,
-                        ),
+                      child: _PlanScroll(
+                        key: ValueKey(reading.value),
+                        today: now != null,
+                        padding: const EdgeInsets.fromLTRB(2, 2, 2, 24),
+                        builder: (openAt) =>
+                            reading.value == FeastReading.timeline
+                            ? FeastWideCanvas(
+                                key: const ValueKey('feast-timeline'),
+                                timeline: timeline,
+                                marks: page.marks(context, ref, now),
+                                kitchen: kitchen,
+                                nowKey: openAt,
+                              )
+                            : _Reading(
+                                page: page,
+                                reading: reading.value,
+                                marks: page.marks(context, ref, now),
+                                gotOut: gotOut,
+                                openAt: openAt,
+                                kitchen: kitchen,
+                                wide: true,
+                              ),
                       ),
                     ),
                   ],
@@ -695,8 +849,8 @@ class _WideTimeline extends HookConsumerWidget {
   }
 }
 
-/// Frame C: every job in one column, the kitchen's timers, and the next
-/// timer.
+/// Frame C: the Now card, then the plan down the phone, and the next timer.
+/// Its *Timeline* is every job in one column beside the kitchen's timers.
 class _PhoneTimeline extends HookConsumerWidget {
   const _PhoneTimeline({required this.page});
 
@@ -711,8 +865,8 @@ class _PhoneTimeline extends HookConsumerWidget {
       feast.day,
       every: const Duration(seconds: 30),
     );
-    final nowKey = useMemoized(GlobalKey.new);
-    _useOpenOnNow(nowKey, today: now != null);
+    final reading = useState(FeastReading.steps);
+    final gotOut = useState(const <String>{});
 
     return FScaffold(
       childPad: false,
@@ -744,33 +898,51 @@ class _PhoneTimeline extends HookConsumerWidget {
               child: _PhoneClashes(clashes: page.read.clashes),
             ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  'COMING UP',
-                  style: ansiMono(
-                    size: 10,
-                    color: AnsiColors.muted,
-                    letterSpacing: 1.4,
-                  ),
-                ),
-                const Spacer(),
-                FeastRailHeads(timeline: timeline),
-              ],
-            ),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: _ReadingSwitch(reading: reading),
           ),
-          Expanded(
-            child: SingleChildScrollView(
-              key: const ValueKey('feast-timeline-scroll'),
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: FeastPhoneCanvas(
-                key: const ValueKey('feast-timeline'),
-                timeline: timeline,
-                marks: page.marks(context, ref, now),
-                nowKey: nowKey,
+          if (reading.value == FeastReading.timeline)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 2, 20, 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    'COMING UP',
+                    style: ansiMono(
+                      size: 10,
+                      color: AnsiColors.muted,
+                      letterSpacing: 1.4,
+                    ),
+                  ),
+                  const Spacer(),
+                  FeastRailHeads(timeline: timeline),
+                ],
               ),
+            ),
+          Expanded(
+            child: _PlanScroll(
+              key: ValueKey(reading.value),
+              today: now != null,
+              padding: reading.value == FeastReading.timeline
+                  ? const EdgeInsets.fromLTRB(20, 0, 20, 12)
+                  : const EdgeInsets.fromLTRB(16, 2, 16, 20),
+              builder: (openAt) => reading.value == FeastReading.timeline
+                  ? FeastPhoneCanvas(
+                      key: const ValueKey('feast-timeline'),
+                      timeline: timeline,
+                      marks: page.marks(context, ref, now),
+                      nowKey: openAt,
+                    )
+                  : _Reading(
+                      page: page,
+                      reading: reading.value,
+                      marks: page.marks(context, ref, now),
+                      gotOut: gotOut,
+                      openAt: openAt,
+                      kitchen: ref.watch(homeKitchenProvider).asData?.value,
+                      wide: false,
+                    ),
             ),
           ),
           _PhoneFoot(timeline: timeline, day: feast.day, ticked: page.ticked),

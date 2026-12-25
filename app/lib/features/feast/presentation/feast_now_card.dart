@@ -36,6 +36,7 @@ class FeastNowCardView extends StatelessWidget {
     required this.card,
     required this.now,
     required this.serveAt,
+    this.whole = false,
     super.key,
   });
 
@@ -44,6 +45,10 @@ class FeastNowCardView extends StatelessWidget {
   /// Minutes since the feast day's midnight.
   final int now;
   final int serveAt;
+
+  /// Says its jobs in full, however long. The phone's card keeps them short:
+  /// it is fixed over the steps, which say them whole.
+  final bool whole;
 
   @override
   Widget build(BuildContext context) {
@@ -76,8 +81,8 @@ class FeastNowCardView extends StatelessWidget {
         Text(
           feastJobsLine(jobs.tasks),
           key: const ValueKey('feast-now-next'),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
+          maxLines: whole ? null : 2,
+          overflow: whole ? null : TextOverflow.ellipsis,
           style: nx,
         ),
       ],
@@ -88,8 +93,8 @@ class FeastNowCardView extends StatelessWidget {
         FeastNowKind.doing => Text(
           feastJobsLine(card.jobs),
           key: const ValueKey('feast-now-big'),
-          maxLines: 3,
-          overflow: TextOverflow.ellipsis,
+          maxLines: whole ? null : 3,
+          overflow: whole ? null : TextOverflow.ellipsis,
           style: task,
         ),
         FeastNowKind.over => Text(
@@ -124,8 +129,8 @@ class FeastNowCardView extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           feastJobsLine(card.jobs),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
+          maxLines: whole ? null : 2,
+          overflow: whole ? null : TextOverflow.ellipsis,
           style: nx,
         ),
       ],
@@ -143,8 +148,8 @@ class FeastNowCardView extends StatelessWidget {
         Text(
           'Still going: ${feastJobsLine(card.jobs, midSentence: true)}, '
           'till ${formatClock(card.jobs.first.end)}',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
+          maxLines: whole ? null : 2,
+          overflow: whole ? null : TextOverflow.ellipsis,
           style: small,
         ),
       ],
@@ -201,8 +206,6 @@ class FeastAfterCard extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           feastJobsLine(after.tasks),
-          maxLines: 3,
-          overflow: TextOverflow.ellipsis,
           style: ansiSans(
             size: 17,
             weight: FontWeight.w600,
@@ -223,8 +226,6 @@ class FeastAfterCard extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             feastJobsLine(t.tasks),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
             style: ansiSans(size: 14.5, weight: FontWeight.w600),
           ),
         ],

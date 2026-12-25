@@ -695,3 +695,99 @@ final class FeastStandingFamily extends $Family
   @override
   String toString() => r'feastStandingProvider';
 }
+
+/// A feast's recipes as this week cooks them, in the feast's order, and the
+/// servings each is made for: what its plan's amounts are read from. Null
+/// while any is still loading; a dish whose recipe is gone is left out.
+
+@ProviderFor(feastCooked)
+const feastCookedProvider = FeastCookedFamily._();
+
+/// A feast's recipes as this week cooks them, in the feast's order, and the
+/// servings each is made for: what its plan's amounts are read from. Null
+/// while any is still loading; a dish whose recipe is gone is left out.
+
+final class FeastCookedProvider
+    extends $FunctionalProvider<FeastCooked?, FeastCooked?, FeastCooked?>
+    with $Provider<FeastCooked?> {
+  /// A feast's recipes as this week cooks them, in the feast's order, and the
+  /// servings each is made for: what its plan's amounts are read from. Null
+  /// while any is still loading; a dish whose recipe is gone is left out.
+  const FeastCookedProvider._({
+    required FeastCookedFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'feastCookedProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$feastCookedHash();
+
+  @override
+  String toString() {
+    return r'feastCookedProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $ProviderElement<FeastCooked?> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  FeastCooked? create(Ref ref) {
+    final argument = this.argument as String;
+    return feastCooked(ref, argument);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(FeastCooked? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<FeastCooked?>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is FeastCookedProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$feastCookedHash() => r'c5118877c93653803b53583a9d072044ba48db61';
+
+/// A feast's recipes as this week cooks them, in the feast's order, and the
+/// servings each is made for: what its plan's amounts are read from. Null
+/// while any is still loading; a dish whose recipe is gone is left out.
+
+final class FeastCookedFamily extends $Family
+    with $FunctionalFamilyOverride<FeastCooked?, String> {
+  const FeastCookedFamily._()
+    : super(
+        retry: null,
+        name: r'feastCookedProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// A feast's recipes as this week cooks them, in the feast's order, and the
+  /// servings each is made for: what its plan's amounts are read from. Null
+  /// while any is still loading; a dish whose recipe is gone is left out.
+
+  FeastCookedProvider call(String feastId) =>
+      FeastCookedProvider._(argument: feastId, from: this);
+
+  @override
+  String toString() => r'feastCookedProvider';
+}

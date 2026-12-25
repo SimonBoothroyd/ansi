@@ -120,6 +120,33 @@ const kNoteOnTheTour = 'on the tour';
 /// Every release note, newest first. The first entry is the one a phone that
 /// has not seen it shows.
 const releaseNotes = <ReleaseNote>[
+  // Its page needs a feast's id, which a note cannot hold, so it is read on
+  // the sheet and has no stop.
+  ReleaseNote(
+    id: 'v0.50.0',
+    title: 'A feast you can read',
+    bullets: [
+      NoteBullet(
+        title: 'The plan opens on Steps',
+        line:
+            'Every job in order, its instruction in full and its amounts '
+            'under it.',
+        mark: NoteMark.listChecks,
+      ),
+      NoteBullet(
+        title: 'Ingredients, to get out',
+        line:
+            'One list for the whole feast, with what each dish needs. Check '
+            'things off as you find them.',
+        mark: NoteMark.utensils,
+      ),
+      NoteBullet(
+        title: 'The lanes are under Timeline',
+        line: 'The day at a glance, as it was.',
+        mark: NoteMark.chefHat,
+      ),
+    ],
+  ),
   ReleaseNote(
     id: 'v0.45.0',
     title: 'Feast',

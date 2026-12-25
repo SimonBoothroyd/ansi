@@ -193,8 +193,6 @@ class _Row extends StatelessWidget {
               children: [
                 Text(
                   task.label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                   style: ansiSans(size: 12.5, weight: FontWeight.w600),
                 ),
                 if (progress case final p?)

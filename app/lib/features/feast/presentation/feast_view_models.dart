@@ -10,6 +10,7 @@ import '../../recipes/domain/recipe.dart';
 import '../../recipes/presentation/recipe_view_models.dart';
 import '../data/feast_providers.dart';
 import '../domain/feast.dart';
+import '../domain/feast_ingredients.dart';
 import '../domain/feast_inputs.dart';
 import '../domain/feast_live.dart';
 import '../domain/feast_repository.dart';
@@ -117,4 +118,29 @@ FeastStanding? feastStanding(Ref ref, String feastId) {
   return now == saved.fingerprint
       ? FeastStanding.planned
       : FeastStanding.changedElsewhere;
+}
+
+/// A feast's recipes as this week cooks them, in the feast's order, and the
+/// servings each is made for: what its plan's amounts are read from. Null
+/// while any is still loading; a dish whose recipe is gone is left out.
+@riverpod
+FeastCooked? feastCooked(Ref ref, String feastId) {
+  final feast = ref.watch(feastByIdProvider(feastId)).asData?.value;
+  if (feast == null) return null;
+  final overrides = ref
+      .watch(feastWeekOverridesProvider(feast.weekStart))
+      .asData
+      ?.value;
+  if (overrides == null) return null;
+  final recipes = <Recipe>[];
+  for (final dish in feast.dishes) {
+    final recipe = ref.watch(recipeByIdProvider(dish.recipeId));
+    if (!recipe.hasValue) return null;
+    if (recipe.value case final r?) {
+      recipes.add(
+        feastRecipeAsThisWeek(r, overrides[dish.recipeId] ?? const []),
+      );
+    }
+  }
+  return (recipes: recipes, servings: feast.toDraft().servings.toDouble());
 }

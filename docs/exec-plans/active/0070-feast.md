@@ -1476,6 +1476,24 @@ the two planning pushes on the lock screen are slice 8's.
   scripted model on a local stack (`FEAST_PLAN_SCRIPT`, the import door's
   replay switch), which the smoke does not use.
 
+## Steps first (2026-12-25)
+
+The owner cooked Christmas dinner from the plan on the wide screen and found
+it "pretty unusable": too many ellipses to read the steps, and the
+ingredient amounts too hard to see to get the right things out. A lane per
+dish gives a two-minute job eleven pixels, so its words were always going to
+be cut; the drawing shows how the day fits together, not what to do.
+
+Ruling: the plan opens on **Steps**, every task in start order with its
+instruction in full and its amounts on it; **Ingredients** is one list of
+what to get out, each dish's amount apart; the lanes stay unchanged as
+**Timeline**, the overview. The phone has the same three. The Now and After
+that cards say their jobs in full on a wide screen. Nothing changes in the
+plan, the server or the database: the amounts are read from the recipes on
+the device through each task's `sources`, and a dish whose steps have
+changed since the plan was made shows none on its steps rather than guessed
+ones. Behaviour: `features/feast/README.md`; frames: `feast.html`.
+
 ## Open questions
 
 - **Where the plan lives — answered.** In a table of its own, `feast_plan`,

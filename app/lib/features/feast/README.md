@@ -64,6 +64,9 @@ feast/
                        the lane that says it, the oven's temperature, the
                        Timers, the phone's column and thin bars ·
                        feastDishLook() — a dish's hue and pattern
+    feast_ingredients.dart     FeastIngredients — each task's ingredients with
+                       their amounts, and everything the feast needs, one
+                       row per ingredient
   server/              the bundle's entry (`dart compile js`)
     feast_server.dart  the four calls the server makes, JSON in and out
     feast_server_main.dart     puts them on globalThis
@@ -82,9 +85,12 @@ feast/
     feast_question_sheet.dart  Claude's question: its stretch, each option's
                        line per dish, what earlier answers settled, and
                        Stop planning
-    feast_timeline_view.dart   the plan's page: frame A from 1024 (full
-                       screen), frame C below it in one column
-    feast_timeline_lanes.dart  the drawing: dish lanes, blocks, free time,
+    feast_timeline_view.dart   the plan's page and its switch, Steps ·
+                       Ingredients · Timeline: full screen from 1024 beside
+                       the side column, one column below it
+    feast_steps_list.dart      Steps: every task in full, with its amounts
+    feast_ingredients_list.dart  Ingredients: what to get out
+    feast_timeline_lanes.dart  the Timeline tab's drawing: dish lanes, blocks, free time,
                        the oven strips and pills, the serving and now lines
     feast_timers_list.dart     the Timers, and the phone's Timers sheet
     feast_now_card.dart        the Now card, After that, and Nudge
@@ -292,7 +298,39 @@ waits on a cook; both open the planning screen. The server also keeps the
 old builds' under-way marker on the plan row; this build neither writes nor
 reads it.
 
+## Steps and Ingredients
+
+The plan's page has a switch, *Steps · Ingredients · Timeline*, over the
+right-hand side on a wide screen and under the Now card on a phone. It opens
+on Steps on both.
+
+**Steps** is every task, hands-on and passive, in start order, a full-width
+row each: its start, a bar in its dish's colour, the dish with its place and
+length, the instruction with no line limit (never an ellipsis), then its
+ingredients, amount first. Hands rows are white, passive ones tinted; the job
+due now is edged in green and a hands job not ticked by its end is amber. The
+oven coming on or changing, five minutes or more free, and the table are
+dividers. A ticked row is struck and faded where it stands, so nothing moves
+under a finger. It opens at the first job not done.
+
+**Ingredients** is everything the feast needs, at its servings with the
+week's changes: one row per ingredient, alphabetical, and under it each dish
+that uses it with its own amount. A tap marks it got out, on this device
+while the page is open; nothing is saved. Two columns on a wide screen.
+
+`FeastIngredients` joins a task's sources (`step:`, `timer:`, `line:`) to
+the recipe's lines. A step's lines go to the hands jobs that cover it, or to
+its passive ones when none does; with several, to those whose words name the
+ingredient, or to the first when none names it. A line the method only
+mentions again is not shown again, and a part of a line says so (*part of
+50 g butter*). When a recipe's steps have changed since the plan was made,
+that dish's steps show no amounts rather than guessed ones. A job that also
+prepares another dish's lines names the dish on each (*4 Parsnips ·
+Roasties*).
+
 ## The timeline
+
+The Timeline tab is the day at a glance.
 
 The plan's page draws the saved plan against the setup it was checked
 against, never against the kitchen or the feast as they are now.
@@ -380,7 +418,10 @@ question and starts nothing, a failed read, sends retried under one id,
 one start per tap); that only the badge and the form's lock read the synced
 run, and only a tap starts one (`test/structure/feast_absence_test.dart`); the first turn against the
 function's `collate_turn`; the row, the form, the kitchen and the question
-sheet. The timeline's layout
+sheet. What each job needs (`feast_ingredients_test.dart`); *Steps* and
+*Ingredients* on a tablet and a phone (`feast_steps_test.dart`): every
+instruction whole, amounts, dividers, ticks that move nothing, late rows and
+where it opens. The timeline's layout
 (`feast_timeline_test.dart`) and its page on a tablet and a phone
 (`feast_timeline_view_test.dart`): a lane per dish and only dishes, place
 words, the oven's strips and pills, a job over its dish's cooking and how a
