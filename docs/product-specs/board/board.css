@@ -2528,7 +2528,6 @@
     .fx-dv.hot::before,.fx-dv.hot::after{border-top:1px dashed #C98A1C;}
     .fx-dv.serve{font-family:'Spectral',serif;font-size:16px;font-weight:600;color:var(--ink);}
     .fx-dv.serve::before,.fx-dv.serve::after{border-top:2px solid var(--aging);}
-    .fx-ink{font:500 11px 'IBM Plex Mono',monospace;letter-spacing:1.5px;color:var(--muted);margin:2px 2px 8px;}
     .fx-inc{background:var(--surface,#fff);border:1px solid var(--line);border-radius:12px;padding:0 14px;}
     .fx-in{display:flex;gap:11px;align-items:flex-start;border-bottom:1px solid var(--line);padding:11px 0;}
     .fx-in:last-child{border-bottom:0;}
