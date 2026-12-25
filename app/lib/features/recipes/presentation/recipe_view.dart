@@ -56,6 +56,7 @@ import '../../timers/domain/cook_timer.dart';
 import '../../timers/presentation/timer_sheet.dart';
 import '../data/recipe_providers.dart';
 import '../domain/effective_lines.dart';
+import '../domain/figure_basis.dart';
 import '../domain/line_display.dart';
 import '../domain/line_override.dart';
 import '../domain/method_step.dart';
@@ -166,10 +167,13 @@ class _RecipeBody extends HookConsumerWidget {
     // Held in a provider rather than the page so Ansi can read the servings
     // on screen and move them; null until the stepper moves, or until an
     // arrival at a cooking's amount seeds it.
+    // Batches, for a recipe that does not say what it serves; servings asked
+    // for on arrival mean nothing to one.
+    final arrival = recipe.servingsBase == null ? null : arrivalServings;
     final servings =
         ref.watch(recipeServingsProvider(recipe.id)) ??
-        arrivalServings ??
-        recipe.servingsBase;
+        arrival ??
+        writtenCountOf(recipe);
     final servingsNotifier = ref.read(
       recipeServingsProvider(recipe.id).notifier,
     );
@@ -178,10 +182,10 @@ class _RecipeBody extends HookConsumerWidget {
     // screen; from then on the stepper and Ansi move it as they always have.
     // After the frame, because a provider cannot change while widgets build.
     useEffect(() {
-      final seed = arrivalServings;
+      final seed = arrival;
       if (seed != null) scheduleMicrotask(() => servingsNotifier.set(seed));
       return null;
-    }, [recipe.id, arrivalServings]);
+    }, [recipe.id, arrival]);
     // Opened at a timer's step, the page opens on the method.
     final tab = useState(step == null ? 0 : 1);
     // What the cook has ticked off in the method. Page-local and unsynced, and
@@ -332,7 +336,11 @@ class _RecipeBody extends HookConsumerWidget {
       offerLineFigures: wide || index == 0,
       inHeader: !wide,
     );
-    final scaler = _ScaleControl(servings: servings, onChanged: setServings);
+    final scaler = _ScaleControl(
+      recipe: recipe,
+      count: servings,
+      onChanged: setServings,
+    );
     final ingredients = _IngredientsTab(
       recipe: recipe,
       servings: servings,
@@ -493,7 +501,7 @@ class _RecipeBody extends HookConsumerWidget {
                   trailing: index != 1
                       ? null
                       : Text(
-                          'for ${servingsWord(servings)}',
+                          'for ${scaleWord(recipe, servings)}',
                           style: ansiMono(size: 11, color: AnsiColors.muted),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -658,7 +666,7 @@ class _AskDoor extends StatelessWidget {
           title: recipe.title,
           servings:
               container.read(recipeServingsProvider(recipe.id)) ??
-              recipe.servingsBase,
+              writtenCountOf(recipe),
           servingsBase: recipe.servingsBase,
           weekKey: plannedWeek,
           struckSteps: [
@@ -1111,9 +1119,10 @@ class _Chips extends StatelessWidget {
         if (keeps != null) _Chip('keeps $keeps d', freshness: true),
         if (recipe.freezable)
           _Chip(freezer == null ? 'freezable' : 'freezable · $freezer d'),
-        _Chip('serves ${formatQuantity(recipe.servingsBase)}'),
+        if (recipe.servingsBase case final serves?)
+          _Chip('serves ${formatQuantity(serves)}'),
         // What one batch makes; a second pill when the yield states two
-        // denominations. Independent of serves.
+        // denominations. Independent of serves, which a recipe may not say.
         for (final label in yieldPillLabels(recipe.yields)) _Chip(label),
         // The printed times, each only when the page (or a human) stated it —
         // never a derived or invented one.
@@ -1227,6 +1236,8 @@ class _IngredientsTab extends ConsumerWidget {
   });
 
   final Recipe recipe;
+
+  /// Servings, or batches when [recipe] does not say what it serves.
   final double servings;
   final ValueChanged<double> onServings;
 
@@ -1401,7 +1412,12 @@ class _IngredientsTab extends ConsumerWidget {
         if (entry.added) scaleLineItem(entry.line, factor),
     ];
 
-    final toggle = FiguresToggle(cost: costReading, onChanged: onReading);
+    final basis = recipe.figureBasis;
+    final toggle = FiguresToggle(
+      cost: costReading,
+      onChanged: onReading,
+      basis: basis,
+    );
 
     Widget line(({LineUses uses, bool excluded}) row) => _line(
       context,
@@ -1497,7 +1513,11 @@ class _IngredientsTab extends ConsumerWidget {
             alignment: Alignment.centerLeft,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: _kScalerWidth),
-              child: _ScaleControl(servings: servings, onChanged: onServings),
+              child: _ScaleControl(
+                recipe: recipe,
+                count: servings,
+                onChanged: onServings,
+              ),
             ),
           ),
           const SizedBox(height: 20),
@@ -1525,18 +1545,19 @@ class _IngredientsTab extends ConsumerWidget {
         // it sits after the last one, exactly where week mode puts it.
         for (final uses in groupLineUses(added))
           line((uses: uses, excluded: false)),
-        // Below the list and clear of the scaler: the per-serving figure is not
-        // driven by the stepper.
+        // Below the list and clear of the scaler: the figure is per one basis,
+        // not driven by the stepper.
         const SizedBox(height: 22),
         // One strip, two readings of the same lines (ADR-0017).
         if (!showPanel)
           const SizedBox.shrink()
         else if (costReading)
-          RecipeCostPanel(summary: cost, header: toggle)
+          RecipeCostPanel(summary: cost, header: toggle, basis: basis)
         else
           RecipeMacroPanel(
             summary: weekSummary ?? recipe.macros,
             header: toggle,
+            basis: basis,
             onFix: (note) => _fix(context, note),
             includedNames: [
               for (final item in lines)
@@ -1764,14 +1785,23 @@ MacroLineNote? _firstNote(LineUses uses, Map<String, MacroLineNote> markers) {
   return null;
 }
 
-/// `Scale to  −  1¾ servings  +`. A part steps to the whole either side of it
-/// (`1¾` reads `1` or `2`), a whole by one, never below one. The servings
-/// themselves are a door: tapped, they become a field that takes any amount
-/// (`1 3/4`, `2.5`), kept on submit or when the field lets go.
+/// `Scale to  −  1¾ servings  +`, or `2 batches` for a recipe that says no
+/// servings. A part steps to the whole either side of it (`1¾` reads `1` or
+/// `2`), a whole by one, never below one. The figure itself is a door: tapped,
+/// it becomes a field that takes any amount (`1 3/4`, `2.5`; in batches also an
+/// amount of what one makes, `160 g`), kept on submit or when the field lets
+/// go.
 class _ScaleControl extends HookWidget {
-  const _ScaleControl({required this.servings, required this.onChanged});
+  const _ScaleControl({
+    required this.recipe,
+    required this.count,
+    required this.onChanged,
+  });
 
-  final double servings;
+  final Recipe recipe;
+
+  /// Servings, or batches when [recipe] does not say what it serves.
+  final double count;
   final ValueChanged<double> onChanged;
 
   @override
@@ -1782,8 +1812,10 @@ class _ScaleControl extends HookWidget {
     void keep() {
       if (!typing.value) return;
       typing.value = false;
-      final typed = servingsFromText(controller.text);
-      if (typed != null && typed != servings) onChanged(typed);
+      final typed = recipe.servingsBase == null
+          ? batchesFromText(controller.text, recipe.yields)
+          : servingsFromText(controller.text);
+      if (typed != null && typed != count) onChanged(typed);
     }
 
     useEffect(() {
@@ -1795,11 +1827,12 @@ class _ScaleControl extends HookWidget {
       return () => focus.removeListener(left);
     }, [focus]);
 
-    final down = wholeBelow(servings);
-    // The servings alone: a factor beside them (`·0.44×`) is the scaling's
+    final down = wholeBelow(count);
+    final noun = recipe.servingsBase == null ? 'batches' : 'servings';
+    // The count alone: a factor beside them (`·0.44×`) is the scaling's
     // arithmetic, not a number a cook acts on.
     final said = Text(
-      servingsWord(servings),
+      scaleWord(recipe, count),
       textAlign: TextAlign.center,
       style: ansiSans(size: 17, weight: FontWeight.w700),
     );
@@ -1820,7 +1853,7 @@ class _ScaleControl extends HookWidget {
             ),
           ),
           onDecrement: down >= 1 ? () => onChanged(down) : null,
-          onIncrement: () => onChanged(wholeAbove(servings)),
+          onIncrement: () => onChanged(wholeAbove(count)),
           value: Expanded(
             flex: 3,
             child: typing.value
@@ -1842,15 +1875,13 @@ class _ScaleControl extends HookWidget {
                   )
                 : Semantics(
                     button: true,
-                    label:
-                        '${formatQuantity(servings)} servings, type an '
-                        'amount',
+                    label: '${formatQuantity(count)} $noun, type an amount',
                     child: ExcludeSemantics(
                       child: GestureDetector(
                         key: const ValueKey('scale-servings'),
                         behavior: HitTestBehavior.opaque,
                         onTap: () {
-                          controller.text = formatQuantity(servings);
+                          controller.text = formatQuantity(count);
                           controller.selection = TextSelection(
                             baseOffset: 0,
                             extentOffset: controller.text.length,
@@ -1889,6 +1920,8 @@ class _MethodTab extends ConsumerWidget {
   });
 
   final Recipe recipe;
+
+  /// Servings, or batches when [recipe] does not say what it serves.
   final double servings;
 
   /// The struck keys, in the shape the class doc describes.

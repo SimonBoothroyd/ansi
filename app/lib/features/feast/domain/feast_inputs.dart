@@ -180,7 +180,7 @@ String feastFingerprint({
 
 /// Each dish of a feast as the breakdown reads it: [recipes] by id, with the
 /// week's [overrides] by recipe id, at the feast's servings. A dish whose
-/// recipe is missing is left out; the caller says so.
+/// recipe is missing, or says no servings, is left out; the caller says so.
 List<FeastRecipePayload> feastPayloadsFor({
   required int servings,
   required List<String> recipeIds,
@@ -188,7 +188,7 @@ List<FeastRecipePayload> feastPayloadsFor({
   required Map<String, List<LineOverride>> overrides,
 }) => [
   for (final id in recipeIds)
-    if (recipes[id] case final recipe?)
+    if (recipes[id] case final recipe? when recipe.servingsBase != null)
       feastRecipePayload(
         feastRecipeAsThisWeek(recipe, overrides[id] ?? const []),
         servings: servings.toDouble(),

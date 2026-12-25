@@ -59,14 +59,16 @@ bool _isWhole(double factor) => (factor - factor.round()).abs() < 1e-9;
 /// The servings a Cook title opens its recipe page at: the batch it names —
 /// the first of [sessions] not cooked yet, else the last — as servings of the
 /// recipe. [CookSession.scaleFactor] times its servings, so a whole batch
-/// opens whole and a component batch at its batches. Null with no sessions.
+/// opens whole and a component batch at its batches. Null with no sessions, and
+/// for a recipe with no servings to say it in.
 double? cookTitleServings(List<CookSession> sessions) {
   if (sessions.isEmpty) return null;
   final session = sessions.firstWhere(
     (s) => !wasCooked(s),
     orElse: () => sessions.last,
   );
-  return session.scaleFactor * session.servingsBase;
+  final base = session.servingsBase;
+  return base == null ? null : session.scaleFactor * base;
 }
 
 /// The recipe card's summary line: the portions the week's own meals plan,
@@ -94,11 +96,21 @@ String coversLine(CookSession session, WeekShape shape, {double? spare}) {
   // A component session covers no meals, so the line names the plans it serves.
   if (session.isComponent) return 'covers ${session.demandedBy.join(' + ')}';
 
-  final covers = session.covers;
+  return _coversMeals(
+    session.covers,
+    shape,
+    spare == null
+        ? formatPortions(session.totalPortions)
+        : '${formatPortions(spare)} spare',
+  );
+}
+
+String _coversMeals(
+  List<CoveredMeal> covers,
+  WeekShape shape,
+  String portions,
+) {
   final slots = {for (final m in covers) m.mealSlot.toLowerCase()};
-  final portions = spare == null
-      ? formatPortions(session.totalPortions)
-      : '${formatPortions(spare)} spare';
 
   // A meal of the next week picked from this cooking is `next Thu`.
   String day(int d) =>
@@ -304,6 +316,58 @@ String gapHeadline(ComponentGap gap) => switch (gap.reason) {
 /// One way to the fix for a gap: what the button says and the editor
 /// location it opens, landed on the fix.
 typedef GapFix = ({String label, String location});
+
+/// Everything a gap card says, gathered once so the phone's card and the wide
+/// sheet's row print the same words: a sub-recipe the plan could not derive
+/// ([componentGapSpeech]), or a planned recipe with no servings to scale by
+/// ([mealGapSpeech]).
+typedef GapSpeech = ({
+  String recipeId,
+  String title,
+
+  /// The reason, in three or four words.
+  String reason,
+
+  /// The days a batch is wanted, and how the card says them.
+  List<int> days,
+  String when,
+  String covers,
+  String headline,
+  List<GapFix> fixes,
+});
+
+GapSpeech componentGapSpeech(ComponentGap gap, WeekShape shape) {
+  final days = [for (final d in gap.demandedBy) d.cookDay];
+  return (
+    recipeId: gap.recipeId,
+    title: componentCardTitle(
+      gap.title,
+      gap.demandedBy.map((d) => d.title).toSet().toList(),
+    ),
+    reason: gapSummaryLine(gap),
+    days: days,
+    when: componentWhenLabel(days, shape),
+    covers: gapCoversLine(gap, shape),
+    headline: gapHeadline(gap),
+    fixes: gapFixes(gap),
+  );
+}
+
+/// *Garam Masala doesn't say how many it serves*: its meals ask for portions,
+/// and nothing says how many the recipe makes.
+GapSpeech mealGapSpeech(MealGap gap, WeekShape shape) => (
+  recipeId: gap.recipeId,
+  title: gap.title,
+  reason: 'servings not set',
+  days: gap.days,
+  when: 'Cook ${gap.days.map(shape.labelShort).join(' + ')}',
+  covers: _coversMeals(gap.meals, shape, formatPortions(gap.portions)),
+  headline: '${gap.title} doesn’t say how many it serves',
+  // Serves is at the top of the editor, so it needs no landing of its own.
+  fixes: [
+    (label: 'Set the servings', location: recipeEditorLocation(gap.recipeId)),
+  ],
+);
 
 /// The buttons a gap card carries, one per place its fix lives. A missing or
 /// unanswerable yield is fixed on the sub-recipe's MAKES; a missing amount, a

@@ -194,7 +194,9 @@ PlannedCost sumPlannedCost(
           continue;
         }
         if (summary.perServingCents == null) {
-          // The recipe's unpriced lines, passed through by name.
+          // The recipe's unpriced lines, passed through by name; with none,
+          // it is the recipe that does not say what a portion is.
+          if (summary.unpriced.isEmpty && !summary.incomplete) name(label);
           for (final note in summary.unpriced) {
             name(note.name);
           }

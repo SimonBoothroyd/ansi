@@ -63,8 +63,9 @@ class CookSheet extends ConsumerWidget {
         if (recipe.mealSessions.isNotEmpty) _MealRow(recipe: recipe),
         if (recipe.componentSessions.isNotEmpty) _ComponentRow(recipe: recipe),
       ],
-      // Components the plan could not derive: a named gap, never a ×1.
-      for (final gap in plan.gaps) _GapRow(gap: gap),
+      // What the plan could not scale: a named gap, never a ×1.
+      for (final gap in plan.mealGaps) _GapRow(gap: mealGapSpeech(gap, shape)),
+      for (final gap in plan.gaps) _GapRow(gap: componentGapSpeech(gap, shape)),
     ];
 
     return Padding(
@@ -347,27 +348,20 @@ class _ComponentRow extends ConsumerWidget {
   }
 }
 
-/// A component the plan could not derive: the days a batch is wanted, no scale
+/// Something the plan could not scale: the days a batch is wanted, no scale
 /// anywhere, and a door to each place its fix lives.
-class _GapRow extends ConsumerWidget {
+class _GapRow extends StatelessWidget {
   const _GapRow({required this.gap});
 
-  final ComponentGap gap;
+  final GapSpeech gap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final shape = ref.watch(weekShapeProvider);
-    final parents = gap.demandedBy.map((d) => d.title).toSet().toList();
-    final days = gap.demandedBy.map((d) => d.cookDay);
-
+  Widget build(BuildContext context) {
     return _SheetRow(
-      name: _Name(
-        title: componentCardTitle(gap.title, parents),
-        facts: gapSummaryLine(gap),
-      ),
+      name: _Name(title: gap.title, facts: gap.reason),
       track: CookTrack(
         rowKey: '${gap.recipeId}-gap',
-        days: cookTrackDaysForGap(days),
+        days: cookTrackDaysForGap(gap.days),
       ),
       says: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -378,7 +372,7 @@ class _GapRow extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  componentWhenLabel(days, shape),
+                  gap.when,
                   style: ansiMono(size: 10, color: AnsiColors.herbDeep),
                 ),
               ),
@@ -391,15 +385,15 @@ class _GapRow extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(top: 5),
             child: Text(
-              gapCoversLine(gap, shape),
+              gap.covers,
               style: ansiMono(
                 size: 9.5,
                 color: AnsiColors.muted,
               ).copyWith(height: 1.45),
             ),
           ),
-          _MarginNote(gapHeadline(gap)),
-          for (final fix in gapFixes(gap))
+          _MarginNote(gap.headline),
+          for (final fix in gap.fixes)
             _MarginDoor(
               label: fix.label,
               onTap: () => context.pushOnce(fix.location),

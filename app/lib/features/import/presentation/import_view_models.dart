@@ -97,7 +97,7 @@ class ImportReconciling extends ImportState {
 
   /// The serving count the preview scales against — the header's, read
   /// through so the preview and the commit cannot disagree.
-  double get servings => header.servingsBase;
+  double? get servings => header.servingsBase;
 
   /// The [ReconLine] behind [lineIndex]: the payload's own, or a stand-in
   /// carrying only the picked name for a line the review minted (its index is

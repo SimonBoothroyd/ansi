@@ -115,7 +115,7 @@ class SqliteShoppingRepository implements ShoppingRepository {
     String weekKey, {
     Set<String> leaveOut = const {},
   }) async {
-    final (cook, unresolved, optional, retiredLines) =
+    final (cook, unscaled, unresolved, optional, retiredLines) =
         await _deriveCookContributions(weekKey, leaveOut: leaveOut);
     // The week's own entries, not only its cook sessions.
     final (planned, retiredPlanned) = await _derivePlannedIngredients(weekKey);
@@ -133,6 +133,7 @@ class SqliteShoppingRepository implements ShoppingRepository {
       meta: meta,
       weekdayShort: _weekShape.shortLabels,
       atHome: atHome,
+      unscaledMeals: unscaled,
       unresolvedComponents: unresolved,
       optionalLines: optional,
       // Both walks can meet a retired row; the shopper reads one sorted list.
@@ -229,12 +230,13 @@ class SqliteShoppingRepository implements ShoppingRepository {
   /// Component sessions flow through the same pipeline and carry an extra
   /// provenance segment naming the plan they serve; a component line itself
   /// never becomes an item. Lines pass through [effectiveLines] first. Returns
-  /// the contributions, the unresolved-component echoes, the
-  /// optional-lines-not-listed echoes, and the lines whose ingredient is
-  /// retired.
+  /// the contributions, the meals nothing scales, the unresolved-component
+  /// echoes, the optional-lines-not-listed echoes, and the lines whose
+  /// ingredient is retired.
   Future<
     (
       List<CookContributionInput>,
+      List<UnscaledMealNote>,
       List<UnresolvedComponentNote>,
       List<OptionalLinesNote>,
       List<RetiredIngredientNote>,
@@ -253,6 +255,7 @@ class SqliteShoppingRepository implements ShoppingRepository {
     if (planned.recipes.isEmpty) {
       return (
         const <CookContributionInput>[],
+        const <UnscaledMealNote>[],
         const <UnresolvedComponentNote>[],
         const <OptionalLinesNote>[],
         const <RetiredIngredientNote>[],
@@ -382,7 +385,11 @@ class SqliteShoppingRepository implements ShoppingRepository {
         (recipeId: e.key, recipeTitle: titles[e.key] ?? '', count: e.value),
     ]..sort((a, b) => a.recipeTitle.compareTo(b.recipeTitle));
     optionalNotes.sort((a, b) => a.recipeTitle.compareTo(b.recipeTitle));
-    return (contributions, unresolved, optionalNotes, retiredNotes);
+    final unscaled = <UnscaledMealNote>[
+      for (final gap in plan.mealGaps)
+        (recipeId: gap.recipeId, recipeTitle: gap.title),
+    ];
+    return (contributions, unscaled, unresolved, optionalNotes, retiredNotes);
   }
 
   /// The seam's answer in this file's row shape. An untouched line keeps the

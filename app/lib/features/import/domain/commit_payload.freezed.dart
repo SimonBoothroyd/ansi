@@ -831,7 +831,7 @@ as String,
 /// @nodoc
 mixin _$CommitPayload {
 
- String get title; double get servingsBase; String? get servingsRaw;/// What one batch makes, as the review's header states it: prefilled from
+ String get title; double? get servingsBase; String? get servingsRaw;/// What one batch makes, as the review's header states it: prefilled from
 /// `yield_raw` only when that was a plain amount and unit, else whatever
 /// the human typed. Both halves or neither. A second denomination has the
 /// same two slots.
@@ -874,7 +874,7 @@ abstract mixin class $CommitPayloadCopyWith<$Res>  {
   factory $CommitPayloadCopyWith(CommitPayload value, $Res Function(CommitPayload) _then) = _$CommitPayloadCopyWithImpl;
 @useResult
 $Res call({
- String title, double servingsBase, String? servingsRaw, double? yieldQty, Unit? yieldUnit, double? yieldQty2, Unit? yieldUnit2, int? cookTimeSeconds, int? totalTimeSeconds, int? keepsForDays, bool freezable, int? freezerDays, String? bookId, String? sectionId, List<RecipeMeasure> measures, List<CommitGroup> groups, List<Step> steps, List<CommitCorrection> corrections
+ String title, double? servingsBase, String? servingsRaw, double? yieldQty, Unit? yieldUnit, double? yieldQty2, Unit? yieldUnit2, int? cookTimeSeconds, int? totalTimeSeconds, int? keepsForDays, bool freezable, int? freezerDays, String? bookId, String? sectionId, List<RecipeMeasure> measures, List<CommitGroup> groups, List<Step> steps, List<CommitCorrection> corrections
 });
 
 
@@ -891,11 +891,11 @@ class _$CommitPayloadCopyWithImpl<$Res>
 
 /// Create a copy of CommitPayload
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? title = null,Object? servingsBase = null,Object? servingsRaw = freezed,Object? yieldQty = freezed,Object? yieldUnit = freezed,Object? yieldQty2 = freezed,Object? yieldUnit2 = freezed,Object? cookTimeSeconds = freezed,Object? totalTimeSeconds = freezed,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? bookId = freezed,Object? sectionId = freezed,Object? measures = null,Object? groups = null,Object? steps = null,Object? corrections = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? title = null,Object? servingsBase = freezed,Object? servingsRaw = freezed,Object? yieldQty = freezed,Object? yieldUnit = freezed,Object? yieldQty2 = freezed,Object? yieldUnit2 = freezed,Object? cookTimeSeconds = freezed,Object? totalTimeSeconds = freezed,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? bookId = freezed,Object? sectionId = freezed,Object? measures = null,Object? groups = null,Object? steps = null,Object? corrections = null,}) {
   return _then(_self.copyWith(
 title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
-as String,servingsBase: null == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
-as double,servingsRaw: freezed == servingsRaw ? _self.servingsRaw : servingsRaw // ignore: cast_nullable_to_non_nullable
+as String,servingsBase: freezed == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
+as double?,servingsRaw: freezed == servingsRaw ? _self.servingsRaw : servingsRaw // ignore: cast_nullable_to_non_nullable
 as String?,yieldQty: freezed == yieldQty ? _self.yieldQty : yieldQty // ignore: cast_nullable_to_non_nullable
 as double?,yieldUnit: freezed == yieldUnit ? _self.yieldUnit : yieldUnit // ignore: cast_nullable_to_non_nullable
 as Unit?,yieldQty2: freezed == yieldQty2 ? _self.yieldQty2 : yieldQty2 // ignore: cast_nullable_to_non_nullable
@@ -996,7 +996,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String title,  double servingsBase,  String? servingsRaw,  double? yieldQty,  Unit? yieldUnit,  double? yieldQty2,  Unit? yieldUnit2,  int? cookTimeSeconds,  int? totalTimeSeconds,  int? keepsForDays,  bool freezable,  int? freezerDays,  String? bookId,  String? sectionId,  List<RecipeMeasure> measures,  List<CommitGroup> groups,  List<Step> steps,  List<CommitCorrection> corrections)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String title,  double? servingsBase,  String? servingsRaw,  double? yieldQty,  Unit? yieldUnit,  double? yieldQty2,  Unit? yieldUnit2,  int? cookTimeSeconds,  int? totalTimeSeconds,  int? keepsForDays,  bool freezable,  int? freezerDays,  String? bookId,  String? sectionId,  List<RecipeMeasure> measures,  List<CommitGroup> groups,  List<Step> steps,  List<CommitCorrection> corrections)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CommitPayload() when $default != null:
 return $default(_that.title,_that.servingsBase,_that.servingsRaw,_that.yieldQty,_that.yieldUnit,_that.yieldQty2,_that.yieldUnit2,_that.cookTimeSeconds,_that.totalTimeSeconds,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.bookId,_that.sectionId,_that.measures,_that.groups,_that.steps,_that.corrections);case _:
@@ -1017,7 +1017,7 @@ return $default(_that.title,_that.servingsBase,_that.servingsRaw,_that.yieldQty,
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String title,  double servingsBase,  String? servingsRaw,  double? yieldQty,  Unit? yieldUnit,  double? yieldQty2,  Unit? yieldUnit2,  int? cookTimeSeconds,  int? totalTimeSeconds,  int? keepsForDays,  bool freezable,  int? freezerDays,  String? bookId,  String? sectionId,  List<RecipeMeasure> measures,  List<CommitGroup> groups,  List<Step> steps,  List<CommitCorrection> corrections)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String title,  double? servingsBase,  String? servingsRaw,  double? yieldQty,  Unit? yieldUnit,  double? yieldQty2,  Unit? yieldUnit2,  int? cookTimeSeconds,  int? totalTimeSeconds,  int? keepsForDays,  bool freezable,  int? freezerDays,  String? bookId,  String? sectionId,  List<RecipeMeasure> measures,  List<CommitGroup> groups,  List<Step> steps,  List<CommitCorrection> corrections)  $default,) {final _that = this;
 switch (_that) {
 case _CommitPayload():
 return $default(_that.title,_that.servingsBase,_that.servingsRaw,_that.yieldQty,_that.yieldUnit,_that.yieldQty2,_that.yieldUnit2,_that.cookTimeSeconds,_that.totalTimeSeconds,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.bookId,_that.sectionId,_that.measures,_that.groups,_that.steps,_that.corrections);case _:
@@ -1037,7 +1037,7 @@ return $default(_that.title,_that.servingsBase,_that.servingsRaw,_that.yieldQty,
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String title,  double servingsBase,  String? servingsRaw,  double? yieldQty,  Unit? yieldUnit,  double? yieldQty2,  Unit? yieldUnit2,  int? cookTimeSeconds,  int? totalTimeSeconds,  int? keepsForDays,  bool freezable,  int? freezerDays,  String? bookId,  String? sectionId,  List<RecipeMeasure> measures,  List<CommitGroup> groups,  List<Step> steps,  List<CommitCorrection> corrections)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String title,  double? servingsBase,  String? servingsRaw,  double? yieldQty,  Unit? yieldUnit,  double? yieldQty2,  Unit? yieldUnit2,  int? cookTimeSeconds,  int? totalTimeSeconds,  int? keepsForDays,  bool freezable,  int? freezerDays,  String? bookId,  String? sectionId,  List<RecipeMeasure> measures,  List<CommitGroup> groups,  List<Step> steps,  List<CommitCorrection> corrections)?  $default,) {final _that = this;
 switch (_that) {
 case _CommitPayload() when $default != null:
 return $default(_that.title,_that.servingsBase,_that.servingsRaw,_that.yieldQty,_that.yieldUnit,_that.yieldQty2,_that.yieldUnit2,_that.cookTimeSeconds,_that.totalTimeSeconds,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.bookId,_that.sectionId,_that.measures,_that.groups,_that.steps,_that.corrections);case _:
@@ -1056,7 +1056,7 @@ class _CommitPayload implements CommitPayload {
   
 
 @override final  String title;
-@override final  double servingsBase;
+@override final  double? servingsBase;
 @override final  String? servingsRaw;
 /// What one batch makes, as the review's header states it: prefilled from
 /// `yield_raw` only when that was a plain amount and unit, else whatever
@@ -1144,7 +1144,7 @@ abstract mixin class _$CommitPayloadCopyWith<$Res> implements $CommitPayloadCopy
   factory _$CommitPayloadCopyWith(_CommitPayload value, $Res Function(_CommitPayload) _then) = __$CommitPayloadCopyWithImpl;
 @override @useResult
 $Res call({
- String title, double servingsBase, String? servingsRaw, double? yieldQty, Unit? yieldUnit, double? yieldQty2, Unit? yieldUnit2, int? cookTimeSeconds, int? totalTimeSeconds, int? keepsForDays, bool freezable, int? freezerDays, String? bookId, String? sectionId, List<RecipeMeasure> measures, List<CommitGroup> groups, List<Step> steps, List<CommitCorrection> corrections
+ String title, double? servingsBase, String? servingsRaw, double? yieldQty, Unit? yieldUnit, double? yieldQty2, Unit? yieldUnit2, int? cookTimeSeconds, int? totalTimeSeconds, int? keepsForDays, bool freezable, int? freezerDays, String? bookId, String? sectionId, List<RecipeMeasure> measures, List<CommitGroup> groups, List<Step> steps, List<CommitCorrection> corrections
 });
 
 
@@ -1161,11 +1161,11 @@ class __$CommitPayloadCopyWithImpl<$Res>
 
 /// Create a copy of CommitPayload
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? title = null,Object? servingsBase = null,Object? servingsRaw = freezed,Object? yieldQty = freezed,Object? yieldUnit = freezed,Object? yieldQty2 = freezed,Object? yieldUnit2 = freezed,Object? cookTimeSeconds = freezed,Object? totalTimeSeconds = freezed,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? bookId = freezed,Object? sectionId = freezed,Object? measures = null,Object? groups = null,Object? steps = null,Object? corrections = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? title = null,Object? servingsBase = freezed,Object? servingsRaw = freezed,Object? yieldQty = freezed,Object? yieldUnit = freezed,Object? yieldQty2 = freezed,Object? yieldUnit2 = freezed,Object? cookTimeSeconds = freezed,Object? totalTimeSeconds = freezed,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? bookId = freezed,Object? sectionId = freezed,Object? measures = null,Object? groups = null,Object? steps = null,Object? corrections = null,}) {
   return _then(_CommitPayload(
 title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
-as String,servingsBase: null == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
-as double,servingsRaw: freezed == servingsRaw ? _self.servingsRaw : servingsRaw // ignore: cast_nullable_to_non_nullable
+as String,servingsBase: freezed == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
+as double?,servingsRaw: freezed == servingsRaw ? _self.servingsRaw : servingsRaw // ignore: cast_nullable_to_non_nullable
 as String?,yieldQty: freezed == yieldQty ? _self.yieldQty : yieldQty // ignore: cast_nullable_to_non_nullable
 as double?,yieldUnit: freezed == yieldUnit ? _self.yieldUnit : yieldUnit // ignore: cast_nullable_to_non_nullable
 as Unit?,yieldQty2: freezed == yieldQty2 ? _self.yieldQty2 : yieldQty2 // ignore: cast_nullable_to_non_nullable

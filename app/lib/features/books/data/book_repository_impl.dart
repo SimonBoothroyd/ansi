@@ -75,7 +75,7 @@ class SqliteBookRepository implements BookRepository {
       final summary = RecipeSummary(
         id: r['id'] as String,
         title: r['title'] as String,
-        servingsBase: (r['servings_base'] as num).toDouble(),
+        servingsBase: (r['servings_base'] as num?)?.toDouble(),
         favorite: (r['favorite'] as int? ?? 0) == 1,
         yieldQty: (r['yield_qty'] as num?)?.toDouble(),
         yieldUnit: unitById(r['yield_unit'] as String? ?? ''),

@@ -11,6 +11,7 @@ import 'package:ansi/core/units/measure.dart';
 import 'package:ansi/core/units/units.dart';
 import 'package:ansi/features/planning/domain/planning.dart';
 import 'package:ansi/features/planning/domain/week_macros.dart';
+import 'package:ansi/features/planning/presentation/week_macro_widgets.dart';
 import 'package:ansi/features/recipes/domain/recipe_macros.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -42,6 +43,9 @@ PlanEntry _entry({
 RecipeMacroSummary? _summaries(PlanEntry meal) => switch (meal.recipeId) {
   'ok' => _hundred,
   'stub' => _stub,
+  'spice' => const RecipeMacroSummary(
+    perBatch: Macros(kcal: 320, protein: 16, carb: 32, fat: 8),
+  ),
   _ => null,
 };
 
@@ -107,6 +111,17 @@ PlanEntry _out({
 );
 
 void main() {
+  test('a planned recipe that says no servings is left out, and says why', () {
+    final sum = _sum([
+      _entry(id: 'a'),
+      _entry(id: 'b', recipeId: 'spice', title: 'Garam Masala'),
+    ]);
+    expect(sum.total!.kcal, 200);
+    final note = sum.excluded.single;
+    expect(note.label, 'Garam Masala');
+    expect(exclusionNote(note), contains('servings not set'));
+  });
+
   test('every meal complete: the total is whole and nothing is excluded', () {
     final macros = _sum([_entry(id: 'a'), _entry(id: 'b', day: 1)]);
     // Two meals × two eaters × 100 kcal/serving.

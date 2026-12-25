@@ -122,7 +122,8 @@ FeastStanding? feastStanding(Ref ref, String feastId) {
 
 /// A feast's recipes as this week cooks them, in the feast's order, and the
 /// servings each is made for: what its plan's amounts are read from. Null
-/// while any is still loading; a dish whose recipe is gone is left out.
+/// while any is still loading; a dish whose recipe is gone, or no longer says
+/// what it serves, is left out.
 @riverpod
 FeastCooked? feastCooked(Ref ref, String feastId) {
   final feast = ref.watch(feastByIdProvider(feastId)).asData?.value;
@@ -136,7 +137,7 @@ FeastCooked? feastCooked(Ref ref, String feastId) {
   for (final dish in feast.dishes) {
     final recipe = ref.watch(recipeByIdProvider(dish.recipeId));
     if (!recipe.hasValue) return null;
-    if (recipe.value case final r?) {
+    if (recipe.value case final r? when r.servingsBase != null) {
       recipes.add(
         feastRecipeAsThisWeek(r, overrides[dish.recipeId] ?? const []),
       );

@@ -434,6 +434,28 @@ void main() {
     });
   });
 
+  group('a recipe that does not say what it serves', () {
+    PlannedRecipe spice(Map<int, num> days) =>
+        _recipe(days, id: 'spice', title: 'Spice').copyWith(servingsBase: null);
+
+    test('is a named gap with its meals, never a session at ×1', () {
+      final plan = buildCookPlan([
+        spice({3: 1, 1: 2}),
+        _recipe({0: 2}),
+      ]);
+      expect([for (final r in plan.recipes) r.recipeId], ['r']);
+      final gap = plan.mealGaps.single;
+      expect(gap.recipeId, 'spice');
+      expect(gap.days, [1, 3]);
+      expect(gap.portions, 3);
+      expect(plan.isEmpty, isFalse);
+    });
+
+    test('with no meal this week is not a gap', () {
+      expect(buildCookPlan([spice(const {})]).mealGaps, isEmpty);
+    });
+  });
+
   group('component expansion', () {
     // Sausage Sliders (serves 8) with "¼ cup Romesco Aioli"; the aioli makes
     // 1 cup and keeps 5 days. The exec plan's own worked example.

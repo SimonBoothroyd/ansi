@@ -561,7 +561,9 @@ as List<CoveredMeal>,
 /// @nodoc
 mixin _$PlannedRecipe {
 
- String get recipeId; String get title; double get servingsBase;/// Fridge shelf life in days; drives clustering. Null = unknown, taken to
+ String get recipeId; String get title;/// Null when the recipe does not say what it serves: its meals cannot be
+/// scaled, so the plan names them as a [MealGap].
+ double? get servingsBase;/// Fridge shelf life in days; drives clustering. Null = unknown, taken to
 /// be [kAssumedFridgeDays].
  int? get keepsForDays; bool get freezable;/// Freezer shelf life in days (only when [freezable]). Null = no limit.
  int? get freezerDays;/// The week's meals of it not yet in a cooking.
@@ -597,7 +599,7 @@ abstract mixin class $PlannedRecipeCopyWith<$Res>  {
   factory $PlannedRecipeCopyWith(PlannedRecipe value, $Res Function(PlannedRecipe) _then) = _$PlannedRecipeCopyWithImpl;
 @useResult
 $Res call({
- String recipeId, String title, double servingsBase, int? keepsForDays, bool freezable, int? freezerDays, List<CoveredMeal> meals, List<PlannedCooking> cookings
+ String recipeId, String title, double? servingsBase, int? keepsForDays, bool freezable, int? freezerDays, List<CoveredMeal> meals, List<PlannedCooking> cookings
 });
 
 
@@ -614,12 +616,12 @@ class _$PlannedRecipeCopyWithImpl<$Res>
 
 /// Create a copy of PlannedRecipe
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? recipeId = null,Object? title = null,Object? servingsBase = null,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? meals = null,Object? cookings = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? recipeId = null,Object? title = null,Object? servingsBase = freezed,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? meals = null,Object? cookings = null,}) {
   return _then(_self.copyWith(
 recipeId: null == recipeId ? _self.recipeId : recipeId // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
-as String,servingsBase: null == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
-as double,keepsForDays: freezed == keepsForDays ? _self.keepsForDays : keepsForDays // ignore: cast_nullable_to_non_nullable
+as String,servingsBase: freezed == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
+as double?,keepsForDays: freezed == keepsForDays ? _self.keepsForDays : keepsForDays // ignore: cast_nullable_to_non_nullable
 as int?,freezable: null == freezable ? _self.freezable : freezable // ignore: cast_nullable_to_non_nullable
 as bool,freezerDays: freezed == freezerDays ? _self.freezerDays : freezerDays // ignore: cast_nullable_to_non_nullable
 as int?,meals: null == meals ? _self.meals : meals // ignore: cast_nullable_to_non_nullable
@@ -709,7 +711,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String recipeId,  String title,  double servingsBase,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CoveredMeal> meals,  List<PlannedCooking> cookings)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String recipeId,  String title,  double? servingsBase,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CoveredMeal> meals,  List<PlannedCooking> cookings)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PlannedRecipe() when $default != null:
 return $default(_that.recipeId,_that.title,_that.servingsBase,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.meals,_that.cookings);case _:
@@ -730,7 +732,7 @@ return $default(_that.recipeId,_that.title,_that.servingsBase,_that.keepsForDays
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String recipeId,  String title,  double servingsBase,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CoveredMeal> meals,  List<PlannedCooking> cookings)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String recipeId,  String title,  double? servingsBase,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CoveredMeal> meals,  List<PlannedCooking> cookings)  $default,) {final _that = this;
 switch (_that) {
 case _PlannedRecipe():
 return $default(_that.recipeId,_that.title,_that.servingsBase,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.meals,_that.cookings);case _:
@@ -750,7 +752,7 @@ return $default(_that.recipeId,_that.title,_that.servingsBase,_that.keepsForDays
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String recipeId,  String title,  double servingsBase,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CoveredMeal> meals,  List<PlannedCooking> cookings)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String recipeId,  String title,  double? servingsBase,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CoveredMeal> meals,  List<PlannedCooking> cookings)?  $default,) {final _that = this;
 switch (_that) {
 case _PlannedRecipe() when $default != null:
 return $default(_that.recipeId,_that.title,_that.servingsBase,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.meals,_that.cookings);case _:
@@ -770,7 +772,9 @@ class _PlannedRecipe implements PlannedRecipe {
 
 @override final  String recipeId;
 @override final  String title;
-@override final  double servingsBase;
+/// Null when the recipe does not say what it serves: its meals cannot be
+/// scaled, so the plan names them as a [MealGap].
+@override final  double? servingsBase;
 /// Fridge shelf life in days; drives clustering. Null = unknown, taken to
 /// be [kAssumedFridgeDays].
 @override final  int? keepsForDays;
@@ -826,7 +830,7 @@ abstract mixin class _$PlannedRecipeCopyWith<$Res> implements $PlannedRecipeCopy
   factory _$PlannedRecipeCopyWith(_PlannedRecipe value, $Res Function(_PlannedRecipe) _then) = __$PlannedRecipeCopyWithImpl;
 @override @useResult
 $Res call({
- String recipeId, String title, double servingsBase, int? keepsForDays, bool freezable, int? freezerDays, List<CoveredMeal> meals, List<PlannedCooking> cookings
+ String recipeId, String title, double? servingsBase, int? keepsForDays, bool freezable, int? freezerDays, List<CoveredMeal> meals, List<PlannedCooking> cookings
 });
 
 
@@ -843,12 +847,12 @@ class __$PlannedRecipeCopyWithImpl<$Res>
 
 /// Create a copy of PlannedRecipe
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? recipeId = null,Object? title = null,Object? servingsBase = null,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? meals = null,Object? cookings = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? recipeId = null,Object? title = null,Object? servingsBase = freezed,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? meals = null,Object? cookings = null,}) {
   return _then(_PlannedRecipe(
 recipeId: null == recipeId ? _self.recipeId : recipeId // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
-as String,servingsBase: null == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
-as double,keepsForDays: freezed == keepsForDays ? _self.keepsForDays : keepsForDays // ignore: cast_nullable_to_non_nullable
+as String,servingsBase: freezed == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
+as double?,keepsForDays: freezed == keepsForDays ? _self.keepsForDays : keepsForDays // ignore: cast_nullable_to_non_nullable
 as int?,freezable: null == freezable ? _self.freezable : freezable // ignore: cast_nullable_to_non_nullable
 as bool,freezerDays: freezed == freezerDays ? _self.freezerDays : freezerDays // ignore: cast_nullable_to_non_nullable
 as int?,meals: null == meals ? _self._meals : meals // ignore: cast_nullable_to_non_nullable
@@ -1154,7 +1158,9 @@ as RecipeMeasure?,
 /// @nodoc
 mixin _$CookSession {
 
- String get recipeId; String get recipeTitle; double get servingsBase; int get cookDay; int? get keepsForDays; bool get freezable; int? get freezerDays;/// The meals this batch covers, ascending by day (may include repeats on a
+ String get recipeId; String get recipeTitle;/// Null when the recipe does not say what it serves. Then only a component
+/// session, which counts batches, or a pot an earlier week bought.
+ double? get servingsBase; int get cookDay; int? get keepsForDays; bool get freezable; int? get freezerDays;/// The meals this batch covers, ascending by day (may include repeats on a
 /// day — e.g. a lunch and a dinner of the same dish).
  List<CoveredMeal> get covers;/// The component demands this batch answers. Non-empty exactly
 /// for a component session.
@@ -1195,7 +1201,7 @@ abstract mixin class $CookSessionCopyWith<$Res>  {
   factory $CookSessionCopyWith(CookSession value, $Res Function(CookSession) _then) = _$CookSessionCopyWithImpl;
 @useResult
 $Res call({
- String recipeId, String recipeTitle, double servingsBase, int cookDay, int? keepsForDays, bool freezable, int? freezerDays, List<CoveredMeal> covers, List<ComponentDemand> demands, String? cookingId, double? made, bool wholeBatch
+ String recipeId, String recipeTitle, double? servingsBase, int cookDay, int? keepsForDays, bool freezable, int? freezerDays, List<CoveredMeal> covers, List<ComponentDemand> demands, String? cookingId, double? made, bool wholeBatch
 });
 
 
@@ -1212,12 +1218,12 @@ class _$CookSessionCopyWithImpl<$Res>
 
 /// Create a copy of CookSession
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? recipeId = null,Object? recipeTitle = null,Object? servingsBase = null,Object? cookDay = null,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? covers = null,Object? demands = null,Object? cookingId = freezed,Object? made = freezed,Object? wholeBatch = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? recipeId = null,Object? recipeTitle = null,Object? servingsBase = freezed,Object? cookDay = null,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? covers = null,Object? demands = null,Object? cookingId = freezed,Object? made = freezed,Object? wholeBatch = null,}) {
   return _then(_self.copyWith(
 recipeId: null == recipeId ? _self.recipeId : recipeId // ignore: cast_nullable_to_non_nullable
 as String,recipeTitle: null == recipeTitle ? _self.recipeTitle : recipeTitle // ignore: cast_nullable_to_non_nullable
-as String,servingsBase: null == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
-as double,cookDay: null == cookDay ? _self.cookDay : cookDay // ignore: cast_nullable_to_non_nullable
+as String,servingsBase: freezed == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
+as double?,cookDay: null == cookDay ? _self.cookDay : cookDay // ignore: cast_nullable_to_non_nullable
 as int,keepsForDays: freezed == keepsForDays ? _self.keepsForDays : keepsForDays // ignore: cast_nullable_to_non_nullable
 as int?,freezable: null == freezable ? _self.freezable : freezable // ignore: cast_nullable_to_non_nullable
 as bool,freezerDays: freezed == freezerDays ? _self.freezerDays : freezerDays // ignore: cast_nullable_to_non_nullable
@@ -1311,7 +1317,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String recipeId,  String recipeTitle,  double servingsBase,  int cookDay,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CoveredMeal> covers,  List<ComponentDemand> demands,  String? cookingId,  double? made,  bool wholeBatch)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String recipeId,  String recipeTitle,  double? servingsBase,  int cookDay,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CoveredMeal> covers,  List<ComponentDemand> demands,  String? cookingId,  double? made,  bool wholeBatch)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CookSession() when $default != null:
 return $default(_that.recipeId,_that.recipeTitle,_that.servingsBase,_that.cookDay,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.covers,_that.demands,_that.cookingId,_that.made,_that.wholeBatch);case _:
@@ -1332,7 +1338,7 @@ return $default(_that.recipeId,_that.recipeTitle,_that.servingsBase,_that.cookDa
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String recipeId,  String recipeTitle,  double servingsBase,  int cookDay,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CoveredMeal> covers,  List<ComponentDemand> demands,  String? cookingId,  double? made,  bool wholeBatch)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String recipeId,  String recipeTitle,  double? servingsBase,  int cookDay,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CoveredMeal> covers,  List<ComponentDemand> demands,  String? cookingId,  double? made,  bool wholeBatch)  $default,) {final _that = this;
 switch (_that) {
 case _CookSession():
 return $default(_that.recipeId,_that.recipeTitle,_that.servingsBase,_that.cookDay,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.covers,_that.demands,_that.cookingId,_that.made,_that.wholeBatch);case _:
@@ -1352,7 +1358,7 @@ return $default(_that.recipeId,_that.recipeTitle,_that.servingsBase,_that.cookDa
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String recipeId,  String recipeTitle,  double servingsBase,  int cookDay,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CoveredMeal> covers,  List<ComponentDemand> demands,  String? cookingId,  double? made,  bool wholeBatch)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String recipeId,  String recipeTitle,  double? servingsBase,  int cookDay,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CoveredMeal> covers,  List<ComponentDemand> demands,  String? cookingId,  double? made,  bool wholeBatch)?  $default,) {final _that = this;
 switch (_that) {
 case _CookSession() when $default != null:
 return $default(_that.recipeId,_that.recipeTitle,_that.servingsBase,_that.cookDay,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.covers,_that.demands,_that.cookingId,_that.made,_that.wholeBatch);case _:
@@ -1372,7 +1378,9 @@ class _CookSession extends CookSession {
 
 @override final  String recipeId;
 @override final  String recipeTitle;
-@override final  double servingsBase;
+/// Null when the recipe does not say what it serves. Then only a component
+/// session, which counts batches, or a pot an earlier week bought.
+@override final  double? servingsBase;
 @override final  int cookDay;
 @override final  int? keepsForDays;
 @override@JsonKey() final  bool freezable;
@@ -1439,7 +1447,7 @@ abstract mixin class _$CookSessionCopyWith<$Res> implements $CookSessionCopyWith
   factory _$CookSessionCopyWith(_CookSession value, $Res Function(_CookSession) _then) = __$CookSessionCopyWithImpl;
 @override @useResult
 $Res call({
- String recipeId, String recipeTitle, double servingsBase, int cookDay, int? keepsForDays, bool freezable, int? freezerDays, List<CoveredMeal> covers, List<ComponentDemand> demands, String? cookingId, double? made, bool wholeBatch
+ String recipeId, String recipeTitle, double? servingsBase, int cookDay, int? keepsForDays, bool freezable, int? freezerDays, List<CoveredMeal> covers, List<ComponentDemand> demands, String? cookingId, double? made, bool wholeBatch
 });
 
 
@@ -1456,12 +1464,12 @@ class __$CookSessionCopyWithImpl<$Res>
 
 /// Create a copy of CookSession
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? recipeId = null,Object? recipeTitle = null,Object? servingsBase = null,Object? cookDay = null,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? covers = null,Object? demands = null,Object? cookingId = freezed,Object? made = freezed,Object? wholeBatch = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? recipeId = null,Object? recipeTitle = null,Object? servingsBase = freezed,Object? cookDay = null,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? covers = null,Object? demands = null,Object? cookingId = freezed,Object? made = freezed,Object? wholeBatch = null,}) {
   return _then(_CookSession(
 recipeId: null == recipeId ? _self.recipeId : recipeId // ignore: cast_nullable_to_non_nullable
 as String,recipeTitle: null == recipeTitle ? _self.recipeTitle : recipeTitle // ignore: cast_nullable_to_non_nullable
-as String,servingsBase: null == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
-as double,cookDay: null == cookDay ? _self.cookDay : cookDay // ignore: cast_nullable_to_non_nullable
+as String,servingsBase: freezed == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
+as double?,cookDay: null == cookDay ? _self.cookDay : cookDay // ignore: cast_nullable_to_non_nullable
 as int,keepsForDays: freezed == keepsForDays ? _self.keepsForDays : keepsForDays // ignore: cast_nullable_to_non_nullable
 as int?,freezable: null == freezable ? _self.freezable : freezable // ignore: cast_nullable_to_non_nullable
 as bool,freezerDays: freezed == freezerDays ? _self.freezerDays : freezerDays // ignore: cast_nullable_to_non_nullable
@@ -1480,7 +1488,7 @@ as bool,
 /// @nodoc
 mixin _$RecipeCookPlan {
 
- String get recipeId; String get title; double get servingsBase; int? get keepsForDays; bool get freezable; int? get freezerDays; List<CookSession> get sessions;
+ String get recipeId; String get title; double? get servingsBase; int? get keepsForDays; bool get freezable; int? get freezerDays; List<CookSession> get sessions;
 /// Create a copy of RecipeCookPlan
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1511,7 +1519,7 @@ abstract mixin class $RecipeCookPlanCopyWith<$Res>  {
   factory $RecipeCookPlanCopyWith(RecipeCookPlan value, $Res Function(RecipeCookPlan) _then) = _$RecipeCookPlanCopyWithImpl;
 @useResult
 $Res call({
- String recipeId, String title, double servingsBase, int? keepsForDays, bool freezable, int? freezerDays, List<CookSession> sessions
+ String recipeId, String title, double? servingsBase, int? keepsForDays, bool freezable, int? freezerDays, List<CookSession> sessions
 });
 
 
@@ -1528,12 +1536,12 @@ class _$RecipeCookPlanCopyWithImpl<$Res>
 
 /// Create a copy of RecipeCookPlan
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? recipeId = null,Object? title = null,Object? servingsBase = null,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? sessions = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? recipeId = null,Object? title = null,Object? servingsBase = freezed,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? sessions = null,}) {
   return _then(_self.copyWith(
 recipeId: null == recipeId ? _self.recipeId : recipeId // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
-as String,servingsBase: null == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
-as double,keepsForDays: freezed == keepsForDays ? _self.keepsForDays : keepsForDays // ignore: cast_nullable_to_non_nullable
+as String,servingsBase: freezed == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
+as double?,keepsForDays: freezed == keepsForDays ? _self.keepsForDays : keepsForDays // ignore: cast_nullable_to_non_nullable
 as int?,freezable: null == freezable ? _self.freezable : freezable // ignore: cast_nullable_to_non_nullable
 as bool,freezerDays: freezed == freezerDays ? _self.freezerDays : freezerDays // ignore: cast_nullable_to_non_nullable
 as int?,sessions: null == sessions ? _self.sessions : sessions // ignore: cast_nullable_to_non_nullable
@@ -1622,7 +1630,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String recipeId,  String title,  double servingsBase,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CookSession> sessions)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String recipeId,  String title,  double? servingsBase,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CookSession> sessions)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _RecipeCookPlan() when $default != null:
 return $default(_that.recipeId,_that.title,_that.servingsBase,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.sessions);case _:
@@ -1643,7 +1651,7 @@ return $default(_that.recipeId,_that.title,_that.servingsBase,_that.keepsForDays
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String recipeId,  String title,  double servingsBase,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CookSession> sessions)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String recipeId,  String title,  double? servingsBase,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CookSession> sessions)  $default,) {final _that = this;
 switch (_that) {
 case _RecipeCookPlan():
 return $default(_that.recipeId,_that.title,_that.servingsBase,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.sessions);case _:
@@ -1663,7 +1671,7 @@ return $default(_that.recipeId,_that.title,_that.servingsBase,_that.keepsForDays
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String recipeId,  String title,  double servingsBase,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CookSession> sessions)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String recipeId,  String title,  double? servingsBase,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CookSession> sessions)?  $default,) {final _that = this;
 switch (_that) {
 case _RecipeCookPlan() when $default != null:
 return $default(_that.recipeId,_that.title,_that.servingsBase,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.sessions);case _:
@@ -1683,7 +1691,7 @@ class _RecipeCookPlan extends RecipeCookPlan {
 
 @override final  String recipeId;
 @override final  String title;
-@override final  double servingsBase;
+@override final  double? servingsBase;
 @override final  int? keepsForDays;
 @override@JsonKey() final  bool freezable;
 @override final  int? freezerDays;
@@ -1725,7 +1733,7 @@ abstract mixin class _$RecipeCookPlanCopyWith<$Res> implements $RecipeCookPlanCo
   factory _$RecipeCookPlanCopyWith(_RecipeCookPlan value, $Res Function(_RecipeCookPlan) _then) = __$RecipeCookPlanCopyWithImpl;
 @override @useResult
 $Res call({
- String recipeId, String title, double servingsBase, int? keepsForDays, bool freezable, int? freezerDays, List<CookSession> sessions
+ String recipeId, String title, double? servingsBase, int? keepsForDays, bool freezable, int? freezerDays, List<CookSession> sessions
 });
 
 
@@ -1742,12 +1750,12 @@ class __$RecipeCookPlanCopyWithImpl<$Res>
 
 /// Create a copy of RecipeCookPlan
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? recipeId = null,Object? title = null,Object? servingsBase = null,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? sessions = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? recipeId = null,Object? title = null,Object? servingsBase = freezed,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? sessions = null,}) {
   return _then(_RecipeCookPlan(
 recipeId: null == recipeId ? _self.recipeId : recipeId // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
-as String,servingsBase: null == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
-as double,keepsForDays: freezed == keepsForDays ? _self.keepsForDays : keepsForDays // ignore: cast_nullable_to_non_nullable
+as String,servingsBase: freezed == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
+as double?,keepsForDays: freezed == keepsForDays ? _self.keepsForDays : keepsForDays // ignore: cast_nullable_to_non_nullable
 as int?,freezable: null == freezable ? _self.freezable : freezable // ignore: cast_nullable_to_non_nullable
 as bool,freezerDays: freezed == freezerDays ? _self.freezerDays : freezerDays // ignore: cast_nullable_to_non_nullable
 as int?,sessions: null == sessions ? _self._sessions : sessions // ignore: cast_nullable_to_non_nullable
@@ -2335,9 +2343,282 @@ as List<ComponentDemandSource>,
 }
 
 /// @nodoc
+mixin _$MealGap {
+
+ String get recipeId; String get title;/// The week's own meals of it, ascending by day.
+ List<CoveredMeal> get meals;
+/// Create a copy of MealGap
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$MealGapCopyWith<MealGap> get copyWith => _$MealGapCopyWithImpl<MealGap>(this as MealGap, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MealGap&&(identical(other.recipeId, recipeId) || other.recipeId == recipeId)&&(identical(other.title, title) || other.title == title)&&const DeepCollectionEquality().equals(other.meals, meals));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,recipeId,title,const DeepCollectionEquality().hash(meals));
+
+@override
+String toString() {
+  return 'MealGap(recipeId: $recipeId, title: $title, meals: $meals)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $MealGapCopyWith<$Res>  {
+  factory $MealGapCopyWith(MealGap value, $Res Function(MealGap) _then) = _$MealGapCopyWithImpl;
+@useResult
+$Res call({
+ String recipeId, String title, List<CoveredMeal> meals
+});
+
+
+
+
+}
+/// @nodoc
+class _$MealGapCopyWithImpl<$Res>
+    implements $MealGapCopyWith<$Res> {
+  _$MealGapCopyWithImpl(this._self, this._then);
+
+  final MealGap _self;
+  final $Res Function(MealGap) _then;
+
+/// Create a copy of MealGap
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? recipeId = null,Object? title = null,Object? meals = null,}) {
+  return _then(_self.copyWith(
+recipeId: null == recipeId ? _self.recipeId : recipeId // ignore: cast_nullable_to_non_nullable
+as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
+as String,meals: null == meals ? _self.meals : meals // ignore: cast_nullable_to_non_nullable
+as List<CoveredMeal>,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [MealGap].
+extension MealGapPatterns on MealGap {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _MealGap value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _MealGap() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _MealGap value)  $default,){
+final _that = this;
+switch (_that) {
+case _MealGap():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _MealGap value)?  $default,){
+final _that = this;
+switch (_that) {
+case _MealGap() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String recipeId,  String title,  List<CoveredMeal> meals)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _MealGap() when $default != null:
+return $default(_that.recipeId,_that.title,_that.meals);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String recipeId,  String title,  List<CoveredMeal> meals)  $default,) {final _that = this;
+switch (_that) {
+case _MealGap():
+return $default(_that.recipeId,_that.title,_that.meals);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String recipeId,  String title,  List<CoveredMeal> meals)?  $default,) {final _that = this;
+switch (_that) {
+case _MealGap() when $default != null:
+return $default(_that.recipeId,_that.title,_that.meals);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class _MealGap extends MealGap {
+  const _MealGap({required this.recipeId, required this.title, final  List<CoveredMeal> meals = const <CoveredMeal>[]}): _meals = meals,super._();
+  
+
+@override final  String recipeId;
+@override final  String title;
+/// The week's own meals of it, ascending by day.
+ final  List<CoveredMeal> _meals;
+/// The week's own meals of it, ascending by day.
+@override@JsonKey() List<CoveredMeal> get meals {
+  if (_meals is EqualUnmodifiableListView) return _meals;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_meals);
+}
+
+
+/// Create a copy of MealGap
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$MealGapCopyWith<_MealGap> get copyWith => __$MealGapCopyWithImpl<_MealGap>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _MealGap&&(identical(other.recipeId, recipeId) || other.recipeId == recipeId)&&(identical(other.title, title) || other.title == title)&&const DeepCollectionEquality().equals(other._meals, _meals));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,recipeId,title,const DeepCollectionEquality().hash(_meals));
+
+@override
+String toString() {
+  return 'MealGap(recipeId: $recipeId, title: $title, meals: $meals)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$MealGapCopyWith<$Res> implements $MealGapCopyWith<$Res> {
+  factory _$MealGapCopyWith(_MealGap value, $Res Function(_MealGap) _then) = __$MealGapCopyWithImpl;
+@override @useResult
+$Res call({
+ String recipeId, String title, List<CoveredMeal> meals
+});
+
+
+
+
+}
+/// @nodoc
+class __$MealGapCopyWithImpl<$Res>
+    implements _$MealGapCopyWith<$Res> {
+  __$MealGapCopyWithImpl(this._self, this._then);
+
+  final _MealGap _self;
+  final $Res Function(_MealGap) _then;
+
+/// Create a copy of MealGap
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? recipeId = null,Object? title = null,Object? meals = null,}) {
+  return _then(_MealGap(
+recipeId: null == recipeId ? _self.recipeId : recipeId // ignore: cast_nullable_to_non_nullable
+as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
+as String,meals: null == meals ? _self._meals : meals // ignore: cast_nullable_to_non_nullable
+as List<CoveredMeal>,
+  ));
+}
+
+
+}
+
+/// @nodoc
 mixin _$CookPlan {
 
- List<RecipeCookPlan> get recipes; List<ComponentGap> get gaps;/// This week's meals of a cooking bought in an earlier week, by entry id,
+ List<RecipeCookPlan> get recipes; List<ComponentGap> get gaps;/// The planned recipes with no servings to scale by, by first day.
+ List<MealGap> get mealGaps;/// This week's meals of a cooking bought in an earlier week, by entry id,
 /// each with that cooking's session counted from this week's first day
 /// (so its cook day is below 0). Not cooked, bought or costed here.
  Map<String, CookSession> get eatenFromEarlier;
@@ -2351,16 +2632,16 @@ $CookPlanCopyWith<CookPlan> get copyWith => _$CookPlanCopyWithImpl<CookPlan>(thi
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CookPlan&&const DeepCollectionEquality().equals(other.recipes, recipes)&&const DeepCollectionEquality().equals(other.gaps, gaps)&&const DeepCollectionEquality().equals(other.eatenFromEarlier, eatenFromEarlier));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CookPlan&&const DeepCollectionEquality().equals(other.recipes, recipes)&&const DeepCollectionEquality().equals(other.gaps, gaps)&&const DeepCollectionEquality().equals(other.mealGaps, mealGaps)&&const DeepCollectionEquality().equals(other.eatenFromEarlier, eatenFromEarlier));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(recipes),const DeepCollectionEquality().hash(gaps),const DeepCollectionEquality().hash(eatenFromEarlier));
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(recipes),const DeepCollectionEquality().hash(gaps),const DeepCollectionEquality().hash(mealGaps),const DeepCollectionEquality().hash(eatenFromEarlier));
 
 @override
 String toString() {
-  return 'CookPlan(recipes: $recipes, gaps: $gaps, eatenFromEarlier: $eatenFromEarlier)';
+  return 'CookPlan(recipes: $recipes, gaps: $gaps, mealGaps: $mealGaps, eatenFromEarlier: $eatenFromEarlier)';
 }
 
 
@@ -2371,7 +2652,7 @@ abstract mixin class $CookPlanCopyWith<$Res>  {
   factory $CookPlanCopyWith(CookPlan value, $Res Function(CookPlan) _then) = _$CookPlanCopyWithImpl;
 @useResult
 $Res call({
- List<RecipeCookPlan> recipes, List<ComponentGap> gaps, Map<String, CookSession> eatenFromEarlier
+ List<RecipeCookPlan> recipes, List<ComponentGap> gaps, List<MealGap> mealGaps, Map<String, CookSession> eatenFromEarlier
 });
 
 
@@ -2388,11 +2669,12 @@ class _$CookPlanCopyWithImpl<$Res>
 
 /// Create a copy of CookPlan
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? recipes = null,Object? gaps = null,Object? eatenFromEarlier = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? recipes = null,Object? gaps = null,Object? mealGaps = null,Object? eatenFromEarlier = null,}) {
   return _then(_self.copyWith(
 recipes: null == recipes ? _self.recipes : recipes // ignore: cast_nullable_to_non_nullable
 as List<RecipeCookPlan>,gaps: null == gaps ? _self.gaps : gaps // ignore: cast_nullable_to_non_nullable
-as List<ComponentGap>,eatenFromEarlier: null == eatenFromEarlier ? _self.eatenFromEarlier : eatenFromEarlier // ignore: cast_nullable_to_non_nullable
+as List<ComponentGap>,mealGaps: null == mealGaps ? _self.mealGaps : mealGaps // ignore: cast_nullable_to_non_nullable
+as List<MealGap>,eatenFromEarlier: null == eatenFromEarlier ? _self.eatenFromEarlier : eatenFromEarlier // ignore: cast_nullable_to_non_nullable
 as Map<String, CookSession>,
   ));
 }
@@ -2478,10 +2760,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<RecipeCookPlan> recipes,  List<ComponentGap> gaps,  Map<String, CookSession> eatenFromEarlier)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<RecipeCookPlan> recipes,  List<ComponentGap> gaps,  List<MealGap> mealGaps,  Map<String, CookSession> eatenFromEarlier)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CookPlan() when $default != null:
-return $default(_that.recipes,_that.gaps,_that.eatenFromEarlier);case _:
+return $default(_that.recipes,_that.gaps,_that.mealGaps,_that.eatenFromEarlier);case _:
   return orElse();
 
 }
@@ -2499,10 +2781,10 @@ return $default(_that.recipes,_that.gaps,_that.eatenFromEarlier);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<RecipeCookPlan> recipes,  List<ComponentGap> gaps,  Map<String, CookSession> eatenFromEarlier)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<RecipeCookPlan> recipes,  List<ComponentGap> gaps,  List<MealGap> mealGaps,  Map<String, CookSession> eatenFromEarlier)  $default,) {final _that = this;
 switch (_that) {
 case _CookPlan():
-return $default(_that.recipes,_that.gaps,_that.eatenFromEarlier);case _:
+return $default(_that.recipes,_that.gaps,_that.mealGaps,_that.eatenFromEarlier);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2519,10 +2801,10 @@ return $default(_that.recipes,_that.gaps,_that.eatenFromEarlier);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<RecipeCookPlan> recipes,  List<ComponentGap> gaps,  Map<String, CookSession> eatenFromEarlier)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<RecipeCookPlan> recipes,  List<ComponentGap> gaps,  List<MealGap> mealGaps,  Map<String, CookSession> eatenFromEarlier)?  $default,) {final _that = this;
 switch (_that) {
 case _CookPlan() when $default != null:
-return $default(_that.recipes,_that.gaps,_that.eatenFromEarlier);case _:
+return $default(_that.recipes,_that.gaps,_that.mealGaps,_that.eatenFromEarlier);case _:
   return null;
 
 }
@@ -2534,7 +2816,7 @@ return $default(_that.recipes,_that.gaps,_that.eatenFromEarlier);case _:
 
 
 class _CookPlan extends CookPlan {
-  const _CookPlan({final  List<RecipeCookPlan> recipes = const <RecipeCookPlan>[], final  List<ComponentGap> gaps = const <ComponentGap>[], final  Map<String, CookSession> eatenFromEarlier = const <String, CookSession>{}}): _recipes = recipes,_gaps = gaps,_eatenFromEarlier = eatenFromEarlier,super._();
+  const _CookPlan({final  List<RecipeCookPlan> recipes = const <RecipeCookPlan>[], final  List<ComponentGap> gaps = const <ComponentGap>[], final  List<MealGap> mealGaps = const <MealGap>[], final  Map<String, CookSession> eatenFromEarlier = const <String, CookSession>{}}): _recipes = recipes,_gaps = gaps,_mealGaps = mealGaps,_eatenFromEarlier = eatenFromEarlier,super._();
   
 
  final  List<RecipeCookPlan> _recipes;
@@ -2549,6 +2831,15 @@ class _CookPlan extends CookPlan {
   if (_gaps is EqualUnmodifiableListView) return _gaps;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(_gaps);
+}
+
+/// The planned recipes with no servings to scale by, by first day.
+ final  List<MealGap> _mealGaps;
+/// The planned recipes with no servings to scale by, by first day.
+@override@JsonKey() List<MealGap> get mealGaps {
+  if (_mealGaps is EqualUnmodifiableListView) return _mealGaps;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_mealGaps);
 }
 
 /// This week's meals of a cooking bought in an earlier week, by entry id,
@@ -2575,16 +2866,16 @@ _$CookPlanCopyWith<_CookPlan> get copyWith => __$CookPlanCopyWithImpl<_CookPlan>
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CookPlan&&const DeepCollectionEquality().equals(other._recipes, _recipes)&&const DeepCollectionEquality().equals(other._gaps, _gaps)&&const DeepCollectionEquality().equals(other._eatenFromEarlier, _eatenFromEarlier));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CookPlan&&const DeepCollectionEquality().equals(other._recipes, _recipes)&&const DeepCollectionEquality().equals(other._gaps, _gaps)&&const DeepCollectionEquality().equals(other._mealGaps, _mealGaps)&&const DeepCollectionEquality().equals(other._eatenFromEarlier, _eatenFromEarlier));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_recipes),const DeepCollectionEquality().hash(_gaps),const DeepCollectionEquality().hash(_eatenFromEarlier));
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_recipes),const DeepCollectionEquality().hash(_gaps),const DeepCollectionEquality().hash(_mealGaps),const DeepCollectionEquality().hash(_eatenFromEarlier));
 
 @override
 String toString() {
-  return 'CookPlan(recipes: $recipes, gaps: $gaps, eatenFromEarlier: $eatenFromEarlier)';
+  return 'CookPlan(recipes: $recipes, gaps: $gaps, mealGaps: $mealGaps, eatenFromEarlier: $eatenFromEarlier)';
 }
 
 
@@ -2595,7 +2886,7 @@ abstract mixin class _$CookPlanCopyWith<$Res> implements $CookPlanCopyWith<$Res>
   factory _$CookPlanCopyWith(_CookPlan value, $Res Function(_CookPlan) _then) = __$CookPlanCopyWithImpl;
 @override @useResult
 $Res call({
- List<RecipeCookPlan> recipes, List<ComponentGap> gaps, Map<String, CookSession> eatenFromEarlier
+ List<RecipeCookPlan> recipes, List<ComponentGap> gaps, List<MealGap> mealGaps, Map<String, CookSession> eatenFromEarlier
 });
 
 
@@ -2612,11 +2903,12 @@ class __$CookPlanCopyWithImpl<$Res>
 
 /// Create a copy of CookPlan
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? recipes = null,Object? gaps = null,Object? eatenFromEarlier = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? recipes = null,Object? gaps = null,Object? mealGaps = null,Object? eatenFromEarlier = null,}) {
   return _then(_CookPlan(
 recipes: null == recipes ? _self._recipes : recipes // ignore: cast_nullable_to_non_nullable
 as List<RecipeCookPlan>,gaps: null == gaps ? _self._gaps : gaps // ignore: cast_nullable_to_non_nullable
-as List<ComponentGap>,eatenFromEarlier: null == eatenFromEarlier ? _self._eatenFromEarlier : eatenFromEarlier // ignore: cast_nullable_to_non_nullable
+as List<ComponentGap>,mealGaps: null == mealGaps ? _self._mealGaps : mealGaps // ignore: cast_nullable_to_non_nullable
+as List<MealGap>,eatenFromEarlier: null == eatenFromEarlier ? _self._eatenFromEarlier : eatenFromEarlier // ignore: cast_nullable_to_non_nullable
 as Map<String, CookSession>,
   ));
 }

@@ -125,6 +125,14 @@ String yieldText(YieldDenomination denomination) =>
     'makes ${formatQuantityIn(denomination.qty, denomination.unit)} '
     '${denomination.unit.label}';
 
+/// How big a recipe is, for a row or a chip: `serves 4`, or `makes 80 g` where
+/// it says no servings. Null when it says neither.
+String? recipeSizeText(double? servingsBase, List<YieldDenomination> yields) {
+  if (servingsBase != null) return 'serves ${formatQuantity(servingsBase)}';
+  final first = yields.firstOrNull;
+  return first == null ? null : yieldText(first);
+}
+
 /// The hero row's yield pills: "makes 250 g", then "· 16 tbsp" for a second
 /// denomination. Empty when the recipe states no yield.
 List<String> yieldPillLabels(List<YieldDenomination> yields) => [

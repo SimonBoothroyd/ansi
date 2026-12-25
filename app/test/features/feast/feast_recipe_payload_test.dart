@@ -35,7 +35,7 @@ Recipe recipeFromFixtureRows(Map<String, Object?> rows) {
   return Recipe(
     id: recipeRow['id']! as String,
     title: recipeRow['title']! as String,
-    servingsBase: rowNumber(recipeRow['servings_base'])!,
+    servingsBase: rowNumber(recipeRow['servings_base']),
     steps: plain,
     methodSteps: method,
     groups: [

@@ -54,7 +54,7 @@ class FeastMeal {
   /// The recipe's title as stored, or null when the recipe is gone.
   final String? title;
 
-  /// What the recipe serves as written; null when the recipe is gone.
+  /// What the recipe serves as written; null when it does not say, or is gone.
   final double? servingsBase;
 }
 
@@ -114,7 +114,7 @@ class Feast {
         FeastDishPick(
           recipeId: d.recipeId,
           title: d.title ?? '(deleted recipe)',
-          servingsBase: d.servingsBase ?? 1,
+          servingsBase: d.servingsBase,
         ),
     ],
     scaleToRecipeId: scaleToRecipeId,
@@ -132,7 +132,10 @@ class FeastDishPick {
 
   final String recipeId;
   final String title;
-  final double servingsBase;
+
+  /// Null when the recipe does not say: nothing can make it for a number of
+  /// people until it does ([FeastDraft.withoutServings]).
+  final double? servingsBase;
 
   @override
   bool operator ==(Object other) =>
@@ -173,26 +176,34 @@ class FeastDraft {
   /// How many are eating: the members ticked and the guests.
   int get eating => eaterIds.length + guests;
 
-  /// The dish [scaleToRecipeId] names, while it is still on the feast.
+  /// The dishes whose recipe does not say what it serves. A feast is not
+  /// planned while it has one: every dish is made for a number of people.
+  List<FeastDishPick> get withoutServings => [
+    for (final d in dishes)
+      if (d.servingsBase == null) d,
+  ];
+
+  /// The dish [scaleToRecipeId] names, while it is still on the feast and says
+  /// what it serves.
   FeastDishPick? get scaleToDish {
     for (final d in dishes) {
-      if (d.recipeId == scaleToRecipeId) return d;
+      if (d.recipeId == scaleToRecipeId && d.servingsBase != null) return d;
     }
     return null;
   }
 
   /// Every dish is made for this many: everyone eating, or the Scale to
   /// dish's own servings, rounded up to a whole portion.
-  int get servings {
-    final dish = scaleToDish;
-    if (dish == null) return eating;
-    return dish.servingsBase.ceil();
-  }
+  int get servings => scaleToDish?.servingsBase?.ceil() ?? eating;
 
-  /// The form's button wakes once there's a name, two dishes and someone to
-  /// eat. There is always someone to cook: the count starts at one.
+  /// The form's button wakes once there's a name, two dishes that say what
+  /// they serve and someone to eat. There is always someone to cook: the count
+  /// starts at one.
   bool get canPlan =>
-      name.trim().isNotEmpty && dishes.length >= 2 && eating > 0;
+      name.trim().isNotEmpty &&
+      dishes.length >= 2 &&
+      withoutServings.isEmpty &&
+      eating > 0;
 
   /// [name] trimmed, and the rest as is.
   FeastDraft copyWith({
@@ -245,8 +256,15 @@ bool _sameSet(List<String> a, List<String> b) =>
     a.toSet().length == b.toSet().length && a.toSet().containsAll(b);
 
 /// The Scale to control's label for a dish: `Nut Roast (serves 6)`.
-String feastScaleDishLabel(FeastDishPick dish) =>
-    '${dish.title} (serves ${_whole(dish.servingsBase)})';
+String feastScaleDishLabel(FeastDishPick dish) => switch (dish.servingsBase) {
+  final serves? => '${dish.title} (serves ${_whole(serves)})',
+  null => dish.title,
+};
+
+/// Why a feast with [dish] on it is not planned, and what to do about it.
+String feastNeedsServings(String dish) =>
+    '$dish doesn’t say how many it serves. Set its servings on its recipe, '
+    'or take it off the feast.';
 
 /// The Scale to control's label for everyone: `Everyone eating (4)`.
 String feastScaleEveryoneLabel(int eating) => 'Everyone eating ($eating)';

@@ -55,6 +55,7 @@ class FeastPlanInputs {
     required this.servings,
     required this.fingerprint,
     this.missing = const [],
+    this.withoutServings = const [],
   });
 
   final Feast feast;
@@ -68,6 +69,10 @@ class FeastPlanInputs {
 
   /// Titles of dishes whose recipe is no longer in the Library.
   final List<String> missing;
+
+  /// Titles of dishes whose recipe does not say what it serves, so nothing
+  /// scales them.
+  final List<String> withoutServings;
 
   /// The dish titles, in order.
   List<String> get titles => [for (final p in payloads) '${p.json['title']}'];
@@ -165,12 +170,14 @@ class FeastPlanner {
   Future<FeastPlanInputs> _inputs(Feast feast, HomeKitchen kitchen) async {
     final recipes = <String, Recipe>{};
     final missing = <String>[];
+    final withoutServings = <String>[];
     for (final dish in feast.dishes) {
       final recipe = await _sources.recipe(dish.recipeId);
       if (recipe == null) {
         missing.add(dish.title ?? 'A dish');
       } else {
         recipes[dish.recipeId] = recipe;
+        if (recipe.servingsBase == null) withoutServings.add(recipe.title);
       }
     }
     final overrides = await _sources.overrides(feast.weekStart);
@@ -192,6 +199,7 @@ class FeastPlanner {
         overrides: overrides,
       ),
       missing: missing,
+      withoutServings: withoutServings,
     );
   }
 

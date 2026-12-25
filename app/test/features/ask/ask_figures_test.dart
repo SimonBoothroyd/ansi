@@ -5,6 +5,7 @@ import 'package:ansi/core/units/units.dart';
 import 'package:ansi/features/ask/presentation/ask_figures.dart';
 import 'package:ansi/features/ingredients/domain/price.dart';
 import 'package:ansi/features/planning/domain/week_macros.dart';
+import 'package:ansi/features/recipes/domain/figure_basis.dart';
 import 'package:ansi/features/recipes/domain/recipe_cost.dart';
 import 'package:ansi/features/recipes/domain/recipe_macros.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,6 +31,40 @@ void main() {
         'fat': '10 g',
       });
       expect((json['for_those_servings']! as Map)['kcal'], '570 kcal');
+    });
+
+    test('one that says no servings answers per what it makes, and for its '
+        'batches', () {
+      final figures = figureBasisOf(
+        servingsBase: null,
+        yields: const [(qty: 80, unit: g)],
+      );
+      final macros = _json(
+        recipeNutritionResult(
+          'Garam Masala',
+          const RecipeMacroSummary(
+            perBatch: Macros(kcal: 320, protein: 16, carb: 32, fat: 8),
+          ),
+          servings: 2,
+          figures: figures,
+        ),
+      );
+      expect((macros['per_100_g']! as Map)['kcal'], '400 kcal');
+      expect((macros['whole_batch']! as Map)['kcal'], '320 kcal');
+      expect((macros['for_those_batches']! as Map)['kcal'], '640 kcal');
+      expect(macros.containsKey('per_serving'), isFalse);
+
+      final cost = _json(
+        recipeCostResult(
+          'Garam Masala',
+          const RecipeCostSummary(totalCents: 400),
+          servings: 2,
+          figures: figures,
+        ),
+      );
+      expect(cost['per_100_g'], r'$5.00');
+      expect(cost['for_those_batches'], r'$8.00');
+      expect(cost.containsKey('per_serving'), isFalse);
     });
 
     test('an incomplete recipe has no figure, only what it waits on', () {

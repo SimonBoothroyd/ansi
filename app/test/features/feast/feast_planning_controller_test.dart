@@ -467,6 +467,16 @@ void main() {
       expect(server.starts, isEmpty);
     });
 
+    test('a recipe that says no servings is named, and nothing '
+        'starts', () async {
+      recipes['r-gravy'] = recipes['r-gravy']!.copyWith(servingsBase: null);
+      await open(FeastPlanIntent.plan);
+      final s = state() as FeastPlanningFailed;
+      expect(s.message, startsWith('Gravy doesn’t say how many it serves.'));
+      expect(s.canTryAgain, isFalse);
+      expect(server.starts, isEmpty);
+    });
+
     test('*Start over* names the run it replaces', () async {
       server.run = _run(FeastRunStatus.notQuite, bestViolations: const []);
       await open();

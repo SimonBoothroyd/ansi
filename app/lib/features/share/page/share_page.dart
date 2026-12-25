@@ -5,7 +5,7 @@
 /// the recipe's own servings, so the JSON-LD and a link preview are in the
 /// served HTML; the browser re-renders [renderShareBody] when the stepper
 /// moves. The amounts, the scaling and the macros are the app's own
-/// ([amountOfLine], [scaleGroups], [foldMethod], [summarizeRecipeMacros]), so
+/// ([amountOfLine], [scaleGroups], [foldMethod], `summarizeRecipeMacros`), so
 /// the page cannot disagree with the recipe page about a number.
 ///
 /// The page is read by strangers, so it says what a cook needs and nothing of
@@ -21,10 +21,11 @@ import 'dart:convert';
 import '../../../core/units/number_format.dart';
 import '../../../core/units/portions.dart';
 import '../../ingredients/presentation/macros_format.dart';
+import '../../recipes/domain/component_math.dart';
+import '../../recipes/domain/figure_basis.dart';
 import '../../recipes/domain/line_display.dart';
 import '../../recipes/domain/method_step.dart';
 import '../../recipes/domain/recipe.dart';
-import '../../recipes/domain/recipe_macros.dart';
 import '../../recipes/domain/scaling.dart';
 import '../../timers/domain/cook_timer.dart';
 import 'share_payload.dart';
@@ -35,7 +36,7 @@ const _escape = HtmlEscape(HtmlEscapeMode.attribute);
 
 String _h(String text) => _escape.convert(text);
 
-/// The whole document for [tree] at its own servings.
+/// The whole document for [tree] as written.
 ///
 /// [url] is the link itself, for the canonical and preview tags. [bundleUrl]
 /// is the compiled script that runs the stepper and the timers; [payloadJson]
@@ -67,7 +68,7 @@ String renderSharePage(
       '</script>'
       '<style>$_css</style>'
       '</head><body>'
-      '<main id="ansi-share">${renderShareBody(tree, root.servingsBase)}</main>'
+      '<main id="ansi-share">${renderShareBody(tree, writtenCountOf(root))}</main>'
       '<footer>Shared from Ansi, a recipe app for one household. '
       'Use Ansi? Paste this link into Import.</footer>'
       '<script id="ansi-share-data" type="application/json">'
@@ -76,25 +77,26 @@ String renderSharePage(
       '</body></html>';
 }
 
-/// The page's body for [tree] at [servings]: the recipe, then each component
-/// it reaches as written.
-String renderShareBody(ShareTree tree, double servings) {
+/// The page's body for [tree] at [count], the servings it is made for (or the
+/// batches, when the recipe does not say what it serves): the recipe, then
+/// each component it reaches as written.
+String renderShareBody(ShareTree tree, double count) {
   final root = tree.root;
-  final factor = scaleFactorFor(root, servings);
+  final factor = scaleFactorFor(root, count);
   final out = StringBuffer()
     ..write('<article class="recipe">')
     ..write('<h1>${_h(root.title)}</h1>')
     ..write(_facts(root))
-    ..write(_scaler(servings))
+    ..write(_scaler(root, count))
     ..write(
       _ingredients(
-        scaleGroups(root, servings),
+        scaleGroups(root, count),
         tree,
         heading: 'Ingredients',
         scaled: factor != 1,
       ),
     )
-    ..write(_macros(root.macros))
+    ..write(_macros(root))
     ..write(_method(root, factor))
     ..write('</article>');
   for (final component in tree.components) {
@@ -141,11 +143,13 @@ Map<String, Object?> shareJsonLd(ShareTree tree, {required String url}) {
     '@type': 'Recipe',
     'name': root.title,
     'url': url,
-    'recipeYield': [
-      _servingsText(root.servingsBase),
-      for (final y in root.yields)
-        '${formatAmountIn(y.qty, y.unit)} ${y.unit.label}',
-    ],
+    // What the recipe says, and left out when it says nothing.
+    if (root.servingsBase != null || root.yields.isNotEmpty)
+      'recipeYield': [
+        if (root.servingsBase case final servings?) _servingsText(servings),
+        for (final y in root.yields)
+          '${formatAmountIn(y.qty, y.unit)} ${y.unit.label}',
+      ],
     if (root.totalTimeSeconds case final s?) 'totalTime': _isoDuration(s),
     if (root.cookTimeSeconds case final s?) 'cookTime': _isoDuration(s),
     'recipeIngredient': [
@@ -187,17 +191,23 @@ String _description(Recipe recipe) {
   ];
   final shown = names.take(6).join(', ');
   final more = names.length > 6 ? ', and more' : '';
-  return names.isEmpty
-      ? _servingsText(recipe.servingsBase)
-      : '${_servingsText(recipe.servingsBase)} · $shown$more';
+  return [
+    if (recipe.servingsBase case final servings?)
+      _servingsText(servings)
+    else
+      for (final y in recipe.yields.take(1)) _makesText(y),
+    if (names.isNotEmpty) '$shown$more',
+  ].join(' · ');
 }
+
+String _makesText(YieldDenomination y) =>
+    'makes ${formatAmountIn(y.qty, y.unit)} ${y.unit.label}';
 
 /// What a recipe makes and how long it takes. The servings are the stepper's
 /// to say, since they move.
 String _facts(Recipe recipe) {
   final facts = [
-    for (final y in recipe.yields)
-      'makes ${formatAmountIn(y.qty, y.unit)} ${y.unit.label}',
+    for (final y in recipe.yields) _makesText(y),
     if (recipe.totalTimeSeconds case final s?) '${formatDuration(s)} in all',
     if (recipe.cookTimeSeconds case final s?) '${formatDuration(s)} cooking',
   ];
@@ -205,18 +215,20 @@ String _facts(Recipe recipe) {
   return '<p class="facts">${_h(facts.join(' · '))}</p>';
 }
 
-/// `−  1¾ servings  +`: a part steps to the whole either side of it, a whole
-/// by one, never below one.
-String _scaler(double servings) {
-  final down = wholeBelow(servings);
+/// `−  1¾ servings  +`, or `−  2 batches  +` for a recipe that says no
+/// servings: a part steps to the whole either side of it, a whole by one,
+/// never below one.
+String _scaler(Recipe recipe, double count) {
+  final down = wholeBelow(count);
+  final noun = recipe.servingsBase == null ? 'batches' : 'servings';
   final fewer = down >= 1 ? down : null;
   return '<div class="scaler">'
-      '<button type="button" aria-label="Fewer servings"'
+      '<button type="button" aria-label="Fewer $noun"'
       '${fewer == null ? ' disabled' : ' data-servings="${_num(fewer)}"'}>'
       '−</button>'
-      '<output aria-live="polite">${_h(_servingsText(servings))}</output>'
-      '<button type="button" aria-label="More servings" '
-      'data-servings="${_num(wholeAbove(servings))}">+</button>'
+      '<output aria-live="polite">${_h(scaleWord(recipe, count))}</output>'
+      '<button type="button" aria-label="More $noun" '
+      'data-servings="${_num(wholeAbove(count))}">+</button>'
       '</div>';
 }
 
@@ -253,14 +265,19 @@ String _ingredients(
   return out.toString();
 }
 
-/// Per serving, by the app's own rule: a line the walk could not count leaves
-/// no total at all, and the page says so rather than printing part of one.
-String _macros(RecipeMacroSummary? summary) {
+/// Per serving, or per what the recipe makes when it says no servings
+/// ([FigureBasis]), by the app's own rule: a line the walk could not count
+/// leaves no total at all, and the page says so rather than printing part of
+/// one.
+String _macros(Recipe recipe) {
+  final summary = recipe.macros;
   if (summary == null) return '';
-  final total = summary.perServing;
+  final basis = recipe.figureBasis;
+  final heading = _h('${basis.per[0].toUpperCase()}${basis.per.substring(1)}');
+  final total = basis.macrosOf(summary);
   if (total == null) {
     if (summary.noLines) return '';
-    return '<section class="macros"><h2>Per serving</h2>'
+    return '<section class="macros"><h2>$heading</h2>'
         '<p class="none">No nutrition total. Some ingredients have no '
         'data.</p>'
         '</section>';
@@ -276,7 +293,7 @@ String _macros(RecipeMacroSummary? summary) {
     for (final (value, name) in cells)
       '<div><dt>${_h(name)}</dt><dd>${_h(value)}</dd></div>',
   ].join();
-  return '<section class="macros"><h2>Per serving</h2><dl>$figures</dl>'
+  return '<section class="macros"><h2>$heading</h2><dl>$figures</dl>'
       '</section>';
 }
 

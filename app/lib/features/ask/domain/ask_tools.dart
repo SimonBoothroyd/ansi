@@ -21,6 +21,7 @@ import '../../recipes/domain/line_override.dart';
 import '../../recipes/domain/method_step.dart';
 import '../../recipes/domain/recipe.dart';
 import '../../recipes/domain/scaling.dart';
+import 'ask_screen.dart';
 
 /// The tool names, as the function declares them.
 abstract final class AskTools {
@@ -78,8 +79,8 @@ String findRecipeResult(
   });
 }
 
-/// `recipe_lines`: [recipe]'s lines scaled to [servings] and printed as the
-/// page prints them.
+/// `recipe_lines`: [recipe]'s lines scaled to [servings] (batches, for one that
+/// says no servings) and printed as the page prints them.
 ///
 /// With [ingredient], only the lines whose name it hits. When nothing hits,
 /// every line comes back with a note, so a misheard word ("tomorrow") can be
@@ -121,8 +122,13 @@ String recipeLinesResult(
 
   return jsonEncode({
     'recipe': recipe.title,
-    'servings': formatAmount(servings),
-    'written_for': formatAmount(recipe.servingsBase),
+    if (recipe.servingsBase case final base?) ...{
+      'servings': formatAmount(servings),
+      'written_for': formatAmount(base),
+    } else ...{
+      'batches': formatAmount(servings),
+      ...kAskCountsBatches,
+    },
     'basis': ?basis,
     'lines': [
       for (final r in missed ? rows : hits)

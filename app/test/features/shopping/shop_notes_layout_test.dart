@@ -111,6 +111,18 @@ void main() {
         expect(_drawn(tester, 'see Cook'), isTrue);
       });
 
+      testWidgets('a meal nothing scales says where to go', (tester) async {
+        await _pump(
+          tester,
+          const UnscaledMealEcho(
+            note: (recipeId: 'r', recipeTitle: 'Weeknight Chicken Curry'),
+          ),
+          width: width,
+          textScale: scale,
+        );
+        expect(_drawn(tester, 'see Cook'), isTrue);
+      });
+
       testWidgets('a removed ingredient says where to pick again', (
         tester,
       ) async {

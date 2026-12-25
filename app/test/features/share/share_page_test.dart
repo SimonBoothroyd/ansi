@@ -43,6 +43,36 @@ void main() {
     });
   });
 
+  group('a recipe that says no servings', () {
+    String pageOf(ShareTree tree) =>
+        renderSharePage(tree, url: 'u', bundleUrl: 'b', payloadJson: '{}');
+
+    ShareTree spice({bool makes = true}) => _tree((payload) {
+      (payload['recipes']! as List).cast<Map<String, Object?>>().first
+        ..['servings_base'] = null
+        ..['yield_qty'] = makes ? 400 : null
+        ..['yield_unit'] = makes ? 'g' : null;
+    });
+
+    test('is scaled in batches, its figures per what it makes', () {
+      final body = renderShareBody(spice(), 2);
+      expect(body, contains('<output aria-live="polite">2 batches</output>'));
+      expect(body, contains('aria-label="More batches"'));
+      expect(body, contains('<span class="amt">800 g</span>'));
+      expect(body, contains('makes 400 g'));
+      expect(body, contains('<h2>Per 100 g</h2>'));
+      // Said nowhere a reader sees it.
+      expect(body.replaceAll('data-servings', ''), isNot(contains('serving')));
+    });
+
+    test('opens at one batch, and tells a search engine only what it says', () {
+      final page = pageOf(spice());
+      expect(page, contains('>1 batch</output>'));
+      expect(page, contains('"recipeYield":["400 g"]'));
+      expect(pageOf(spice(makes: false)), isNot(contains('recipeYield')));
+    });
+  });
+
   group('the body', () {
     test('at the recipe’s own servings', () {
       final body = renderShareBody(_tree(), 2);

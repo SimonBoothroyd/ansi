@@ -190,7 +190,7 @@ class SqliteRecipeRepository implements RecipeRepository {
     final nodes = <String, SubRecipeNode>{
       for (final r in recipeRows)
         r['id'] as String: (
-          servingsBase: (r['servings_base'] as num).toDouble(),
+          servingsBase: (r['servings_base'] as num?)?.toDouble(),
           lines: linesByRecipe[r['id']] ?? const <LineItem>[],
           yields: yieldsOfRow(r),
           measures: measuresByRecipe[r['id']] ?? const <RecipeMeasure>[],
@@ -202,7 +202,7 @@ class SqliteRecipeRepository implements RecipeRepository {
         RecipeSummary(
           id: r['id'] as String,
           title: r['title'] as String,
-          servingsBase: (r['servings_base'] as num).toDouble(),
+          servingsBase: (r['servings_base'] as num?)?.toDouble(),
           keepsForDays: r['keeps_for_days'] as int?,
           freezable: (r['freezable'] as int? ?? 0) == 1,
           freezerDays: r['freezer_days'] as int?,
@@ -215,7 +215,7 @@ class SqliteRecipeRepository implements RecipeRepository {
           // on.
           measures: measuresByRecipe[r['id']] ?? const <RecipeMeasure>[],
           macros: summarizeRecipeMacros(
-            servingsBase: (r['servings_base'] as num).toDouble(),
+            servingsBase: (r['servings_base'] as num?)?.toDouble(),
             lines: linesByRecipe[r['id']] ?? const [],
             nutritionOf: (id) => nutritionByIngredient[id],
             subRecipeOf: (id) => nodes[id],
@@ -339,7 +339,7 @@ class SqliteRecipeRepository implements RecipeRepository {
     return Recipe(
       id: r['id'] as String,
       title: r['title'] as String,
-      servingsBase: (r['servings_base'] as num).toDouble(),
+      servingsBase: (r['servings_base'] as num?)?.toDouble(),
       steps: plainSteps,
       methodSteps: methodSteps,
       keepsForDays: r['keeps_for_days'] as int?,
@@ -362,7 +362,7 @@ class SqliteRecipeRepository implements RecipeRepository {
       cookTimeSeconds: r['cook_time_seconds'] as int?,
       totalTimeSeconds: r['total_time_seconds'] as int?,
       macros: summarizeRecipeMacros(
-        servingsBase: (r['servings_base'] as num).toDouble(),
+        servingsBase: (r['servings_base'] as num?)?.toDouble(),
         lines: lines,
         nutritionOf: (id) => nutritionByIngredient[id],
         subRecipeOf: (id) => subNodes[id],
@@ -826,7 +826,7 @@ loadRecipeMacroNodes(SqliteConnection db) async {
     {
       for (final r in recipeRows)
         r['id'] as String: (
-          servingsBase: (r['servings_base'] as num).toDouble(),
+          servingsBase: (r['servings_base'] as num?)?.toDouble(),
           lines: linesByRecipe[r['id']] ?? const <LineItem>[],
           yields: yieldsOfRow(r),
           // The node's own measures, which a parent's line resolves through.

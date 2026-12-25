@@ -82,6 +82,19 @@ void main() {
 
   tearDown(() => closeTestDb(db, dir));
 
+  test('a recipe that says no servings reads back as saying none, on its page '
+      'and in the list, until some are saved', () async {
+    await repo.saveRecipe(_sampleRecipe());
+    await db.execute('UPDATE recipe SET servings_base = NULL');
+    expect((await repo.watchRecipe('r1').first)!.servingsBase, isNull);
+    expect((await repo.watchRecipes().first).single.servingsBase, isNull);
+
+    // Saving it as it was read keeps the null.
+    await repo.saveRecipe((await repo.watchRecipe('r1').first)!);
+    final row = await db.get("SELECT servings_base FROM recipe WHERE id='r1'");
+    expect(row['servings_base'], isNull);
+  });
+
   test('saveRecipe round-trips the full aggregate', () async {
     await repo.saveRecipe(_sampleRecipe());
 

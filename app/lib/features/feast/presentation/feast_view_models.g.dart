@@ -698,21 +698,24 @@ final class FeastStandingFamily extends $Family
 
 /// A feast's recipes as this week cooks them, in the feast's order, and the
 /// servings each is made for: what its plan's amounts are read from. Null
-/// while any is still loading; a dish whose recipe is gone is left out.
+/// while any is still loading; a dish whose recipe is gone, or no longer says
+/// what it serves, is left out.
 
 @ProviderFor(feastCooked)
 const feastCookedProvider = FeastCookedFamily._();
 
 /// A feast's recipes as this week cooks them, in the feast's order, and the
 /// servings each is made for: what its plan's amounts are read from. Null
-/// while any is still loading; a dish whose recipe is gone is left out.
+/// while any is still loading; a dish whose recipe is gone, or no longer says
+/// what it serves, is left out.
 
 final class FeastCookedProvider
     extends $FunctionalProvider<FeastCooked?, FeastCooked?, FeastCooked?>
     with $Provider<FeastCooked?> {
   /// A feast's recipes as this week cooks them, in the feast's order, and the
   /// servings each is made for: what its plan's amounts are read from. Null
-  /// while any is still loading; a dish whose recipe is gone is left out.
+  /// while any is still loading; a dish whose recipe is gone, or no longer says
+  /// what it serves, is left out.
   const FeastCookedProvider._({
     required FeastCookedFamily super.from,
     required String super.argument,
@@ -764,11 +767,12 @@ final class FeastCookedProvider
   }
 }
 
-String _$feastCookedHash() => r'c5118877c93653803b53583a9d072044ba48db61';
+String _$feastCookedHash() => r'5227de3da709bf9fec2d6e886d06a5c8560b072d';
 
 /// A feast's recipes as this week cooks them, in the feast's order, and the
 /// servings each is made for: what its plan's amounts are read from. Null
-/// while any is still loading; a dish whose recipe is gone is left out.
+/// while any is still loading; a dish whose recipe is gone, or no longer says
+/// what it serves, is left out.
 
 final class FeastCookedFamily extends $Family
     with $FunctionalFamilyOverride<FeastCooked?, String> {
@@ -783,7 +787,8 @@ final class FeastCookedFamily extends $Family
 
   /// A feast's recipes as this week cooks them, in the feast's order, and the
   /// servings each is made for: what its plan's amounts are read from. Null
-  /// while any is still loading; a dish whose recipe is gone is left out.
+  /// while any is still loading; a dish whose recipe is gone, or no longer says
+  /// what it serves, is left out.
 
   FeastCookedProvider call(String feastId) =>
       FeastCookedProvider._(argument: feastId, from: this);

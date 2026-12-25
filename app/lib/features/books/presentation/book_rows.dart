@@ -20,12 +20,13 @@ import '../../../shared/ansi_tap.dart';
 import '../../../shared/claude_how_to.dart';
 import '../../../shared/dashed_border_box.dart';
 import '../../../shared/dotted_leader.dart';
-import '../../../shared/format.dart';
 import '../../../shared/guarded_navigation.dart';
 import '../../../shared/write.dart';
 import '../../ingredients/presentation/macros_format.dart';
 import '../../recipes/data/recipe_providers.dart';
+import '../../recipes/domain/figure_basis.dart';
 import '../../recipes/domain/recipe.dart';
+import '../../recipes/presentation/component_format.dart';
 import '../data/book_providers.dart';
 import '../domain/book.dart';
 import '../domain/library_search.dart';
@@ -357,16 +358,25 @@ TextStyle ansiSectionLabel({required bool named}) => ansiSerif(
   weight: FontWeight.w400,
 ).copyWith(fontStyle: FontStyle.italic);
 
-/// A recipe row's second line: `serves 4 · 520 kcal · 28 g protein`.
+/// A recipe row's second line: `serves 4 · 520 kcal · 28 g protein`, or for one
+/// that says no servings, `makes 80 g · 312 kcal · 11 g protein per 100 g`.
 ///
-/// A recipe with incomplete macros prints the serves and stops: no dash, no
-/// badge. [RecipeSummary.macros] is already per-serving.
+/// A recipe with incomplete macros prints its size and stops: no dash, no
+/// badge. Empty when there is neither.
 String recipeStatsLine(RecipeSummary recipe) {
-  final serves = 'serves ${formatQuantity(recipe.servingsBase)}';
-  final perServing = recipe.macros?.perServing;
-  if (perServing == null) return serves;
-  return '$serves · ${formatKcal(perServing.kcal)} kcal · '
-      '${formatGrams(perServing.protein)} g protein';
+  final basis = recipe.figureBasis;
+  final macros = switch (recipe.macros) {
+    final summary? => basis.macrosOf(summary),
+    null => null,
+  };
+  final per = basis == FigureBasis.serving ? '' : ' ${basis.per}';
+  return [
+    ?recipeSizeText(recipe.servingsBase, recipe.yields),
+    if (macros != null) ...[
+      '${formatKcal(macros.kcal)} kcal',
+      '${formatGrams(macros.protein)} g protein$per',
+    ],
+  ].join(' · ');
 }
 
 /// One section (or the synthetic Unsectioned bucket, when [section] is null)

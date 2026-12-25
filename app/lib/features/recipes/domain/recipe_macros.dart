@@ -95,14 +95,17 @@ typedef MacroLineNote = ({
   String? unit,
 });
 
-/// A recipe's per-serving macros. [perServing] is set only when every line
-/// joined the total, at least one line counts and the serving count is
-/// positive; otherwise the summary is [incomplete] and the counters say why.
+/// A recipe's macros. [perBatch] is set only when every line joined the total
+/// and at least one line counts, and [perServing] beside it when the recipe
+/// says what it serves; with neither the summary is [incomplete] and the
+/// counters say why. A recipe with no servings states its figures through
+/// `FigureBasis`.
 /// Reason wording lives in `shared/incomplete_macros.dart`.
 @immutable
 class RecipeMacroSummary {
   const RecipeMacroSummary({
     this.perServing,
+    this.perBatch,
     this.stubLines = 0,
     this.unconvertibleLines = 0,
     this.subRecipesUnresolved = 0,
@@ -117,7 +120,11 @@ class RecipeMacroSummary {
     this.nothingWeighable = false,
   });
 
+  /// Null on a whole total means the recipe does not say what it serves.
   final Macros? perServing;
+
+  /// The whole recipe as written.
+  final Macros? perBatch;
   final int stubLines;
   final int unconvertibleLines;
 
@@ -144,7 +151,7 @@ class RecipeMacroSummary {
 
   /// The counted lines that state no fibre, by name in line order. They are in
   /// the total and never make the summary [incomplete]. Non-empty exactly when
-  /// a complete summary's `perServing.fiber` is null.
+  /// a complete summary's fibre is null.
   final List<String> linesWithoutFiber;
 
   /// Component lines whose batch math does not resolve: no yield on the target,
@@ -167,12 +174,13 @@ class RecipeMacroSummary {
   /// summary refuses, like [noLines].
   final bool nothingWeighable;
 
-  bool get incomplete => perServing == null;
+  bool get incomplete => perServing == null && perBatch == null;
 
   @override
   bool operator ==(Object other) =>
       other is RecipeMacroSummary &&
       other.perServing == perServing &&
+      other.perBatch == perBatch &&
       other.stubLines == stubLines &&
       other.unconvertibleLines == unconvertibleLines &&
       other.subRecipesUnresolved == subRecipesUnresolved &&
@@ -213,6 +221,7 @@ class RecipeMacroSummary {
   @override
   int get hashCode => Object.hash(
     perServing,
+    perBatch,
     stubLines,
     unconvertibleLines,
     subRecipesUnresolved,
@@ -232,7 +241,7 @@ class RecipeMacroSummary {
   @override
   String toString() {
     if (!incomplete) {
-      return 'RecipeMacroSummary($perServing /serving'
+      return 'RecipeMacroSummary($perServing /serving, $perBatch /batch'
           '${impreciseLines > 0 ? ', $impreciseLines imprecise' : ''}'
           '${optionalLines > 0 ? ', $optionalLines optional' : ''})';
     }
@@ -249,14 +258,15 @@ class RecipeMacroSummary {
   }
 }
 
-/// Sums [lines] into a per-serving [RecipeMacroSummary].
+/// Sums [lines] into a [RecipeMacroSummary].
 ///
 /// [nutritionOf] resolves a line's ingredient id to its nutrition; null is
 /// treated as a stub. [subRecipeOf] resolves a component line's target; a null
-/// resolver or a missing target counts the line as unresolved. A [servingsBase]
-/// at or below zero yields an incomplete summary.
+/// resolver or a missing target counts the line as unresolved. A null
+/// [servingsBase] yields a whole batch's figure and none per serving; one at
+/// or below zero, which the database refuses, an incomplete summary.
 RecipeMacroSummary summarizeRecipeMacros({
-  required double servingsBase,
+  required double? servingsBase,
   required Iterable<LineItem> lines,
   required IngredientNutrition? Function(String ingredientId) nutritionOf,
   SubRecipeNode? Function(String subRecipeId)? subRecipeOf,
@@ -269,7 +279,7 @@ RecipeMacroSummary summarizeRecipeMacros({
 );
 
 RecipeMacroSummary _summarize({
-  required double servingsBase,
+  required double? servingsBase,
   required Iterable<LineItem> lines,
   required IngredientNutrition? Function(String ingredientId) nutritionOf,
   required SubRecipeNode? Function(String subRecipeId)? subRecipeOf,
@@ -399,9 +409,12 @@ RecipeMacroSummary _summarize({
       subUnresolved > 0 ||
       subIncomplete > 0 ||
       bareCounts > 0 ||
-      !(servingsBase > 0);
+      (servingsBase != null && !(servingsBase > 0));
   return RecipeMacroSummary(
-    perServing: incomplete ? null : total.scaledBy(1 / servingsBase),
+    perServing: incomplete || servingsBase == null
+        ? null
+        : total.scaledBy(1 / servingsBase),
+    perBatch: incomplete ? null : total,
     stubLines: stubs,
     unconvertibleLines: unconvertible,
     subRecipesUnresolved: subUnresolved,
@@ -438,9 +451,7 @@ final class _ComponentIncomplete extends _ComponentResult {
   const _ComponentIncomplete();
 }
 
-/// The target's whole-recipe macros × the batches this line asks for. The
-/// target's per-serving summary is multiplied back up by its serving count
-/// first.
+/// The target's whole-recipe macros × the batches this line asks for.
 _ComponentResult _componentMacros({
   required String subRecipeId,
   required LineItem line,
@@ -463,15 +474,14 @@ _ComponentResult _componentMacros({
   if (amount is! ResolvedComponentAmount) return const _ComponentUnresolved();
 
   final summary = _summarize(
-    servingsBase: node.servingsBase,
+    // A share is of the batch, whatever it serves.
+    servingsBase: null,
     lines: node.lines,
     nutritionOf: nutritionOf,
     subRecipeOf: subRecipeOf,
     visited: {...visited, subRecipeId},
   );
-  final perServing = summary.perServing;
-  if (perServing == null) return const _ComponentIncomplete();
-  return _ComponentMacros(
-    perServing.scaledBy(node.servingsBase * amount.batches),
-  );
+  final perBatch = summary.perBatch;
+  if (perBatch == null) return const _ComponentIncomplete();
+  return _ComponentMacros(perBatch.scaledBy(amount.batches));
 }

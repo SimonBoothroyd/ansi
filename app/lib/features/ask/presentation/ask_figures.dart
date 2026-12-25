@@ -22,9 +22,11 @@ import '../../ingredients/presentation/macros_format.dart';
 import '../../planning/domain/week_cost.dart';
 import '../../planning/domain/week_macros.dart';
 import '../../planning/presentation/week_macro_widgets.dart';
+import '../../recipes/domain/figure_basis.dart';
 import '../../recipes/domain/recipe_cost.dart';
 import '../../recipes/domain/recipe_macros.dart';
 import '../../shopping/domain/shopping_cost.dart';
+import '../domain/ask_screen.dart';
 
 /// `{kcal: "285 kcal", protein: "21 g", …}`, fibre only when stated.
 Map<String, String> _macros(Macros m) => {
@@ -35,14 +37,21 @@ Map<String, String> _macros(Macros m) => {
   if (m.fiber != null) 'fibre': '${formatGrams(m.fiber!)} g',
 };
 
-/// `nutrition` for one recipe: per serving, and for [servings] when asked.
+/// How a figure for one [basis] is keyed: `per_serving`, `per_100_g`.
+String _keyOf(FigureBasis basis) => basis.per.replaceAll(' ', '_');
+
+/// `nutrition` for one recipe: per serving, and for [servings] when asked. One
+/// that says no servings answers for its [figures] basis and its batches,
+/// which [servings] then counts.
 String recipeNutritionResult(
   String title,
   RecipeMacroSummary summary, {
   double? servings,
   String? basis,
+  FigureBasis figures = FigureBasis.serving,
 }) {
-  final per = summary.perServing;
+  final per = figures.macrosOf(summary);
+  final batch = figures == FigureBasis.serving ? null : summary.perBatch;
   final byRule = [
     ?impreciseNotCountedNames(summary.notes),
     ?optionalNotCountedNames(summary.notes),
@@ -57,8 +66,15 @@ String recipeNutritionResult(
           '${n.name} · ${incompleteLineNote(n.reason)}',
       ],
     } else ...{
-      'per_serving': _macros(per),
-      if (servings != null) ...{
+      _keyOf(figures): _macros(per),
+      if (batch != null) ...{
+        ...kAskCountsBatches,
+        'whole_batch': _macros(batch),
+        if (servings != null) ...{
+          'batches': formatAmount(servings),
+          'for_those_batches': _macros(batch.scaledBy(servings)),
+        },
+      } else if (servings != null) ...{
         'servings': formatAmount(servings),
         'for_those_servings': _macros(per.scaledBy(servings)),
       },
@@ -104,8 +120,10 @@ String recipeCostResult(
   RecipeCostSummary summary, {
   double? servings,
   String? basis,
+  FigureBasis figures = FigureBasis.serving,
 }) {
-  final per = summary.perServingCents;
+  final per = figures.centsOf(summary);
+  final inBatches = figures != FigureBasis.serving;
   final total = summary.totalCents;
   final byRule = [?impreciseCostNames(summary), ?optionalCostNames(summary)];
   return jsonEncode({
@@ -116,9 +134,16 @@ String recipeCostResult(
       'at_least': ?costFloor(summary),
       'unpriced': ?unpricedNames(summary),
     } else ...{
-      'per_serving': ?(per == null ? null : formatMoneyRounded(per)),
+      if (figures != FigureBasis.batch)
+        _keyOf(figures): ?(per == null ? null : formatMoneyRounded(per)),
       'whole_recipe': formatMoneyRounded(total),
-      if (servings != null && per != null) ...{
+      if (inBatches) ...{
+        ...kAskCountsBatches,
+        if (servings != null) ...{
+          'batches': formatAmount(servings),
+          'for_those_batches': formatMoneyRounded(total * servings),
+        },
+      } else if (servings != null && per != null) ...{
         'servings': formatAmount(servings),
         'for_those_servings': formatMoneyRounded(per * servings),
       },

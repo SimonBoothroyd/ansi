@@ -143,11 +143,12 @@ List<SpareFood> spareOf(Iterable<SpareInput> rows) {
 }
 
 /// A recipe as the ranking reads it: what one batch of it uses of each
-/// ingredient, in the basis unit, and how many it serves.
+/// ingredient, in the basis unit, and how many it serves (null when it does not
+/// say).
 typedef RecipeUse = ({
   String recipeId,
   String title,
-  double servingsBase,
+  double? servingsBase,
   Map<String, double> perBatch,
 });
 
@@ -248,8 +249,10 @@ List<UseUpSuggestion> scoreUseUp({
   final byId = {for (final s in spare) s.ingredientId: s};
   final scored = <UseUpSuggestion>[];
   for (final recipe in recipes) {
-    if (recipe.servingsBase <= 0) continue;
-    final scale = portions / recipe.servingsBase;
+    // A recipe with no servings is no meal's portions of anything.
+    final base = recipe.servingsBase;
+    if (base == null || base <= 0) continue;
+    final scale = portions / base;
     final uses = <(SpareUse, double)>[];
     for (final MapEntry(key: id, value: perBatch) in recipe.perBatch.entries) {
       final s = byId[id];

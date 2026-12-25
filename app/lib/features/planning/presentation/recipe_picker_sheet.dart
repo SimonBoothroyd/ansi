@@ -20,7 +20,6 @@ import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
 import '../../../shared/ansi_modals.dart';
 import '../../../shared/dashed_border_box.dart';
-import '../../../shared/format.dart';
 import '../../../shared/freshness_bar.dart';
 import '../../../shared/guarded_navigation.dart';
 import '../../../shared/incomplete_macros.dart';
@@ -36,7 +35,9 @@ import '../../ingredients/domain/ingredient.dart';
 import '../../ingredients/presentation/ingredient_picker.dart'
     show IngredientRow, useIngredientSearch;
 import '../../ingredients/presentation/macros_format.dart';
+import '../../recipes/domain/figure_basis.dart';
 import '../../recipes/domain/recipe.dart';
+import '../../recipes/presentation/component_format.dart';
 import '../../recipes/presentation/recipe_view_models.dart';
 import '../domain/planning.dart';
 import '../domain/use_up.dart';
@@ -252,7 +253,7 @@ class _RecipePickerSheet extends HookConsumerWidget {
                   : RecipeSummary(
                       id: s.recipeId,
                       title: s.title,
-                      servingsBase: 1,
+                      servingsBase: null,
                     ),
             );
           },
@@ -270,7 +271,7 @@ class _RecipePickerSheet extends HookConsumerWidget {
                         // Leftovers offers only a recipe's row.
                         id: left.recipeId!,
                         title: left.title,
-                        servingsBase: 1,
+                        servingsBase: null,
                       ),
               ),
             );
@@ -289,7 +290,7 @@ class _RecipePickerSheet extends HookConsumerWidget {
             pick(
               real.isNotEmpty
                   ? real.first
-                  : RecipeSummary(id: id, title: title, servingsBase: 1),
+                  : RecipeSummary(id: id, title: title, servingsBase: null),
             );
           },
         ),
@@ -862,8 +863,9 @@ class _Pill extends StatelessWidget {
   }
 }
 
-/// `serves 4 · ~520 kcal · 31P /serving`, or the `incomplete` badge and its
-/// reason — never zeros.
+/// `serves 4 · ~520 kcal · 31P /serving`, `makes 80 g · ~312 kcal · 11P per
+/// 100 g` for a recipe that says no servings, or the `incomplete` badge and
+/// its reason — never zeros.
 class _MacroLine extends StatelessWidget {
   const _MacroLine({required this.recipe});
 
@@ -871,30 +873,35 @@ class _MacroLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final serves = 'serves ${formatQuantity(recipe.servingsBase)}';
+    final size = recipeSizeText(recipe.servingsBase, recipe.yields);
     final summary = recipe.macros;
     if (summary == null) {
+      if (size == null) return const SizedBox.shrink();
       return Padding(
         padding: const EdgeInsets.only(top: 4),
         child: Text(
-          serves,
+          size,
           style: ansiMono(size: 10, color: AnsiColors.herbDeep),
         ),
       );
     }
-    final perServing = summary.perServing;
-    if (perServing != null) {
+    final basis = recipe.figureBasis;
+    final macros = basis.macrosOf(summary);
+    final lead = size == null ? '' : '$size · ';
+    if (macros != null) {
       return Padding(
         padding: const EdgeInsets.only(top: 4),
         child: Text.rich(
           TextSpan(
             text:
-                '$serves · ~${formatKcal(perServing.kcal)} kcal · '
-                '${formatGrams(perServing.protein)}P',
+                '$lead~${formatKcal(macros.kcal)} kcal · '
+                '${formatGrams(macros.protein)}P',
             style: ansiMono(size: 10, color: AnsiColors.herbDeep),
             children: [
               TextSpan(
-                text: ' /serving',
+                text: basis == FigureBasis.serving
+                    ? ' /serving'
+                    : ' ${basis.per}',
                 style: ansiMono(size: 10, color: AnsiColors.muted),
               ),
             ],
@@ -906,10 +913,8 @@ class _MacroLine extends StatelessWidget {
       padding: const EdgeInsets.only(top: 4),
       child: Row(
         children: [
-          Text(
-            '$serves · ',
-            style: ansiMono(size: 10, color: AnsiColors.muted),
-          ),
+          if (lead.isNotEmpty)
+            Text(lead, style: ansiMono(size: 10, color: AnsiColors.muted)),
           const IncompleteBadge(),
           // The reason wraps rather than clipping; nested reasons run long.
           Expanded(

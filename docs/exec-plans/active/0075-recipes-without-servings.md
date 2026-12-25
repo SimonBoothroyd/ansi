@@ -1,6 +1,6 @@
 # Exec plan: Recipes without servings, and making a batch ahead
 
-- **Status:** designed, unbuilt. Phase 0 (search fields clear) is built with this plan
+- **Status:** phase 0 (search fields clear) and phase 1 (read a recipe with no servings) built; phases 2–4 unbuilt. Phase 2 waits for a release with phase 1 on both phones
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask: a spice mix or a mincemeat is an ingredient, not a meal)
 - **Created:** 2026-12-25
@@ -63,7 +63,7 @@ write one**.
 flag only the Shop passed is gone. That covers the Library, Foods, both
 pickers and *Add a leftover*.
 
-### Phase 1 — read a recipe with no servings
+### Phase 1 — read a recipe with no servings (built)
 
 - Migration: `servings_base` drops `not null` and its default. The `> 0`
   check stays; a null passes it. No row is rewritten: a stored 1 may be a
@@ -101,6 +101,8 @@ servings.
   and the import review, which share `RecipeHeaderForm`.
 - Import leaves Serves empty when the page does not print it, and *not
   printed — set it* goes.
+- Clearing or setting Serves resets the count the recipe page is holding: it
+  means servings before and batches after.
 - The Save questions (ruling 3): Serves when the recipe is planned today or
   later; MAKES when another recipe's line needs it.
 - Picking a recipe with no servings for a meal asks for them on the confirm
@@ -142,7 +144,8 @@ servings.
 Defaults a lane may build; the owner can overrule them at the board pass.
 
 - **The macro basis without servings:** per 100 g when MAKES states a weight,
-  else per one of its unit (`per tbsp`), else for the whole batch.
+  else per one of its unit (`per tbsp`), else for the whole batch. Millilitres
+  and litres read per 100 ml, since one of either says nothing.
 - **A new recipe opens with Serves empty**, not on 1.
 - **A jar made and used on the same day** counts as made first.
 - **A jar nobody confirmed making.** With no eaters there is no tick to prove
@@ -169,3 +172,7 @@ Defaults a lane may build; the owner can overrule them at the board pass.
 - 2026-12-25 — the rulings above. Rejected: a recipe type, servings as a
   MAKES denomination, and a jar that counts itself down.
 - 2026-12-25 — phase 0 landed on its own: it depends on nothing here.
+- 2026-12-25 — phase 1 built. A planned recipe with no servings is its own
+  `MealGap` beside the component gaps, not a session with a null scale, so no
+  reader can multiply by it. The Shop echoes it too: a meal that buys nothing
+  must say so. A feast refuses to plan rather than leaving the dish out.

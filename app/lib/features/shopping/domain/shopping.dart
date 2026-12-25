@@ -77,6 +77,10 @@ typedef UnresolvedComponentNote = ({
   int count,
 });
 
+/// A planned recipe that does not say what it serves: nothing scales its meals,
+/// so none of it is on the list, and the list says so.
+typedef UnscaledMealNote = ({String recipeId, String recipeTitle});
+
 /// One planned recipe's "N lines not listed" echo. `reason` is the recipe's own
 /// `optional` rule or this week's variant; the row reads muted because it is a
 /// choice, not a defect. `names` are the dropped lines' ingredients in stored
@@ -265,14 +269,16 @@ abstract class ShoppingGroup with _$ShoppingGroup {
   }) = _ShoppingGroup;
 }
 
-/// The whole list grouped by aisle, plus its three echoes of what it leaves
-/// out: [unresolvedComponents], [optionalLines] and [retiredIngredients].
+/// The whole list grouped by aisle, plus its echoes of what it leaves out:
+/// [unscaledMeals], [unresolvedComponents], [optionalLines] and
+/// [retiredIngredients].
 @freezed
 abstract class ShoppingList with _$ShoppingList {
   const ShoppingList._();
 
   const factory ShoppingList({
     @Default(<ShoppingGroup>[]) List<ShoppingGroup> groups,
+    @Default(<UnscaledMealNote>[]) List<UnscaledMealNote> unscaledMeals,
     @Default(<UnresolvedComponentNote>[])
     List<UnresolvedComponentNote> unresolvedComponents,
     @Default(<OptionalLinesNote>[]) List<OptionalLinesNote> optionalLines,
@@ -668,8 +674,8 @@ PieceTotal? _pieceTotal({
 /// index, by design) and merge deterministically: contributions unioned,
 /// checked is any-checked, the oldest row is canonical, and the newest amount
 /// at home wins. [atHome] is keyed by entry id; its amount is taken off the
-/// summed need by [leftToBuy]. [unresolvedComponents], [optionalLines] and
-/// [retiredIngredients] pass through untouched.
+/// summed need by [leftToBuy]. [unscaledMeals], [unresolvedComponents],
+/// [optionalLines] and [retiredIngredients] pass through untouched.
 ShoppingList buildShoppingList({
   required List<CookContributionInput> cook,
   required List<ShoppingEntryInput> entries,
@@ -678,6 +684,7 @@ ShoppingList buildShoppingList({
   required List<String> weekdayShort,
   Map<String, AtHomeInput> atHome = const {},
   List<PlanIngredientInput> planned = const [],
+  List<UnscaledMealNote> unscaledMeals = const [],
   List<UnresolvedComponentNote> unresolvedComponents = const [],
   List<OptionalLinesNote> optionalLines = const [],
   List<RetiredIngredientNote> retiredIngredients = const [],
@@ -976,6 +983,7 @@ ShoppingList buildShoppingList({
 
   return ShoppingList(
     groups: groups,
+    unscaledMeals: unscaledMeals,
     unresolvedComponents: unresolvedComponents,
     optionalLines: optionalLines,
     retiredIngredients: retiredIngredients,

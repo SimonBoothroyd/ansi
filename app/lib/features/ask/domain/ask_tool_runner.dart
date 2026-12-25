@@ -21,6 +21,7 @@ import '../../planning/domain/planning.dart';
 import '../../recipes/domain/line_override.dart';
 import '../../recipes/domain/method_step.dart';
 import '../../recipes/domain/recipe.dart';
+import '../../recipes/domain/scaling.dart';
 import '../../shopping/domain/shopping.dart';
 import 'ask_proposal.dart';
 import 'ask_screen.dart';
@@ -203,7 +204,8 @@ class AskToolRunner {
             );
           }
           final week = await weekOf(recipe.id, key);
-          final portions = week.portions;
+          // Portions say nothing of a recipe that says no servings.
+          final portions = recipe.servingsBase == null ? null : week.portions;
           return _answer(
             recipeLinesResult(
               recipe,
@@ -272,10 +274,16 @@ class AskToolRunner {
         final servings = acceptServings(input['servings']);
         setServings(on.recipeId, servings);
         final said = formatAmount(servings);
+        final inBatches = on.servingsBase == null;
         return (
-          content: jsonEncode({'recipe': on.title, 'servings': said}),
+          content: jsonEncode({
+            'recipe': on.title,
+            inBatches ? 'batches' : 'servings': said,
+          }),
           isError: false,
-          done: '${on.title} now serves $said',
+          done: inBatches
+              ? '${on.title} is now ${batchesWord(servings)}'
+              : '${on.title} now serves $said',
         );
 
       case AskTools.openRecipe:
@@ -526,9 +534,9 @@ class AskToolRunner {
   }
 
   /// The servings a call about [recipe] defaults to: the stepper's when it is
-  /// on screen, the recipe's own otherwise.
+  /// on screen, the recipe's own otherwise. Batches, when it says none.
   double _servingsFor(Recipe recipe) =>
-      _onScreen(recipe)?.servings ?? recipe.servingsBase;
+      _onScreen(recipe)?.servings ?? writtenCountOf(recipe);
 
   Future<Recipe> _recipe(Map<String, Object?> input) async {
     final id = _string(input, 'recipe_id');

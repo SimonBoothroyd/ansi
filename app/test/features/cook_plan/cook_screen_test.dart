@@ -108,6 +108,11 @@ PlannedRecipe _recipe(
   ],
 );
 
+/// Planned on Tuesday, and it does not say what it serves.
+final _unscaled = _recipe('Garam Masala', {
+  1: 2,
+}, id: 'spice').copyWith(servingsBase: null);
+
 /// A kitchen whose cook plan follows the whole-batch switch, as the real one
 /// does once the write lands: the first choice births a cooking under the
 /// group's first meal.
@@ -477,6 +482,32 @@ void main() {
       expect(find.textContaining('×'), findsNothing);
     });
 
+    testWidgets('a planned recipe with no servings is named, and its fix opens '
+        'the editor', (tester) async {
+      late GoRouter router;
+      await tester.pumpWidget(
+        _routedHost([
+          cookPlanRepositoryProvider.overrideWithValue(
+            FakeCookPlanRepository.of([_unscaled]),
+          ),
+          recipeRepositoryProvider.overrideWithValue(_recipeRepo()),
+        ], (r) => router = r),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Garam Masala'), findsOneWidget);
+      expect(find.text('servings not set'), findsOneWidget);
+      expect(
+        find.text('Garam Masala doesn’t say how many it serves'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('×'), findsNothing);
+
+      await tester.tap(find.text('Set the servings'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.toString(), '/recipes/spice/edit');
+    });
+
     testWidgets('each gap button opens the editor its fix lives in, landed on '
         'the fix', (tester) async {
       Future<GoRouter> pumpGap(UnresolvedComponentAmount reason) async {
@@ -828,6 +859,29 @@ void main() {
         router.state.uri.toString(),
         '/recipes/r1?week=${WeekShape.monday.keyOf(_monday)}&servings=2',
       );
+    });
+
+    testWidgets('a planned recipe with no servings is a row that says so', (
+      tester,
+    ) async {
+      deskWidth(tester);
+      await tester.pumpWidget(
+        _host([
+          cookPlanRepositoryProvider.overrideWithValue(
+            FakeCookPlanRepository.of([_unscaled]),
+          ),
+          recipeRepositoryProvider.overrideWithValue(_recipeRepo()),
+        ]),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Garam Masala'), findsOneWidget);
+      expect(
+        find.textContaining('Garam Masala doesn’t say how many it serves'),
+        findsOneWidget,
+      );
+      expect(find.text('Set the servings'), findsOneWidget);
+      expect(find.textContaining('×'), findsNothing);
     });
 
     testWidgets('a component gap keeps its named reason and its fix', (

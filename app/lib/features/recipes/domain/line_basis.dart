@@ -98,7 +98,9 @@ double? lineAmountInBasis(LineItem line, IngredientBasis row) {
 /// plus the yields and measures a component line resolves against. Walks are
 /// depth-first with a visited set, so a cycle leaves the parent unresolved.
 typedef SubRecipeNode = ({
-  double servingsBase,
+  /// What the recipe serves, null when it does not say. A component line's
+  /// share is of a batch and never reads it.
+  double? servingsBase,
   List<LineItem> lines,
   List<YieldDenomination> yields,
 

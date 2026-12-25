@@ -1,8 +1,9 @@
-/// The recipe page's macro panel: a per-serving cell strip fed by
-/// [summarizeRecipeMacros].
+/// The recipe page's macro panel: a cell strip fed by [summarizeRecipeMacros],
+/// per serving, or per what the recipe makes when it says no servings
+/// ([FigureBasis]).
 ///
 /// Four cells, or five when the total states fibre
-/// ([RecipeMacroSummary.linesWithoutFiber]). Figures are per serving and so
+/// ([RecipeMacroSummary.linesWithoutFiber]). Figures are per one basis and so
 /// scale-invariant: the panel takes only the summary, never a scale factor. An
 /// `incomplete` summary replaces the strip with the shared badge, the count
 /// note, and up to four named lines (`+N more`), each a door to its fix. A real
@@ -15,8 +16,10 @@ import 'package:forui/forui.dart';
 
 import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
+import '../../../core/units/macros.dart';
 import '../../../shared/incomplete_macros.dart';
 import '../../ingredients/presentation/macros_format.dart';
+import '../domain/figure_basis.dart';
 import '../domain/recipe_macros.dart';
 import 'ingredient_line.dart';
 
@@ -27,6 +30,7 @@ class RecipeMacroPanel extends StatelessWidget {
     this.includedNames = const [],
     this.optionalNames = const [],
     this.header,
+    this.basis = FigureBasis.serving,
     super.key,
   });
 
@@ -43,7 +47,10 @@ class RecipeMacroPanel extends StatelessWidget {
   /// is empty and the summary names them.
   final List<String> optionalNames;
 
-  /// The per-serving summary. Null when the aggregate has no line nutrition;
+  /// What the figures are stated for.
+  final FigureBasis basis;
+
+  /// The recipe's summary. Null when the aggregate has no line nutrition;
   /// the panel then draws nothing.
   final RecipeMacroSummary? summary;
 
@@ -60,6 +67,7 @@ class RecipeMacroPanel extends StatelessWidget {
     // The header is the page's control, so it shows even before the summary
     // loads.
     if (summary == null) return header ?? const SizedBox.shrink();
+    final figures = basis.macrosOf(summary);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -67,24 +75,24 @@ class RecipeMacroPanel extends StatelessWidget {
         header ??
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Text('PER SERVING', style: ansiLabel()),
+              child: Text(basis.per.toUpperCase(), style: ansiLabel()),
             ),
         DecoratedBox(
           decoration: BoxDecoration(
             border: Border.all(color: AnsiColors.line),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: summary.perServing == null
+          child: figures == null
               ? _Incomplete(
                   summary: summary,
                   onFix: onFix,
                   includedNames: includedNames,
                   optionalNames: optionalNames,
                 )
-              : _Cells(summary: summary),
+              : _Cells(figures: figures),
         ),
         // A real total names what it left out, outside the cell strip.
-        if (summary.perServing != null)
+        if (figures != null)
           _NotCounted(
             summary: summary,
             includedNames: includedNames,
@@ -305,14 +313,13 @@ class PanelCells extends StatelessWidget {
 
 /// The macro reading's cells.
 class _Cells extends StatelessWidget {
-  const _Cells({required this.summary});
+  const _Cells({required this.figures});
 
-  final RecipeMacroSummary summary;
+  final Macros figures;
 
   @override
   Widget build(BuildContext context) {
-    // Non-null: cells are only built for a complete summary.
-    final m = summary.perServing!;
+    final m = figures;
     final fiber = m.fiber;
     final cells = <(String, String)>[
       (formatKcal(m.kcal), 'kcal'),

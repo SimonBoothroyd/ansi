@@ -57,7 +57,7 @@ Future<void> _insertRecipe(
   String id,
   String title, {
   required List<(String, double, Unit)> lines,
-  double servings = 2,
+  double? servings = 2,
   int? keepsForDays,
   bool freezable = false,
   int? freezerDays,
@@ -212,6 +212,35 @@ void main() {
     expect(onion.totals.single.amount, 6); // 3 × 2
     final flour = list.groups.last.items.single;
     expect(flour.totals.single.amount, 200); // 100 g × 2
+  });
+
+  test('a planned recipe that says no servings lists nothing, and is named; '
+      'setting them lists it', () async {
+    await _insertRecipe(
+      db,
+      'spice',
+      'Garam Masala',
+      servings: null,
+      lines: [('flour', 100, g)],
+    );
+    await planning.addEntry(
+      weekStart: _week,
+      dayOfWeek: 0,
+      mealSlot: 'Dinner',
+      recipeId: 'spice',
+      eaterIds: ['a', 'b'],
+      portions: 2,
+    );
+    final before = await repo.watchShoppingList(_week).first;
+    expect(before.groups, isEmpty);
+    expect(before.unscaledMeals, [
+      (recipeId: 'spice', recipeTitle: 'Garam Masala'),
+    ]);
+
+    await db.execute("UPDATE recipe SET servings_base = 2 WHERE id = 'spice'");
+    final after = await repo.watchShoppingList(_week).first;
+    expect(after.unscaledMeals, isEmpty);
+    expect(after.groups.single.items.single.totals.single.amount, 100);
   });
 
   test('the list follows the whole-batch choice, a write to its change row '

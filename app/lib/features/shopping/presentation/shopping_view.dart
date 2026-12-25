@@ -640,18 +640,20 @@ List<OptionalLinesNote> _leftOutNotes(ShoppingList list) => [
     if (note.reason == LineDropReason.thisWeek) note,
 ];
 
-/// How many notes the plan left: the unresolved components, the retired
-/// ingredients and the lines this week left out.
+/// How many notes the plan left: the meals nothing scales, the unresolved
+/// components, the retired ingredients and the lines this week left out.
 int _noteCount(ShoppingList list) =>
+    list.unscaledMeals.length +
     list.unresolvedComponents.length +
     list.retiredIngredients.length +
     _leftOutNotes(list).length;
 
 /// The plan's notes, folded behind one line: `3 notes from the plan`, amber
-/// with a flag while any of them is a defect (an unresolved component, a
-/// retired ingredient), muted when every one is a line left out this week.
-/// An optional line nobody picked is no note and no row: the choice is the
-/// recipe's, and the Shop lists what was picked as any other line.
+/// with a flag while any of them is a defect (a meal nothing scales, an
+/// unresolved component, a retired ingredient), muted when every one is a line
+/// left out this week. An optional line nobody picked is no note and no row:
+/// the choice is the recipe's, and the Shop lists what was picked as any other
+/// line.
 class _PlanNotes extends ConsumerWidget {
   const _PlanNotes({required this.list});
 
@@ -661,6 +663,7 @@ class _PlanNotes extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final count = _noteCount(list);
     final defect =
+        list.unscaledMeals.isNotEmpty ||
         list.unresolvedComponents.isNotEmpty ||
         list.retiredIngredients.isNotEmpty;
     final open = ref.watch(
@@ -676,6 +679,8 @@ class _PlanNotes extends ConsumerWidget {
           tone: defect ? _FoldTone.defect : _FoldTone.quiet,
         ),
         if (open) ...[
+          // A planned recipe with no servings: none of it is on the list.
+          for (final note in list.unscaledMeals) UnscaledMealEcho(note: note),
           // An unresolved component contributes nothing, so its parent recipe
           // says so and points at the Cook tab.
           for (final note in list.unresolvedComponents)
@@ -706,6 +711,24 @@ class _EverythingInBasketLine extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A planned recipe's "servings not set · see Cook" echo: none of it is on the
+/// list. Public so the screen test can find the row by type.
+class UnscaledMealEcho extends StatelessWidget {
+  const UnscaledMealEcho({required this.note, super.key});
+
+  final UnscaledMealNote note;
+
+  @override
+  Widget build(BuildContext context) => _EchoRow(
+    heading: note.recipeTitle,
+    flagged: true,
+    sentence: Text(
+      'servings not set, so nothing listed · see Cook',
+      style: ansiMono(size: 10.5, color: AnsiColors.cautionInk),
+    ),
+  );
 }
 
 /// A parent recipe's "N components unresolved — see Cook" echo, in the

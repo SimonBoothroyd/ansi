@@ -599,6 +599,21 @@ its steps.
   recipe misses and a cached one makes no model call. Written once, synced
   to every home of the household (migration 0064).
 - Scaling = quantity × factor (imprecise units left as-is).
+- **A recipe may say no servings** (`servings_base` null, migration 0073,
+  [plan 0075](../exec-plans/active/0075-recipes-without-servings.md)): a
+  spice mix or a mincemeat is an ingredient, not a meal. Nothing reads the
+  null as 1. Its scaler counts batches (`1 batch`, `2 batches`) and also takes
+  an amount of what it makes (`160 g` of one that makes 80 g is 2 batches);
+  `?servings=` is ignored. Its rows say `makes 80 g` where others say `serves
+  4`, and nothing when it says neither. Its macros and cost are stated **per
+  100 g** when it makes a stated weight, else per 100 ml, or per one of the
+  spoon, cup or piece it makes, else for the **whole batch**. As a sub-recipe
+  it is unchanged: a component is measured against MAKES and never read
+  servings. Planned as a meal it is a named gap (see Cook), a feast with it on
+  is not planned until it says its servings, and the share page's stepper
+  counts batches, its `recipeYield` saying only what the recipe does. **The
+  app does not write one yet:** both phones must run a build that reads it
+  first.
 - **The scaler says servings, not a factor.** It reads `1¾ servings`, and
   the Method tab's bar `for 1¾ servings`; a multiplier like `0.44×` is the
   arithmetic, not a number a cook acts on.
@@ -1573,6 +1588,7 @@ books, their user-named sections, and the recipes filed under each.
   book is refused separately — `ensureDefaultBook()` would re-mint one, and a
   book that reappears is worse than a refusal.
 - **A recipe row is title · ★ (only when favourited) · serves N · › · `⋯`.**
+  One that says no servings reads `makes 80 g` in that place.
   The star still only **reports** — it is drawn on the row and toggled from the
   row's menu, never by touching the row, so the row's own tap still means
   exactly one thing: open the recipe. The menu is *Move to…* and the favourite
@@ -1926,7 +1942,8 @@ and an exclusion is *named*, not counted. Under **Everyone** an entry counts
 they are an eater, at their usual portion: their `portion_factor` in servings,
 or — when a `portions` override is set — that override shared out in
 proportion to the eaters' factors. An entry nobody is eating is excluded with a reason, never
-divided by zero. The week band is labelled **PLANNED**: it is the sum of what
+divided by zero, and so is a recipe that says no servings (*servings not set*).
+The week band is labelled **PLANNED**: it is the sum of what
 is planned, not a daily target, so a week that only plans dinners averages a
 dinner.
 
@@ -2056,7 +2073,8 @@ list — *set all dinners next week to Hamburger Helper*, *move Tuesday's
 curry to Thursday*, *I'm eating out Friday*, *copy last week*, *add milk to
 the list*.
 - **Ansi sees what you see, and says so.** A chip above the field names the
-  recipe at the servings the stepper shows (**On: Ragù · serves 6**), or the
+  recipe at the servings the stepper shows (**On: Ragù · serves 6**, or **On:
+  Garam Masala · 2 batches**), or the
   tab and its week (**On: Week · week of 26 Oct**); its ✕ asks from nowhere.
   Dates are the app's: *next Thursday* is read off the household's own week,
   never worked out by the model. An answer names what it read (*3 tbsp tamari — Ragù,

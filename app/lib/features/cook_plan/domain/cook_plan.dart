@@ -76,7 +76,10 @@ abstract class PlannedRecipe with _$PlannedRecipe {
   const factory PlannedRecipe({
     required String recipeId,
     required String title,
-    required double servingsBase,
+
+    /// Null when the recipe does not say what it serves: its meals cannot be
+    /// scaled, so the plan names them as a [MealGap].
+    required double? servingsBase,
 
     /// Fridge shelf life in days; drives clustering. Null = unknown, taken to
     /// be [kAssumedFridgeDays].
@@ -143,7 +146,10 @@ abstract class CookSession with _$CookSession {
   const factory CookSession({
     required String recipeId,
     required String recipeTitle,
-    required double servingsBase,
+
+    /// Null when the recipe does not say what it serves. Then only a component
+    /// session, which counts batches, or a pot an earlier week bought.
+    required double? servingsBase,
     required int cookDay,
     int? keepsForDays,
     @Default(false) bool freezable,
@@ -218,8 +224,11 @@ abstract class CookSession with _$CookSession {
   /// the cook chose the [wholeBatch].
   double get totalPortions {
     final planned = plannedPortions;
-    if (!wholeBatch || servingsBase <= 0 || planned <= 0) return planned;
-    return (planned / servingsBase - 1e-9).ceil() * servingsBase;
+    final base = servingsBase;
+    if (!wholeBatch || base == null || base <= 0 || planned <= 0) {
+      return planned;
+    }
+    return (planned / base - 1e-9).ceil() * base;
   }
 
   /// The portions of this week's own meals (days 0..6): what the week plans
@@ -241,18 +250,16 @@ abstract class CookSession with _$CookSession {
   /// The multiplier the recipe's lines scale by: `total_portions /
   /// servings_base` for a meal session (whole when the cook chose the
   /// [wholeBatch]); the batch count for a component session.
-  double get scaleFactor {
-    final batches = batchesToCook;
-    if (batches != null) return batches;
-    return servingsBase == 0 ? 0 : totalPortions / servingsBase;
-  }
+  double get scaleFactor => batchesToCook ?? _batchesOf(totalPortions);
 
   /// The exact multiplier for what is planned, never rounded to a whole
   /// batch: the exact side of the switch.
-  double get exactScaleFactor {
-    final batches = batchesToCook;
-    if (batches != null) return batches;
-    return servingsBase == 0 ? 0 : plannedPortions / servingsBase;
+  double get exactScaleFactor => batchesToCook ?? _batchesOf(plannedPortions);
+
+  /// [portions] as batches, 0 when the recipe does not say what it serves.
+  double _batchesOf(double portions) {
+    final base = servingsBase;
+    return base == null || base <= 0 ? 0 : portions / base;
   }
 
   /// Covered days past the fridge window, served from the freezer. Only
@@ -278,7 +285,7 @@ abstract class RecipeCookPlan with _$RecipeCookPlan {
   const factory RecipeCookPlan({
     required String recipeId,
     required String title,
-    required double servingsBase,
+    required double? servingsBase,
     int? keepsForDays,
     @Default(false) bool freezable,
     int? freezerDays,
@@ -399,8 +406,30 @@ abstract class ComponentGap with _$ComponentGap {
   }) = _ComponentGap;
 }
 
+/// A planned recipe that does not say what it serves, so its meals' portions
+/// cannot be scaled: nothing of it is cooked or bought until it does. Never a
+/// session scaled by 1.
+@freezed
+abstract class MealGap with _$MealGap {
+  const MealGap._();
+
+  const factory MealGap({
+    required String recipeId,
+    required String title,
+
+    /// The week's own meals of it, ascending by day.
+    @Default(<CoveredMeal>[]) List<CoveredMeal> meals,
+  }) = _MealGap;
+
+  /// The portions its meals ask for.
+  double get portions => meals.fold(0, (s, m) => s + m.portions);
+
+  /// Distinct days it is eaten, ascending.
+  List<int> get days => {for (final m in meals) m.dayOfWeek}.toList();
+}
+
 /// The whole derived cook plan: one [RecipeCookPlan] per recipe, ordered by
-/// earliest cook day then title, plus the component [gaps].
+/// earliest cook day then title, plus the [mealGaps] and component [gaps].
 @freezed
 abstract class CookPlan with _$CookPlan {
   const CookPlan._();
@@ -409,13 +438,16 @@ abstract class CookPlan with _$CookPlan {
     @Default(<RecipeCookPlan>[]) List<RecipeCookPlan> recipes,
     @Default(<ComponentGap>[]) List<ComponentGap> gaps,
 
+    /// The planned recipes with no servings to scale by, by first day.
+    @Default(<MealGap>[]) List<MealGap> mealGaps,
+
     /// This week's meals of a cooking bought in an earlier week, by entry id,
     /// each with that cooking's session counted from this week's first day
     /// (so its cook day is below 0). Not cooked, bought or costed here.
     @Default(<String, CookSession>{}) Map<String, CookSession> eatenFromEarlier,
   }) = _CookPlan;
 
-  bool get isEmpty => recipes.isEmpty && gaps.isEmpty;
+  bool get isEmpty => recipes.isEmpty && gaps.isEmpty && mealGaps.isEmpty;
 
   /// The cookings bought this week, each with the portions it is bought for
   /// and the meals it covers, by entry id.
@@ -511,7 +543,7 @@ List<CookSession> clusterSessions(PlannedRecipe recipe) {
 List<CookSession> clusterComponentSessions({
   required String recipeId,
   required String title,
-  required double servingsBase,
+  required double? servingsBase,
   required List<ComponentDemand> demands,
   int? keepsForDays,
   bool freezable = false,
@@ -596,10 +628,11 @@ typedef WholeBatchNudge = ({
 WholeBatchNudge? wholeBatchNudgeFor(CookSession session) {
   if (session.isComponent) return null;
   final raw = session.exactScaleFactor;
-  if (session.servingsBase <= 0 || raw <= 0) return null;
+  final base = session.servingsBase;
+  if (base == null || base <= 0 || raw <= 0) return null;
   if ((raw - raw.round()).abs() < 1e-9) return null; // already whole
   final factor = raw.ceil();
-  final batchPortions = factor * session.servingsBase;
+  final batchPortions = factor * base;
   return (
     factor: factor,
     batchPortions: batchPortions,
@@ -701,7 +734,7 @@ typedef ComponentLine = ({
 /// is raised.
 typedef ComponentRecipe = ({
   String title,
-  double servingsBase,
+  double? servingsBase,
   int? keepsForDays,
   bool freezable,
   int? freezerDays,
@@ -786,7 +819,8 @@ Map<String, ComponentRecipe> componentGraphForWeek(
 
 /// Builds the derived cook plan from the week's [recipes], ordered by earliest
 /// cook day then title. [components] is the household's component graph; empty
-/// derives meal sessions only.
+/// derives meal sessions only. A recipe that does not say what it serves is a
+/// [MealGap], never a session.
 ///
 /// [eatenFromEarlier] is this week's meals of cookings bought in an earlier
 /// week, carried onto the plan for the readers that pass over them.
@@ -796,7 +830,13 @@ CookPlan buildCookPlan(
   Map<String, CookSession> eatenFromEarlier = const {},
 }) {
   final plans = <RecipeCookPlan>[];
+  final mealGaps = <MealGap>[];
   for (final r in recipes) {
+    if (r.servingsBase == null) {
+      final gap = _mealGapOf(r);
+      if (gap.meals.isNotEmpty) mealGaps.add(gap);
+      continue;
+    }
     final sessions = clusterSessions(r);
     if (sessions.isEmpty) continue;
     plans.add(
@@ -856,12 +896,31 @@ CookPlan buildCookPlan(
         ? slot
         : a.title.toLowerCase().compareTo(b.title.toLowerCase());
   });
+  mealGaps.sort((a, b) {
+    final c = a.meals.first.dayOfWeek.compareTo(b.meals.first.dayOfWeek);
+    return c != 0 ? c : a.title.toLowerCase().compareTo(b.title.toLowerCase());
+  });
   return CookPlan(
     recipes: plans,
     gaps: gaps,
+    mealGaps: mealGaps,
     eatenFromEarlier: eatenFromEarlier,
   );
 }
+
+/// [recipe]'s meals of the week (days 0..6), in a cooking or not, as the gap
+/// its missing servings leave.
+MealGap _mealGapOf(PlannedRecipe recipe) => MealGap(
+  recipeId: recipe.recipeId,
+  title: recipe.title,
+  meals: [
+    for (final m in [
+      ...recipe.meals,
+      for (final c in recipe.cookings) ...c.meals,
+    ])
+      if (m.dayOfWeek >= 0 && m.dayOfWeek <= 6) m,
+  ]..sort((a, b) => a.dayOfWeek.compareTo(b.dayOfWeek)),
+);
 
 /// The planned recipe a walk descends from, fixed for the whole branch.
 typedef _PlannedRoot = ({String recipeId, String title, int cookDay});

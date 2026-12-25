@@ -46,8 +46,8 @@ String incompleteNote(RecipeMacroSummary summary) {
     if (subIncomplete > 0)
       '$subIncomplete ${plural(subIncomplete, 'sub-recipe')} incomplete',
   ];
-  // Lines exist and all joined, so the only cause left is a non-positive
-  // serving count.
+  // Lines exist and all joined, so what is missing is the servings to say a
+  // portion by.
   return parts.isEmpty ? 'servings not set' : parts.join(' · ');
 }
 
@@ -111,7 +111,7 @@ String? optionalNotCountedNames(List<MacroLineNote> notes) {
 /// Null when there is no total, when the total states fibre, or when no
 /// line was missing it.
 String? fiberNotCountedNote(RecipeMacroSummary summary) {
-  final total = summary.perServing;
+  final total = summary.perBatch ?? summary.perServing;
   if (total == null || total.fiber != null) return null;
   final names = summary.linesWithoutFiber;
   if (names.isEmpty) return null;

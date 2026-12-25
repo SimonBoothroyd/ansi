@@ -11,6 +11,14 @@ import 'dart:convert';
 import '../../../core/units/number_format.dart';
 import '../../../core/week_shape.dart';
 import '../../../core/words.dart';
+import '../../recipes/domain/scaling.dart';
+
+/// What the model is told of a recipe that says no servings, wherever one is
+/// named: it is scaled in batches, and no serving is made up for it.
+const kAskCountsBatches = {
+  'written_for': '1 batch',
+  'serves': 'not set; a `servings` argument for this recipe counts batches',
+};
 
 sealed class AskScreen {
   const AskScreen();
@@ -109,10 +117,11 @@ class AskRecipeScreen extends AskScreen {
   final String title;
 
   /// The servings the page shows now — the amount every answer scales to.
+  /// Batches, when [servingsBase] is null.
   final double servings;
 
-  /// The servings the recipe is written for.
-  final double servingsBase;
+  /// The servings the recipe is written for, null when it does not say.
+  final double? servingsBase;
 
   /// The week the page was opened from, when that week plans this recipe.
   final String? weekKey;
@@ -129,13 +138,20 @@ class AskRecipeScreen extends AskScreen {
     'route': 'recipe',
     'recipe_id': recipeId,
     'title': title,
-    'servings': servings,
-    'written_for': servingsBase,
+    if (servingsBase == null) ...{
+      'batches': servings,
+      ...kAskCountsBatches,
+    } else ...{
+      'servings': servings,
+      'written_for': servingsBase,
+    },
     if (weekKey != null) 'week': weekKey,
     if (weekKey != null && weekPortions != null) 'week_portions': weekPortions,
     if (struckSteps.isNotEmpty) 'struck_steps': struckSteps,
   };
 
   @override
-  String get chipLabel => '$title · serves ${formatAmount(servings)}';
+  String get chipLabel => servingsBase == null
+      ? '$title · ${batchesWord(servings)}'
+      : '$title · serves ${formatAmount(servings)}';
 }

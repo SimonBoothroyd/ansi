@@ -15,7 +15,6 @@ import '../../../core/theme/ansi_tokens.dart';
 import '../../../core/units/portions.dart';
 import '../../../shared/ansi_micro_label.dart';
 import '../../../shared/ansi_tap.dart';
-import '../../../shared/format.dart';
 import '../../../shared/incomplete_macros.dart';
 import '../../../shared/week_strip.dart';
 import '../../account/data/household_providers.dart';
@@ -26,6 +25,7 @@ import '../../ingredients/presentation/ingredient_view_models.dart'
     show MacroDraft;
 import '../../ingredients/presentation/macro_fields.dart';
 import '../../recipes/domain/recipe.dart';
+import '../../recipes/presentation/component_format.dart';
 import '../domain/planning.dart';
 import '../domain/week_macros.dart';
 import 'confirm_meal_sheet.dart' show SnackMeal;
@@ -52,6 +52,7 @@ class MealRecipeCard extends StatelessWidget {
     ].join(' · ');
     final summary = recipe.macros;
     final perServing = summary?.perServing;
+    final size = recipeSizeText(recipe.servingsBase, recipe.yields);
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -100,8 +101,7 @@ class MealRecipeCard extends StatelessWidget {
                         child: Text.rich(
                           TextSpan(
                             text:
-                                'serves '
-                                '${formatQuantity(recipe.servingsBase)} · '
+                                '$size · '
                                 '~${perServing.kcal.round()} kcal · '
                                 '${perServing.protein.round()}P',
                             style: ansiMono(

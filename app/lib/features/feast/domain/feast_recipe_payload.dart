@@ -112,12 +112,19 @@ class FeastRecipePayload {
 /// Every line is sent, optional ones marked, since the breakdown cannot know
 /// which a cook will leave out. A method written as plain text is sent as one
 /// text token per step.
+///
+/// The recipe must say what it serves: a feast with a dish that does not is
+/// never planned (`FeastDraft.withoutServings`).
 FeastRecipePayload feastRecipePayload(
   Recipe recipe, {
   required double servings,
 }) {
   final dish = feastDishSlug(recipe.title);
-  final scale = _round4(servings / recipe.servingsBase);
+  final servingsBase = recipe.servingsBase;
+  if (servingsBase == null) {
+    throw ArgumentError.value(recipe.title, 'recipe', 'says no servings');
+  }
+  final scale = _round4(servings / servingsBase);
   final required = <String>[];
   final timers = <String, FeastTimer>{};
 
@@ -158,7 +165,7 @@ FeastRecipePayload feastRecipePayload(
     json: {
       'dish': dish,
       'title': recipe.title,
-      'servings_base': _number(recipe.servingsBase),
+      'servings_base': _number(servingsBase),
       'servings': _number(servings),
       'scale': _number(scale),
       'groups': groups,

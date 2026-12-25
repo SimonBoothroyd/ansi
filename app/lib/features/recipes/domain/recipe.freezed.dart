@@ -14,9 +14,10 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Recipe {
 
- String get id; String get title;/// The serving count the written quantities are for. Scaling multiplies
-/// against this (see `scaling.dart`); it is never zero (DB check enforces).
- double get servingsBase; List<IngredientGroup> get groups;/// Ordered method steps, one line each — the plain-text form the editor
+ String get id; String get title;/// The serving count the written quantities are for, never zero (a DB
+/// check). Null when the recipe does not say: a spice mix is counted in
+/// batches, and nothing makes a serving up (see `scaling.dart`).
+ double? get servingsBase; List<IngredientGroup> get groups;/// Ordered method steps, one line each — the plain-text form the editor
 /// writes and reads.
  List<String> get steps;/// Tokenized method, rendered by [foldMethod]. The `steps` jsonb holds
 /// either this or plain-text [steps], never both.
@@ -25,7 +26,7 @@ mixin _$Recipe {
  int? get keepsForDays; bool get freezable; int? get freezerDays;/// The book and section this recipe is filed under; [sectionId] is null
 /// when unsectioned. [bookName] / [sectionName] are denormalised on read
 /// for display.
- String? get bookId; String? get sectionId; String? get bookName; String? get sectionName;/// Per-serving macros for the recipe as written, or an incomplete marker.
+ String? get bookId; String? get sectionId; String? get bookName; String? get sectionName;/// Macros for the recipe as written, or an incomplete marker.
 /// Derived on read, never persisted, ignored by `saveRecipe`.
 ///
 /// The servings scaler does not move these. Null only where a caller builds
@@ -72,7 +73,7 @@ abstract mixin class $RecipeCopyWith<$Res>  {
   factory $RecipeCopyWith(Recipe value, $Res Function(Recipe) _then) = _$RecipeCopyWithImpl;
 @useResult
 $Res call({
- String id, String title, double servingsBase, List<IngredientGroup> groups, List<String> steps, List<MethodStep>? methodSteps, int? keepsForDays, bool freezable, int? freezerDays, String? bookId, String? sectionId, String? bookName, String? sectionName, RecipeMacroSummary? macros, double? yieldQty, Unit? yieldUnit, double? yieldQty2, Unit? yieldUnit2, List<RecipeMeasure> measures, int? cookTimeSeconds, int? totalTimeSeconds
+ String id, String title, double? servingsBase, List<IngredientGroup> groups, List<String> steps, List<MethodStep>? methodSteps, int? keepsForDays, bool freezable, int? freezerDays, String? bookId, String? sectionId, String? bookName, String? sectionName, RecipeMacroSummary? macros, double? yieldQty, Unit? yieldUnit, double? yieldQty2, Unit? yieldUnit2, List<RecipeMeasure> measures, int? cookTimeSeconds, int? totalTimeSeconds
 });
 
 
@@ -89,12 +90,12 @@ class _$RecipeCopyWithImpl<$Res>
 
 /// Create a copy of Recipe
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = null,Object? servingsBase = null,Object? groups = null,Object? steps = null,Object? methodSteps = freezed,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? bookId = freezed,Object? sectionId = freezed,Object? bookName = freezed,Object? sectionName = freezed,Object? macros = freezed,Object? yieldQty = freezed,Object? yieldUnit = freezed,Object? yieldQty2 = freezed,Object? yieldUnit2 = freezed,Object? measures = null,Object? cookTimeSeconds = freezed,Object? totalTimeSeconds = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = null,Object? servingsBase = freezed,Object? groups = null,Object? steps = null,Object? methodSteps = freezed,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? bookId = freezed,Object? sectionId = freezed,Object? bookName = freezed,Object? sectionName = freezed,Object? macros = freezed,Object? yieldQty = freezed,Object? yieldUnit = freezed,Object? yieldQty2 = freezed,Object? yieldUnit2 = freezed,Object? measures = null,Object? cookTimeSeconds = freezed,Object? totalTimeSeconds = freezed,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
-as String,servingsBase: null == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
-as double,groups: null == groups ? _self.groups : groups // ignore: cast_nullable_to_non_nullable
+as String,servingsBase: freezed == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
+as double?,groups: null == groups ? _self.groups : groups // ignore: cast_nullable_to_non_nullable
 as List<IngredientGroup>,steps: null == steps ? _self.steps : steps // ignore: cast_nullable_to_non_nullable
 as List<String>,methodSteps: freezed == methodSteps ? _self.methodSteps : methodSteps // ignore: cast_nullable_to_non_nullable
 as List<MethodStep>?,keepsForDays: freezed == keepsForDays ? _self.keepsForDays : keepsForDays // ignore: cast_nullable_to_non_nullable
@@ -197,7 +198,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String title,  double servingsBase,  List<IngredientGroup> groups,  List<String> steps,  List<MethodStep>? methodSteps,  int? keepsForDays,  bool freezable,  int? freezerDays,  String? bookId,  String? sectionId,  String? bookName,  String? sectionName,  RecipeMacroSummary? macros,  double? yieldQty,  Unit? yieldUnit,  double? yieldQty2,  Unit? yieldUnit2,  List<RecipeMeasure> measures,  int? cookTimeSeconds,  int? totalTimeSeconds)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String title,  double? servingsBase,  List<IngredientGroup> groups,  List<String> steps,  List<MethodStep>? methodSteps,  int? keepsForDays,  bool freezable,  int? freezerDays,  String? bookId,  String? sectionId,  String? bookName,  String? sectionName,  RecipeMacroSummary? macros,  double? yieldQty,  Unit? yieldUnit,  double? yieldQty2,  Unit? yieldUnit2,  List<RecipeMeasure> measures,  int? cookTimeSeconds,  int? totalTimeSeconds)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Recipe() when $default != null:
 return $default(_that.id,_that.title,_that.servingsBase,_that.groups,_that.steps,_that.methodSteps,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.bookId,_that.sectionId,_that.bookName,_that.sectionName,_that.macros,_that.yieldQty,_that.yieldUnit,_that.yieldQty2,_that.yieldUnit2,_that.measures,_that.cookTimeSeconds,_that.totalTimeSeconds);case _:
@@ -218,7 +219,7 @@ return $default(_that.id,_that.title,_that.servingsBase,_that.groups,_that.steps
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String title,  double servingsBase,  List<IngredientGroup> groups,  List<String> steps,  List<MethodStep>? methodSteps,  int? keepsForDays,  bool freezable,  int? freezerDays,  String? bookId,  String? sectionId,  String? bookName,  String? sectionName,  RecipeMacroSummary? macros,  double? yieldQty,  Unit? yieldUnit,  double? yieldQty2,  Unit? yieldUnit2,  List<RecipeMeasure> measures,  int? cookTimeSeconds,  int? totalTimeSeconds)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String title,  double? servingsBase,  List<IngredientGroup> groups,  List<String> steps,  List<MethodStep>? methodSteps,  int? keepsForDays,  bool freezable,  int? freezerDays,  String? bookId,  String? sectionId,  String? bookName,  String? sectionName,  RecipeMacroSummary? macros,  double? yieldQty,  Unit? yieldUnit,  double? yieldQty2,  Unit? yieldUnit2,  List<RecipeMeasure> measures,  int? cookTimeSeconds,  int? totalTimeSeconds)  $default,) {final _that = this;
 switch (_that) {
 case _Recipe():
 return $default(_that.id,_that.title,_that.servingsBase,_that.groups,_that.steps,_that.methodSteps,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.bookId,_that.sectionId,_that.bookName,_that.sectionName,_that.macros,_that.yieldQty,_that.yieldUnit,_that.yieldQty2,_that.yieldUnit2,_that.measures,_that.cookTimeSeconds,_that.totalTimeSeconds);case _:
@@ -238,7 +239,7 @@ return $default(_that.id,_that.title,_that.servingsBase,_that.groups,_that.steps
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String title,  double servingsBase,  List<IngredientGroup> groups,  List<String> steps,  List<MethodStep>? methodSteps,  int? keepsForDays,  bool freezable,  int? freezerDays,  String? bookId,  String? sectionId,  String? bookName,  String? sectionName,  RecipeMacroSummary? macros,  double? yieldQty,  Unit? yieldUnit,  double? yieldQty2,  Unit? yieldUnit2,  List<RecipeMeasure> measures,  int? cookTimeSeconds,  int? totalTimeSeconds)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String title,  double? servingsBase,  List<IngredientGroup> groups,  List<String> steps,  List<MethodStep>? methodSteps,  int? keepsForDays,  bool freezable,  int? freezerDays,  String? bookId,  String? sectionId,  String? bookName,  String? sectionName,  RecipeMacroSummary? macros,  double? yieldQty,  Unit? yieldUnit,  double? yieldQty2,  Unit? yieldUnit2,  List<RecipeMeasure> measures,  int? cookTimeSeconds,  int? totalTimeSeconds)?  $default,) {final _that = this;
 switch (_that) {
 case _Recipe() when $default != null:
 return $default(_that.id,_that.title,_that.servingsBase,_that.groups,_that.steps,_that.methodSteps,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.bookId,_that.sectionId,_that.bookName,_that.sectionName,_that.macros,_that.yieldQty,_that.yieldUnit,_that.yieldQty2,_that.yieldUnit2,_that.measures,_that.cookTimeSeconds,_that.totalTimeSeconds);case _:
@@ -258,9 +259,10 @@ class _Recipe extends Recipe {
 
 @override final  String id;
 @override final  String title;
-/// The serving count the written quantities are for. Scaling multiplies
-/// against this (see `scaling.dart`); it is never zero (DB check enforces).
-@override final  double servingsBase;
+/// The serving count the written quantities are for, never zero (a DB
+/// check). Null when the recipe does not say: a spice mix is counted in
+/// batches, and nothing makes a serving up (see `scaling.dart`).
+@override final  double? servingsBase;
  final  List<IngredientGroup> _groups;
 @override@JsonKey() List<IngredientGroup> get groups {
   if (_groups is EqualUnmodifiableListView) return _groups;
@@ -304,7 +306,7 @@ class _Recipe extends Recipe {
 @override final  String? sectionId;
 @override final  String? bookName;
 @override final  String? sectionName;
-/// Per-serving macros for the recipe as written, or an incomplete marker.
+/// Macros for the recipe as written, or an incomplete marker.
 /// Derived on read, never persisted, ignored by `saveRecipe`.
 ///
 /// The servings scaler does not move these. Null only where a caller builds
@@ -368,7 +370,7 @@ abstract mixin class _$RecipeCopyWith<$Res> implements $RecipeCopyWith<$Res> {
   factory _$RecipeCopyWith(_Recipe value, $Res Function(_Recipe) _then) = __$RecipeCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String title, double servingsBase, List<IngredientGroup> groups, List<String> steps, List<MethodStep>? methodSteps, int? keepsForDays, bool freezable, int? freezerDays, String? bookId, String? sectionId, String? bookName, String? sectionName, RecipeMacroSummary? macros, double? yieldQty, Unit? yieldUnit, double? yieldQty2, Unit? yieldUnit2, List<RecipeMeasure> measures, int? cookTimeSeconds, int? totalTimeSeconds
+ String id, String title, double? servingsBase, List<IngredientGroup> groups, List<String> steps, List<MethodStep>? methodSteps, int? keepsForDays, bool freezable, int? freezerDays, String? bookId, String? sectionId, String? bookName, String? sectionName, RecipeMacroSummary? macros, double? yieldQty, Unit? yieldUnit, double? yieldQty2, Unit? yieldUnit2, List<RecipeMeasure> measures, int? cookTimeSeconds, int? totalTimeSeconds
 });
 
 
@@ -385,12 +387,12 @@ class __$RecipeCopyWithImpl<$Res>
 
 /// Create a copy of Recipe
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = null,Object? servingsBase = null,Object? groups = null,Object? steps = null,Object? methodSteps = freezed,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? bookId = freezed,Object? sectionId = freezed,Object? bookName = freezed,Object? sectionName = freezed,Object? macros = freezed,Object? yieldQty = freezed,Object? yieldUnit = freezed,Object? yieldQty2 = freezed,Object? yieldUnit2 = freezed,Object? measures = null,Object? cookTimeSeconds = freezed,Object? totalTimeSeconds = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = null,Object? servingsBase = freezed,Object? groups = null,Object? steps = null,Object? methodSteps = freezed,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? bookId = freezed,Object? sectionId = freezed,Object? bookName = freezed,Object? sectionName = freezed,Object? macros = freezed,Object? yieldQty = freezed,Object? yieldUnit = freezed,Object? yieldQty2 = freezed,Object? yieldUnit2 = freezed,Object? measures = null,Object? cookTimeSeconds = freezed,Object? totalTimeSeconds = freezed,}) {
   return _then(_Recipe(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
-as String,servingsBase: null == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
-as double,groups: null == groups ? _self._groups : groups // ignore: cast_nullable_to_non_nullable
+as String,servingsBase: freezed == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
+as double?,groups: null == groups ? _self._groups : groups // ignore: cast_nullable_to_non_nullable
 as List<IngredientGroup>,steps: null == steps ? _self._steps : steps // ignore: cast_nullable_to_non_nullable
 as List<String>,methodSteps: freezed == methodSteps ? _self._methodSteps : methodSteps // ignore: cast_nullable_to_non_nullable
 as List<MethodStep>?,keepsForDays: freezed == keepsForDays ? _self.keepsForDays : keepsForDays // ignore: cast_nullable_to_non_nullable
@@ -418,7 +420,8 @@ as int?,
 /// @nodoc
 mixin _$RecipeSummary {
 
- String get id; String get title; double get servingsBase;/// Shelf-life carried on the summary so the planner can show batch-aware
+ String get id; String get title;/// See [Recipe.servingsBase].
+ double? get servingsBase;/// Shelf-life carried on the summary so the planner can show batch-aware
 /// chips and the "same batch" hint without the full recipe.
  int? get keepsForDays; bool get freezable; int? get freezerDays;/// The household's curated shortlist flag (the picker's Favorites tab).
  bool get favorite;/// Honest per-serving macros, or an incomplete marker.
@@ -458,7 +461,7 @@ abstract mixin class $RecipeSummaryCopyWith<$Res>  {
   factory $RecipeSummaryCopyWith(RecipeSummary value, $Res Function(RecipeSummary) _then) = _$RecipeSummaryCopyWithImpl;
 @useResult
 $Res call({
- String id, String title, double servingsBase, int? keepsForDays, bool freezable, int? freezerDays, bool favorite, RecipeMacroSummary? macros, double? yieldQty, Unit? yieldUnit, double? yieldQty2, Unit? yieldUnit2, List<RecipeMeasure> measures
+ String id, String title, double? servingsBase, int? keepsForDays, bool freezable, int? freezerDays, bool favorite, RecipeMacroSummary? macros, double? yieldQty, Unit? yieldUnit, double? yieldQty2, Unit? yieldUnit2, List<RecipeMeasure> measures
 });
 
 
@@ -475,12 +478,12 @@ class _$RecipeSummaryCopyWithImpl<$Res>
 
 /// Create a copy of RecipeSummary
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = null,Object? servingsBase = null,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? favorite = null,Object? macros = freezed,Object? yieldQty = freezed,Object? yieldUnit = freezed,Object? yieldQty2 = freezed,Object? yieldUnit2 = freezed,Object? measures = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = null,Object? servingsBase = freezed,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? favorite = null,Object? macros = freezed,Object? yieldQty = freezed,Object? yieldUnit = freezed,Object? yieldQty2 = freezed,Object? yieldUnit2 = freezed,Object? measures = null,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
-as String,servingsBase: null == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
-as double,keepsForDays: freezed == keepsForDays ? _self.keepsForDays : keepsForDays // ignore: cast_nullable_to_non_nullable
+as String,servingsBase: freezed == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
+as double?,keepsForDays: freezed == keepsForDays ? _self.keepsForDays : keepsForDays // ignore: cast_nullable_to_non_nullable
 as int?,freezable: null == freezable ? _self.freezable : freezable // ignore: cast_nullable_to_non_nullable
 as bool,freezerDays: freezed == freezerDays ? _self.freezerDays : freezerDays // ignore: cast_nullable_to_non_nullable
 as int?,favorite: null == favorite ? _self.favorite : favorite // ignore: cast_nullable_to_non_nullable
@@ -575,7 +578,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String title,  double servingsBase,  int? keepsForDays,  bool freezable,  int? freezerDays,  bool favorite,  RecipeMacroSummary? macros,  double? yieldQty,  Unit? yieldUnit,  double? yieldQty2,  Unit? yieldUnit2,  List<RecipeMeasure> measures)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String title,  double? servingsBase,  int? keepsForDays,  bool freezable,  int? freezerDays,  bool favorite,  RecipeMacroSummary? macros,  double? yieldQty,  Unit? yieldUnit,  double? yieldQty2,  Unit? yieldUnit2,  List<RecipeMeasure> measures)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _RecipeSummary() when $default != null:
 return $default(_that.id,_that.title,_that.servingsBase,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.favorite,_that.macros,_that.yieldQty,_that.yieldUnit,_that.yieldQty2,_that.yieldUnit2,_that.measures);case _:
@@ -596,7 +599,7 @@ return $default(_that.id,_that.title,_that.servingsBase,_that.keepsForDays,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String title,  double servingsBase,  int? keepsForDays,  bool freezable,  int? freezerDays,  bool favorite,  RecipeMacroSummary? macros,  double? yieldQty,  Unit? yieldUnit,  double? yieldQty2,  Unit? yieldUnit2,  List<RecipeMeasure> measures)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String title,  double? servingsBase,  int? keepsForDays,  bool freezable,  int? freezerDays,  bool favorite,  RecipeMacroSummary? macros,  double? yieldQty,  Unit? yieldUnit,  double? yieldQty2,  Unit? yieldUnit2,  List<RecipeMeasure> measures)  $default,) {final _that = this;
 switch (_that) {
 case _RecipeSummary():
 return $default(_that.id,_that.title,_that.servingsBase,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.favorite,_that.macros,_that.yieldQty,_that.yieldUnit,_that.yieldQty2,_that.yieldUnit2,_that.measures);case _:
@@ -616,7 +619,7 @@ return $default(_that.id,_that.title,_that.servingsBase,_that.keepsForDays,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String title,  double servingsBase,  int? keepsForDays,  bool freezable,  int? freezerDays,  bool favorite,  RecipeMacroSummary? macros,  double? yieldQty,  Unit? yieldUnit,  double? yieldQty2,  Unit? yieldUnit2,  List<RecipeMeasure> measures)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String title,  double? servingsBase,  int? keepsForDays,  bool freezable,  int? freezerDays,  bool favorite,  RecipeMacroSummary? macros,  double? yieldQty,  Unit? yieldUnit,  double? yieldQty2,  Unit? yieldUnit2,  List<RecipeMeasure> measures)?  $default,) {final _that = this;
 switch (_that) {
 case _RecipeSummary() when $default != null:
 return $default(_that.id,_that.title,_that.servingsBase,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.favorite,_that.macros,_that.yieldQty,_that.yieldUnit,_that.yieldQty2,_that.yieldUnit2,_that.measures);case _:
@@ -636,7 +639,8 @@ class _RecipeSummary extends RecipeSummary {
 
 @override final  String id;
 @override final  String title;
-@override final  double servingsBase;
+/// See [Recipe.servingsBase].
+@override final  double? servingsBase;
 /// Shelf-life carried on the summary so the planner can show batch-aware
 /// chips and the "same batch" hint without the full recipe.
 @override final  int? keepsForDays;
@@ -696,7 +700,7 @@ abstract mixin class _$RecipeSummaryCopyWith<$Res> implements $RecipeSummaryCopy
   factory _$RecipeSummaryCopyWith(_RecipeSummary value, $Res Function(_RecipeSummary) _then) = __$RecipeSummaryCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String title, double servingsBase, int? keepsForDays, bool freezable, int? freezerDays, bool favorite, RecipeMacroSummary? macros, double? yieldQty, Unit? yieldUnit, double? yieldQty2, Unit? yieldUnit2, List<RecipeMeasure> measures
+ String id, String title, double? servingsBase, int? keepsForDays, bool freezable, int? freezerDays, bool favorite, RecipeMacroSummary? macros, double? yieldQty, Unit? yieldUnit, double? yieldQty2, Unit? yieldUnit2, List<RecipeMeasure> measures
 });
 
 
@@ -713,12 +717,12 @@ class __$RecipeSummaryCopyWithImpl<$Res>
 
 /// Create a copy of RecipeSummary
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = null,Object? servingsBase = null,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? favorite = null,Object? macros = freezed,Object? yieldQty = freezed,Object? yieldUnit = freezed,Object? yieldQty2 = freezed,Object? yieldUnit2 = freezed,Object? measures = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = null,Object? servingsBase = freezed,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? favorite = null,Object? macros = freezed,Object? yieldQty = freezed,Object? yieldUnit = freezed,Object? yieldQty2 = freezed,Object? yieldUnit2 = freezed,Object? measures = null,}) {
   return _then(_RecipeSummary(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
-as String,servingsBase: null == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
-as double,keepsForDays: freezed == keepsForDays ? _self.keepsForDays : keepsForDays // ignore: cast_nullable_to_non_nullable
+as String,servingsBase: freezed == servingsBase ? _self.servingsBase : servingsBase // ignore: cast_nullable_to_non_nullable
+as double?,keepsForDays: freezed == keepsForDays ? _self.keepsForDays : keepsForDays // ignore: cast_nullable_to_non_nullable
 as int?,freezable: null == freezable ? _self.freezable : freezable // ignore: cast_nullable_to_non_nullable
 as bool,freezerDays: freezed == freezerDays ? _self.freezerDays : freezerDays // ignore: cast_nullable_to_non_nullable
 as int?,favorite: null == favorite ? _self.favorite : favorite // ignore: cast_nullable_to_non_nullable

@@ -161,6 +161,8 @@ String cookSessionsResult(
     ],
     if (plan.gaps.isNotEmpty)
       'cannot_work_out': [for (final g in plan.gaps) g.title],
+    if (plan.mealGaps.isNotEmpty)
+      'servings_not_set': [for (final g in plan.mealGaps) g.title],
   });
 }
 

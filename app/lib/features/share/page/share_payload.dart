@@ -66,7 +66,7 @@ class ShareTree {
     final nodes = <String, SubRecipeNode>{
       for (final r in recipeRows)
         r['id']! as String: (
-          servingsBase: rowNumber(r['servings_base']) ?? 1,
+          servingsBase: rowNumber(r['servings_base']),
           lines: [
             for (final g
                 in groupsByRecipe[r['id']] ?? const <IngredientGroup>[])
@@ -79,7 +79,7 @@ class ShareTree {
 
     Recipe recipeOf(StoredRow r) {
       final id = r['id']! as String;
-      final servingsBase = rowNumber(r['servings_base']) ?? 1;
+      final servingsBase = rowNumber(r['servings_base']);
       final (plainSteps, methodSteps) = stepsOfColumn(r['steps']);
       final groups = groupsByRecipe[id] ?? const <IngredientGroup>[];
       return Recipe(

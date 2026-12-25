@@ -32,7 +32,7 @@ String previewLineId(int index) => '$kPreviewLinePrefix$index';
 Recipe buildPreviewRecipe(
   ReconciliationPayload payload,
   List<LineResolution> resolutions, {
-  required double servingsBase,
+  required double? servingsBase,
   Map<int, Measure> measureByLine = const {},
   List<ReviewGroup>? sections,
 }) {
@@ -83,7 +83,7 @@ Recipe buildPreviewRecipe(
   return Recipe(
     id: 'preview',
     title: payload.title,
-    servingsBase: servingsBase <= 0 ? 1 : servingsBase,
+    servingsBase: servingsBase,
     groups: groups,
     methodSteps: [
       for (final step in payload.steps) _methodStep(step, byIndex.keys.toSet()),

@@ -113,9 +113,9 @@ CostLineReason _unbridged(LineItem line) => isBareCount(line)
 /// The oldest priced line in a recipe, named — the panel's `OLDEST` row.
 typedef OldestPrice = ({String name, UnitPrice price});
 
-/// A recipe's cost. [totalCents] is set only when every counted line is priced,
-/// at least one line counts and the serving count is positive; otherwise the
-/// summary is [incomplete] and [unpriced] names the gaps.
+/// A recipe's cost. [totalCents] is set only when every counted line is priced
+/// and at least one line counts; otherwise the summary is [incomplete] and
+/// [unpriced] names the gaps.
 @immutable
 class RecipeCostSummary {
   const RecipeCostSummary({
@@ -132,10 +132,11 @@ class RecipeCostSummary {
     this.nothingCountable = false,
   });
 
-  /// What the recipe costs at its stored servings, or null — see [incomplete].
+  /// What the recipe costs as written, or null — see [incomplete].
   final double? totalCents;
 
-  /// [totalCents] divided by the serving count. Scale-invariant.
+  /// [totalCents] divided by the serving count. Scale-invariant. Null on a
+  /// whole total means the recipe does not say what it serves.
   final double? perServingCents;
 
   /// What the priced lines come to at the stored amounts; zero when none are. A
@@ -143,8 +144,7 @@ class RecipeCostSummary {
   /// what the recipe costs reads it.
   final double pricedCents;
 
-  /// [pricedCents] over the serving count, or null when that count is not
-  /// positive.
+  /// [pricedCents] over the serving count, or null when there is none.
   final double? pricedPerServingCents;
 
   /// Each line's contribution by [LineItem.id], at the stored amounts. A line
@@ -242,10 +242,11 @@ class RecipeCostSummary {
 /// Sums [lines] into a [RecipeCostSummary]. [pricingOf] resolves an ingredient
 /// id to its basis facts and latest price; null (unknown row) reads as
 /// [CostLineReason.unknownIngredient]. [subRecipeOf] resolves a component's
-/// target; when null every component line is unresolved. A [servingsBase] at
-/// or below zero yields an incomplete summary.
+/// target; when null every component line is unresolved. A null [servingsBase]
+/// yields the whole recipe's cost and none per serving; one at or below zero,
+/// which the database refuses, an incomplete summary.
 RecipeCostSummary summarizeRecipeCost({
-  required double servingsBase,
+  required double? servingsBase,
   required Iterable<LineItem> lines,
   required IngredientPricing? Function(String ingredientId) pricingOf,
   SubRecipeNode? Function(String subRecipeId)? subRecipeOf,
@@ -265,7 +266,7 @@ typedef _Seen = ({String name, UnitPrice price});
 typedef _Walk = ({RecipeCostSummary summary, List<_Seen> seen});
 
 _Walk _summarize({
-  required double servingsBase,
+  required double? servingsBase,
   required Iterable<LineItem> lines,
   required IngredientPricing? Function(String ingredientId) pricingOf,
   required SubRecipeNode? Function(String subRecipeId)? subRecipeOf,
@@ -374,7 +375,10 @@ _Walk _summarize({
   final noLines = lineCount == 0;
   final nothingCountable = !noLines && excludedByRule == lineCount;
   final incomplete =
-      noLines || nothingCountable || unpriced.isNotEmpty || !(servingsBase > 0);
+      noLines ||
+      nothingCountable ||
+      unpriced.isNotEmpty ||
+      (servingsBase != null && !(servingsBase > 0));
 
   _Seen? newest;
   _Seen? oldest;
@@ -395,10 +399,14 @@ _Walk _summarize({
     seen: seen,
     summary: RecipeCostSummary(
       totalCents: incomplete ? null : total,
-      perServingCents: incomplete ? null : total / servingsBase,
+      perServingCents: incomplete || servingsBase == null
+          ? null
+          : total / servingsBase,
       // Stated whether or not the recipe's total is.
       pricedCents: total,
-      pricedPerServingCents: servingsBase > 0 ? total / servingsBase : null,
+      pricedPerServingCents: servingsBase != null && servingsBase > 0
+          ? total / servingsBase
+          : null,
       lineCosts: lineCosts,
       unpriced: List.unmodifiable(unpriced),
       notCounted: List.unmodifiable(notCounted),
@@ -460,7 +468,8 @@ _ComponentResult _componentCost({
   if (amount is! ResolvedComponentAmount) return const _ComponentUnresolved();
 
   final walked = _summarize(
-    servingsBase: node.servingsBase,
+    // A share is of the batch, whatever it serves.
+    servingsBase: null,
     lines: node.lines,
     pricingOf: pricingOf,
     subRecipeOf: subRecipeOf,

@@ -543,20 +543,22 @@ class _TitleField extends HookWidget {
 class _ServesStepper extends StatelessWidget {
   const _ServesStepper({required this.servings, required this.onChanged});
 
-  final double servings;
+  /// Null when the recipe does not say: drawn as a dash.
+  final double? servings;
   final ValueChanged<double> onChanged;
 
   @override
   Widget build(BuildContext context) {
     // A part steps to the whole either side of it, a whole by one.
-    final down = wholeBelow(servings);
+    final servings = this.servings;
+    final down = servings == null ? 0.0 : wholeBelow(servings);
     return AnsiStepperRow(
       onDecrement: down >= 1 ? () => onChanged(down) : null,
-      onIncrement: () => onChanged(wholeAbove(servings)),
+      onIncrement: () => onChanged(servings == null ? 1 : wholeAbove(servings)),
       value: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 18),
         child: Text(
-          formatQuantity(servings),
+          servings == null ? '—' : formatQuantity(servings),
           style: ansiMono(size: 18, weight: FontWeight.w600),
         ),
       ),

@@ -439,10 +439,11 @@ class FeastFormSheet extends HookConsumerWidget {
                     value: '',
                   ),
                   for (final dish in d.dishes)
-                    FSelectItem(
-                      title: Text(feastScaleDishLabel(dish)),
-                      value: dish.recipeId,
-                    ),
+                    if (dish.servingsBase != null)
+                      FSelectItem(
+                        title: Text(feastScaleDishLabel(dish)),
+                        value: dish.recipeId,
+                      ),
                 ],
               ),
               const SizedBox(height: 6),
@@ -454,6 +455,15 @@ class FeastFormSheet extends HookConsumerWidget {
             ],
           ),
         ),
+        for (final dish in d.withoutServings) ...[
+          const SizedBox(height: 12),
+          AnsiCallout(
+            key: ValueKey('feast-no-servings-${dish.recipeId}'),
+            tone: AnsiTone.caution,
+            icon: FLucideIcons.flag,
+            body: feastNeedsServings(dish.title),
+          ),
+        ],
         const SizedBox(height: 18),
         FButton(
           key: const ValueKey('feast-submit'),

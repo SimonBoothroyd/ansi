@@ -2,8 +2,10 @@
 /// cost.
 ///
 /// Three cells: `$2.54 / a serving`, `$10.17 / the recipe`, `Sep / prices
-/// from`. An `OLDEST` row names the one line with an older price. An unpriced
-/// line removes the cells: the refusal counts the lines and `UNPRICED` names
+/// from`. A recipe that says no servings reads `$2.10 / per 100 g` in the
+/// first, or has only the other two ([FigureBasis]). An `OLDEST` row names the
+/// one line with an older price. An unpriced line removes the cells: the
+/// refusal counts the lines and `UNPRICED` names
 /// them. Where some lines are priced, the refusal adds `at least $1.65 a
 /// serving · at least $6.60 the recipe` as a floor; with nothing priced it
 /// stays plain.
@@ -18,12 +20,21 @@ import '../../../core/words.dart';
 import '../../../shared/ansi_chip.dart';
 import '../../../shared/cost_words.dart';
 import '../../../shared/incomplete_macros.dart';
+import '../domain/figure_basis.dart';
 import '../domain/recipe_cost.dart';
 import 'recipe_macro_panel.dart';
 
-/// The `Macros | Cost` chip pair with `per serving` beside it.
+/// The `Macros | Cost` chip pair with `per serving` ([basis]) beside it.
 class FiguresToggle extends StatelessWidget {
-  const FiguresToggle({required this.cost, required this.onChanged, super.key});
+  const FiguresToggle({
+    required this.cost,
+    required this.onChanged,
+    this.basis = FigureBasis.serving,
+    super.key,
+  });
+
+  /// What both readings are stated for.
+  final FigureBasis basis;
 
   /// Whether COST is the current reading.
   final bool cost;
@@ -44,8 +55,8 @@ class FiguresToggle extends StatelessWidget {
         const SizedBox(width: 6),
         AnsiChip(label: 'Cost', selected: cost, onTap: () => onChanged(true)),
         const SizedBox(width: 10),
-        // Both readings are per serving, said once beside the pair.
-        Text('per serving', style: ansiLabel()),
+        // Both readings are for the one basis, said once beside the pair.
+        Text(basis.per, style: ansiLabel()),
       ],
     ),
   );
@@ -54,7 +65,15 @@ class FiguresToggle extends StatelessWidget {
 /// The cost strip: cells when every counted line is priced, the refusal
 /// otherwise, and the named rows under either.
 class RecipeCostPanel extends StatelessWidget {
-  const RecipeCostPanel({required this.summary, this.header, super.key});
+  const RecipeCostPanel({
+    required this.summary,
+    this.header,
+    this.basis = FigureBasis.serving,
+    super.key,
+  });
+
+  /// What the first cell is stated for.
+  final FigureBasis basis;
 
   /// The recipe's cost. Null while costs load; the panel then draws nothing.
   final RecipeCostSummary? summary;
@@ -73,7 +92,7 @@ class RecipeCostPanel extends StatelessWidget {
         header ??
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Text('PER SERVING', style: ansiLabel()),
+              child: Text(basis.per.toUpperCase(), style: ansiLabel()),
             ),
         DecoratedBox(
           decoration: BoxDecoration(
@@ -82,7 +101,7 @@ class RecipeCostPanel extends StatelessWidget {
           ),
           child: summary.incomplete
               ? _Refusal(summary: summary)
-              : _Cells(summary: summary),
+              : _Cells(summary: summary, basis: basis),
         ),
         _Named(summary: summary),
       ],
@@ -91,9 +110,10 @@ class RecipeCostPanel extends StatelessWidget {
 }
 
 class _Cells extends StatelessWidget {
-  const _Cells({required this.summary});
+  const _Cells({required this.summary, required this.basis});
 
   final RecipeCostSummary summary;
+  final FigureBasis basis;
 
   @override
   Widget build(BuildContext context) {
@@ -101,7 +121,13 @@ class _Cells extends StatelessWidget {
     final month = summary.newestPrice;
     return PanelCells(
       cells: [
-        (formatMoneyRounded(summary.perServingCents!), 'a serving'),
+        // The whole batch is the recipe, which the next cell says.
+        if (basis != FigureBasis.batch)
+          if (basis.centsOf(summary) case final cents?)
+            (
+              formatMoneyRounded(cents),
+              basis == FigureBasis.serving ? 'a serving' : basis.per,
+            ),
         (formatMoneyRounded(summary.totalCents!), 'the recipe'),
         if (month != null) (formatMonthShort(month), 'prices from'),
       ],

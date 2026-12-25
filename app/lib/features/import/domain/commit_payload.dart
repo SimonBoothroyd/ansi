@@ -62,7 +62,7 @@ abstract class CommitCorrection with _$CommitCorrection {
 abstract class CommitPayload with _$CommitPayload {
   const factory CommitPayload({
     required String title,
-    required double servingsBase,
+    required double? servingsBase,
     String? servingsRaw,
 
     /// What one batch makes, as the review's header states it: prefilled from

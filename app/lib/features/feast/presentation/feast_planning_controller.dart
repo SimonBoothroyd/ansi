@@ -832,16 +832,21 @@ class FeastPlanningController extends _$FeastPlanningController {
         case FeastOpenInputs(:final inputs):
           _localFeast = inputs.feast;
           _localKitchen = inputs.kitchen;
-          if (inputs.missing.isNotEmpty) {
-            final message =
-                '${inputs.missing.first} isn’t in the Library any more. '
-                'Take it off the feast, or add it back.';
+          final noServings = inputs.withoutServings.firstOrNull;
+          if (inputs.missing.isNotEmpty || noServings != null) {
+            final message = inputs.missing.isNotEmpty
+                ? '${inputs.missing.first} isn’t in the Library any more. '
+                      'Take it off the feast, or add it back.'
+                : feastNeedsServings(noServings!);
             _tapMode = null;
             _draw(
               FeastPlanningFailed(
                 _facts(),
                 message,
-                error: FeastPlanningFailure(message, code: 'missing'),
+                error: FeastPlanningFailure(
+                  message,
+                  code: inputs.missing.isNotEmpty ? 'missing' : 'no_servings',
+                ),
                 canTryAgain: false,
               ),
             );

@@ -130,8 +130,11 @@ class CookView extends ConsumerWidget {
           if (recipe.componentSessions.isNotEmpty)
             _ComponentCard(recipe: recipe),
         ],
-        // Components the plan could not derive: a named gap, never a ×1.
-        for (final gap in data.gaps) _GapCard(gap: gap),
+        // What the plan could not scale: a named gap, never a ×1.
+        for (final gap in data.mealGaps)
+          _GapCard(speech: (shape) => mealGapSpeech(gap, shape)),
+        for (final gap in data.gaps)
+          _GapCard(speech: (shape) => componentGapSpeech(gap, shape)),
         _EarlierMealLines(plan: data),
       ],
     );
@@ -288,21 +291,21 @@ class _ComponentCard extends ConsumerWidget {
   }
 }
 
-/// A component the plan could not derive, in the session card's shape. It never
-/// shows a scale, and carries a button to each place its fix lives.
+/// Something the plan could not scale, in the session card's shape: a component
+/// it could not derive, or a meal whose recipe has no servings. It never shows
+/// a scale, and carries a button to each place its fix lives.
 class _GapCard extends ConsumerWidget {
-  const _GapCard({required this.gap});
+  const _GapCard({required this.speech});
 
-  final ComponentGap gap;
+  final GapSpeech Function(WeekShape shape) speech;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final shape = ref.watch(weekShapeProvider);
-    final parents = gap.demandedBy.map((d) => d.title).toSet().toList();
+    final gap = speech(ref.watch(weekShapeProvider));
     return _Card(
       accent: true,
-      title: componentCardTitle(gap.title, parents),
-      subtitle: gapSummaryLine(gap),
+      title: gap.title,
+      subtitle: gap.reason,
       children: [
         Container(
           padding: const EdgeInsets.fromLTRB(11, 10, 11, 11),
@@ -317,10 +320,7 @@ class _GapCard extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      componentWhenLabel(
-                        gap.demandedBy.map((d) => d.cookDay),
-                        shape,
-                      ),
+                      gap.when,
                       style: ansiSans(size: 13, weight: FontWeight.w600),
                     ),
                   ),
@@ -332,7 +332,7 @@ class _GapCard extends ConsumerWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                gapCoversLine(gap, shape),
+                gap.covers,
                 style: ansiSans(size: 11, color: AnsiColors.muted),
               ),
               const SizedBox(height: 10),
@@ -346,11 +346,11 @@ class _GapCard extends ConsumerWidget {
 }
 
 /// The warn block inside a gap card: the one-line problem, then a button per
-/// place its fix lives ([gapFixes]), each opening the editor on the fix.
+/// place its fix lives, each opening the editor on the fix.
 class _GapWarning extends StatelessWidget {
   const _GapWarning({required this.gap});
 
-  final ComponentGap gap;
+  final GapSpeech gap;
 
   @override
   Widget build(BuildContext context) {
@@ -375,7 +375,7 @@ class _GapWarning extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  gapHeadline(gap),
+                  gap.headline,
                   style: ansiSans(
                     size: 12.5,
                     color: tone.ink,
@@ -385,7 +385,7 @@ class _GapWarning extends StatelessWidget {
               ),
             ],
           ),
-          for (final fix in gapFixes(gap)) ...[
+          for (final fix in gap.fixes) ...[
             const SizedBox(height: 10),
             AnsiTap(
               onTap: () => context.pushOnce(fix.location),
@@ -439,7 +439,7 @@ class _Card extends StatelessWidget {
   /// Opens the recipe the card derives from; null leaves the title inert.
   final VoidCallback? onTitleTap;
 
-  /// Takes the amber border: an underivable component.
+  /// Takes the amber border: something the plan could not scale.
   final bool accent;
 
   @override

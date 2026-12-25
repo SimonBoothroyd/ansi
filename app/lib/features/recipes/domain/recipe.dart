@@ -27,9 +27,10 @@ abstract class Recipe with _$Recipe {
     required String id,
     required String title,
 
-    /// The serving count the written quantities are for. Scaling multiplies
-    /// against this (see `scaling.dart`); it is never zero (DB check enforces).
-    required double servingsBase,
+    /// The serving count the written quantities are for, never zero (a DB
+    /// check). Null when the recipe does not say: a spice mix is counted in
+    /// batches, and nothing makes a serving up (see `scaling.dart`).
+    required double? servingsBase,
     @Default(<IngredientGroup>[]) List<IngredientGroup> groups,
 
     /// Ordered method steps, one line each — the plain-text form the editor
@@ -54,7 +55,7 @@ abstract class Recipe with _$Recipe {
     String? bookName,
     String? sectionName,
 
-    /// Per-serving macros for the recipe as written, or an incomplete marker.
+    /// Macros for the recipe as written, or an incomplete marker.
     /// Derived on read, never persisted, ignored by `saveRecipe`.
     ///
     /// The servings scaler does not move these. Null only where a caller builds
@@ -110,7 +111,9 @@ abstract class RecipeSummary with _$RecipeSummary {
   const factory RecipeSummary({
     required String id,
     required String title,
-    required double servingsBase,
+
+    /// See [Recipe.servingsBase].
+    required double? servingsBase,
 
     /// Shelf-life carried on the summary so the planner can show batch-aware
     /// chips and the "same batch" hint without the full recipe.

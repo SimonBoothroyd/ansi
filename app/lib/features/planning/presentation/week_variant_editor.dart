@@ -23,7 +23,6 @@ import '../../../shared/ansi_back.dart';
 import '../../../shared/ansi_error_state.dart';
 import '../../../shared/ansi_layout.dart';
 import '../../../shared/ansi_spinner.dart';
-import '../../../shared/format.dart';
 import '../../../shared/week_strip.dart';
 import '../../../shared/write.dart';
 import '../../account/data/household_providers.dart';
@@ -34,6 +33,7 @@ import '../../ingredients/presentation/quantity_unit_sheet.dart';
 import '../../recipes/domain/line_display.dart';
 import '../../recipes/domain/line_override.dart';
 import '../../recipes/domain/recipe.dart';
+import '../../recipes/presentation/component_format.dart';
 import '../../recipes/presentation/component_quantity_sheet.dart';
 import '../../recipes/presentation/ingredient_line.dart';
 import '../../recipes/presentation/line_target_picker.dart';
@@ -228,11 +228,14 @@ class WeekVariantBand extends ConsumerWidget {
                   style: ansiSans(size: 16, weight: FontWeight.w600),
                 ),
               ),
-              const SizedBox(width: 8),
-              Text(
-                'serves ${formatQuantity(recipe.servingsBase)}',
-                style: ansiMono(size: 10.5, color: AnsiColors.herbDeep),
-              ),
+              if (recipeSizeText(recipe.servingsBase, recipe.yields)
+                  case final size?) ...[
+                const SizedBox(width: 8),
+                Text(
+                  size,
+                  style: ansiMono(size: 10.5, color: AnsiColors.herbDeep),
+                ),
+              ],
             ],
           ),
           if (batches.isNotEmpty) ...[

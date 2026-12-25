@@ -151,7 +151,7 @@ loadPlannedWeek(
     recipes[recipeId] ??= PlannedRecipe(
       recipeId: recipeId,
       title: row['title'] as String,
-      servingsBase: (row['servings_base'] as num).toDouble(),
+      servingsBase: (row['servings_base'] as num?)?.toDouble(),
       keepsForDays: row['keeps_for_days'] as int?,
       freezable: (row['freezable'] as int? ?? 0) == 1,
       freezerDays: row['freezer_days'] as int?,
@@ -382,7 +382,7 @@ Future<Map<String, ComponentRecipe>> loadComponentGraph(
     for (final r in recipeRows)
       r['id'] as String: (
         title: r['title'] as String,
-        servingsBase: (r['servings_base'] as num).toDouble(),
+        servingsBase: (r['servings_base'] as num?)?.toDouble(),
         keepsForDays: r['keeps_for_days'] as int?,
         freezable: (r['freezable'] as int? ?? 0) == 1,
         freezerDays: r['freezer_days'] as int?,

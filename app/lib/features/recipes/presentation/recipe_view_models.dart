@@ -78,14 +78,16 @@ String recipePageRoute(
 }
 
 /// The servings a recipe page's `?servings=` asks it to open at, or null when
-/// the parameter is absent or is not a positive number.
+/// the parameter is absent or is not a positive number. A recipe that says no
+/// servings ignores it.
 double? servingsFromQuery(String? raw) {
   final value = raw == null ? null : double.tryParse(raw);
   return value != null && value.isFinite && value > 0 ? value : null;
 }
 
-/// The servings a recipe page's stepper shows, or null until it moves (the
-/// page reads null as the recipe's own). A provider rather than page state so
+/// The servings a recipe page's stepper shows (batches, for a recipe that does
+/// not say what it serves), or null until it moves (the page reads null as the
+/// recipe as written). A provider rather than page state so
 /// Ansi reads the servings on screen and its `set_servings` moves the
 /// stepper. Auto-disposed: a page opened fresh starts at the recipe's own
 /// servings, or at the cooking's amount it was opened from (`?servings=`),

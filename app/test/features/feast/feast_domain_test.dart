@@ -114,6 +114,20 @@ void main() {
       expect(_draft.copyWith(cooks: 1).canPlan, isTrue);
     });
 
+    test('a dish that says no servings holds the plan, and cannot be scaled '
+        'to', () {
+      const mincemeat = FeastDishPick(
+        recipeId: 'r-mince',
+        title: 'Mincemeat',
+        servingsBase: null,
+      );
+      final draft = _draft.copyWith(dishes: [_roast, _gravy, mincemeat]);
+      expect(draft.canPlan, isFalse);
+      expect(draft.withoutServings, [mincemeat]);
+      final scaled = draft.copyWith(scaleToRecipeId: () => 'r-mince');
+      expect(scaled.servings, scaled.eating);
+    });
+
     test('Plan again for a change the plan depends on; Done for the rest', () {
       FeastFormAction action(FeastDraft after, {bool hasPlan = true}) =>
           feastFormAction(

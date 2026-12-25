@@ -45,11 +45,12 @@ AskToolCall _call(String name, Map<String, Object?> input) =>
 void main() {
   late AskScreen screen;
   late List<String> log;
+  var recipe = _ragu;
 
   AskToolRunner runner({AskWeekOfRecipe? week, FakeAskHousehold? household}) =>
       AskToolRunner(
         screen: () => screen,
-        loadRecipe: (id) async => id == 'r1' ? _ragu : null,
+        loadRecipe: (id) async => id == 'r1' ? recipe : null,
         listRecipes: () async => [(id: 'r1', title: 'Ragù')],
         weekOf: (recipeId, weekKey) async =>
             week ?? (overrides: const <LineOverride>[], portions: null),
@@ -68,6 +69,7 @@ void main() {
 
   setUp(() {
     log = [];
+    recipe = _ragu;
     screen = const AskRecipeScreen(
       recipeId: 'r1',
       title: 'Ragù',
@@ -119,6 +121,49 @@ void main() {
       expect(out.content, contains("this week's plan: 8 portions"));
     },
   );
+
+  group('a recipe that says no servings', () {
+    setUp(() {
+      recipe = _ragu.copyWith(servingsBase: null);
+      screen = const AskRecipeScreen(
+        recipeId: 'r1',
+        title: 'Ragù',
+        servings: 2,
+        servingsBase: null,
+        weekKey: '2026-10-19',
+      );
+    });
+
+    test('tells the model it counts batches, and never a serving', () {
+      expect(screen.toJson(), containsPair('batches', 2.0));
+      expect(screen.toJson(), containsPair('written_for', '1 batch'));
+      expect(screen.toJson().containsKey('servings'), isFalse);
+      expect(screen.chipLabel, 'Ragù · 2 batches');
+    });
+
+    test('its lines are for the batches on screen, one off it', () async {
+      final call = _call('recipe_lines', {'recipe_id': 'r1', 'servings': null});
+      final on = await runner().run(call);
+      expect(amountOf(on.content), '4 tbsp');
+      expect(jsonDecode(on.content), containsPair('batches', '2'));
+      screen = const AskNoScreen();
+      expect(amountOf((await runner().run(call)).content), '2 tbsp');
+    });
+
+    test('the week’s portions are never read as batches', () async {
+      final out = await runner(
+        week: (overrides: const <LineOverride>[], portions: 8),
+      ).run(_call('recipe_lines', {'recipe_id': 'r1', 'for_week': true}));
+      expect(amountOf(out.content), '4 tbsp');
+      expect(out.content, isNot(contains('8 portions')));
+    });
+
+    test('scaling it says batches', () async {
+      final out = await runner().run(_call('set_servings', {'servings': 3}));
+      expect(log, ['servings r1 3.0']);
+      expect(out.done, 'Ragù is now 3 batches');
+    });
+  });
 
   test('a step timer starts and says what it started', () async {
     final out = await runner().run(

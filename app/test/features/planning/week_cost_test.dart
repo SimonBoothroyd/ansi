@@ -101,6 +101,18 @@ final _members = {
 };
 
 void main() {
+  test('a recipe with a whole cost but no servings is left out by name', () {
+    final cost = sumPlannedCost(
+      [_meal('e1'), _meal('e2', recipeId: 'spice', title: 'Garam Masala')],
+      costFor: (id) =>
+          id == 'spice' ? const RecipeCostSummary(totalCents: 400) : _cost(254),
+      priceFor: _noPrice,
+      membersById: _members,
+    );
+    expect(cost.cents, 508);
+    expect(cost.unpriced, ['Garam Masala']);
+  });
+
   test('a meal costs its per-serving figure × the portions planned', () {
     final cost = sumPlannedCost(
       [_meal('e1')],

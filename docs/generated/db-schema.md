@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — do not edit. Regenerate with `make docs` (scripts/gen_docs.sh). -->
 # Database schema (generated)
 
-Parsed from `supabase/migrations/*.sql` (73 migrations, 48 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
+Parsed from `supabase/migrations/*.sql` (74 migrations, 48 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
 
 **Limitations (honest 90% parse):** indexes, RLS policy bodies, grants,
 functions, triggers, and seed data are not listed — read the migration for
@@ -127,7 +127,7 @@ introduced in `0003_recipes.sql` · RLS enabled · in the `powersync` publicatio
 | `id` | `uuid` | no | primary key default gen_random_uuid() |
 | `household_id` | `uuid` | no | not null references household(id) |
 | `title` | `text` | no | not null |
-| `servings_base` | `numeric` | no | not null default 1 check (servings_base > 0) |
+| `servings_base` | `numeric` | yes | check (servings_base > 0) *(nullable since `0073_recipe_servings_optional.sql`)* |
 | `steps` | `jsonb` | no | not null default '[]'::jsonb |
 | `keeps_for_days` | `int` | yes |  |
 | `freezable` | `boolean` | no | not null default false |

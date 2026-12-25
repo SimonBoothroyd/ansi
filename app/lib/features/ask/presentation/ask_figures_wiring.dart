@@ -19,6 +19,7 @@ import '../../planning/domain/week_macros.dart';
 import '../../receipts/data/receipt_providers.dart';
 import '../../receipts/domain/receipt_ledger.dart';
 import '../../recipes/data/recipe_providers.dart';
+import '../../recipes/domain/figure_basis.dart';
 import '../../recipes/domain/recipe_cost.dart';
 import '../../shopping/presentation/shopping_view_models.dart';
 import '../domain/ask_proposal.dart';
@@ -61,13 +62,11 @@ Future<String> askNutrition(ProviderContainer c, AskFigureScope scope) async {
   final variants = c.read(weekVariantRepositoryProvider);
   switch (scope) {
     case AskRecipeFigures(:final recipeId, :final servings, :final weekStart):
-      final title = [
-        for (final r in recipes)
-          if (r.id == recipeId) r.title,
-      ].firstOrNull;
-      if (title == null) {
+      final recipe = recipes.where((r) => r.id == recipeId).firstOrNull;
+      if (recipe == null) {
         throw const AskToolError('there is no recipe with that id');
       }
+      final title = recipe.title;
       final varied = weekStart == null
           ? null
           : (await variants
@@ -82,6 +81,7 @@ Future<String> askNutrition(ProviderContainer c, AskFigureScope scope) async {
         summary,
         servings: servings,
         basis: varied == null ? null : _variantBasis,
+        figures: recipe.figureBasis,
       );
     case AskPlanFigures():
       final shape = c.read(weekShapeProvider);
@@ -130,13 +130,11 @@ Future<String> askCost(ProviderContainer c, AskFigureScope scope) async {
           .read(recipeRepositoryProvider)
           .watchRecipes()
           .first;
-      final title = [
-        for (final r in recipes)
-          if (r.id == recipeId) r.title,
-      ].firstOrNull;
-      if (title == null) {
+      final recipe = recipes.where((r) => r.id == recipeId).firstOrNull;
+      if (recipe == null) {
         throw const AskToolError('there is no recipe with that id');
       }
+      final title = recipe.title;
       final varied = weekStart == null
           ? null
           : (await variants.watchVariantRecipeCosts(weekStart).first)[recipeId];
@@ -154,6 +152,7 @@ Future<String> askCost(ProviderContainer c, AskFigureScope scope) async {
         summary,
         servings: servings,
         basis: varied == null ? null : _variantBasis,
+        figures: recipe.figureBasis,
       );
     case AskPlanFigures():
       final shape = c.read(weekShapeProvider);

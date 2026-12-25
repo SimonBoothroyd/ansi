@@ -236,6 +236,10 @@ assertions in `begin … rollback` so runs leave no residue.
   gone (0042): no `ingredient.default_measure_id`, no own-measure trigger, no
   index, no backfill function, and `ensure_onboarded()` still clones the
   template's measures into a fresh household without it.
+- `recipe_servings_optional.sql` — `recipe.servings_base` may be null (0073,
+  exec plan 0075): null is accepted, a row that states nothing reads as null
+  and not as 1, zero and a negative count still raise `23514`, and servings can
+  be set and cleared again.
 - `portion_factor.sql` — `household_member.portion_factor` (0026, exec plan
   0027 front P): defaults to 1 so every pre-existing member is the one-portion
   eater the head-count always meant (P-D6); the range check refuses below ¼

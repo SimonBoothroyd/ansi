@@ -310,6 +310,12 @@ that recipe's editor (`?line=`) and **Set the yield ›** opens the sub-recipe a
 MAKES (`?focus=makes`), both through `gapFixes`. A line a week added (its id is
 the override row's) is not in the recipe's editor, which then opens at the top.
 
+**A planned recipe that does not say what it serves is a `MealGap`**, never a
+session at `×1`: its meals ask for portions, and nothing says how many a batch
+is. Cook names it, with **Set the servings ›** into its editor; the Shop lists
+nothing for it and echoes that. Both kinds of gap reach the screen as one
+`GapSpeech`, so the phone's card and the wide row print the same words.
+
 **A line said in one of the target's own measures flows through this graph with
 its pointer**
 ([ADR-0018](../../../../docs/decisions/0018-a-recipe-measure-is-a-named-amount.md)).
