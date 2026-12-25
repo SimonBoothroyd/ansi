@@ -19,7 +19,6 @@ class AnsiSearchField extends StatelessWidget {
     this.onChanged,
     this.focusNode,
     this.autofocus = false,
-    this.clearable = false,
     super.key,
   });
 
@@ -36,18 +35,15 @@ class AnsiSearchField extends StatelessWidget {
 
   final bool autofocus;
 
-  /// Whether a clear mark stands at the end while the field holds text.
-  final bool clearable;
-
   @override
   Widget build(BuildContext context) {
     return FTextField(
       autofocus: autofocus,
       focusNode: focusNode,
       hint: hint,
-      clearable: clearable
-          ? (value) => value.text.isNotEmpty
-          : FTextField.defaultClearable,
+      // Every search clears in one tap: a mark stands at the end while the
+      // field holds text.
+      clearable: (value) => value.text.isNotEmpty,
       style: _style(),
       // With a controller too, [onChanged] hears every change to it — a
       // selection move as well as an edit, so a host compares the text.

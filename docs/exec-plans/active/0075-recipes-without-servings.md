@@ -1,0 +1,171 @@
+# Exec plan: Recipes without servings, and making a batch ahead
+
+- **Status:** designed, unbuilt. Phase 0 (search fields clear) is built with this plan
+- **Owner:** Simon (rulings), agents in lanes
+- **Roadmap step:** — (owner's ask: a spice mix or a mincemeat is an ingredient, not a meal)
+- **Created:** 2026-12-25
+
+## Goal
+
+A garam masala can be saved without saying how many it serves, and nothing
+in the app then makes a serving up. It can be made as a batch on a day with
+nobody eating it, and later recipes use that jar until it is said to be gone,
+with nothing to cook or buy for it.
+
+## What is wrong today
+
+- `recipe.servings_base` is `not null default 1`, so a spice mix says
+  *serves 1* and prints a whole jar's macros and cost as one serving: an
+  invented number (invariant 3).
+- Import already reads *MAKES 1 CUP* as no servings
+  (`supabase/functions/_shared/prompts/extraction.ts`), and
+  `HeaderDraft` then fills in 1.
+- **Serves cannot be cleared.** The first MAKES amount clears only by
+  deleting its text, and takes the second with it (`withYield`). Only the
+  second has an ✕.
+- A curry wanting 2 tsp of garam masala cooks about 0.06 of a batch and
+  shops for a gram of cumin, every week. A jar already made is not known.
+- Only the Shop's search field had a clear button.
+
+## Rulings
+
+Taken with the owner on 2026-12-25, against the canvas
+[Recipes without servings](https://claude.ai/artifact/2BSa3LgTAzpNyDLnQ93312),
+which is the source for the board frames.
+
+1. **Serves is optional** (option A). No *meal / ingredient* switch: a ragù or
+   a pesto is both, and says so by filling in both Serves and Makes. Servings
+   do not become a kind of Makes either.
+2. **One rule for an optional value: + adds it, ✕ clears it.** Empty is a
+   dashed button (`+ servings`, `+ grams, cups, pieces`), set is the control
+   with an ✕ at its right. `−` still stops at 1. Each MAKES amount has its own
+   row and its own ✕; clearing the first leaves the second, which moves up.
+3. **A cleared value something needs is asked about on Save, never refused**
+   (*Save without servings?* · **Keep 4 servings** · **Save anyway**), as a
+   MAKES edit that orphans a measure is today (ADR-0018 rule 4).
+4. **A batch can be made on a day with no eaters** (option E). *Round up in
+   Cook* (option D) is not built: E covers it.
+5. **A jar is not counted down.** It is there until somebody taps **All
+   gone**; spoonfuls used outside the plan would make any count wrong. The
+   cost, accepted: the app cannot say a jar is too low for a recipe.
+6. **Every search field clears in one tap.**
+
+## Approach
+
+Two features, in order, each a reader release and then a writer release. A
+build that predates the readers casts `servings_base as num` and throws on a
+null, so **both phones must be on phase 1's release before phase 2's can
+write one**.
+
+### Phase 0 — search fields clear (built)
+
+`AnsiSearchField` always shows its ✕ while it holds text; the `clearable`
+flag only the Shop passed is gone. That covers the Library, Foods, both
+pickers and *Add a leftover*.
+
+### Phase 1 — read a recipe with no servings
+
+- Migration: `servings_base` drops `not null` and its default. The `> 0`
+  check stays; a null passes it. No row is rewritten: a stored 1 may be a
+  true 1, and the app cannot tell.
+- `servingsBase` becomes `double?` through `Recipe`, `RecipeSummary`,
+  `PlannedRecipe`, `CookSession`, `ComponentRecipe` and the feast's inputs,
+  so the compiler finds every reader. No `?? 1` anywhere, the share payload's
+  two included.
+- **Scaling.** With servings, as today. Without, the scaler counts batches
+  (`1 batch`), and the figure takes a typed amount in a unit MAKES states
+  (`160 g` is 2 batches). `?servings=` is ignored for such a recipe.
+- **Macros and cost** gain a stated basis beside *per serving*: see *Not yet
+  ruled*. The whole-batch total is computed either way; an incomplete recipe
+  stays incomplete.
+- **Rows and chips** say `makes 80 g` where they said `serves N`, and nothing
+  when neither is set. The picker and the Library alike.
+- **A planned meal whose recipe has no servings** is a gap card on Cook, like
+  *yield not set*, with **Set the servings ›**; the week's macros and cost
+  count it as incomplete. It is never scaled by 1.
+- **Feast** cannot scale such a dish: it is named and asked for its servings
+  before a run starts. `feast_breakdown` is unchanged.
+- **Share page**: the stepper counts batches, and the JSON-LD's `recipeYield`
+  states MAKES or is left out. Rebuild `share_page.js` (`make share-bundle`).
+- **Ask**: `recipe_lines` and `set_servings` say batches for such a recipe
+  instead of reporting a serving count.
+
+A sub-recipe line needs nothing: it resolves through MAKES and never read
+servings.
+
+### Phase 2 — write one
+
+- `withServings(double?)`; clearing is null, not 1. `withYield(null)` with a
+  second amount promotes it instead of dropping it.
+- The header form's SERVES and MAKES as ruled, on the phone, the wide cells
+  and the import review, which share `RecipeHeaderForm`.
+- Import leaves Serves empty when the page does not print it, and *not
+  printed — set it* goes.
+- The Save questions (ruling 3): Serves when the recipe is planned today or
+  later; MAKES when another recipe's line needs it.
+- Picking a recipe with no servings for a meal asks for them on the confirm
+  sheet. Search still finds it; *Use up* and *Recent* do not suggest it.
+
+### Phase 3 — read a batch made ahead
+
+- A new synced table, `made_batch`: `recipe_id`, `batches` (> 0), `made_on`
+  (a date), `gone_at`, and the usual household, timestamps and soft delete.
+  Not `leftover`: that table counts portions, and has been read-only since
+  migration 0061. RLS, the grants, the publication and both sync-rule files
+  follow the existing pattern, with a pgTAP isolation test.
+- **Cook**: a `made_batch` in the viewed week is a session on its day,
+  scaled in batches, covering no meal. Its own sub-recipes and optional lines
+  go through the same walk as any session.
+- **Shop**: that week buys its ingredients. The week's cost counts them once,
+  there.
+- **Using it**: in `expandComponentDemands`, a line whose sub-recipe has a jar
+  on hand on the parent's cook day raises no demand and is not walked. The
+  parent's card says *Garam Masala, 2 tsp, from the jar you made on 6 Sep*.
+  On hand means `made_on` is that day or before and `gone_at` is null. An
+  amount that could not be resolved is no longer a gap: there is a jar.
+- **A jar past its shelf life is still on hand** and reads *past its date*,
+  as a leftover does: nothing clears itself.
+- Several jars of one recipe: the oldest in-date one is named.
+
+### Phase 4 — write one
+
+- *Add to a day* for a recipe offers **Make a batch**: how many, what the shop
+  gets, and what it is good till. It leads for a recipe with no servings, and
+  sits under the meal for one that has them.
+- Cook's **Made ahead** section lists what is on hand, each with **All gone**
+  and the `Done · Undo` toast.
+- Ask's plan tools can make and finish a batch.
+- A tour stop on *Make a batch*, and its release note.
+
+## Not yet ruled
+
+Defaults a lane may build; the owner can overrule them at the board pass.
+
+- **The macro basis without servings:** per 100 g when MAKES states a weight,
+  else per one of its unit (`per tbsp`), else for the whole batch.
+- **A new recipe opens with Serves empty**, not on 1.
+- **A jar made and used on the same day** counts as made first.
+- **A jar nobody confirmed making.** With no eaters there is no tick to prove
+  it, so it counts from its day on. Taking it off the day removes it.
+
+## Acceptance criteria
+
+- [x] Every search field clears in one tap, tested on the shared widget and
+      on the Library
+- [ ] A recipe saves, syncs, scales, shares and imports with Serves empty, and
+      no surface prints a serving for it
+- [ ] Serves and each MAKES amount clear in one tap on the phone, the wide
+      header and the import review
+- [ ] A planned meal of a recipe with no servings is a gap, never `×1`
+- [ ] A made batch is cooked and bought once, and a later recipe using it adds
+      nothing to Cook or Shop until **All gone**
+- [ ] pgTAP: a null `servings_base` is accepted, zero refused; `made_batch` is
+      household-isolated
+- [ ] The spec, the board's recipe page, editor, picker, Week and Cook views,
+      and the generated schema are updated in the phase that changes them
+
+## Decision log
+
+- 2026-12-25 — the rulings above. Rejected: a recipe type, servings as a
+  MAKES denomination, and a jar that counts itself down.
+- 2026-12-25 — phase 0 landed on its own: it depends on nothing here.

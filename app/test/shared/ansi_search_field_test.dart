@@ -13,15 +13,19 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
 
+import '../helpers/forui_semantics.dart';
 import '../helpers/pump_app.dart';
 
-Future<void> _pumpField(WidgetTester tester) async {
+Future<void> _pumpField(
+  WidgetTester tester, {
+  ValueChanged<String>? onChanged,
+}) async {
   await tester.pumpAnsiApp(
-    const Align(
+    Align(
       alignment: Alignment.topLeft,
       child: SizedBox(
         width: 320,
-        child: AnsiSearchField(hint: 'Search recipes'),
+        child: AnsiSearchField(hint: 'Search recipes', onChanged: onChanged),
       ),
     ),
   );
@@ -60,5 +64,31 @@ void main() {
       tester.getRect(find.text('Search recipes')).left,
       greaterThan(icon.right),
     );
+  });
+
+  testWidgets('typed text clears in one tap, and the host hears it', (
+    tester,
+  ) async {
+    filterForuiSemanticsAssertions();
+    var heard = '';
+    await _pumpField(tester, onChanged: (text) => heard = text);
+    expect(find.byIcon(FLucideIcons.x), findsNothing, reason: 'nothing typed');
+    final empty = tester.getSize(find.byType(AnsiSearchField));
+
+    await tester.enterText(find.byType(EditableText), 'curry');
+    await tester.pumpAndSettle();
+    expect(heard, 'curry');
+    // The mark arriving does not push the list under the field down.
+    expect(tester.getSize(find.byType(AnsiSearchField)), empty);
+
+    await tester.tap(find.byIcon(FLucideIcons.x));
+    await tester.pumpAndSettle();
+
+    expect(heard, isEmpty);
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+      isEmpty,
+    );
+    expect(find.byIcon(FLucideIcons.x), findsNothing);
   });
 }

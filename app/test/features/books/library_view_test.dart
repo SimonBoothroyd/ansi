@@ -857,7 +857,8 @@ void main() {
       await type(tester, 'chicken');
       expect(find.text('Chicken Curry'), findsOneWidget);
 
-      await type(tester, '');
+      await tester.tap(find.byIcon(FLucideIcons.x));
+      await tester.pumpAndSettle();
       expect(find.text('Our Cookbook'), findsOneWidget);
       expect(find.text('Chicken Curry'), findsNothing, reason: 'still folded');
     });

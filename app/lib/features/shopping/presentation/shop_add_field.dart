@@ -196,7 +196,6 @@ class ShopAddField extends HookConsumerWidget {
             hint: 'Add to the list',
             controller: controller,
             focusNode: focus,
-            clearable: true,
             onChanged: onChanged,
           ),
         ),
