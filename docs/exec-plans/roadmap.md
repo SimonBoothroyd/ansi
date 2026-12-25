@@ -75,6 +75,11 @@ The detail is in the plan; the landing dates are in the
     that carry the release so the reload runs the new code. Built with the
     spinner fix. Shipped as `v0.48.0`.
 
+15. [Plan 0075](./active/0075-recipes-without-servings.md), *Recipes without
+    servings*: Serves becomes optional, one rule for clearing it and MAKES,
+    then a batch made ahead on a day with nobody eating it. Designed,
+    unbuilt but for the search fields' clear button.
+
 The web app is served from GitHub Pages ([release.md §6.1](../release.md#61-the-host));
 one browser sign-in on it is still to be walked.
 The seed is the owner's own vocabulary and a reseed follows his rows, so no
@@ -82,7 +87,7 @@ operator statement is owed there.
 
 ## On main, not yet tagged
 
-Nothing.
+- Every search field clears in one tap ([plan 0075](./active/0075-recipes-without-servings.md), phase 0).
 
 ## Shipped
 

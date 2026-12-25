@@ -1500,6 +1500,9 @@ ingredient's name on a recipe line — read.
 **The Library (design board "Library · v3", shipped):** the app's home screen —
 books, their user-named sections, and the recipes filed under each.
 
+- **Every search field clears in one tap.** An ✕ stands at its end while it
+  holds text, here and in Foods, the pickers, the Shop and *Add a leftover*
+  (`AnsiSearchField`).
 - **The header is a search field and one link.** No screen name: the lit tab
   says where you are, the rule Week, Cook and Shop already follow. The pinned
   field takes the title slot, and the only control beside it is the household
