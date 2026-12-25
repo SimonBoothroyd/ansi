@@ -124,28 +124,25 @@ const releaseNotes = <ReleaseNote>[
   // on the sheet and has no stop.
   ReleaseNote(
     id: 'v0.51.0',
-    title: 'Cook the plan your way',
+    title: 'Feast timers and editing',
     bullets: [
       NoteBullet(
-        title: 'Say when it’s in',
+        title: 'You start the timers',
         line:
-            'Tap ‘It’s in’ as something goes in the oven and its timer '
-            'starts. Tap ‘It’s out’ when you take it out. Nothing starts by '
-            'itself.',
+            'Tap ‘It’s in’ when you put something in the oven, and ‘It’s out’ '
+            'when you take it out. They used to start on their own.',
         mark: NoteMark.utensils,
       ),
       NoteBullet(
-        title: 'Change the plan',
-        line:
-            'The pencil on a plan lets you drag steps into another order, '
-            'change one, add one or take one out, before the day or on it.',
+        title: 'You can edit the plan',
+        line: 'Tap the pencil to reorder, change, add or remove steps.',
         mark: NoteMark.listChecks,
       ),
       NoteBullet(
-        title: 'Late moves dinner with it',
+        title: 'If something goes in late',
         line:
-            'When something goes in late, what waits on it moves too and the '
-            'plan says when you’ll eat. Undo takes it back.',
+            'Later steps move back, and dinner too if it needs to. You can '
+            'undo it.',
         mark: NoteMark.chefHat,
       ),
     ],

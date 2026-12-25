@@ -71,11 +71,11 @@ void main() {
     test('the newest says how to put in, take out and change it', () {
       final note = releaseNotes.first;
       expect(note.id, 'v0.51.0');
-      expect(note.title, 'Cook the plan your way');
+      expect(note.title, 'Feast timers and editing');
       expect(note.bullets.map((b) => b.title), [
-        'Say when it’s in',
-        'Change the plan',
-        'Late moves dinner with it',
+        'You start the timers',
+        'You can edit the plan',
+        'If something goes in late',
       ]);
       expect(note.stops, isEmpty);
       expect(note.tourButton, isNull);
