@@ -44,6 +44,7 @@ import '../domain/line_display.dart';
 import '../domain/method_draft.dart';
 import '../domain/recipe.dart';
 import '../domain/recipe_measure_repository.dart';
+import '../domain/scaling.dart';
 import 'component_format.dart';
 import 'component_quantity_sheet.dart';
 import 'ingredient_line.dart';
@@ -140,6 +141,8 @@ class RecipeEditorView extends ConsumerWidget {
                       listen: false,
                     );
                     final host = hostContextOf(context);
+                    if (!await _mayClearFacts(context, notifier)) return;
+                    if (!context.mounted) return;
                     if (!await _mayOrphanMeasures(context, notifier)) return;
                     // Through the write door, so a throw inside `save()` is
                     // reported. The authoring rules' refusals are caught and
@@ -213,6 +216,42 @@ class RecipeEditorView extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Asks about a cleared SERVES a planned meal is scaled by, then a cleared
+/// MAKES another recipe's line is measured against, returning whether to go
+/// on. *Keep* puts the fact back and saves; *Save anyway* saves without it;
+/// dismissing goes back to the editor. Never refuses.
+Future<bool> _mayClearFacts(BuildContext context, RecipeEditor notifier) async {
+  final served = await notifier.servingsStillNeeded();
+  if (!context.mounted) return false;
+  if (served case (:final servings, :final meal, :final today)) {
+    final keep = await chooseAnsi(
+      context,
+      title: 'Save without servings?',
+      body:
+          'This is planned for ${plannedMealWords(meal, today: today)}. '
+          'Without servings, Cook can’t work out how much to make.',
+      first: 'Keep ${servingsWord(servings)}',
+      second: 'Save anyway',
+    );
+    if (keep == null) return false;
+    if (keep) notifier.setServings(servings);
+  }
+  final made = await notifier.yieldsStillNeeded();
+  if (!context.mounted) return false;
+  if (made case (:final yields, :final uses)) {
+    final keep = await chooseAnsi(
+      context,
+      title: 'Save without “makes ${yieldsWords(yields)}”?',
+      body: yieldsNeededWords(uses),
+      first: 'Keep ${yieldsWords(yields)}',
+      second: 'Save anyway',
+    );
+    if (keep == null) return false;
+    if (keep) notifier.setYields(yields);
+  }
+  return true;
 }
 
 /// Asks before a Save that takes away the `makes` a live word stands on,
@@ -383,6 +422,7 @@ class _EditorForm extends HookWidget {
                       host: notifier,
                       makesKey: makesKey,
                       makesFocus: makesFocus,
+                      opensMakes: landing is LandOnMakes,
                     ),
                   ],
                 ),
@@ -440,6 +480,7 @@ class _EditorForm extends HookWidget {
                       host: notifier,
                       makesKey: makesKey,
                       makesFocus: makesFocus,
+                      opensMakes: landing is LandOnMakes,
                     ),
                   ],
                 ),
@@ -523,13 +564,20 @@ Set<String> _litLines(RecipeEditor notifier, String? stepId) {
 /// row two, and MEASURES takes the full width directly under the MAKES cell it
 /// depends on.
 class _WideHeader extends StatelessWidget {
-  const _WideHeader({required this.host, this.makesKey, this.makesFocus});
+  const _WideHeader({
+    required this.host,
+    this.makesKey,
+    this.makesFocus,
+    this.opensMakes = false,
+  });
 
   final RecipeHeaderHost host;
 
-  /// See [RecipeHeaderForm.makesKey] and [RecipeHeaderForm.makesFocus].
+  /// See [RecipeHeaderForm.makesKey], [RecipeHeaderForm.makesFocus] and
+  /// [RecipeHeaderForm.opensMakes].
   final GlobalKey? makesKey;
   final FocusNode? makesFocus;
+  final bool opensMakes;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -575,6 +623,7 @@ class _WideHeader extends StatelessWidget {
                 timeCaptions: false,
                 makesKey: makesKey,
                 makesFocus: makesFocus,
+                opensMakes: opensMakes,
               ),
             ),
           ],

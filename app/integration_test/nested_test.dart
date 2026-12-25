@@ -17,6 +17,8 @@ import 'package:ansi/features/recipes/presentation/component_quantity_sheet.dart
     show ComponentQuantityEditor;
 import 'package:ansi/features/recipes/presentation/recipe_chip.dart'
     show RecipeChip;
+import 'package:ansi/features/recipes/presentation/recipe_editor_view.dart'
+    show RecipeEditorView;
 import 'package:ansi/features/shopping/presentation/shopping_view.dart'
     show ShoppingView, shopChevronTargetKey, shopFoldKey;
 import 'package:ansi/features/shopping/presentation/shopping_view_models.dart'
@@ -48,6 +50,18 @@ Future<void> enterYieldAmount(
         .descendant(of: yieldSlot(slot), matching: find.byType(EditableText))
         .first,
     amount,
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Clears the first MAKES amount with its ✕.
+Future<void> clearYield(WidgetTester tester) async {
+  await scrollTo(tester, yieldSlot('yield-1'));
+  await tester.tap(
+    find.descendant(
+      of: yieldSlot('yield-1'),
+      matching: find.byIcon(FLucideIcons.x),
+    ),
   );
   await tester.pumpAndSettle();
 }
@@ -100,18 +114,22 @@ void main() {
     // ------------------------------------------------------------------------
     await startRecipe(tester, 'Romesco Aioli');
 
-    // The MAKES row (board frame h): "makes 1 cup". The unit select starts on
+    // The MAKES row (board frame h): "makes 1 cup". Empty, it is a dashed
+    // button; the row it opens starts on
     // `g`, so the amount and the unit are both set by hand — which is exactly
     // what an import leaves for a human when `yield_raw` isn't a plain
     // amount + unit (D9).
+    await scrollTo(tester, find.byKey(const ValueKey('yield-1-add')));
+    await tester.tap(find.byKey(const ValueKey('yield-1-add')));
+    await tester.pumpAndSettle();
     await enterYieldAmount(tester, 'yield-1', '1');
     await pickYieldUnit(tester, 'yield-1', 'cup');
 
     // The second denomination, and the other-family lock on its selector: two
     // ways of saying ONE batch, never two numbers in one family (D2). The
     // empty slot names only the kinds of unit a cup is not.
-    await scrollTo(tester, find.text('grams, pieces…'));
-    await tester.tap(find.text('grams, pieces…'));
+    await scrollTo(tester, find.text('grams, pieces'));
+    await tester.tap(find.text('grams, pieces'));
     await tester.pumpAndSettle();
     await openYieldUnits(tester, 'yield-2');
     expect(
@@ -337,11 +355,19 @@ void main() {
     await tester.tap(find.text('Romesco Aioli'));
     await pumpUntilFound(tester, find.text('makes 1 cup'));
     await editRecipeFromPage(tester);
-    await enterYieldAmount(tester, 'yield-1', '');
-    await saveRecipe(tester);
+    // Clearing the first moves the second up into its place, so the pair the
+    // migration's CHECK pins is never half-stated; the same ✕ clears that too.
+    await clearYield(tester);
+    await clearYield(tester);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    // The sliders measure their line against this, so Save asks.
+    await pumpUntilFound(tester, find.text('Save anyway'));
+    await tester.tap(find.text('Save anyway'));
+    await pumpUntilGone(tester, find.byType(RecipeEditorView));
+    await tester.pumpAndSettle();
 
-    // Clearing the first denomination drops the second with it — the pair the
-    // migration's CHECK pins can never be half-stated.
     expect(find.text('makes 1 cup'), findsNothing);
     expect(find.text('· 250 g'), findsNothing);
     await stack.waitForSyncRoundTrip(tester);

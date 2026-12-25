@@ -23,7 +23,7 @@ import 'fake_ingredient_repository.dart';
 import 'fake_recipe_repository.dart';
 
 class FakeRecipeRepo extends FakeRecipeRepository {
-  FakeRecipeRepo(Recipe? recipe, {this.saveThrows = false})
+  FakeRecipeRepo(Recipe? recipe, {this.saveThrows = false, super.uses})
     : super(recipe: recipe);
 
   /// Whether the write refuses — the case where Save used to look like a

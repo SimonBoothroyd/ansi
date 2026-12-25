@@ -25,11 +25,9 @@ import '../../helpers/pump_app.dart';
 /// A library keyed by id, so a component line can be followed to its target,
 /// plus the back-links the "Used in" tab and the delete refusal both read.
 class _FakeRecipeRepo extends FakeRecipeRepository {
-  _FakeRecipeRepo(this.recipes, {this.uses = const []});
+  _FakeRecipeRepo(this.recipes, {super.uses});
 
   final Map<String, Recipe> recipes;
-  final List<RecipeUse> uses;
-
   @override
   Stream<List<RecipeSummary>> watchRecipes() => Stream.value([
     for (final r in recipes.values)
@@ -38,9 +36,6 @@ class _FakeRecipeRepo extends FakeRecipeRepository {
 
   @override
   Stream<Recipe?> watchRecipe(String id) => Stream.value(recipes[id]);
-
-  @override
-  Future<List<RecipeUse>> usedIn(String recipeId) async => uses;
 }
 
 Widget _host(_FakeRecipeRepo repo) => routedHost(

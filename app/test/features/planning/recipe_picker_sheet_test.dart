@@ -273,6 +273,41 @@ void main() {
     expect(curryY, lessThan(saladY));
   });
 
+  testWidgets('Recent leaves out a dish that says no servings; its name '
+      'still finds it', (tester) async {
+    filterForuiSemanticsAssertions();
+    const spice = RecipeSummary(
+      id: 'r4',
+      title: 'Garam Masala',
+      servingsBase: null,
+    );
+    await _open(tester, recipes: const [_curry, spice]);
+    expect(find.text('Weeknight Chicken Curry'), findsOneWidget);
+    expect(find.text('Garam Masala'), findsNothing);
+
+    await tester.enterText(find.byType(EditableText).first, 'garam');
+    await tester.pumpAndSettle();
+    expect(find.text('Garam Masala'), findsOneWidget);
+  });
+
+  testWidgets('with nothing but such dishes, Recent says why it is empty', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      recipes: const [
+        RecipeSummary(id: 'r4', title: 'Garam Masala', servingsBase: null),
+      ],
+    );
+    expect(
+      find.text(
+        'No recipe says how many it serves yet. Search, or look in Books.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('No recipes yet'), findsNothing);
+  });
+
   testWidgets('search matches word boundaries via the shared normalizer', (
     tester,
   ) async {

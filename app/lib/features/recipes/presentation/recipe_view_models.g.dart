@@ -292,7 +292,7 @@ final class RecipeServingsProvider
   }
 }
 
-String _$recipeServingsHash() => r'df59a294df07529247c98350911b58e5c4f01372';
+String _$recipeServingsHash() => r'7bb63f2682360c13d955392627eeb2937051889c';
 
 /// The servings a recipe page's stepper shows (batches, for a recipe that does
 /// not say what it serves), or null until it moves (the page reads null as the
@@ -740,7 +740,7 @@ final class RecipeEditorProvider
   }
 }
 
-String _$recipeEditorHash() => r'457e047559fd745eaf2482dfcd9572db954e1940';
+String _$recipeEditorHash() => r'e1ff716f53a9d0234598b16f9a84b4f7f4b43bcf';
 
 /// Editable recipe state. `build` loads an existing recipe or starts a blank
 /// one with a fresh id and one empty group.

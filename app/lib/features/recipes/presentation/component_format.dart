@@ -7,9 +7,12 @@ import '../../../core/units/measure.dart' show measureWordWithSize;
 import '../../../core/units/number_format.dart';
 import '../../../core/units/recipe_measure.dart';
 import '../../../core/units/units.dart';
+import '../../../core/week_shape.dart';
 import '../../../core/words.dart';
 import '../../../shared/format.dart';
+import '../../planning/domain/planning_repository.dart' show NextMeal;
 import '../domain/component_math.dart';
+import '../domain/recipe_repository.dart' show RecipeUse;
 
 /// A component line's amount as printed: `"0.25 cup"`, `"1 batch"`, `"3 blob"`,
 /// `"8"` for a bare count.
@@ -124,6 +127,44 @@ String batchShareText(double batches) {
 String yieldText(YieldDenomination denomination) =>
     'makes ${formatQuantityIn(denomination.qty, denomination.unit)} '
     '${denomination.unit.label}';
+
+/// What a batch makes, both ways it is said: `250 g = 16 tbsp`.
+String yieldsWords(List<YieldDenomination> yields) => [
+  for (final y in yields) '${formatQuantityIn(y.qty, y.unit)} ${y.unit.label}',
+].join(' = ');
+
+/// Whose lines a Save would leave with no amount, for the question before it:
+/// *Beef Curry uses 20 g of this.*
+String yieldsNeededWords(List<RecipeUse> uses) {
+  final titles = {for (final u in uses) u.title};
+  final first = uses.first;
+  final asks = componentAmountText(first.quantity, first.unit);
+  final others = titles.length - 1;
+  final who = others == 0
+      ? '${first.title} uses $asks of this.'
+      : '${first.title} and $others other ${plural(others, 'recipe')} use '
+            'this.';
+  return '$who Without what a batch makes, Cook can’t work out how much '
+      'that is.';
+}
+
+/// When a recipe is next planned, for the question before a Save that clears
+/// its servings: `today’s dinner`, `Tuesday dinner` inside a week, `dinner on
+/// 17 Nov` after.
+String plannedMealWords(NextMeal meal, {required DateTime today}) {
+  final slot = meal.mealSlot.toLowerCase();
+  final days = DateTime.utc(
+    meal.day.year,
+    meal.day.month,
+    meal.day.day,
+  ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
+  const shape = WeekShape.monday;
+  return switch (days) {
+    0 => 'today’s $slot',
+    > 0 && < 7 => '${shape.labelFull(shape.offsetOf(meal.day))} $slot',
+    _ => '$slot on ${formatDayMonth(meal.day)}',
+  };
+}
 
 /// How big a recipe is, for a row or a chip: `serves 4`, or `makes 80 g` where
 /// it says no servings. Null when it says neither.

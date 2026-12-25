@@ -181,11 +181,20 @@ class _RecipeBody extends HookConsumerWidget {
     // The arrival's amount is written once, so Ansi reads the number on
     // screen; from then on the stepper and Ansi move it as they always have.
     // After the frame, because a provider cannot change while widgets build.
+    // A recipe that starts or stops saying its servings counts in something
+    // else from there, so a count held in the old one is let go.
+    final inBatches = recipe.servingsBase == null;
+    final countedInBatches = useRef(inBatches);
     useEffect(() {
       final seed = arrival;
-      if (seed != null) scheduleMicrotask(() => servingsNotifier.set(seed));
+      if (seed != null) {
+        scheduleMicrotask(() => servingsNotifier.set(seed));
+      } else if (countedInBatches.value != inBatches) {
+        scheduleMicrotask(servingsNotifier.reset);
+      }
+      countedInBatches.value = inBatches;
       return null;
-    }, [recipe.id, arrival]);
+    }, [recipe.id, arrival, inBatches]);
     // Opened at a timer's step, the page opens on the method.
     final tab = useState(step == null ? 0 : 1);
     // What the cook has ticked off in the method. Page-local and unsynced, and

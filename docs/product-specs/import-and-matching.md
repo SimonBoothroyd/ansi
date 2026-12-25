@@ -195,7 +195,7 @@ wrapped as `{raw, band, candidates}` (§6).
   "title": "Weeknight Chicken Curry",
 
   // --- Servings & yield: attempt a number, flag when genuinely unclear -------
-  "servings_base": 4,                 // number | null — null ⇒ the UI asks the user
+  "servings_base": 4,                 // number | null — null ⇒ SERVES stays empty
   "servings_raw": "Serves 4–6",       // string | null — the printed text, verbatim
   "yield_raw": null,                  // "Makes 1 cup" — a yield that ISN'T portions
 
@@ -264,7 +264,7 @@ this contract is ever touched:
   about `qty`/`unit`, the source text survives, and the review screen shows it
   beneath the line ("from source: …").
 - **`servings_base: null` + `servings_raw`** — "Makes 1 cup" is a real null, not a
-  guessed 4.
+  guessed 4 and not a 1: the recipe is saved saying no servings.
 - **`keeps_for_days` / `freezable` / `freezer_days`** — read from wherever the
   source states how the finished dish keeps (a "Fridge life" banner, the intro,
   a step, a note), never inferred from the kind of dish. A range takes its low

@@ -20,6 +20,7 @@ import 'package:ansi/features/import/domain/reconciliation_payload.dart';
 import 'package:ansi/features/import/presentation/import_view_models.dart';
 import 'package:ansi/features/ingredients/data/ingredient_providers.dart';
 import 'package:ansi/features/recipes/data/recipe_providers.dart';
+import 'package:ansi/features/recipes/domain/component_math.dart';
 import 'package:ansi/features/recipes/presentation/recipe_header_form.dart';
 import 'package:ansi/features/recipes/presentation/recipe_view_models.dart';
 import 'package:ansi/shared/inline_amount_field.dart';
@@ -96,7 +97,15 @@ Widget _form(ProviderContainer container, RecipeHeaderHost host) =>
         home: FTheme(
           data: ansiThemeData(),
           child: FScaffold(
-            child: ListView(children: [RecipeHeaderForm(host: host)]),
+            // Rebuilt on every edit, as both hosts' screens are.
+            child: Consumer(
+              builder: (context, ref, _) {
+                ref
+                  ..watch(recipeEditorProvider(null))
+                  ..watch(importControllerProvider);
+                return ListView(children: [RecipeHeaderForm(host: host)]);
+              },
+            ),
           ),
         ),
       ),
@@ -109,9 +118,7 @@ void main() {
     tallSurface(tester);
     final container = _container();
     final host = await _editorHost(container);
-    host
-      ..setYield(250, g)
-      ..setSecondYield(16, tbsp);
+    host.setYields([(qty: 250, unit: g), (qty: 16, unit: tbsp)]);
     await tester.pumpWidget(_form(container, host));
     await tester.pumpAndSettle();
 
@@ -119,7 +126,7 @@ void main() {
     for (final part in [
       find.descendant(of: row, matching: find.byType(FTextField)),
       find.descendant(of: row, matching: find.byType(UnitChip)),
-      find.descendant(of: row, matching: find.byType(FButton)),
+      find.descendant(of: row, matching: find.byType(ClearFactButton)),
     ]) {
       expect(
         tester.getSize(part.first).height,
@@ -129,61 +136,162 @@ void main() {
     }
   });
 
-  testWidgets('both MAKES amounts sit on one row, joined by =', (tester) async {
-    filterForuiSemanticsAssertions();
-    tallSurface(tester);
-    final container = _container();
-    final host = await _editorHost(container);
-    host
-      ..setYield(250, g)
-      ..setSecondYield(16, tbsp);
-    await tester.pumpWidget(_form(container, host));
-    await tester.pumpAndSettle();
-
-    final first = tester.getCenter(find.byKey(const ValueKey('yield-1')));
-    final second = tester.getCenter(find.byKey(const ValueKey('yield-2')));
-    final equals = tester.getCenter(find.byKey(const ValueKey('yield-equals')));
-    expect(second.dy, first.dy);
-    expect(equals.dy, first.dy);
-    expect(equals.dx, inExclusiveRange(first.dx, second.dx));
-  });
-
-  group('the empty second slot names only the kinds the first is not', () {
-    for (final (unit, label) in [
-      (g, 'cups, pieces…'),
-      (cup, 'grams, pieces…'),
-      (pieces, 'grams, cups…'),
-    ]) {
-      testWidgets('beside ${unit.label}', (tester) async {
+  group('SERVES, on', () {
+    for (final MapEntry(key: name, value: hostOf) in _hosts.entries) {
+      testWidgets('$name: ✕ clears it, + servings adds it back', (
+        tester,
+      ) async {
         filterForuiSemanticsAssertions();
         tallSurface(tester);
         final container = _container();
-        final host = await _editorHost(container);
-        host.setYield(2, unit);
+        final host = await hostOf(container);
+        host.setServings(4);
         await tester.pumpWidget(_form(container, host));
         await tester.pumpAndSettle();
+        expect(find.text('+ servings'), findsNothing);
 
-        expect(find.text(label), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('serves-clear')));
+        await tester.pumpAndSettle();
+        expect(host.header.servingsBase, isNull);
+        expect(find.byKey(const ValueKey('serves-clear')), findsNothing);
+
+        await tester.tap(find.byKey(const ValueKey('serves-add')));
+        await tester.pumpAndSettle();
+        expect(host.header.servingsBase, 1);
+        expect(find.byKey(const ValueKey('serves-add')), findsNothing);
+      });
+    }
+  });
+
+  group('MAKES', () {
+    Finder amount(String slot) => find.descendant(
+      of: find.byKey(ValueKey(slot)),
+      matching: find.byType(EditableText),
+    );
+    Finder clear(String slot) => find.descendant(
+      of: find.byKey(ValueKey(slot)),
+      matching: find.byType(ClearFactButton),
+    );
+    String typed(WidgetTester tester, String slot) =>
+        tester.widget<EditableText>(amount(slot)).controller.text;
+
+    Future<RecipeHeaderHost> pump(
+      WidgetTester tester,
+      List<YieldDenomination> yields,
+    ) async {
+      filterForuiSemanticsAssertions();
+      tallSurface(tester);
+      final container = _container();
+      final host = await _editorHost(container);
+      host.setYields(yields);
+      await tester.pumpWidget(_form(container, host));
+      await tester.pumpAndSettle();
+      return host;
+    }
+
+    testWidgets('each amount has its own row, the second led by =', (
+      tester,
+    ) async {
+      await pump(tester, const [(qty: 250, unit: g), (qty: 16, unit: tbsp)]);
+      final first = tester.getRect(find.byKey(const ValueKey('yield-1')));
+      final second = tester.getRect(find.byKey(const ValueKey('yield-2')));
+      expect(second.top, greaterThanOrEqualTo(first.bottom));
+      expect(second.left, first.left);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('yield-2')),
+          matching: find.byKey(const ValueKey('yield-equals')),
+        ),
+        findsOneWidget,
+      );
+      expect(clear('yield-1'), findsOneWidget);
+      expect(clear('yield-2'), findsOneWidget);
+    });
+
+    testWidgets('clearing the first moves the second up, amount and all', (
+      tester,
+    ) async {
+      final host = await pump(tester, const [
+        (qty: 250, unit: g),
+        (qty: 16, unit: tbsp),
+      ]);
+      await tester.tap(clear('yield-1'));
+      await tester.pumpAndSettle();
+      expect(host.header.yields, [(qty: 16.0, unit: tbsp)]);
+      expect(typed(tester, 'yield-1'), '16');
+      expect(find.byKey(const ValueKey('yield-2')), findsNothing);
+      expect(find.text('grams, pieces'), findsOneWidget);
+    });
+
+    testWidgets('retyping the first keeps its place while it is blank', (
+      tester,
+    ) async {
+      final host = await pump(tester, const [
+        (qty: 250, unit: g),
+        (qty: 16, unit: tbsp),
+      ]);
+      await tester.enterText(amount('yield-1'), '');
+      await tester.pumpAndSettle();
+      expect(typed(tester, 'yield-1'), '');
+      expect(typed(tester, 'yield-2'), '16');
+      await tester.enterText(amount('yield-1'), '300');
+      await tester.pumpAndSettle();
+      expect(host.header.yields, [
+        (qty: 300.0, unit: g),
+        (qty: 16.0, unit: tbsp),
+      ]);
+    });
+
+    testWidgets('empty, it is one dashed button that opens an amount to type', (
+      tester,
+    ) async {
+      final host = await pump(tester, const []);
+      expect(find.byKey(const ValueKey('yield-1')), findsNothing);
+      expect(find.byKey(const ValueKey('yield-2-add')), findsNothing);
+      expect(find.byKey(const ValueKey('yield-equals')), findsNothing);
+
+      await tester.tap(find.text('grams, cups, pieces'));
+      await tester.pumpAndSettle();
+      final field = tester.widget<EditableText>(amount('yield-1'));
+      expect(field.focusNode.hasFocus, isTrue);
+      // Nothing is stated by opening it, and a second needs a first.
+      expect(host.header.yields, isEmpty);
+      expect(find.byKey(const ValueKey('yield-2-add')), findsNothing);
+
+      await tester.enterText(amount('yield-1'), '80');
+      await tester.pumpAndSettle();
+      expect(host.header.yields, [(qty: 80.0, unit: g)]);
+
+      await tester.tap(clear('yield-1'));
+      await tester.pumpAndSettle();
+      expect(host.header.yields, isEmpty);
+      expect(find.text('grams, cups, pieces'), findsOneWidget);
+    });
+
+    testWidgets('put back from outside, the rows follow', (tester) async {
+      final host = await pump(tester, const [(qty: 80, unit: g)]);
+      await tester.tap(clear('yield-1'));
+      await tester.pumpAndSettle();
+      host.setYields(const [(qty: 80, unit: g)]);
+      await tester.pumpAndSettle();
+      expect(typed(tester, 'yield-1'), '80');
+    });
+
+    for (final (unit, label) in [
+      (g, 'cups, pieces'),
+      (cup, 'grams, pieces'),
+      (pieces, 'grams, cups'),
+    ]) {
+      testWidgets('beside ${unit.label}, the empty second slot names only the '
+          'kinds the first is not', (tester) async {
+        await pump(tester, [(qty: 2, unit: unit)]);
         expect(find.byKey(const ValueKey('yield-2')), findsNothing);
-
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
         expect(find.byKey(const ValueKey('yield-2')), findsOneWidget);
         expect(find.text(label), findsNothing);
       });
     }
-
-    testWidgets('and is not drawn before the first is stated', (tester) async {
-      filterForuiSemanticsAssertions();
-      tallSurface(tester);
-      final container = _container();
-      final host = await _editorHost(container);
-      await tester.pumpWidget(_form(container, host));
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const ValueKey('yield-2-add')), findsNothing);
-      expect(find.byKey(const ValueKey('yield-equals')), findsNothing);
-    });
   });
 
   group('every section in kRecipeHeaderSections renders under', () {
@@ -256,8 +364,7 @@ void main() {
         host
           ..setTitle('Weeknight Chicken Curry')
           ..setServings(6)
-          ..setYield(250, g)
-          ..setSecondYield(16, tbsp)
+          ..setYields([(qty: 250, unit: g), (qty: 16, unit: tbsp)])
           ..setMeasures(const [
             RecipeMeasure(
               id: 'm-blob',

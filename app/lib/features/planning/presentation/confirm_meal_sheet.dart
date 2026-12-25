@@ -35,7 +35,9 @@ import '../../ingredients/presentation/ingredient_view_models.dart'
     show MacroDraft;
 import '../../ingredients/presentation/quantity_unit_sheet.dart';
 import '../../ingredients/presentation/usual_amount.dart';
+import '../../recipes/data/recipe_providers.dart';
 import '../../recipes/domain/recipe.dart';
+import '../../recipes/presentation/recipe_header_form.dart' show ServesField;
 import '../data/planning_providers.dart';
 import '../domain/planning.dart'
     show Member, defaultEaterIds, defaultMealSlot, eatersDemand;
@@ -182,6 +184,9 @@ class _ConfirmMealSheet extends HookConsumerWidget {
     // answers neither for the household: null until one is picked.
     final fromLeftovers = useState<bool?>(null);
     final weekKey = isoDateOf(weekStart);
+    // The servings of a dish that does not say them, asked for here because a
+    // meal is portions of it.
+    final serves = useState<double?>(null);
     // Add is single-shot: a second tap while the write is in flight would
     // insert the meal twice and pop the page under the sheet.
     final saving = useState(false);
@@ -269,6 +274,9 @@ class _ConfirmMealSheet extends HookConsumerWidget {
             freezerDays: recipe.freezerDays,
           );
 
+    // Eaten from a pot, a dish needs no servings: the pot counts portions.
+    final asksServings = recipe != null && recipe.servingsBase == null;
+
     // A leftover says what this meal leaves of it, at the meal's own demand.
     // A pot not cooked yet makes this meal too: nothing to leave.
     final leftover = target is LeftoverMeal
@@ -295,6 +303,7 @@ class _ConfirmMealSheet extends HookConsumerWidget {
       // open and inert.
       final repo = ref.read(planningRepositoryProvider);
       final variants = ref.read(weekVariantRepositoryProvider);
+      final recipes = ref.read(recipeRepositoryProvider);
       final picks = switch (target) {
         RecipeMeal(recipe: final dish) => ref.read(
           optionalPicksProvider(weekKey, dish.id),
@@ -308,6 +317,11 @@ class _ConfirmMealSheet extends HookConsumerWidget {
           RecipeMeal(:final recipe) => () async {
             // Only for a meal this week cooks, and before the meal: each is
             // safe to write twice, so a failed Add retried adds one meal.
+            if (asksServings) {
+              if (serves.value case final said?) {
+                await recipes.setServings(recipe.id, said);
+              }
+            }
             if (cooksFresh) {
               for (final MapEntry(key: lineId, value: included)
                   in picks.entries) {
@@ -423,6 +437,20 @@ class _ConfirmMealSheet extends HookConsumerWidget {
                 onTap: () => fromLeftovers.value = false,
               ),
             ],
+          ),
+        ],
+        if (asksServings) ...[
+          const SizedBox(height: 18),
+          const AnsiMicroLabel('Serves'),
+          ServesField(
+            servings: serves.value,
+            onChanged: (v) => serves.value = v,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${recipe.title} doesn’t say how many it serves. Until it does, '
+            'Cook can’t work out how much to make.',
+            style: ansiMono(size: 11, color: AnsiColors.cautionInk),
           ),
         ],
         if (hint != null) ...[

@@ -18,34 +18,42 @@ void main() {
     expect(_blank.withServings(-3).servingsBase, 1);
   });
 
+  test('servings clear to none said, never to one', () {
+    expect(_blank.withServings(null).servingsBase, isNull);
+  });
+
   group('the yield', () {
-    test('both halves or neither', () {
-      expect(_blank.withYield(250, g).yields, [(qty: 250.0, unit: g)]);
-      expect(_blank.withYield(250, null).yields, isEmpty);
-      expect(_blank.withYield(null, g).yields, isEmpty);
-      expect(_blank.withYield(0, g).yields, isEmpty);
+    test('holds up to two amounts, in two kinds of unit', () {
+      expect(_blank.withYields(const [(qty: 250, unit: g)]).yields, [
+        (qty: 250.0, unit: g),
+      ]);
+      final both = _blank.withYields(const [
+        (qty: 250, unit: g),
+        (qty: 16, unit: tbsp),
+        (qty: 4, unit: pieces),
+      ]);
+      expect(both.yields, [(qty: 250.0, unit: g), (qty: 16.0, unit: tbsp)]);
     });
 
-    test('clearing the first denomination drops the second with it', () {
-      final both = _blank.withYield(250, g).withSecondYield(16, tbsp);
-      expect(both.yields, hasLength(2));
-      final cleared = both.withYield(null, null);
-      expect(cleared.yieldQty2, isNull);
-      expect(cleared.yieldUnit2, isNull);
+    test('leaves out nothing and less, and a second of one family', () {
+      expect(_blank.withYields(const [(qty: 0, unit: g)]).yields, isEmpty);
+      expect(
+        _blank.withYields(const [
+          (qty: 250, unit: g),
+          (qty: 1, unit: kg),
+        ]).yields,
+        [(qty: 250.0, unit: g)],
+      );
     });
 
-    test('a second denomination needs a first, and another family', () {
-      expect(_blank.withSecondYield(16, tbsp).yieldQty2, isNull);
-      final first = _blank.withYield(250, g);
-      // Same family as the first: refused, nothing changes.
-      expect(first.withSecondYield(2, kg), first);
-      expect(first.withSecondYield(16, tbsp).yieldQty2, 16);
-      // Clearing the second alone leaves the first standing.
-      final cleared = first
-          .withSecondYield(16, tbsp)
-          .withSecondYield(null, null);
-      expect(cleared.yieldQty, 250);
-      expect(cleared.yieldQty2, isNull);
+    test('closes up: without the first, the second is the first', () {
+      final left = _blank
+          .withYields(const [(qty: 250, unit: g), (qty: 16, unit: tbsp)])
+          .withYields(const [(qty: 16, unit: tbsp)]);
+      expect((left.yieldQty, left.yieldUnit), (16, tbsp));
+      expect(left.yieldQty2, isNull);
+      expect(left.yieldUnit2, isNull);
+      expect(left.withYields(const []).yields, isEmpty);
     });
   });
 
@@ -113,12 +121,14 @@ void main() {
     });
 
     test('a `makes` edit leaves the words alone — an amount is absolute', () {
-      final recipe = _blank.withYield(300, g).withMeasures(const [blob]);
-      final restated = recipe.withYield(600, g);
+      final recipe = _blank
+          .withYields(const [(qty: 300, unit: g)])
+          .withMeasures(const [blob]);
+      final restated = recipe.withYields(const [(qty: 600, unit: g)]);
       expect(restated.measures, recipe.measures);
       // And clearing it does not delete them either: the editor warns, and the
       // words stay for MAKES to say that family again.
-      expect(restated.withYield(null, null).measures, recipe.measures);
+      expect(restated.withYields(const []).measures, recipe.measures);
     });
 
     test('dropping a word is just a shorter list', () {

@@ -2,6 +2,8 @@
 /// counts batches, takes an amount of what one makes, and no `serves` is said.
 library;
 
+import 'dart:async';
+
 import 'package:ansi/core/units/units.dart';
 import 'package:ansi/features/recipes/data/recipe_providers.dart';
 import 'package:ansi/features/recipes/domain/recipe.dart';
@@ -106,4 +108,41 @@ void main() {
     expect(find.text('1 batch'), findsOneWidget);
     expect(_held(tester), isNull);
   });
+
+  testWidgets('a count held in batches is let go when servings are said', (
+    tester,
+  ) async {
+    filterForuiSemanticsAssertions();
+    final recipes = _LiveRecipe();
+    addTearDown(recipes.changes.close);
+    await tester.pumpWidget(
+      routedHost(
+        initial: '/recipes/r1',
+        overrides: [recipeRepositoryProvider.overrideWithValue(recipes)],
+        expose: (_) {},
+        routes: {'/recipes/:id': (_, _) => const RecipeView(recipeId: 'r1')},
+      ),
+    );
+    recipes.changes.add(_spice);
+    await tester.pumpAndSettle();
+    ProviderScope.containerOf(
+      tester.element(find.byType(RecipeView)),
+    ).read(recipeServingsProvider('r1').notifier).set(3);
+    await tester.pumpAndSettle();
+    expect(find.text('3 batches'), findsOneWidget);
+
+    // Three batches is not three servings.
+    recipes.changes.add(_spice.copyWith(servingsBase: 4));
+    await tester.pumpAndSettle();
+    expect(_held(tester), isNull);
+    expect(find.text('4 servings'), findsOneWidget);
+  });
+}
+
+/// A recipe that changes under the page.
+class _LiveRecipe extends FakeRecipeRepository {
+  final changes = StreamController<Recipe?>.broadcast();
+
+  @override
+  Stream<Recipe?> watchRecipe(String id) => changes.stream;
 }

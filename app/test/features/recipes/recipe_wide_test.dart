@@ -116,12 +116,7 @@ TextStyle _chipStyle(WidgetTester tester, String label) => tester
     .style!;
 
 class _Repo extends FakeRecipeRepository {
-  _Repo({super.recipe, this.uses = const []});
-
-  final List<RecipeUse> uses;
-
-  @override
-  Future<List<RecipeUse>> usedIn(String recipeId) async => uses;
+  _Repo({super.recipe, super.uses});
 }
 
 /// The week that cooks it on Tuesday, leaving the tofu out.

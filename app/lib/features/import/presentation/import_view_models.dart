@@ -8,7 +8,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/units/measure.dart';
 import '../../../core/units/recipe_measure.dart';
-import '../../../core/units/units.dart';
 import '../../account/domain/claude_key_repository.dart';
 import '../../books/data/book_providers.dart';
 import '../../ingredients/data/ingredient_providers.dart';
@@ -16,6 +15,7 @@ import '../../ingredients/domain/allowed_units.dart';
 import '../../ingredients/domain/ingredient.dart';
 import '../../ingredients/domain/ingredient_repository.dart';
 import '../../ingredients/domain/measure_repository.dart';
+import '../../recipes/domain/component_math.dart';
 import '../../recipes/domain/method_draft.dart';
 import '../../recipes/domain/recipe.dart';
 import '../../recipes/domain/recipe_header_edits.dart';
@@ -551,16 +551,12 @@ class ImportController extends _$ImportController implements RecipeHeaderHost {
   void setTitle(String title) => _mapHeader((h) => h.copyWith(title: title));
 
   @override
-  void setServings(double servings) =>
+  void setServings(double? servings) =>
       _mapHeader((h) => h.withServings(servings));
 
   @override
-  void setYield(double? qty, Unit? unit) =>
-      _mapHeader((h) => h.withYield(qty, unit));
-
-  @override
-  void setSecondYield(double? qty, Unit? unit) =>
-      _mapHeader((h) => h.withSecondYield(qty, unit));
+  void setYields(List<YieldDenomination> yields) =>
+      _mapHeader((h) => h.withYields(yields));
 
   /// The review's measures list, which prefills nothing (ADR-0018). A word
   /// typed here rides the draft and lands with the commit.

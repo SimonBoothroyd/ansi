@@ -304,6 +304,30 @@ class SqlitePlanningRepository implements PlanningRepository {
         },
       );
 
+  @override
+  Future<NextMeal?> nextMealOf(
+    String recipeId, {
+    required DateTime from,
+  }) async {
+    final row = await _db.getOptional(
+      "SELECT date(wp.week_start_date, '+' || pe.day_of_week || ' days') AS d, "
+      'pe.meal_slot '
+      'FROM plan_entry pe '
+      'JOIN week_plan wp ON wp.id = pe.week_plan_id '
+      'AND wp.deleted_at IS NULL '
+      'WHERE pe.deleted_at IS NULL AND pe.recipe_id = ? '
+      'AND pe.instead_of IS NULL AND d >= ? '
+      'ORDER BY d, pe.sort_order LIMIT 1',
+      [recipeId, isoDateOf(from)],
+    );
+    return row == null
+        ? null
+        : (
+            day: DateTime.parse('${row['d']}T00:00:00Z'),
+            mealSlot: row['meal_slot'] as String,
+          );
+  }
+
   /// Returns the id of the week beginning [weekKey], creating it if absent.
   Future<String> _getOrCreateWeek(SqliteWriteContext tx, String weekKey) =>
       getOrCreateWeekPlan(tx, weekKey: weekKey, householdId: _householdId);

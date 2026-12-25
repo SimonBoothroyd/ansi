@@ -11,6 +11,9 @@ import '../../ingredients/domain/default_amount.dart';
 import 'plan_change.dart';
 import 'planning.dart';
 
+/// A planned meal of one recipe: its day (date-only) and slot.
+typedef NextMeal = ({DateTime day, String mealSlot});
+
 abstract interface class PlanningRepository {
   /// The week beginning [weekStart] with its meals, live. Emits `null` until
   /// the week has its first entry.
@@ -30,6 +33,10 @@ abstract interface class PlanningRepository {
   /// The most recent planned date per recipe across every week. Never-planned
   /// recipes are absent.
   Stream<Map<String, DateTime>> watchLastPlanned();
+
+  /// The first planned meal of [recipeId] on [from]'s day or later, null when
+  /// there is none.
+  Future<NextMeal?> nextMealOf(String recipeId, {required DateTime from});
 
   /// Adds a recipe meal to the week beginning [weekStart], creating the week if
   /// needed. A null [portions] tracks the eater count. With [cooking] the meal

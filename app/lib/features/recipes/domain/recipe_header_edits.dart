@@ -4,38 +4,34 @@
 library;
 
 import '../../../core/units/recipe_measure.dart';
-import '../../../core/units/units.dart';
+import 'component_math.dart';
 import 'recipe.dart';
 import 'recipe_measure_authoring.dart';
 
 extension RecipeHeaderEdits on Recipe {
-  /// A non-positive serving count reads as one serving (the DB forbids zero).
-  Recipe withServings(double servings) =>
-      copyWith(servingsBase: servings <= 0 ? 1 : servings);
+  /// How many it serves; null when it does not say. A non-positive count reads
+  /// as one serving (the DB forbids zero).
+  Recipe withServings(double? servings) =>
+      copyWith(servingsBase: servings != null && servings <= 0 ? 1 : servings);
 
-  /// Sets what one batch makes (the first denomination). Both halves are set or
-  /// neither; clearing it also drops the second, as the server's check
+  /// Sets what one batch makes, in up to two denominations. Blank amounts and
+  /// a second one in the first's family are left out, and what is left closes
+  /// up: clearing the first makes the second the first, as the server's check
   /// requires.
-  Recipe withYield(double? qty, Unit? unit) {
-    final stated = qty != null && qty > 0 && unit != null;
+  Recipe withYields(List<YieldDenomination> yields) {
+    final kept = <YieldDenomination>[];
+    for (final y in yields) {
+      if (y.qty <= 0 || kept.length == 2) continue;
+      if (kept.any((k) => k.unit.family == y.unit.family)) continue;
+      kept.add(y);
+    }
+    final first = kept.firstOrNull;
+    final second = kept.length > 1 ? kept[1] : null;
     return copyWith(
-      yieldQty: stated ? qty : null,
-      yieldUnit: stated ? unit : null,
-      yieldQty2: stated ? yieldQty2 : null,
-      yieldUnit2: stated ? yieldUnit2 : null,
-    );
-  }
-
-  /// Sets or clears the optional second denomination ("makes 250 g · 16 tbsp").
-  /// Ignored without a first denomination; a unit in the first's family is
-  /// refused, since the pair exists to bridge two families.
-  Recipe withSecondYield(double? qty, Unit? unit) {
-    if (yieldQty == null || yieldUnit == null) return this;
-    final stated = qty != null && qty > 0 && unit != null;
-    if (stated && unit.family == yieldUnit!.family) return this;
-    return copyWith(
-      yieldQty2: stated ? qty : null,
-      yieldUnit2: stated ? unit : null,
+      yieldQty: first?.qty,
+      yieldUnit: first?.unit,
+      yieldQty2: second?.qty,
+      yieldUnit2: second?.unit,
     );
   }
 

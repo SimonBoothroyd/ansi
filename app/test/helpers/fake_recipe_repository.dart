@@ -18,6 +18,7 @@ class FakeRecipeRepository implements RecipeRepository {
     this.summaries = const [],
     this.recipe,
     this.costs = const {},
+    this.uses = const [],
   });
 
   /// What [watchRecipeCosts] emits, keyed by recipe id. Empty by default —
@@ -39,6 +40,14 @@ class FakeRecipeRepository implements RecipeRepository {
 
   /// What the last [setFavorite] asked for.
   ({String id, bool favorite})? favorited;
+
+  /// What the last [setServings] asked for.
+  ({String id, double servings})? served;
+
+  @override
+  Future<void> setServings(String id, double servings) async {
+    served = (id: id, servings: servings);
+  }
 
   /// What the last [setFiling] asked for.
   ({String id, String bookId, String? sectionId})? filed;
@@ -70,7 +79,10 @@ class FakeRecipeRepository implements RecipeRepository {
   }
 
   @override
-  Future<List<RecipeUse>> usedIn(String recipeId) async => const [];
+  Future<List<RecipeUse>> usedIn(String recipeId) async => uses;
+
+  /// What [usedIn] answers, whichever recipe is asked for.
+  final List<RecipeUse> uses;
 
   @override
   Future<bool> componentLinkWouldCycle({

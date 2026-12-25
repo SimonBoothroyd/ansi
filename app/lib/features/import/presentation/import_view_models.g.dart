@@ -53,7 +53,7 @@ final class ImportControllerProvider
   }
 }
 
-String _$importControllerHash() => r'0844a2c1de7f1e26284a842202af496a7429ef58';
+String _$importControllerHash() => r'5a5e08da96334bce1e89188ba3a1de8bc9f533e2';
 
 /// The import session controller. It is `autoDispose`, so the user can leave
 /// mid-flight, and Riverpod 3 throws on writing `state` to a disposed notifier:

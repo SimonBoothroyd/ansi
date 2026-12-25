@@ -13,8 +13,8 @@ const kImportHeaderDraftId = 'import-draft';
 
 /// Seeds the header draft from [payload]:
 ///
-/// - title and servings as printed (servings defaults to 1 when unclear, which
-///   the review flags);
+/// - title and servings as printed (servings left unset when the page does not
+///   say: a spice mix serves nobody);
 /// - makes from `yield_raw` only when it was a plain amount and unit
 ///   ([parseYieldRaw]);
 /// - times from the printed cook and total time, the low end of a range;
@@ -30,7 +30,7 @@ Recipe headerDraft(
   return Recipe(
     id: kImportHeaderDraftId,
     title: payload.title,
-    servingsBase: (payload.servingsBase ?? 1).toDouble(),
+    servingsBase: payload.servingsBase?.toDouble(),
     yieldQty: prefill?.qty,
     yieldUnit: prefill?.unit,
     cookTimeSeconds: payload.cookTimeSeconds?.lowSeconds,

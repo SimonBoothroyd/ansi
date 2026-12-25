@@ -611,9 +611,19 @@ its steps.
   it is unchanged: a component is measured against MAKES and never read
   servings. Planned as a meal it is a named gap (see Cook), a feast with it on
   is not planned until it says its servings, and the share page's stepper
-  counts batches, its `recipeYield` saying only what the recipe does. **The
-  app does not write one yet:** both phones must run a build that reads it
-  first.
+  counts batches, its `recipeYield` saying only what the recipe does.
+- **An optional fact: `+` adds it, `✕` clears it.** A new recipe opens with
+  neither Serves nor Makes said. Empty, each is a dashed button (`+ servings`,
+  `+ grams, cups, pieces`); set, it is its control with an ✕ at the right, and
+  the serves stepper's `−` still stops at 1. Each MAKES amount has its own row
+  and its own ✕; clearing the first leaves the second, which moves up.
+- **Clearing a fact something needs is asked about on Save, never refused.**
+  Serves, when the recipe is planned today or later (*Save without servings?
+  This is planned for Tuesday dinner…* · **Keep 4 servings** · **Save
+  anyway**); a MAKES amount, when another recipe's line is measured against it
+  (**Keep 80 g** · **Save anyway**). *Keep* puts it back and saves; dismissing
+  goes back to the editor. A count the recipe page holds is let go when Serves
+  is set or cleared: it meant servings before and batches after.
 - **The scaler says servings, not a factor.** It reads `1¾ servings`, and
   the Method tab's bar `for 1¾ servings`; a multiplier like `0.44×` is the
   arithmetic, not a number a cook acts on.
@@ -1350,8 +1360,8 @@ a line starts, never whether it can be changed:
   total times — and unset otherwise (shelf life, a section); filed into the
   default book from the start so FILE UNDER shows where it will land. What
   only the review knows is drawn *around* the form, never inside a copy of
-  it: the never-invent strip above, *not printed* beside SERVES,
-  *from source: …* under MAKES. Nothing in the header gates Save; every
+  it: the never-invent strip above, *from source: …* under MAKES. A page that
+  prints no serving count leaves SERVES empty. Nothing in the header gates Save; every
   column of it rides the commit.
 - **The METHOD is editable here**, with the same step cards as the recipe
   editor (seam D4) — the screen most likely to need a method fix used to be
@@ -1724,8 +1734,11 @@ source-tab slot, footer slot):
   bare food is planned through the same door and a cook never has to know
   before searching which of the two the thing they want is. With an empty query
   there is no such section — nobody opened *add a meal* to browse the
-  vocabulary.
-- **Confirm & place:** picked card with the honest macro line, a **slot**
+  vocabulary. *Recent* leaves out a dish that says no servings until something
+  is typed: its name finds it, and its book lists it.
+- **Confirm & place:** picked card with the honest macro line, **Serves** when
+  the dish says none (what is said is written on the recipe with the meal;
+  left unsaid, *Add* still works and Cook shows the gap), a **slot**
   picker (the four defaults plus a `+` that names a custom one, opened on the
   day's next unfilled default — Breakfast on an empty day), and, when the
   dish already cooks that week, the week strip of the batch it joins (the cook

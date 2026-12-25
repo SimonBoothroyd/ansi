@@ -109,7 +109,7 @@ void main() {
     final aioli = await editor();
     aioli
       ..setTitle('Romesco Aioli')
-      ..setYield(300, g);
+      ..setYields([(qty: 300, unit: g)]);
     author(aioli, 'blob', 15, g);
     // Nothing is in the database yet: the list rides the draft (ADR-0011).
     expect(await db.getAll('SELECT id FROM recipe_measure'), isEmpty);
@@ -170,7 +170,7 @@ void main() {
     final aioli = await editor();
     aioli
       ..setTitle('Romesco Aioli')
-      ..setYield(300, g);
+      ..setYields([(qty: 300, unit: g)]);
     author(aioli, 'blob', 15, g);
     final made = await aioli.save();
 
@@ -195,7 +195,7 @@ void main() {
     final aioli = await editor();
     aioli
       ..setTitle('Romesco Aioli')
-      ..setYield(300, g);
+      ..setYields([(qty: 300, unit: g)]);
     author(aioli, 'blob', 15, g);
     final made = await aioli.save();
 
@@ -244,7 +244,7 @@ void main() {
     final aioli = await editor();
     aioli
       ..setTitle('Romesco Aioli')
-      ..setYield(300, g);
+      ..setYields([(qty: 300, unit: g)]);
     author(aioli, 'blob', 15, g);
     final made = await aioli.save();
 
@@ -253,7 +253,7 @@ void main() {
     // in grams. The gate judges the word against the `makes` this Save leaves
     // behind, which is the one it cannot be held to.
     both
-      ..setYield(1, cup)
+      ..setYields([(qty: 1, unit: cup)])
       ..setMeasures([both.header.measures.single.copyWith(amount: 18)]);
     await expectLater(
       both.save(),
@@ -274,12 +274,12 @@ void main() {
     final aioli = await editor();
     aioli
       ..setTitle('Romesco Aioli')
-      ..setYield(300, g);
+      ..setYields([(qty: 300, unit: g)]);
     author(aioli, 'blob', 15, g);
     final made = await aioli.save();
 
     final orphaning = await editor(made.id);
-    orphaning.setYield(1, cup);
+    orphaning.setYields([(qty: 1, unit: cup)]);
     // The warning the editor's Save shows, computed off what the recipe said
     // when it opened.
     expect(orphaning.measuresOrphanedBySave().single.label, 'blob');

@@ -1,6 +1,6 @@
 # Exec plan: Recipes without servings, and making a batch ahead
 
-- **Status:** phase 0 (search fields clear) and phase 1 (read a recipe with no servings) built; phases 2–4 unbuilt. Phase 2 waits for a release with phase 1 on both phones
+- **Status:** phases 0 to 2 built (search fields clear; a recipe with no servings is read and written); phases 3–4, the batch made ahead, unbuilt
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask: a spice mix or a mincemeat is an ingredient, not a meal)
 - **Created:** 2026-12-25
@@ -52,10 +52,11 @@ which is the source for the board frames.
 
 ## Approach
 
-Two features, in order, each a reader release and then a writer release. A
-build that predates the readers casts `servings_base as num` and throws on a
-null, so **both phones must be on phase 1's release before phase 2's can
-write one**.
+Two features, in order, each read before it is written. A build that predates
+the readers casts `servings_base as num` and throws on a null, so **every
+phone, and any web tab left open, must be on the release that reads one before
+anybody clears Serves**. Phases 1 and 2 ship in one release: with two phones,
+updating both first is a step a person takes, not a release.
 
 ### Phase 0 — search fields clear (built)
 
@@ -93,10 +94,10 @@ pickers and *Add a leftover*.
 A sub-recipe line needs nothing: it resolves through MAKES and never read
 servings.
 
-### Phase 2 — write one
+### Phase 2 — write one (built)
 
-- `withServings(double?)`; clearing is null, not 1. `withYield(null)` with a
-  second amount promotes it instead of dropping it.
+- `withServings(double?)`; clearing is null, not 1. `withYields(List)` closes
+  up, so clearing the first amount promotes the second.
 - The header form's SERVES and MAKES as ruled, on the phone, the wide cells
   and the import review, which share `RecipeHeaderForm`.
 - Import leaves Serves empty when the page does not print it, and *not
@@ -155,11 +156,11 @@ Defaults a lane may build; the owner can overrule them at the board pass.
 
 - [x] Every search field clears in one tap, tested on the shared widget and
       on the Library
-- [ ] A recipe saves, syncs, scales, shares and imports with Serves empty, and
+- [x] A recipe saves, syncs, scales, shares and imports with Serves empty, and
       no surface prints a serving for it
-- [ ] Serves and each MAKES amount clear in one tap on the phone, the wide
+- [x] Serves and each MAKES amount clear in one tap on the phone, the wide
       header and the import review
-- [ ] A planned meal of a recipe with no servings is a gap, never `×1`
+- [x] A planned meal of a recipe with no servings is a gap, never `×1`
 - [ ] A made batch is cooked and bought once, and a later recipe using it adds
       nothing to Cook or Shop until **All gone**
 - [ ] pgTAP: a null `servings_base` is accepted, zero refused; `made_batch` is
@@ -176,3 +177,8 @@ Defaults a lane may build; the owner can overrule them at the board pass.
   `MealGap` beside the component gaps, not a session with a null scale, so no
   reader can multiply by it. The Shop echoes it too: a meal that buys nothing
   must say so. A feast refuses to plan rather than leaving the dish out.
+- 2026-12-25 — phase 2 built, to ship with phase 1 (owner's call). The MAKES
+  rows live in the form, not the draft: a row blanked while it is retyped keeps
+  its place, and only the ✕ closes the pair up. The plan sheet's Serves is a
+  narrow write of its own (`setServings`), before the meal is added. *Recent*
+  hides a dish with no servings until something is typed.

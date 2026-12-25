@@ -8,6 +8,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:forui/forui.dart';
@@ -33,6 +34,7 @@ import '../../../shared/write.dart';
 import '../../books/data/book_providers.dart';
 import '../../books/presentation/book_view_models.dart';
 import '../../books/presentation/text_prompt.dart';
+import '../domain/component_math.dart';
 import '../domain/method_step.dart';
 import '../domain/recipe.dart';
 import 'recipe_measure_delete.dart';
@@ -64,9 +66,12 @@ abstract interface class RecipeHeaderHost {
   Recipe get header;
 
   void setTitle(String title);
-  void setServings(double servings);
-  void setYield(double? qty, Unit? unit);
-  void setSecondYield(double? qty, Unit? unit);
+
+  /// Null when the recipe does not say.
+  void setServings(double? servings);
+
+  /// What a batch makes, each amount as stated and no blanks.
+  void setYields(List<YieldDenomination> yields);
 
   /// Seats the recipe's MEASURES list. The rules are `withMeasures` and
   /// `authorRecipeMeasure`; the host keeps the list in the draft its Save lands
@@ -87,10 +92,7 @@ abstract interface class RecipeHeaderHost {
 /// Per-section annotations a host draws around the shared form. The review uses
 /// them to say what the page did or did not print.
 class RecipeHeaderNotes {
-  const RecipeHeaderNotes({this.besideServes, this.underMakes});
-
-  /// Beside the SERVES eyebrow, in the flag colour — "not printed — set it".
-  final String? besideServes;
+  const RecipeHeaderNotes({this.underMakes});
 
   /// Under the MAKES eyebrow, above the fields — "from source: …".
   final String? underMakes;
@@ -105,6 +107,7 @@ class RecipeHeaderForm extends StatelessWidget {
     this.dense = false,
     this.makesKey,
     this.makesFocus,
+    this.opensMakes = false,
     super.key,
   });
 
@@ -128,6 +131,10 @@ class RecipeHeaderForm extends StatelessWidget {
 
   /// The focus of MAKES's first amount, so a host can put the caret there.
   final FocusNode? makesFocus;
+
+  /// Whether MAKES starts with an amount to type into even when the recipe
+  /// states none: a link that landed on it.
+  final bool opensMakes;
 
   @override
   Widget build(BuildContext context) {
@@ -155,12 +162,8 @@ class RecipeHeaderForm extends StatelessWidget {
         RecipeHeaderSection.serves => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AnsiMicroLabel(
-              section.label,
-              suffix: notes.besideServes,
-              suffixColor: AnsiColors.aging,
-            ),
-            _ServesStepper(
+            AnsiMicroLabel(section.label),
+            ServesField(
               servings: recipe.servingsBase,
               onChanged: host.setServings,
             ),
@@ -179,7 +182,12 @@ class RecipeHeaderForm extends StatelessWidget {
                   style: ansiMono(size: 11, color: AnsiColors.muted),
                 ),
               ),
-            _MakesSection(recipe: recipe, host: host, focus: makesFocus),
+            _MakesSection(
+              recipe: recipe,
+              host: host,
+              focus: makesFocus,
+              open: opensMakes,
+            ),
           ],
         ),
         RecipeHeaderSection.measures => Column(
@@ -253,19 +261,31 @@ class RecipeHeaderForm extends StatelessWidget {
       };
 }
 
-/// The MAKES block: what one batch yields, in up to two denominations.
+/// The MAKES block: what one batch yields, in up to two denominations, one to a
+/// row, each with its own ✕.
 ///
-/// Independent of serves. The second denomination offers only the other unit
-/// families and can be added only once the first is stated, matching the
-/// database CHECK. The phone and the wide header draw it alike.
-class _MakesSection extends HookWidget {
-  const _MakesSection({required this.recipe, required this.host, this.focus});
+/// Independent of serves. An empty slot is a dashed button; the second offers
+/// only the unit families the first is not. The phone and the wide header draw
+/// it alike.
+///
+/// The rows are held here, so a blank amount keeps its place while it is typed;
+/// the host is handed what they state ([RecipeHeaderHost.setYields]).
+class _MakesSection extends StatefulWidget {
+  const _MakesSection({
+    required this.recipe,
+    required this.host,
+    this.focus,
+    this.open = false,
+  });
 
   final Recipe recipe;
   final RecipeHeaderHost host;
 
   /// The first amount's focus. See [RecipeHeaderForm.makesFocus].
   final FocusNode? focus;
+
+  /// See [RecipeHeaderForm.opensMakes].
+  final bool open;
 
   /// The units a yield may be stated in: every ingredient-line unit except the
   /// imprecise ones. `batch` is excluded too.
@@ -275,82 +295,116 @@ class _MakesSection extends HookWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
-    final unit = useState<Unit>(recipe.yieldUnit ?? g);
-    final unit2 = useState<Unit?>(recipe.yieldUnit2);
-    final hasFirst = recipe.yieldQty != null && recipe.yieldUnit != null;
-    final showSecond = recipe.yieldQty2 != null || unit2.value != null;
-
-    // The second slot's offer: the other families only.
-    final otherFamilies = [
-      for (final u in _units)
-        if (u.family != unit.value.family) u,
-    ];
-
-    // One row, the two amounts joined by `=`: one batch said two ways. A Wrap,
-    // so a narrow cell carries the second slot, `=` and all, to a line of its
-    // own instead of squeezing the fields.
-    return Wrap(
-      spacing: 8,
-      runSpacing: 6,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        _YieldRow(
-          key: const ValueKey('yield-1'),
-          quantity: recipe.yieldQty,
-          unit: unit.value,
-          units: _units,
-          focus: focus,
-          onChanged: (qty, u) {
-            unit.value = u;
-            host.setYield(qty, u);
-          },
-        ),
-        if (hasFirst)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '=',
-                key: const ValueKey('yield-equals'),
-                style: ansiMono(size: 14, color: AnsiColors.muted),
-              ),
-              const SizedBox(width: 8),
-              if (showSecond)
-                _YieldRow(
-                  key: const ValueKey('yield-2'),
-                  quantity: recipe.yieldQty2,
-                  unit: unit2.value ?? otherFamilies.first,
-                  units: otherFamilies,
-                  onRemove: () {
-                    unit2.value = null;
-                    host.setSecondYield(null, null);
-                  },
-                  onChanged: (qty, u) {
-                    unit2.value = u;
-                    host.setSecondYield(qty, u);
-                  },
-                )
-              else
-                _EmptyYieldSlot(
-                  offer: otherFamilies,
-                  onTap: () => unit2.value = otherFamilies.first,
-                ),
-            ],
-          ),
-      ],
-    );
-  }
+  State<_MakesSection> createState() => _MakesSectionState();
 }
 
-/// The second MAKES slot before anything is in it: a dashed chip naming the
-/// kinds of unit it would take, `cups, pieces…` beside a weight.
-class _EmptyYieldSlot extends StatelessWidget {
-  const _EmptyYieldSlot({required this.offer, required this.onTap});
+/// One MAKES row as it stands: an amount that may still be blank, and its unit.
+class _YieldSlot {
+  _YieldSlot({required this.unit, this.qty, this.asked = false});
 
-  /// The units the slot offers. The chip names one per family among them.
-  final List<Unit> offer;
-  final VoidCallback onTap;
+  double? qty;
+  Unit unit;
+
+  /// Opened from its dashed button, so the caret goes to it.
+  final bool asked;
+}
+
+class _MakesSectionState extends State<_MakesSection> {
+  late List<_YieldSlot> _slots = _slotsOf(widget.recipe);
+
+  List<YieldDenomination> get _stated => [
+    for (final s in _slots)
+      if (s.qty case final qty? when qty > 0) (qty: qty, unit: s.unit),
+  ];
+
+  static List<_YieldSlot> _slotsOf(Recipe recipe) => [
+    for (final y in recipe.yields) _YieldSlot(qty: y.qty, unit: y.unit),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.open && _slots.isEmpty) _slots.add(_YieldSlot(unit: g));
+  }
+
+  @override
+  void didUpdateWidget(_MakesSection old) {
+    super.didUpdateWidget(old);
+    // Something other than these rows changed what the recipe makes.
+    if (!listEquals(widget.recipe.yields, _stated)) {
+      _slots = _slotsOf(widget.recipe);
+    }
+  }
+
+  void _change(VoidCallback edit) {
+    setState(edit);
+    widget.host.setYields(_stated);
+  }
+
+  /// The units [slot] may be said in: none of the other row's family, since
+  /// the pair exists to say one batch in two kinds of unit.
+  List<Unit> _offerFor(_YieldSlot? slot) => [
+    for (final u in _MakesSection._units)
+      if (_slots.every((s) => s == slot || s.unit.family != u.family)) u,
+  ];
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (final (i, slot) in _slots.indexed)
+        Padding(
+          padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
+          child: Row(
+            key: ValueKey('yield-${i + 1}'),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (i > 0) ...[
+                Text(
+                  '=',
+                  key: const ValueKey('yield-equals'),
+                  style: ansiMono(size: 14, color: AnsiColors.muted),
+                ),
+                const SizedBox(width: 8),
+              ],
+              // Keyed by the row it is, not its place: the second moves up
+              // when the first is cleared, amount and all.
+              Flexible(
+                child: _YieldRow(
+                  key: ObjectKey(slot),
+                  quantity: slot.qty,
+                  unit: slot.unit,
+                  units: _offerFor(slot),
+                  focus: i == 0 ? widget.focus : null,
+                  autofocus: slot.asked,
+                  onChanged: (qty, unit) => _change(() {
+                    slot
+                      ..qty = qty
+                      ..unit = unit;
+                  }),
+                  onRemove: () => _change(() => _slots.remove(slot)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      if (_slots.length < 2 &&
+          (_slots.isEmpty || widget.recipe.yields.isNotEmpty))
+        Padding(
+          padding: EdgeInsets.only(top: _slots.isEmpty ? 0 : 6),
+          child: AddFactButton(
+            key: ValueKey('yield-${_slots.length + 1}-add'),
+            label: _kindsIn(_offerFor(null)),
+            joins: _slots.isNotEmpty,
+            onTap: () => _change(
+              () => _slots.add(
+                _YieldSlot(unit: _offerFor(null).first, asked: true),
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
 
   /// Each family by the unit a cook reaches for in it.
   static const _said = {
@@ -359,38 +413,87 @@ class _EmptyYieldSlot extends StatelessWidget {
     UnitFamily.count: 'pieces',
   };
 
-  /// The chip's words for [offer]: `cups, pieces…`.
-  static String label(List<Unit> offer) {
-    final words = [
-      for (final family in {for (final u in offer) u.family})
-        if (_said[family] case final word?) word,
-    ];
-    return '${words.join(', ')}…';
-  }
+  /// The kinds of unit in [offer]: `cups, pieces`.
+  static String _kindsIn(List<Unit> offer) => [
+    for (final family in {for (final u in offer) u.family}) ?_said[family],
+  ].join(', ');
+}
+
+/// An empty optional fact: a dashed button that adds it, `+ servings`. Set, the
+/// fact is its control with a [ClearFactButton] at its right.
+class AddFactButton extends StatelessWidget {
+  const AddFactButton({
+    required this.label,
+    required this.onTap,
+    this.joins = false,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+
+  /// Whether it says the fact above it another way: `=` in place of the plus.
+  final bool joins;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    key: const ValueKey('yield-2-add'),
-    behavior: HitTestBehavior.opaque,
-    onTap: onTap,
-    child: DashedBorderBox(
-      radius: kInlineControlHeight / 2,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      child: SizedBox(
-        height: kInlineControlHeight,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(FLucideIcons.plus, size: 12, color: AnsiColors.herb),
-            const SizedBox(width: 5),
-            Text(
-              label(offer),
-              style: ansiMono(size: 11, color: AnsiColors.herb),
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Add $label',
+    child: ExcludeSemantics(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: DashedBorderBox(
+          radius: kInlineControlHeight / 2,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: SizedBox(
+            height: kInlineControlHeight,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (joins)
+                  Text('=', style: ansiMono(size: 13, color: AnsiColors.herb))
+                else
+                  const Icon(
+                    FLucideIcons.plus,
+                    size: 12,
+                    color: AnsiColors.herb,
+                  ),
+                const SizedBox(width: 5),
+                Text(label, style: ansiMono(size: 11, color: AnsiColors.herb)),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     ),
+  );
+}
+
+/// The ✕ that clears an optional fact, at the right of its control.
+class ClearFactButton extends StatelessWidget {
+  const ClearFactButton({required this.what, required this.onTap, super.key});
+
+  /// What it clears, for a screen reader: `servings`.
+  final String what;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => FButton.icon(
+    variant: FButtonVariant.ghost,
+    size: FButtonSizeVariant.xs,
+    // Forui's default icon button is a 44 pt touch target, which beside a 32 pt
+    // control sets the row's height on its own.
+    style: const FButtonStyleDelta.delta(
+      iconContentStyle: FButtonIconContentStyleDelta.delta(
+        constraints: BoxConstraints.tightFor(
+          width: kInlineControlHeight,
+          height: kInlineControlHeight,
+        ),
+      ),
+    ),
+    onPress: onTap,
+    child: Icon(FLucideIcons.x, semanticLabel: 'Clear $what'),
   );
 }
 
@@ -440,17 +543,16 @@ class _MeasuresSection extends ConsumerWidget {
   );
 }
 
-/// One "amount + unit" yield row ([AmountAndUnitField]), with the second slot's
-/// remove affordance. The remove glyph is sized to the control, not Forui's
-/// touch default, so it does not set the row's height.
-class _YieldRow extends StatelessWidget {
+/// One "amount + unit" yield row ([AmountAndUnitField]) and its ✕.
+class _YieldRow extends HookWidget {
   const _YieldRow({
     required this.quantity,
     required this.unit,
     required this.units,
     required this.onChanged,
-    this.onRemove,
+    required this.onRemove,
     this.focus,
+    this.autofocus = false,
     super.key,
   });
 
@@ -458,17 +560,26 @@ class _YieldRow extends StatelessWidget {
   final Unit unit;
   final List<Unit> units;
   final void Function(double? quantity, Unit unit) onChanged;
-  final VoidCallback? onRemove;
+  final VoidCallback onRemove;
   final FocusNode? focus;
+
+  /// Whether the caret goes to the amount as the row is first drawn.
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
+    final own = useFocusNode();
+    final node = focus ?? own;
+    useEffect(() {
+      if (autofocus) node.requestFocus();
+      return null;
+    }, const []);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         AmountAndUnitField(
           amountWidth: 64,
-          focusNode: focus,
+          focusNode: node,
           amount: formatQuantityIn(quantity, unit),
           unit: unit,
           units: units,
@@ -476,25 +587,8 @@ class _YieldRow extends StatelessWidget {
               onChanged(t.trim().isEmpty ? null : parseAmount(t), unit),
           onUnit: (u) => onChanged(quantity, u),
         ),
-        if (onRemove != null) ...[
-          const SizedBox(width: 4),
-          // Forui's default icon button is a 44 pt touch target, which beside
-          // a 32 pt control sets the row's height on its own.
-          FButton.icon(
-            variant: FButtonVariant.ghost,
-            size: FButtonSizeVariant.xs,
-            style: const FButtonStyleDelta.delta(
-              iconContentStyle: FButtonIconContentStyleDelta.delta(
-                constraints: BoxConstraints.tightFor(
-                  width: kInlineControlHeight,
-                  height: kInlineControlHeight,
-                ),
-              ),
-            ),
-            onPress: onRemove,
-            child: const Icon(FLucideIcons.x),
-          ),
-        ],
+        const SizedBox(width: 4),
+        ClearFactButton(what: 'this amount', onTap: onRemove),
       ],
     );
   }
@@ -540,26 +634,50 @@ class _TitleField extends HookWidget {
   }
 }
 
-class _ServesStepper extends StatelessWidget {
-  const _ServesStepper({required this.servings, required this.onChanged});
+/// How many a recipe serves: `+ servings` when it does not say, else the
+/// stepper and its ✕. The header's SERVES, and the plan sheet's ask of a recipe
+/// that says none.
+class ServesField extends StatelessWidget {
+  const ServesField({
+    required this.servings,
+    required this.onChanged,
+    super.key,
+  });
 
-  /// Null when the recipe does not say: drawn as a dash.
+  /// Null when the recipe does not say.
   final double? servings;
-  final ValueChanged<double> onChanged;
+
+  /// Null clears it. The stepper itself stops at one.
+  final ValueChanged<double?> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    // A part steps to the whole either side of it, a whole by one.
     final servings = this.servings;
-    final down = servings == null ? 0.0 : wholeBelow(servings);
+    if (servings == null) {
+      return AddFactButton(
+        key: const ValueKey('serves-add'),
+        label: 'servings',
+        onTap: () => onChanged(1),
+      );
+    }
+    // A part steps to the whole either side of it, a whole by one.
+    final down = wholeBelow(servings);
     return AnsiStepperRow(
       onDecrement: down >= 1 ? () => onChanged(down) : null,
-      onIncrement: () => onChanged(servings == null ? 1 : wholeAbove(servings)),
+      onIncrement: () => onChanged(wholeAbove(servings)),
       value: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 18),
         child: Text(
-          servings == null ? '—' : formatQuantity(servings),
+          formatQuantity(servings),
           style: ansiMono(size: 18, weight: FontWeight.w600),
+        ),
+      ),
+      trailing: Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: ClearFactButton(
+          key: const ValueKey('serves-clear'),
+          what: 'servings',
+          onTap: () => onChanged(null),
         ),
       ),
     );

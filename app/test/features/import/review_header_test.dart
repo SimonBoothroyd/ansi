@@ -142,25 +142,23 @@ void main() {
     expect(_field('Sausage Sliders'), findsOneWidget);
   });
 
-  testWidgets('"not printed" sits beside SERVES when the page '
-      'printed no serving count', (tester) async {
+  testWidgets('SERVES is left empty when the page printed no serving '
+      'count', (tester) async {
     filterForuiSemanticsAssertions();
     _tallViewport(tester);
     final container = await _reviewing(_payload(servingsBase: null));
     await tester.pumpWidget(_host(container));
     await tester.pumpAndSettle();
-    expect(find.text('not printed'), findsOneWidget);
-    expect(_state(container).header.servingsBase, 1);
-  });
-
-  testWidgets('…and not when it did', (tester) async {
-    filterForuiSemanticsAssertions();
-    _tallViewport(tester);
-    final container = await _reviewing(_payload());
-    await tester.pumpWidget(_host(container));
-    await tester.pumpAndSettle();
+    expect(find.text('servings'), findsOneWidget);
     expect(find.text('not printed'), findsNothing);
-    expect(_state(container).header.servingsBase, 8);
+    expect(_state(container).header.servingsBase, isNull);
+
+    // And saves as none said, never as one.
+    await tester.tap(find.text('Save recipe'));
+    await tester.pumpAndSettle();
+    final committed =
+        (container.read(importRepositoryProvider) as FakeImportRepo).committed!;
+    expect(committed.servingsBase, isNull);
   });
 
   testWidgets('a plain amount + unit prefills MAKES, over its source line', (
@@ -180,7 +178,7 @@ void main() {
     // the unit selector — with the editor's second-denomination door open.
     expect(_field('8'), findsOneWidget);
     expect(find.text('piece'), findsWidgets);
-    expect(find.text('grams, cups…'), findsOneWidget);
+    expect(find.text('grams, cups'), findsOneWidget);
     expect(find.textContaining('didn’t say a number'), findsNothing);
   });
 
@@ -289,8 +287,7 @@ void main() {
     // of them through to the commit.
     container.read(importControllerProvider.notifier)
       ..setTitle('Sausage Sliders, ours')
-      ..setYield(8, pieces)
-      ..setSecondYield(1.2, kg)
+      ..setYields([(qty: 8, unit: pieces), (qty: 1.2, unit: kg)])
       ..setCookTime(35 * 60)
       ..setTotalTime(70 * 60)
       ..setKeepsForDays(3)

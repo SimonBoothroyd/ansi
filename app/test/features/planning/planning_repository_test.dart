@@ -747,6 +747,47 @@ void main() {
     });
   });
 
+  group('nextMealOf — what a cleared SERVES would leave unscaled', () {
+    Future<void> plan(DateTime week, int day, String slot, String recipe) =>
+        repo.addEntry(
+          weekStart: week,
+          dayOfWeek: day,
+          mealSlot: slot,
+          recipeId: recipe,
+          eaterIds: const [],
+        );
+
+    test('is the first planned from that day on, that day included', () async {
+      await _insertRecipe(db, 'r1', 'Curry');
+      await _insertRecipe(db, 'r2', 'Salad');
+      await plan(_lastWeek, 3, 'Dinner', 'r1');
+      await plan(_thisWeek, 4, 'Dinner', 'r1');
+      await plan(_thisWeek, 1, 'Lunch', 'r1');
+      await plan(_thisWeek, 0, 'Lunch', 'r2');
+
+      final next = await repo.nextMealOf('r1', from: DateTime(2026, 8, 25, 21));
+      expect(next?.day, DateTime.utc(2026, 8, 25));
+      expect(next?.mealSlot, 'Lunch');
+
+      final after = await repo.nextMealOf('r1', from: DateTime(2026, 8, 26));
+      expect(after?.day, DateTime.utc(2026, 8, 28));
+      expect(await repo.nextMealOf('r1', from: DateTime(2026, 8, 29)), isNull);
+    });
+
+    test('leaves out a meal taken off the plan', () async {
+      await _insertRecipe(db, 'r1', 'Curry');
+      final id = await repo.addEntry(
+        weekStart: _thisWeek,
+        dayOfWeek: 1,
+        mealSlot: 'Dinner',
+        recipeId: 'r1',
+        eaterIds: const [],
+      );
+      await repo.removeEntry(id);
+      expect(await repo.nextMealOf('r1', from: _thisWeek), isNull);
+    });
+  });
+
   // --- A slot takes an ingredient (step 8.14) --------------------------------
 
   group('an ingredient meal', () {

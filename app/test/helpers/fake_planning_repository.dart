@@ -52,6 +52,15 @@ class FakePlanningRepository implements PlanningRepository {
   @override
   Stream<Map<String, DateTime>> watchLastPlanned() => Stream.value(const {});
 
+  /// What [nextMealOf] answers, whichever recipe is asked for.
+  NextMeal? nextMeal;
+
+  @override
+  Future<NextMeal?> nextMealOf(
+    String recipeId, {
+    required DateTime from,
+  }) async => nextMeal;
+
   /// Every ingredient meal added through [addIngredientEntry], in order — the
   /// snack door's writes, for tests that assert what the picker wrote.
   final ingredientEntries =

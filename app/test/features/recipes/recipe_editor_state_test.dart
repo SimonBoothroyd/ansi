@@ -135,46 +135,47 @@ void main() {
     test('states what one batch makes, in up to two denominations', () async {
       final container = host();
       final notifier = await editor(container);
-      notifier
-        ..setYield(250, g)
-        ..setSecondYield(16, tbsp);
+      notifier.setYields([(qty: 250, unit: g), (qty: 16, unit: tbsp)]);
 
       final recipe = container.read(recipeEditorProvider(null)).requireValue;
       expect(recipe.yields, [(qty: 250.0, unit: g), (qty: 16.0, unit: tbsp)]);
       // Serves is untouched: two independent facts (D2).
-      expect(recipe.servingsBase, 2);
+      expect(recipe.servingsBase, isNull);
     });
 
     test('the second slot refuses the first slot’s own family', () async {
       final container = host();
       final notifier = await editor(container);
-      notifier
-        ..setYield(250, g)
-        ..setSecondYield(1, kg);
+      notifier.setYields([(qty: 250, unit: g), (qty: 1, unit: kg)]);
 
       final recipe = container.read(recipeEditorProvider(null)).requireValue;
       expect(recipe.yieldQty2, isNull, reason: 'two numbers in one family');
       expect(recipe.yields, hasLength(1));
     });
 
-    test('a second denomination cannot exist without a first', () async {
+    test('clearing the first leaves the second, which moves up', () async {
       final container = host();
-      final notifier = await editor(container)
-        ..setSecondYield(16, tbsp);
-      expect(
-        container.read(recipeEditorProvider(null)).requireValue.yieldQty2,
-        isNull,
-      );
-      // …and clearing the first drops the second with it, so a save can never
-      // bounce off the migration's CHECK.
+      final notifier = await editor(container);
       notifier
-        ..setYield(250, g)
-        ..setSecondYield(16, tbsp)
-        ..setYield(null, null);
+        ..setYields(const [(qty: 250, unit: g), (qty: 16, unit: tbsp)])
+        ..setYields(const [(qty: 16, unit: tbsp)]);
       final recipe = container.read(recipeEditorProvider(null)).requireValue;
-      expect(recipe.yieldQty, isNull);
+      expect(recipe.yields, [(qty: 16.0, unit: tbsp)]);
+      // Never half-stated, so a save cannot bounce off the migration's CHECK.
+      expect(recipe.yieldQty2, isNull);
       expect(recipe.yieldUnit2, isNull);
-      expect(recipe.yields, isEmpty);
+    });
+
+    test('a new recipe says no servings until somebody does', () async {
+      final container = host();
+      final notifier = await editor(container);
+      double? serves() =>
+          container.read(recipeEditorProvider(null)).requireValue.servingsBase;
+      expect(serves(), isNull);
+      notifier.setServings(4);
+      expect(serves(), 4);
+      notifier.setServings(null);
+      expect(serves(), isNull);
     });
 
     test('a component line is added with the other identity', () async {

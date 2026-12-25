@@ -134,6 +134,10 @@ abstract interface class RecipeRepository {
   // ignore: avoid_positional_boolean_parameters — a set-flag pair reads fine.
   Future<void> setFavorite(String id, bool favorite);
 
+  /// Says how many the recipe serves (the plan sheet's ask of one that does
+  /// not). A narrow write like [setFavorite].
+  Future<void> setServings(String id, double servings);
+
   /// Re-files one recipe (the Library's "Move to…"). A narrow write like
   /// [setFavorite], so moving never rewrites fields the mover did not load. A
   /// null [sectionId] files it unsectioned.

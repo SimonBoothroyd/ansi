@@ -62,8 +62,8 @@ void main() {
     expect(draft.totalTimeSeconds, isNull);
   });
 
-  test('an unclear serving count defaults to 1, and a fancier yield phrase '
-      'prefills nothing — never a guess', () {
+  test('an unprinted serving count and a fancier yield phrase prefill '
+      'nothing — never a guess', () {
     final draft = headerDraft(
       const ReconciliationPayload(
         title: 'T',
@@ -71,7 +71,7 @@ void main() {
       ),
       bookId: null,
     );
-    expect(draft.servingsBase, 1);
+    expect(draft.servingsBase, isNull);
     expect(draft.yields, isEmpty);
     expect(draft.bookId, isNull);
   });

@@ -600,9 +600,6 @@ class _LinesColumn extends HookConsumerWidget {
                       host: controller,
                       timeCaptions: false,
                       notes: RecipeHeaderNotes(
-                        besideServes: state.payload.servingsBase == null
-                            ? 'not printed'
-                            : null,
                         underMakes: sourceStated
                             ? 'from source:  $sourceRaw'
                             : null,

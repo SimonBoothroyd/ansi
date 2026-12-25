@@ -319,10 +319,21 @@ class _RecipePickerSheet extends HookConsumerWidget {
       ),
       _ => _RecentList(
         recipes: _recentOrder(
-          recipes.where((r) => matches(r.title)).toList(),
+          // Unasked, only what can be a meal as it stands: one that says no
+          // servings is found by its name, or in its book.
+          recipes
+              .where(
+                (r) =>
+                    typed.isEmpty ? r.servingsBase != null : matches(r.title),
+              )
+              .toList(),
           lastPlanned,
         ),
         query: typed,
+        bare: recipes.isEmpty
+            ? 'No recipes yet'
+            : 'No recipe says how many it serves yet. Search, or look in '
+                  'Books.',
         row: row,
         leading: leading,
         trailing: ingredientSection,
@@ -587,6 +598,7 @@ class _RecentList extends StatelessWidget {
   const _RecentList({
     required this.recipes,
     required this.query,
+    required this.bare,
     required this.row,
     this.leading = const [],
     this.trailing = const [],
@@ -602,6 +614,9 @@ class _RecentList extends StatelessWidget {
 
   final Widget Function(RecipeSummary r, {Filing? explicitFiling}) row;
 
+  /// The line an empty list says while nothing is typed.
+  final String bare;
+
   /// The ingredients section, in the same scroll view.
   final List<Widget> trailing;
 
@@ -612,11 +627,7 @@ class _RecentList extends StatelessWidget {
     if (recipes.isEmpty && trailing.isEmpty) {
       return _EmptyList(
         leading: leading,
-        line: emptyPickerLine(
-          query: query,
-          bare: 'No recipes yet',
-          shelf: 'the Library',
-        ),
+        line: emptyPickerLine(query: query, bare: bare, shelf: 'the Library'),
       );
     }
     return ListView(

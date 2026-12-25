@@ -14,6 +14,9 @@ import '../../books/data/book_providers.dart';
 import '../../ingredients/data/ingredient_providers.dart';
 import '../../ingredients/domain/allowed_units.dart';
 import '../../ingredients/domain/ingredient.dart';
+import '../../planning/data/planning_providers.dart';
+import '../../planning/domain/planning_repository.dart' show NextMeal;
+import '../../planning/presentation/week_view_models.dart' show clockProvider;
 import '../data/recipe_providers.dart';
 import '../domain/component_math.dart';
 import '../domain/line_reorder.dart';
@@ -100,6 +103,9 @@ class RecipeServings extends _$RecipeServings {
   // A setter would read as a field write; this is the stepper's verb.
   // ignore: use_setters_to_change_properties
   void set(double servings) => state = servings;
+
+  /// Back to the recipe as written.
+  void reset() => state = null;
 }
 
 /// Every recipe's cost, keyed by recipe id (ADR-0017). A separate stream from
@@ -179,6 +185,7 @@ class RecipeEditor extends _$RecipeEditor
           .first;
       if (existing != null) {
         _yieldsAsOpened = existing.yields;
+        _servingsAsOpened = existing.servingsBase;
         return _tokenized(existing);
       }
     }
@@ -190,7 +197,8 @@ class RecipeEditor extends _$RecipeEditor
     return Recipe(
       id: _uuid.v4(),
       title: initialTitle?.trim() ?? '',
-      servingsBase: 2,
+      // Said when somebody says it: a spice mix serves nobody.
+      servingsBase: null,
       bookId: bookId,
       sectionId: initialSectionId,
       groups: [IngredientGroup(id: _uuid.v4())],
@@ -220,6 +228,53 @@ class RecipeEditor extends _$RecipeEditor
   /// question (ADR-0018 rule 4). Empty for a new recipe.
   List<YieldDenomination> _yieldsAsOpened = const [];
 
+  /// What it served when this editor opened. Null for a new recipe.
+  double? _servingsAsOpened;
+
+  /// What this Save would take from a meal already planned: the servings the
+  /// recipe had, and the first meal from today on that is scaled by them.
+  /// Null when there is nothing to ask.
+  Future<({double servings, NextMeal meal, DateTime today})?>
+  servingsStillNeeded() async {
+    final id = recipeId;
+    final servings = _servingsAsOpened;
+    if (id == null || servings == null || _current.servingsBase != null) {
+      return null;
+    }
+    final today = ref.read(clockProvider)();
+    final meal = await ref
+        .read(planningRepositoryProvider)
+        .nextMealOf(id, from: today);
+    return meal == null ? null : (servings: servings, meal: meal, today: today);
+  }
+
+  /// The other recipes' lines this Save would leave with no amount: measured
+  /// against what a batch made when this editor opened, and not against what
+  /// it makes now. A line said in one of the recipe's own words is
+  /// [measuresOrphanedBySave]'s to ask about. Never refuses.
+  Future<({List<YieldDenomination> yields, List<RecipeUse> uses})?>
+  yieldsStillNeeded() async {
+    final id = recipeId;
+    final now = _current.yields;
+    bool resolves(RecipeUse use, List<YieldDenomination> yields) =>
+        resolveComponentAmount(
+              quantity: use.quantity,
+              unit: use.unit,
+              yields: yields,
+            )
+            is ResolvedComponentAmount;
+    if (id == null || _yieldsAsOpened.isEmpty) return null;
+    final uses = [
+      for (final use in await ref.read(recipeRepositoryProvider).usedIn(id))
+        if (use.unit != null &&
+            use.measureLabel == null &&
+            resolves(use, _yieldsAsOpened) &&
+            !resolves(use, now))
+          use,
+    ];
+    return uses.isEmpty ? null : (yields: _yieldsAsOpened, uses: uses);
+  }
+
   /// The live words this Save would orphan: those the recipe can hold now but
   /// not once it says what the draft says. Usually empty. Warns, never refuses.
   List<RecipeMeasure> measuresOrphanedBySave() => recipeMeasuresOrphanedBy(
@@ -240,14 +295,11 @@ class RecipeEditor extends _$RecipeEditor
   void setTitle(String title) => _set(_current.copyWith(title: title));
 
   @override
-  void setServings(double servings) => _set(_current.withServings(servings));
+  void setServings(double? servings) => _set(_current.withServings(servings));
 
   @override
-  void setYield(double? qty, Unit? unit) => _set(_current.withYield(qty, unit));
-
-  @override
-  void setSecondYield(double? qty, Unit? unit) =>
-      _set(_current.withSecondYield(qty, unit));
+  void setYields(List<YieldDenomination> yields) =>
+      _set(_current.withYields(yields));
 
   @override
   void setMeasures(List<RecipeMeasure> measures) =>

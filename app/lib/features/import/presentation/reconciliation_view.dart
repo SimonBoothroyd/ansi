@@ -104,16 +104,12 @@ class ReconciliationBody extends HookConsumerWidget {
               // whole import.
               ImportSourceNotes(payload: payload),
               // The editor's header, hosted by the controller. What only the
-              // review knows is drawn through the note slot: whether the page
-              // printed a serving count, and its `yield_raw`. Nothing here
-              // gates Save.
+              // review knows is drawn through the note slot: the page's
+              // `yield_raw`. Nothing here gates Save.
               RecipeHeaderForm(
                 host: controller,
                 timeCaptions: false,
                 notes: RecipeHeaderNotes(
-                  besideServes: payload.servingsBase == null
-                      ? 'not printed'
-                      : null,
                   underMakes: sourceStated ? 'from source:  $source' : null,
                 ),
               ),

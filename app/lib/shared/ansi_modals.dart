@@ -142,31 +142,52 @@ Future<bool> askAnsi(
   bool destructive = false,
   String? caveat,
   String? caveatLabel,
-}) async {
-  final answered = await showAnsiDialog<bool>(
-    context: context,
-    builder: (context, style, animation) => FDialog(
-      animation: animation,
-      title: Text(title, style: ansiSerif(size: AnsiType.heading)),
-      body: _dialogBody(body, caveat: caveat, caveatLabel: caveatLabel),
-      actions: [
-        FButton(
-          variant: destructive
-              ? FButtonVariant.destructive
-              : FButtonVariant.primary,
-          onPress: () => Navigator.of(context).pop(true),
-          child: Text(confirm),
-        ),
-        FButton(
-          variant: FButtonVariant.outline,
-          onPress: () => Navigator.of(context).pop(false),
-          child: Text(cancel),
-        ),
-      ],
-    ),
-  );
-  return answered ?? false;
-}
+}) async =>
+    await chooseAnsi(
+      context,
+      title: title,
+      first: confirm,
+      second: cancel,
+      body: body,
+      destructive: destructive,
+      caveat: caveat,
+      caveatLabel: caveatLabel,
+    ) ??
+    false;
+
+/// [askAnsi] where both answers go on: true for [first], false for [second],
+/// null when the reader dismissed the question and answered neither.
+Future<bool?> chooseAnsi(
+  BuildContext context, {
+  required String title,
+  required String first,
+  required String second,
+  String? body,
+  bool destructive = false,
+  String? caveat,
+  String? caveatLabel,
+}) => showAnsiDialog<bool>(
+  context: context,
+  builder: (context, style, animation) => FDialog(
+    animation: animation,
+    title: Text(title, style: ansiSerif(size: AnsiType.heading)),
+    body: _dialogBody(body, caveat: caveat, caveatLabel: caveatLabel),
+    actions: [
+      FButton(
+        variant: destructive
+            ? FButtonVariant.destructive
+            : FButtonVariant.primary,
+        onPress: () => Navigator.of(context).pop(true),
+        child: Text(first),
+      ),
+      FButton(
+        variant: FButtonVariant.outline,
+        onPress: () => Navigator.of(context).pop(false),
+        child: Text(second),
+      ),
+    ],
+  ),
+);
 
 /// A refusal that names why; returns true when the reader took the [door].
 /// With no door it is an OK-only note.
