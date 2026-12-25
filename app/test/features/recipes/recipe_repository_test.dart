@@ -810,11 +810,11 @@ void main() {
     expect((await repo.watchRecipes().first).single.favorite, isFalse);
   });
 
-  test('setServings says the servings and touches nothing else', () async {
+  test('saveServings says the servings and touches nothing else', () async {
     await repo.saveRecipe(_sampleRecipe().copyWith(servingsBase: null));
     final before = (await repo.watchRecipe('r1').first)!;
     expect(before.servingsBase, isNull);
-    await repo.setServings('r1', 6);
+    await repo.saveServings('r1', 6);
     expect(
       await repo.watchRecipe('r1').first,
       before.copyWith(servingsBase: 6),

@@ -460,7 +460,14 @@ class AddFactButton extends StatelessWidget {
                     color: AnsiColors.herb,
                   ),
                 const SizedBox(width: 5),
-                Text(label, style: ansiMono(size: 11, color: AnsiColors.herb)),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ansiMono(size: 11, color: AnsiColors.herb),
+                  ),
+                ),
               ],
             ),
           ),

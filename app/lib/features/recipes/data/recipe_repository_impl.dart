@@ -695,7 +695,7 @@ class SqliteRecipeRepository implements RecipeRepository {
   }
 
   @override
-  Future<void> setServings(String id, double servings) async {
+  Future<void> saveServings(String id, double servings) async {
     final now = DateTime.now().toUtc().toIso8601String();
     await _db.execute(
       'UPDATE recipe SET servings_base = ?, updated_at = ? WHERE id = ?',

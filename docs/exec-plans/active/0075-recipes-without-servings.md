@@ -180,5 +180,5 @@ Defaults a lane may build; the owner can overrule them at the board pass.
 - 2026-12-25 — phase 2 built, to ship with phase 1 (owner's call). The MAKES
   rows live in the form, not the draft: a row blanked while it is retyped keeps
   its place, and only the ✕ closes the pair up. The plan sheet's Serves is a
-  narrow write of its own (`setServings`), before the meal is added. *Recent*
+  narrow write of its own (`saveServings`), before the meal is added. *Recent*
   hides a dish with no servings until something is typed.

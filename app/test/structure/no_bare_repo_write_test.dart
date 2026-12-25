@@ -40,6 +40,7 @@ const _readVerbs = {
   'packsByPrintedName',
   'usedIn',
   'mostRecentWeekBefore',
+  'nextMealOf',
   'componentLinkWouldCycle',
   'isShared',
   'lastIngredientAmount',

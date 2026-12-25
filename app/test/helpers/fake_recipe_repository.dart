@@ -41,11 +41,11 @@ class FakeRecipeRepository implements RecipeRepository {
   /// What the last [setFavorite] asked for.
   ({String id, bool favorite})? favorited;
 
-  /// What the last [setServings] asked for.
+  /// What the last [saveServings] asked for.
   ({String id, double servings})? served;
 
   @override
-  Future<void> setServings(String id, double servings) async {
+  Future<void> saveServings(String id, double servings) async {
     served = (id: id, servings: servings);
   }
 

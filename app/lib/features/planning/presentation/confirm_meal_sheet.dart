@@ -319,7 +319,7 @@ class _ConfirmMealSheet extends HookConsumerWidget {
             // safe to write twice, so a failed Add retried adds one meal.
             if (asksServings) {
               if (serves.value case final said?) {
-                await recipes.setServings(recipe.id, said);
+                await recipes.saveServings(recipe.id, said);
               }
             }
             if (cooksFresh) {

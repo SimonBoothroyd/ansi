@@ -332,9 +332,12 @@ void main() {
       // The word gave nothing back: every stepper keeps both buttons at their
       // touch size.
       for (final row in find.byType(AnsiStepperRow).evaluate()) {
+        // SERVES also carries the ✕ that clears it, a glyph and not a step.
         final buttons = find.descendant(
           of: find.byWidget(row.widget),
-          matching: find.byType(FButton),
+          matching: find.byWidgetPredicate(
+            (w) => w is FButton && w.variant != FButtonVariant.ghost,
+          ),
         );
         expect(buttons, findsNWidgets(2));
         for (var i = 0; i < 2; i++) {

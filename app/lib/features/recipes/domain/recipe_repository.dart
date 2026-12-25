@@ -136,7 +136,7 @@ abstract interface class RecipeRepository {
 
   /// Says how many the recipe serves (the plan sheet's ask of one that does
   /// not). A narrow write like [setFavorite].
-  Future<void> setServings(String id, double servings);
+  Future<void> saveServings(String id, double servings);
 
   /// Re-files one recipe (the Library's "Move to…"). A narrow write like
   /// [setFavorite], so moving never rewrites fields the mover did not load. A

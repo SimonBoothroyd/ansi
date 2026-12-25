@@ -19,6 +19,8 @@ import 'package:ansi/features/recipes/presentation/recipe_chip.dart'
     show RecipeChip;
 import 'package:ansi/features/recipes/presentation/recipe_editor_view.dart'
     show RecipeEditorView;
+import 'package:ansi/features/recipes/presentation/recipe_header_form.dart'
+    show ServesField;
 import 'package:ansi/features/shopping/presentation/shopping_view.dart'
     show ShoppingView, shopChevronTargetKey, shopFoldKey;
 import 'package:ansi/features/shopping/presentation/shopping_view_models.dart'
@@ -175,6 +177,16 @@ void main() {
     // ------------------------------------------------------------------------
     await backFromRecipe(tester);
     await startRecipe(tester, 'Sausage Sliders');
+    // A dish, so it says what it serves: the picker's Recent asks for that.
+    await tester.tap(find.byKey(const ValueKey('serves-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ServesField),
+        matching: find.byIcon(FLucideIcons.plus),
+      ),
+    );
+    await tester.pumpAndSettle();
     await addVocabLine(tester, 'olive oil', 'Olive Oil', '2');
 
     await addComponentLine(
