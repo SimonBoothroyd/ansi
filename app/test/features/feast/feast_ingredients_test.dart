@@ -125,6 +125,25 @@ List<String> _said(
 ];
 
 void main() {
+  test('a job opens its own recipe at the first step it cites', () {
+    int? step(List<String> sources) => feastStepOf(
+      FeastTask.fromJson({
+        'id': 't',
+        'dish': 'nut-roast',
+        'label': 'Bake',
+        'kind': 'hands',
+        'start': '12:00',
+        'minutes': 5,
+        'sources': sources,
+      }, 't'),
+    );
+    expect(step(['line:abc', 'step:nut-roast.3']), 2);
+    expect(step(['timer:nut-roast.4.1']), 3);
+    expect(step(['step:roasties.1', 'step:nut-roast.2']), 1);
+    expect(step(['line:abc']), isNull);
+    expect(step([]), isNull);
+  });
+
   test('one job for a step has all of its lines, amounts first', () {
     final t = _job('a', 'Get going', 600, {'step:nut-roast.1'});
     expect(_said([t], 'a'), [

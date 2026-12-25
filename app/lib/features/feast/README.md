@@ -33,7 +33,8 @@ feast/
                        · nudged()
     feast_check.dart   checkFeast() — every rule, one message each ·
                        feastClashStretches() — the cook's clashes in
-                       stretches of the day · feastCheckReport() — the
+                       stretches of the day · feastClashesLeft() — what a
+                       moved plan leaves clashing · feastCheckReport() — the
                        command's whole job
     feast_recipe_payload.dart  feastRecipePayload() — one recipe at its
                        servings as a breakdown is asked for it, with its
@@ -181,7 +182,10 @@ what is due next and what is still going; else the job under way with its
 progress, or how long is free till the next, or *Nothing left to do*. Under
 it, on a wide screen only, the soft *After that* card; then *Nudge*. A nudged
 plan has the checker run on it again, and what clashes now replaces the
-clashes kept with it.
+clashes kept with it. Only what a cook can still act on is said
+(`feastClashesLeft`): clashes between jobs still to do, never one about a job
+ticked or a cooking time that is over, and nothing about the table, since a
+plan moved on purpose lands early or late by as much.
 
 The Now card arms `FeastOnTheDay` wherever it shows, so the clock's own
 reading decides, as it does for the card (keep-alive, so it stays armed with
@@ -311,7 +315,10 @@ ingredients, amount first. Hands rows are white, passive ones tinted; the job
 due now is edged in green and a hands job not ticked by its end is amber. The
 oven coming on or changing, five minutes or more free, and the table are
 dividers. A ticked row is struck and faded where it stands, so nothing moves
-under a finger. It opens at the first job not done.
+under a finger. It opens at the first job not done. The dish's name, with its
+chevron, opens that recipe at the step the job comes from (`feastStepOf`), at
+the feast's servings with the week's changes, and ticks nothing; on a wide
+screen the dish key's rows open the recipes too.
 
 **Ingredients** is everything the feast needs, at its servings with the
 week's changes: one row per ingredient, alphabetical, and under it each dish

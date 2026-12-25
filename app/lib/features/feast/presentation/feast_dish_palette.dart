@@ -13,9 +13,11 @@
 library;
 
 import 'package:flutter/widgets.dart';
+import 'package:forui/forui.dart';
 
 import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
+import '../../../shared/ansi_tap.dart';
 import '../domain/feast_timeline.dart';
 
 /// One hue's family: the solid a hands-on job is filled with, the tint a
@@ -206,9 +208,13 @@ class FeastDishSwatch extends StatelessWidget {
 /// Which colour is which dish: each dish's swatch, the letter its thin bar
 /// carries on a phone, and its name, in the feast's order.
 class FeastDishKey extends StatelessWidget {
-  const FeastDishKey({required this.timeline, super.key});
+  const FeastDishKey({required this.timeline, this.onOpen, super.key});
 
   final FeastTimeline timeline;
+
+  /// What a tap on a dish does (its recipe), or null for a dish with nothing
+  /// to open. Left out, the key only names the colours.
+  final VoidCallback? Function(String dish)? onOpen;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -220,9 +226,9 @@ class FeastDishKey extends StatelessWidget {
       ),
       const SizedBox(height: 4),
       for (final dish in timeline.setup.dishes)
-        Padding(
+        _KeyRow(
           key: ValueKey('feast-key-${dish.id}'),
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          onTap: onOpen?.call(dish.id),
           child: Row(
             children: [
               FeastDishSwatch(look: timeline.lookOf(dish.id)),
@@ -246,9 +252,37 @@ class FeastDishKey extends StatelessWidget {
                   style: ansiSans(size: 12.5),
                 ),
               ),
+              if (onOpen?.call(dish.id) != null)
+                const Icon(
+                  FLucideIcons.chevronRight,
+                  size: 14,
+                  color: AnsiColors.muted,
+                ),
             ],
           ),
         ),
     ],
   );
+}
+
+class _KeyRow extends StatelessWidget {
+  const _KeyRow({required this.child, this.onTap, super.key});
+
+  final Widget child;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tap = onTap;
+    return tap == null
+        ? Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: child,
+          )
+        : AnsiTap(
+            onTap: tap,
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            child: child,
+          );
+  }
 }

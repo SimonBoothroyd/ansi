@@ -33,6 +33,7 @@ class FeastStepsList extends StatelessWidget {
     required this.timeline,
     required this.ingredients,
     required this.marks,
+    this.onRecipe,
     this.kitchen,
     this.nextKey,
     this.wide = false,
@@ -42,6 +43,10 @@ class FeastStepsList extends StatelessWidget {
   final FeastTimeline timeline;
   final FeastIngredients ingredients;
   final FeastTimelineMarks marks;
+
+  /// Opens a job's recipe, at the step it comes from; null for a job whose
+  /// recipe is not here.
+  final VoidCallback? Function(FeastTask task)? onRecipe;
 
   /// The home's kitchen, for an oven place's shelf.
   final HomeKitchen? kitchen;
@@ -74,6 +79,7 @@ class FeastStepsList extends StatelessWidget {
         marks: marks,
         place: timeline.placeOf(t, kitchen: kitchen),
         needs: ingredients.forTask(t.id),
+        onRecipe: onRecipe?.call(t),
         done: _isDone(t),
         wide: wide,
       );
@@ -170,6 +176,7 @@ class _Step extends StatelessWidget {
     required this.needs,
     required this.done,
     required this.wide,
+    this.onRecipe,
     super.key,
   });
 
@@ -180,6 +187,7 @@ class _Step extends StatelessWidget {
   final List<FeastJobLine> needs;
   final bool done;
   final bool wide;
+  final VoidCallback? onRecipe;
 
   @override
   Widget build(BuildContext context) {
@@ -203,33 +211,60 @@ class _Step extends StatelessWidget {
       if (alone) 'till ${formatClock(task.end)}',
     ].join(' · ');
 
+    final line = Text.rich(
+      TextSpan(
+        style: small,
+        children: [
+          TextSpan(
+            text: timeline.dishTitle(task.dish),
+            style: small.copyWith(
+              color: hue.onTint,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (onRecipe != null)
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Icon(
+                FLucideIcons.chevronRight,
+                size: wide ? 15 : 14,
+                color: hue.onTint,
+              ),
+            ),
+          if (where.isNotEmpty) TextSpan(text: ' · $where'),
+          if (late)
+            TextSpan(
+              text: ' · late',
+              style: small.copyWith(
+                color: AnsiColors.cautionInk,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+        ],
+      ),
+    );
+    // The row's own room above the line and beside it is the link's too: the
+    // line alone is too thin for a finger.
+    final top = wide ? 13.0 : 11.0;
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text.rich(
-          TextSpan(
-            style: small,
-            children: [
-              TextSpan(
-                text: timeline.dishTitle(task.dish),
-                style: small.copyWith(
-                  color: hue.onTint,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              if (where.isNotEmpty) TextSpan(text: ' · $where'),
-              if (late)
-                TextSpan(
-                  text: ' · late',
-                  style: small.copyWith(
-                    color: AnsiColors.cautionInk,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-            ],
+        if (onRecipe case final open?)
+          FTappable(
+            key: ValueKey('feast-recipe-${task.id}'),
+            behavior: HitTestBehavior.opaque,
+            semanticsLabel: 'Recipe, ${timeline.dishTitle(task.dish)}',
+            onPress: open,
+            child: Padding(
+              padding: EdgeInsets.only(top: top, bottom: 3, right: 12),
+              child: line,
+            ),
+          )
+        else
+          Padding(
+            padding: EdgeInsets.only(top: top, bottom: 3),
+            child: line,
           ),
-        ),
-        const SizedBox(height: 3),
         Text(
           task.label,
           style: marks.struck(
@@ -287,15 +322,16 @@ class _Step extends StatelessWidget {
             Padding(
               padding: EdgeInsets.fromLTRB(
                 wide ? 22 : 18,
-                wide ? 13 : 11,
+                0,
                 12,
                 wide ? 14 : 12,
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(
+                  Container(
                     width: wide ? 66 : 50,
+                    padding: EdgeInsets.only(top: top),
                     child: Text(
                       formatClock(task.start),
                       maxLines: 1,
@@ -308,16 +344,20 @@ class _Step extends StatelessWidget {
                   ),
                   Expanded(child: words),
                   const SizedBox(width: 10),
-                  if (marks.onTap != null)
-                    _Tick(ticked: ticked, size: wide ? 30 : 26)
-                  else if (alone)
-                    Icon(
-                      task.station == null
-                          ? FLucideIcons.hourglass
-                          : FLucideIcons.flame,
-                      size: 16,
-                      color: hue.onTint,
-                    ),
+                  Padding(
+                    padding: EdgeInsets.only(top: top),
+                    child: marks.onTap != null
+                        ? _Tick(ticked: ticked, size: wide ? 30 : 26)
+                        : alone
+                        ? Icon(
+                            task.station == null
+                                ? FLucideIcons.hourglass
+                                : FLucideIcons.flame,
+                            size: 16,
+                            color: hue.onTint,
+                          )
+                        : null,
+                  ),
                 ],
               ),
             ),

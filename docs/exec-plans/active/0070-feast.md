@@ -1495,6 +1495,26 @@ changed since the plan was made shows none on its steps rather than guessed
 ones. The owner then found the first Ingredients page out of style
 with the app, so it reads as Shop does. Behaviour: `features/feast/README.md`; frames: `feast.html`.
 
+## What the first feast found (2026-12-25)
+
+The owner cooked the whole of Christmas dinner from the plan, nearly all of it
+from Steps and Ingredients. What turned up, and where each stands:
+
+- **Warnings after *Nudge* — fixed.** The plan had been moved 35 minutes
+  earlier, and at 14:06 it listed 28 clashes: the checker's full rules, run
+  over jobs long finished and against the original serving time. Now only
+  clashes between jobs still to do are said (`feastClashesLeft`).
+- **The recipe from the plan — built.** A job's dish name opens its recipe at
+  that step.
+- **What a tick means on something cooking — open.** A timer starts itself at
+  its planned time and a tick says the thing is done, so a tick as it goes in
+  the oven stops its timer before it runs. The owner would rather tap as it goes in,
+  and have that start the timer.
+- **Editing the plan, ahead and on the day — open.** Above all reordering the
+  jobs to suit the moment.
+- **One ingredient in two units — open, minor.** Breadcrumbs read 4 oz for one
+  dish and 270 g for another, as their recipes do.
+
 ## Open questions
 
 - **Where the plan lives — answered.** In a table of its own, `feast_plan`,

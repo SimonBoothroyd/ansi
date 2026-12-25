@@ -31,6 +31,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../core/text/curl_quotes.dart';
 import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
+import '../../../core/week_shape.dart' show isoDateOf;
 import '../../../core/words.dart';
 import '../../../shared/ansi_back.dart';
 import '../../../shared/ansi_callout.dart';
@@ -40,10 +41,13 @@ import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_sheet_shell.dart';
 import '../../../shared/ansi_spinner.dart';
 import '../../../shared/ansi_tap.dart';
+import '../../../shared/guarded_navigation.dart';
 import '../../../shared/write.dart';
 import '../../account/data/household_providers.dart';
 import '../../planning/presentation/week_view_models.dart';
 import '../../push/presentation/ring_here.dart';
+import '../../recipes/domain/recipe.dart';
+import '../../recipes/presentation/recipe_view_models.dart';
 import '../data/feast_providers.dart';
 import '../domain/feast.dart';
 import '../domain/feast_check.dart';
@@ -51,6 +55,7 @@ import '../domain/feast_clock.dart';
 import '../domain/feast_ingredients.dart';
 import '../domain/feast_live.dart';
 import '../domain/feast_plan.dart';
+import '../domain/feast_recipe_payload.dart' show feastDishSlug;
 import '../domain/feast_repository.dart';
 import '../domain/feast_setup.dart';
 import '../domain/feast_timeline.dart';
@@ -118,6 +123,11 @@ class FeastTimelineView extends ConsumerWidget {
       ingredients: cooked == null
           ? null
           : FeastIngredients.of(read.timeline.setup, read.plan, cooked),
+      recipeIds: {
+        for (final r in cooked?.recipes ?? const <Recipe>[])
+          feastDishSlug(r.title): r.id,
+      },
+      servings: cooked?.servings,
     );
     return AnsiLayout.of(context) == AnsiLayout.expanded
         ? _WideTimeline(page: page)
@@ -125,16 +135,17 @@ class FeastTimelineView extends ConsumerWidget {
   }
 }
 
+/// What clashes: the checker's sentences, and the tasks they name.
+typedef _Clashing = ({List<String> said, Set<String> tasks});
+
 /// A saved plan with the kitchen's nudges replayed over it, read against
-/// the setup it was checked against, and what still clashes: the clashes
-/// the cook chose to keep, or, once nudged, the checker's rules run again.
+/// the setup it was checked against, and the clashes it was kept with.
 class _ReadPlan {
   const _ReadPlan({
     required this.plan,
     required this.timeline,
     required this.live,
-    required this.clashes,
-    required this.clashTasks,
+    required this.kept,
   });
 
   /// Null when the plan or its setup does not read.
@@ -147,29 +158,19 @@ class _ReadPlan {
     } on FormatException {
       return null;
     }
-    final clashes = <String>[];
+    final said = <String>[];
     final tasks = <String>{};
-    if (live.nudges.isEmpty && live.extended.isEmpty) {
-      for (final c in record.clashes ?? const <Map<String, Object?>>[]) {
-        if (c['message'] case final String m) clashes.add(m);
-        if (c['tasks'] case final List<Object?> ids) {
-          tasks.addAll(ids.whereType<String>());
-        }
-      }
-    } else {
-      // A nudge or a timer's extra minute never replans: a clash it causes
-      // is shown, not fixed.
-      for (final v in checkFeast(setup, plan)) {
-        clashes.add(v.message);
-        tasks.addAll(v.taskIds);
+    for (final c in record.clashes ?? const <Map<String, Object?>>[]) {
+      if (c['message'] case final String m) said.add(m);
+      if (c['tasks'] case final List<Object?> ids) {
+        tasks.addAll(ids.whereType<String>());
       }
     }
     return _ReadPlan(
       plan: plan,
       timeline: FeastTimeline.of(setup, plan),
       live: live,
-      clashes: clashes,
-      clashTasks: tasks,
+      kept: (said: said, tasks: tasks),
     );
   }
 
@@ -180,11 +181,30 @@ class _ReadPlan {
   /// Its ticks and its nudges.
   final FeastLive live;
 
-  /// The checker's sentences.
-  final List<String> clashes;
+  /// The clashes the cook chose to keep.
+  final _Clashing kept;
 
-  /// The tasks they name.
-  final Set<String> clashTasks;
+  /// What still clashes at [now] (null on any day but the feast's): the
+  /// clashes kept, or, once the kitchen has moved the plan, what the move
+  /// leaves clashing among the jobs still to do. It is shown, never fixed: a
+  /// nudge or a timer's extra minute never replans.
+  _Clashing clashesAt(int? now) {
+    if (live.nudges.isEmpty && live.extended.isEmpty) return kept;
+    final left = feastClashesLeft(
+      timeline.setup,
+      plan,
+      done: {
+        for (final t in plan.tasks)
+          if (live.isTicked(t.id) ||
+              (now != null && t.kind == FeastTaskKind.passive && t.end <= now))
+            t.id,
+      },
+    );
+    return (
+      said: [for (final v in left) v.message],
+      tasks: {for (final v in left) ...v.taskIds},
+    );
+  }
 }
 
 /// What both forms draw from.
@@ -194,6 +214,8 @@ class _Page {
     required this.read,
     required this.outOfDate,
     required this.ingredients,
+    required this.recipeIds,
+    required this.servings,
   });
 
   final Feast feast;
@@ -205,6 +227,11 @@ class _Page {
   /// What the jobs need, or null while the recipes are still being read.
   final FeastIngredients? ingredients;
 
+  /// The dishes' recipes by the plan's name for each, and the servings they
+  /// are cooked for; empty while they are being read.
+  final Map<String, String> recipeIds;
+  final double? servings;
+
   FeastTimeline get timeline => read.timeline;
 
   Set<String> get ticked => read.live.ticks.keys.toSet();
@@ -214,7 +241,7 @@ class _Page {
   FeastTimelineMarks marks(BuildContext context, WidgetRef ref, int? now) =>
       FeastTimelineMarks(
         now: now,
-        clashes: read.clashTasks,
+        clashes: read.clashesAt(now).tasks,
         ticked: ticked,
         onTap: now == null ? null : (task) => _tick(context, ref, task),
       );
@@ -228,6 +255,21 @@ class _Page {
         context,
         done ? 'tick that off' : 'undo that tick',
         () => repo.setTick(feast.id, task.id, done: done, at: at),
+      ),
+    );
+  }
+
+  /// Opens [dish]'s recipe as the feast cooks it, at method step [step] when
+  /// there is one; null when the dish's recipe is not here.
+  VoidCallback? openRecipe(BuildContext context, String dish, [int? step]) {
+    final id = recipeIds[dish];
+    if (id == null) return null;
+    return () => context.pushOnce(
+      recipePageRoute(
+        id,
+        weekKey: isoDateOf(feast.weekStart),
+        servings: servings,
+        step: step,
       ),
     );
   }
@@ -634,6 +676,7 @@ class _Reading extends StatelessWidget {
         timeline: page.timeline,
         ingredients: page.ingredients ?? FeastIngredients.none,
         marks: marks,
+        onRecipe: (t) => page.openRecipe(context, t.dish, feastStepOf(t)),
         kitchen: kitchen,
         nextKey: openAt,
         wide: wide,
@@ -680,6 +723,7 @@ class _WideTimeline extends HookConsumerWidget {
       feast.day,
       every: const Duration(seconds: 30),
     );
+    final clashes = page.read.clashesAt(now).said;
     final reading = useState(FeastReading.steps);
     final gotOut = useState(const <String>{});
     final shape = ref.watch(weekShapeProvider);
@@ -760,12 +804,15 @@ class _WideTimeline extends HookConsumerWidget {
           const SizedBox(height: 16),
           _Live(page: page, now: now, after: true),
         ],
-        if (page.read.clashes.isNotEmpty) ...[
+        if (clashes.isNotEmpty) ...[
           const SizedBox(height: 14),
-          _Clashes(clashes: page.read.clashes),
+          _Clashes(clashes: clashes),
         ],
         const SizedBox(height: 18),
-        FeastDishKey(timeline: timeline),
+        FeastDishKey(
+          timeline: timeline,
+          onOpen: (dish) => page.openRecipe(context, dish),
+        ),
         if (timeline.timers.isNotEmpty) ...[
           const SizedBox(height: 18),
           FeastTimersHeading(
@@ -865,6 +912,7 @@ class _PhoneTimeline extends HookConsumerWidget {
       feast.day,
       every: const Duration(seconds: 30),
     );
+    final clashes = page.read.clashesAt(now).said;
     final reading = useState(FeastReading.steps);
     final gotOut = useState(const <String>{});
 
@@ -892,10 +940,10 @@ class _PhoneTimeline extends HookConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
               child: _Live(page: page, now: now),
             ),
-          if (page.read.clashes.isNotEmpty)
+          if (clashes.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-              child: _PhoneClashes(clashes: page.read.clashes),
+              child: _PhoneClashes(clashes: clashes),
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),

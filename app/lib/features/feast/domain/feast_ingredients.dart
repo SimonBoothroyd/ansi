@@ -296,6 +296,20 @@ Map<String, List<FeastJobLine>> _perTask(
   };
 }
 
+/// The method step of its own dish's recipe [task] comes from, counted from 0:
+/// the first it cites. Null for a job that only gets ingredients ready.
+int? feastStepOf(FeastTask task) {
+  for (final source in task.sources) {
+    final key = _stepOf(source);
+    if (key == null) continue;
+    final dot = key.lastIndexOf('.');
+    if (key.substring(0, dot) != task.dish) continue;
+    final n = int.tryParse(key.substring(dot + 1));
+    if (n != null && n > 0) return n - 1;
+  }
+  return null;
+}
+
 /// The step a source is part of: `mash.1` for `step:mash.1` and for
 /// `timer:mash.1.1`; null for anything else.
 String? _stepOf(String source) {

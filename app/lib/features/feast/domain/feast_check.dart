@@ -518,6 +518,37 @@ List<FeastViolation> checkFeast(FeastSetup setup, FeastPlan plan) {
   return [for (final (_, v) in indexed) v];
 }
 
+/// The rules a shift can still break for work to come. The table is left out:
+/// a plan moved on purpose lands early or late by as much, and says so.
+const _shiftRules = {
+  FeastRule.startsTooEarly,
+  FeastRule.waitsTooLong,
+  FeastRule.ovenTwoTemperatures,
+  FeastRule.stationDoubleBooked,
+  FeastRule.tooManyHands,
+};
+
+/// What clashes in a plan the kitchen has moved, among the jobs still to do:
+/// nothing about a job in [done] (ticked, or cooked by itself and over), and
+/// nothing about when dinner lands.
+List<FeastViolation> feastClashesLeft(
+  FeastSetup setup,
+  FeastPlan plan, {
+  required Set<String> done,
+}) => [
+  for (final v in checkFeast(
+    setup,
+    FeastPlan(
+      tasks: [
+        for (final t in plan.tasks)
+          if (!done.contains(t.id)) t,
+      ],
+    ),
+  ))
+    // A wait that names one job is its wait for the table.
+    if (_shiftRules.contains(v.rule) && v.taskIds.length > 1) v,
+];
+
 /// The minutes of a dish's own work after [heat]: the longest chain of the
 /// tasks of its dish that wait on it, directly or through each other, that
 /// are hands-on or on a recipe timer (a rest, a mash, a turn-out). A passive

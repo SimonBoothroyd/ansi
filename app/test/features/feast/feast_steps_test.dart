@@ -24,6 +24,7 @@ import 'package:ansi/shared/ansi_check_box.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/misc.dart' show Override;
 
 import '../../helpers/fake_timer_platform.dart';
@@ -248,42 +249,56 @@ Future<_Repo> _pump(
   Size window, {
   DateTime? now,
   Set<String> ticked = const {},
+  List<FeastNudge> nudges = const [],
   bool reading = false,
+  void Function(GoRouter router)? router,
 }) async {
   final at = now ?? DateTime(2026, 12, 25, 12, 1);
-  final live = FeastLive(ticks: {for (final id in ticked) id: at});
+  final live = FeastLive(
+    ticks: {for (final id in ticked) id: at},
+    nudges: nudges,
+  );
   final repo = _Repo(live);
   tester.view.physicalSize = window;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpAnsiApp(
-    const FeastTimelineView(feastId: 'f-1'),
-    overrides: <Override>[
-      feastByIdProvider('f-1').overrideWith((ref) => Stream.value(_feast)),
-      feastPlanRecordProvider(
-        'f-1',
-      ).overrideWith((ref) => Stream.value(_record)),
-      feastStandingProvider('f-1').overrideWith((ref) => FeastStanding.planned),
-      feastCookedProvider(
-        'f-1',
-      ).overrideWith((ref) => reading ? null : _cooked),
-      todayProvider.overrideWithBuild(
-        (ref, notifier) => DateTime(at.year, at.month, at.day),
+  final overrides = <Override>[
+    feastByIdProvider('f-1').overrideWith((ref) => Stream.value(_feast)),
+    feastPlanRecordProvider('f-1').overrideWith((ref) => Stream.value(_record)),
+    feastStandingProvider('f-1').overrideWith((ref) => FeastStanding.planned),
+    feastCookedProvider('f-1').overrideWith((ref) => reading ? null : _cooked),
+    todayProvider.overrideWithBuild(
+      (ref, notifier) => DateTime(at.year, at.month, at.day),
+    ),
+    clockProvider.overrideWithValue(() => at),
+    currentMemberIdProvider.overrideWithValue('m-ada'),
+    membersProvider.overrideWith(
+      (ref) => Stream.value(const [Member(id: 'm-ada', displayName: 'Ada')]),
+    ),
+    weekShapeProvider.overrideWithValue(WeekShape.monday),
+    homeKitchenProvider.overrideWith(
+      (ref) => Stream.value(HomeKitchen.firstGuess),
+    ),
+    feastLiveProvider('f-1').overrideWith((ref) => Stream.value(live)),
+    feastRepositoryProvider.overrideWithValue(repo),
+    ...timerOverrides(platform: FakeTimerPlatform()),
+  ];
+  const page = FeastTimelineView(feastId: 'f-1');
+  if (router == null) {
+    await tester.pumpAnsiApp(page, overrides: overrides);
+  } else {
+    await tester.pumpWidget(
+      routedHost(
+        initial: '/feasts/f-1',
+        routes: {
+          '/feasts/f-1': (_, _) => page,
+          '/recipes/:id': (_, _) => const Text('the recipe'),
+        },
+        overrides: overrides,
+        expose: router,
       ),
-      clockProvider.overrideWithValue(() => at),
-      currentMemberIdProvider.overrideWithValue('m-ada'),
-      membersProvider.overrideWith(
-        (ref) => Stream.value(const [Member(id: 'm-ada', displayName: 'Ada')]),
-      ),
-      weekShapeProvider.overrideWithValue(WeekShape.monday),
-      homeKitchenProvider.overrideWith(
-        (ref) => Stream.value(HomeKitchen.firstGuess),
-      ),
-      feastLiveProvider('f-1').overrideWith((ref) => Stream.value(live)),
-      feastRepositoryProvider.overrideWithValue(repo),
-      ...timerOverrides(platform: FakeTimerPlatform()),
-    ],
-  );
+    );
+  }
   await tester.pump();
   await tester.pump();
   return repo;
@@ -343,7 +358,7 @@ void main() {
           'first', (tester) async {
         await _pump(tester, window, now: DateTime(2026, 12, 24, 12));
         expect(
-          _in('feast-step-boil', 'Nut Roast · Hob · ring 1 · 15 min · till 12'),
+          _in('feast-step-boil', ' · Hob · ring 1 · 15 min · till 12'),
           findsOneWidget,
         );
         expect(_in('feast-need-grind-cash', '8 oz Cashews'), findsOneWidget);
@@ -395,6 +410,63 @@ void main() {
       });
     });
   }
+
+  testWidgets('a job’s dish opens its recipe at its step, as this week cooks '
+      'it, and ticks nothing', (tester) async {
+    for (final window in [_tablet, _phone]) {
+      late GoRouter router;
+      final repo = await _pump(tester, window, router: (r) => router = r);
+      final link = _key('feast-recipe-tip');
+      await tester.ensureVisible(link);
+      await tester.pump();
+      expect(tester.getSize(link).height, greaterThanOrEqualTo(28));
+      await tester.tap(link);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('the recipe'), findsOneWidget);
+      expect(
+        router.state.uri.toString(),
+        '/recipes/r2?week=2026-12-21&step=0&servings=4',
+      );
+      expect(repo.ticks, isEmpty);
+      await _done(tester);
+    }
+  });
+
+  testWidgets('on a tablet the dish key opens each recipe', (tester) async {
+    late GoRouter router;
+    await _pump(tester, _tablet, router: (r) => router = r);
+    await tester.tap(_key('feast-key-nut-roast'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(
+      router.state.uri.toString(),
+      '/recipes/r1?week=2026-12-21&servings=4',
+    );
+    await _done(tester);
+  });
+
+  testWidgets('a plan moved earlier says nothing of what is done, nor of the '
+      'table', (tester) async {
+    await _pump(
+      tester,
+      _phone,
+      now: DateTime(2026, 12, 25, 13, 30),
+      ticked: {'peel', 'mush', 'grind', 'tip'},
+      nudges: [
+        FeastNudge(
+          id: 'n',
+          minutes: -35,
+          kept: const {'peel', 'mush', 'grind'},
+          at: DateTime(2026, 12, 25, 12, 5),
+        ),
+      ],
+    );
+    expect(find.text('moved 35 min earlier'), findsOneWidget);
+    expect(find.textContaining('clash'), findsNothing);
+    expect(_key('feast-timeline-clashes'), findsNothing);
+    await _done(tester);
+  });
 
   testWidgets('between the rows: the oven, time with nothing to do, and the '
       'table', (tester) async {

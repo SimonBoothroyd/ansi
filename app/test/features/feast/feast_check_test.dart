@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:ansi/features/feast/domain/feast_check.dart';
 import 'package:ansi/features/feast/domain/feast_clock.dart';
+import 'package:ansi/features/feast/domain/feast_plan.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'feast_fixture.dart';
@@ -1129,6 +1130,27 @@ void main() {
         exitCode: 2,
         output: 'invalid: plan.tasks: expected a list',
       ));
+    });
+  });
+
+  group('what a moved plan leaves clashing', () {
+    // Half an hour earlier but for the roast and the Yorkshires, already in
+    // the oven: the carving comes before the roast is done.
+    FeastPlan moved() =>
+        tablePlan().nudged(-30, started: const {'y1', 'r1', 'r2', 'y2'});
+
+    test('a job before what it waits on, and nothing about the table', () {
+      final all = checkFeast(setup(), moved()).map((v) => v.rule).toSet();
+      expect(all, contains(FeastRule.offHeatTooLong));
+      final left = feastClashesLeft(setup(), moved(), done: const {});
+      expect(left.map((v) => v.rule).toSet(), {FeastRule.startsTooEarly});
+      expect(left.single.taskIds, ['r2', 'r3']);
+    });
+
+    test('nothing about a job that is done', () {
+      for (final done in ['r2', 'r3']) {
+        expect(feastClashesLeft(setup(), moved(), done: {done}), isEmpty);
+      }
     });
   });
 }
