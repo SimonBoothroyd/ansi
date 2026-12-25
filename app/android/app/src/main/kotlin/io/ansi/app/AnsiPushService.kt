@@ -20,14 +20,16 @@ import org.json.JSONArray
  * so this service, not the system tray, draws it, with its buttons.
  *
  * A feast's timer (`kind = feast_timer`) rings on the timers' own alarm
- * channel, insistent for a minute, with +1 min and Stop, under the same
+ * channel, insistent for a minute, with +1 min and what ends it (`does`:
+ * *It's out*; *Stop* when the push does not say), under the same
  * notification id the app's local timer would use, so the two can never
  * both show. It is skipped when this phone holds that timer itself (the feast
  * open here schedules its own ring) and when nobody is signed in. Anything
- * else is an ordinary notification whose tap opens its `route`.
+ * else is an ordinary notification whose tap opens its `route`; something due
+ * to go in (`kind = feast_start`) has its one button, *It's in*, on it.
  *
  * A tap or a button opens [MainActivity], which hands it to Dart
- * (`features/push`): Stop ticks the job, so it stops everywhere.
+ * (`features/push`), which writes it, so it holds everywhere.
  */
 class AnsiPushService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
@@ -44,6 +46,7 @@ object PushNotifier {
     private const val DUE_CHANNEL = "ansi_timer_due"
     private const val GENERAL_CHANNEL = "ansi_push"
     private const val FEAST_TIMER = "feast_timer"
+    private const val FEAST_START = "feast_start"
 
     /** Set by the app while someone is signed in and this phone is registered. */
     private const val SIGNED_IN_KEY = "flutter.ansi.push.device"
@@ -66,6 +69,7 @@ object PushNotifier {
             return
         }
         val timer = kind == FEAST_TIMER
+        val does = data["does"]?.takeIf { it.isNotBlank() }
         if (timer && holdsTimer(prefs.getString(TIMERS_KEY, null), data)) return
         val tag = data["tag"] ?: kind
         val id = notificationIdFor(tag)
@@ -102,7 +106,9 @@ object PushNotifier {
                 // The ring is a minute; the timer stays due in the app after.
                 .setTimeoutAfter(60_000)
                 .addAction(Notification.Action.Builder(null, "+1 min", intent("add_minute")).build())
-                .addAction(Notification.Action.Builder(null, "Stop", intent("stop")).build())
+                .addAction(Notification.Action.Builder(null, does ?: "Stop", intent("stop")).build())
+        } else if (kind == FEAST_START && does != null) {
+            builder.addAction(Notification.Action.Builder(null, does, intent("start")).build())
         }
         val notification = builder.build()
         if (timer) notification.flags = notification.flags or Notification.FLAG_INSISTENT

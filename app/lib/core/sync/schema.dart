@@ -250,6 +250,27 @@ const schema = Schema([
     Column.text('extended_at'),
     ..._audit,
   ]),
+  // A timed step of a feast's plan started (0072): one row per feast and
+  // task, whose timer runs from `started_at`.
+  Table('feast_start', [
+    Column.text('household_id'),
+    Column.text('feast_id'),
+    Column.text('task_id'), // the plan task's id
+    Column.text('plan_planned_at'), // feast_plan.planned_at it is part of
+    Column.text('started_at'),
+    ..._audit,
+  ]),
+  // A feast's plan changed by hand (0072): one row per edit, replayed in
+  // `edited_at` order over the plan whose `planned_at` it names.
+  Table('feast_edit', [
+    Column.text('household_id'),
+    Column.text('feast_id'),
+    Column.text('plan_planned_at'), // feast_plan.planned_at it changed
+    Column.text('changes'), // JSON array: [{id, task: {...} | null}]
+    Column.integer('serve_at'), // dinner, minutes since midnight; null: as was
+    Column.text('edited_at'),
+    ..._audit,
+  ]),
   // A phone or browser a push reaches (0070): made by the
   // `push_device_register` RPC, never inserted here. Synced without its token;
   // the device itself changes only `rings` (*Ring on this phone*).

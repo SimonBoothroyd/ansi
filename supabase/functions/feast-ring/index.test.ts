@@ -23,6 +23,8 @@ const ROAST: Ring = {
   dish_title: "Nut Roast",
   next_label: "Nut roast rests",
   feast_name: "Christmas dinner",
+  kind: "timer",
+  does: "It’s out",
 };
 
 function call(secret: string | null, method = "POST") {
@@ -65,11 +67,39 @@ Deno.test("a timer done says so in plain words, and what to do now", () => {
       ends_at: "2026-12-25T13:47:00.000Z",
       route: "/feasts/f1",
       feast_name: "Christmas dinner",
+      does: "It’s out",
     },
     collapseKey: "feast:f1:roast-in",
     ttlSeconds: 300,
   });
   assertEquals(ringMessage({ ...ROAST, next_label: null }).body, "Nut Roast");
+});
+
+Deno.test("something due to go in asks for the tap that says it is", () => {
+  assertEquals(
+    ringMessage({
+      ...ROAST,
+      kind: "start",
+      label: "Put the nut roast in, covered with foil",
+      next_label: null,
+      does: "It’s in",
+    }),
+    {
+      householdId: "home-a",
+      kind: "feast_start",
+      title: "Put the nut roast in, covered with foil",
+      body: "Nut Roast · tap “It’s in” once it is",
+      data: {
+        feast_id: "f1",
+        task_id: "roast-in",
+        route: "/feasts/f1",
+        feast_name: "Christmas dinner",
+        does: "It’s in",
+      },
+      collapseKey: "feast:f1:roast-in:start",
+      ttlSeconds: 300,
+    },
+  );
 });
 
 Deno.test("only the ring's caller gets in, and nothing is claimed for anyone else", async () => {

@@ -12,7 +12,7 @@
 -- `rls_household_isolation.sql`. Run by `supabase test db`.
 
 begin;
-select plan(51);
+select plan(57);
 
 insert into auth.users (instance_id, id, aud, role, email) values
  ('00000000-0000-0000-0000-000000000000','fe111111-1111-1111-1111-111111111111','authenticated','authenticated','pa@x.com'),
@@ -187,13 +187,31 @@ insert into feast_plan (id, household_id, feast_id, plan, setup, fingerprint, pl
   '{"dishes":[{"id":"nut","title":"Nut Roast"},{"id":"york","title":"Yorkshire Puddings"},{"id":"roast","title":"Roasties"}]}',
   repeat('a',64), '2026-12-24 20:00Z');
 
+-- Nobody has started anything: nothing rings but what is due to go in, once,
+-- at its time in the kitchen's zone. A job for hands and a rest never do.
+select results_eq(
+  $$ select task_id, ends_at, kind, does
+       from feast_rings_between('2026-12-25 00:00Z', '2026-12-26 00:00Z') order by ends_at, task_id $$,
+  $$ values ('roast-in'::text, '2026-12-25 17:00Z'::timestamptz, 'start'::text, 'It’s in'::text),
+            ('warm',           '2026-12-25 17:00Z',              'start',       'It’s on'),
+            ('tins',           '2026-12-25 17:50Z',              'start',       'It’s in') $$,
+  'what nobody has said is in rings as its time comes round');
+insert into feast_start (household_id, feast_id, task_id, plan_planned_at, started_at) values
+ ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000f1','roast-in','2026-12-24 20:00Z','2026-12-25 17:00Z'),
+ ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000f1','tins','2026-12-24 20:00Z','2026-12-25 17:50Z'),
+ ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000f1','rest','2026-12-24 20:00Z','2026-12-25 18:00Z'),
+ -- A start on an older plan is not read.
+ ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000f1','warm','2026-12-20 20:00Z','2026-12-25 17:00Z');
+insert into feast_tick (household_id, feast_id, task_id, plan_planned_at, ticked_at) values
+ ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000f1','warm','2026-12-24 20:00Z','2026-12-25 17:20Z');
+
 select results_eq(
   $$ select task_id, ends_at, label, dish_title, next_label
        from feast_rings_between('2026-12-25 00:00Z', '2026-12-26 00:00Z') order by ends_at, task_id $$,
   $$ values ('roast-in'::text, '2026-12-25 18:00Z'::timestamptz, 'Nut roast in the oven'::text, 'Nut Roast'::text,          'Nut roast rests'::text),
             ('tins',           '2026-12-25 18:00Z',              'Tins heating',                'Yorkshire Puddings',       null),
             ('rest',           '2026-12-25 18:10Z',              'Nut roast rests',             'Nut Roast',                'Carve the nut roast') $$,
-  'the plan''s timers ring at their ends in the kitchen''s zone, a rest with no place among them, with the dish''s next job');
+  'what was started rings when it has run its time, a rest with no place among them, with the dish''s next job');
 
 select is(
   (select array_agg(distinct feast_name) from feast_rings_between('2026-12-25 00:00Z', '2026-12-26 00:00Z')),
@@ -202,7 +220,7 @@ select is(
 
 insert into feast_nudge (household_id, feast_id, plan_planned_at, minutes, kept, nudged_at) values
  ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000f1','2026-12-24 20:00Z',5,
-  '["peel","warm","roast-in","tins"]','2026-12-25 17:30Z'),
+  '["peel","warm","roast-in","tins","rest"]','2026-12-25 17:30Z'),
  ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000f1','2026-12-24 20:00Z',-2,
   '["peel","warm","roast-in","tins"]','2026-12-25 17:40Z'),
  -- A nudge of an older plan is not read.
@@ -215,10 +233,10 @@ select results_eq(
   $$ select task_id, ends_at from feast_rings_between('2026-12-25 00:00Z', '2026-12-26 00:00Z')
       order by ends_at, task_id $$,
   $$ values ('roast-in'::text, '2026-12-25 18:00Z'::timestamptz),
-            ('rest',           '2026-12-25 18:13Z') $$,
-  'nudges move what they did not keep, a ticked timer rings no more');
+            ('rest',           '2026-12-25 18:10Z') $$,
+  'nothing under way is moved by a nudge, a ticked timer rings no more');
 select is(
-  (select count(*)::int from feast_rings_between('2026-12-25 18:00Z', '2026-12-25 18:13Z')), 1,
+  (select count(*)::int from feast_rings_between('2026-12-25 18:00Z', '2026-12-25 18:10Z')), 1,
   'a window takes what ends after its start and by its end');
 
 -- +1 min twice on the roast (two phones at once both count), and one on an
@@ -231,12 +249,62 @@ select results_eq(
   $$ select task_id, ends_at from feast_rings_between('2026-12-25 00:00Z', '2026-12-26 00:00Z')
       order by ends_at, task_id $$,
   $$ values ('roast-in'::text, '2026-12-25 18:02Z'::timestamptz),
-            ('rest',           '2026-12-25 18:13Z') $$,
+            ('rest',           '2026-12-25 18:10Z') $$,
   'each +1 min on a timer moves its end a minute, the others unmoved');
 select is(
   (select next_label from feast_rings_between('2026-12-25 00:00Z', '2026-12-26 00:00Z') where task_id = 'roast-in'),
-  'Nut roast rests',
+  'Carve the nut roast',
   'the next job is still read from the lengthened end');
+
+-- A nudge moves when something not started is due; a late start runs its whole
+-- time from the tap; an edit says what the task is now, and the last wins.
+update feast_start set deleted_at = now() where task_id = 'roast-in' or task_id = 'rest';
+update feast_nudge set deleted_at = now();
+insert into feast_nudge (household_id, feast_id, plan_planned_at, minutes, kept, nudged_at) values
+ ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000f1','2026-12-24 20:00Z',5,
+  '["peel"]','2026-12-25 16:55Z');
+select results_eq(
+  $$ select task_id, ends_at, kind from feast_rings_between('2026-12-25 00:00Z', '2026-12-26 00:00Z') $$,
+  $$ values ('roast-in'::text, '2026-12-25 17:05Z'::timestamptz, 'start'::text) $$,
+  'what is due to go in moves with the plan');
+insert into feast_start (household_id, feast_id, task_id, plan_planned_at, started_at) values
+ ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000f1','roast-in','2026-12-24 20:00Z','2026-12-25 17:11:20Z');
+select results_eq(
+  $$ select task_id, ends_at, kind, does from feast_rings_between('2026-12-25 00:00Z', '2026-12-26 00:00Z') $$,
+  $$ values ('roast-in'::text, '2026-12-25 18:13:20Z'::timestamptz, 'timer'::text, 'It’s out'::text) $$,
+  'started late, it rings its whole time and its extra minutes after the tap');
+insert into feast_edit (household_id, feast_id, plan_planned_at, changes, edited_at) values
+ ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000f1','2026-12-24 20:00Z',
+  '[{"id":"roast-in","task":{"id":"roast-in","dish":"nut","label":"Nut roast in","kind":"passive","start":"12:00","minutes":40,"station":{"oven":"oven-1"},"timer":{"key":"t1"}}},
+    {"id":"mince","task":{"id":"mince","dish":"york","label":"Mince pies in","kind":"passive","start":"13:20","minutes":12,"station":{"oven":"oven-1"},"after":["carve"]}}]',
+  '2026-12-25 17:20Z'),
+ ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000f1','2026-12-24 20:00Z',
+  '[{"id":"roast-in","task":{"id":"roast-in","dish":"nut","label":"Nut roast in","kind":"passive","start":"12:00","minutes":50,"station":{"oven":"oven-1"},"timer":{"key":"t1"}}}]',
+  '2026-12-25 17:21Z');
+select results_eq(
+  $$ select task_id, ends_at, kind from feast_rings_between('2026-12-25 00:00Z', '2026-12-26 00:00Z') order by ends_at $$,
+  $$ values ('roast-in'::text, '2026-12-25 18:03:20Z'::timestamptz, 'timer'::text),
+            ('mince',          '2026-12-25 18:25Z',                 'start') $$,
+  'an edit''s times stand, the last one''s, and a step it added rings');
+insert into feast_edit (household_id, feast_id, plan_planned_at, changes, edited_at) values
+ ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000f1','2026-12-24 20:00Z',
+  '[{"id":"mince","task":null}]','2026-12-25 17:22Z');
+select is(
+  (select array_agg(task_id) from feast_rings_between('2026-12-25 00:00Z', '2026-12-26 00:00Z')),
+  array['roast-in'], 'a step taken out does not');
+
+-- Something heating for what goes in after it rings for both, and its button
+-- says the next is in.
+insert into feast_edit (household_id, feast_id, plan_planned_at, changes, edited_at) values
+ ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000f1','2026-12-24 20:00Z',
+  '[{"id":"batter","task":{"id":"batter","dish":"york","label":"Batter in","kind":"passive","start":"13:00","minutes":20,"station":{"oven":"oven-1"},"after":["tins"]}}]',
+  '2026-12-25 17:23Z');
+update feast_tick set deleted_at = now() where task_id = 'tins';
+select results_eq(
+  $$ select task_id, ends_at, kind, does, next_label
+       from feast_rings_between('2026-12-25 00:00Z', '2026-12-26 00:00Z') where task_id <> 'roast-in' $$,
+  $$ values ('tins'::text, '2026-12-25 18:00Z'::timestamptz, 'timer'::text, 'It’s in'::text, 'Batter in'::text) $$,
+  'the tins hot is the batter''s own ring');
 select throws_ok(
   $$ insert into feast_extension (household_id, feast_id, task_id, plan_planned_at, minutes, extended_at)
      values ('feaaaaaa-0000-0000-0000-000000000001','feaaaaaa-0000-0000-0000-0000000000f1','roast-in','2026-12-24 20:00Z',0,now()) $$,
@@ -245,8 +313,8 @@ select throws_ok(
 update feast_tick set deleted_at = now() where task_id = 'tins';
 update feast_plan set planned_at = '2026-12-25 09:00Z';
 select is(
-  (select count(*)::int from feast_rings_between('2026-12-25 00:00Z', '2026-12-26 00:00Z')), 3,
-  'a plan made again starts with no ticks and no nudges');
+  (select count(*)::int from feast_rings_between('2026-12-25 00:00Z', '2026-12-26 00:00Z') where kind = 'start'), 3,
+  'a plan made again starts with nothing started, ticked, moved or edited');
 
 -- ---------------------------------------------------------------------------
 -- 5 · Rung once: claimed, sent, and taken again only when a send stalled.
@@ -266,6 +334,9 @@ insert into feast_plan (id, household_id, feast_id, plan, setup, fingerprint, pl
     'start', to_char((now() - interval '2 minutes') at time zone 'UTC', 'HH24:MI'),
     'timer', '{"key":"t"}'::jsonb))),
   '{"dishes":[{"id":"stew","title":"Stew"}]}', repeat('b',64), now());
+insert into feast_start (household_id, feast_id, task_id, plan_planned_at, started_at)
+select household_id, feast_id, 'simmer', planned_at, now() - interval '65 seconds'
+  from feast_plan where id = 'febbbbbb-0000-0000-0000-0000000000a1';
 delete from push_device where household_id = 'febbbbbb-0000-0000-0000-000000000001';
 
 select is(

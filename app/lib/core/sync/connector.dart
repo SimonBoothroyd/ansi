@@ -39,6 +39,7 @@ const Map<String, Set<String>> jsonbColumnsByTable = {
   'feast': {'eaters'},
   'feast_plan': {'plan', 'setup', 'clashes'},
   'feast_nudge': {'kept'},
+  'feast_edit': {'changes'},
   // A feast's run and its dishes are written only by the server's
   // functions (0071); named so the map stays the migrations' whole list.
   'feast_run': {

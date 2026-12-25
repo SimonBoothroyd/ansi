@@ -16,11 +16,15 @@
 //                nobody is picked.
 //   kind         What it is, which the device reads to show it:
 //                  `feast_timer`  a timer done: the alarm channel, insistent
-//                                 for a minute, with +1 min and Stop. Its
+//                                 for a minute, with +1 min and `does`
+//                                 (*It's out*; *Stop* without it). Its
 //                                 `data` carries `timer_id`
 //                                 (`feast:<feast>:<task>`), `feast_id`,
 //                                 `task_id`, `ends_at` and `feast_name`
 //                                 (the line that heads it).
+//                  `feast_start`  something due to go in that nobody has
+//                                 said is: an ordinary notification with
+//                                 `does` (*It's in*) as its one button.
 //                  anything else  an ordinary notification on the devices'
 //                                 general channel; a tap opens `data.route`.
 //   title, body  The notification's two lines, as the device shows them.
@@ -122,6 +126,9 @@ export const DEFAULT_TTL_SECONDS = 300;
 
 /** The kind a feast timer's push is. */
 export const FEAST_TIMER_KIND = "feast_timer";
+
+/** The kind of a push for something due to go in. */
+export const FEAST_START_KIND = "feast_start";
 
 /** The wire form of [message]: `kind`, `title`, `body`, `tag`, then `data`. */
 export function pushPayload(message: PushMessage): PushPayload {

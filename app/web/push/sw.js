@@ -10,8 +10,9 @@
 //
 // The payload is one flat JSON object of strings: `kind`, `title`, `body`,
 // `tag`, and the push's own data (`feast_id`, `task_id`, `route`, ...).
-// A feast's timer carries +1 min and Stop; a browser that draws no buttons
-// (Safari) still shows it, and a tap opens the feast.
+// A feast's timer carries +1 min and what ends it (`does`: It's out), and
+// something due to go in the one tap that says it is (It's in); a browser that
+// draws no buttons (Safari) still shows it, and a tap opens the feast.
 
 "use strict";
 
@@ -27,6 +28,7 @@ self.addEventListener("push", (event) => {
   }
   const title = typeof data.title === "string" ? data.title : "Ansi";
   const timer = data.kind === "feast_timer";
+  const does = typeof data.does === "string" ? data.does : "";
   const options = {
     body: typeof data.body === "string" ? data.body : "",
     tag: typeof data.tag === "string" ? data.tag : data.kind,
@@ -38,8 +40,10 @@ self.addEventListener("push", (event) => {
   if (timer) {
     options.actions = [
       { action: "add_minute", title: "+1 min" },
-      { action: "stop", title: "Stop" },
+      { action: "stop", title: does || "Stop" },
     ];
+  } else if (data.kind === "feast_start" && does) {
+    options.actions = [{ action: "start", title: does }];
   }
   // A browser must show every push it is sent (Safari ends the subscription
   // otherwise), so this always shows, even with Ansi open: the tab's own
@@ -49,7 +53,7 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   const data = event.notification.data || {};
-  const action = event.action === "stop" || event.action === "add_minute"
+  const action = ["stop", "start", "add_minute"].includes(event.action)
     ? event.action
     : "open";
   event.notification.close();

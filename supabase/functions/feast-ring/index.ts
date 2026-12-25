@@ -1,5 +1,5 @@
 // `feast-ring`: a feast's timers, rung on every device of the home as they
-// end (exec plan 0070, slice 8). Called by Postgres, never by the app:
+// end, and what is due to go in that nobody has started (exec plan 0070). Called by Postgres, never by the app:
 // `feast_rings_kick()` (pg_cron, every ten seconds) posts here through pg_net
 // when a timer has just ended and no push has rung it.
 //
@@ -16,12 +16,13 @@
 
 import { jsonResponse } from "../_shared/http_edge.ts";
 import {
+  FEAST_START_KIND,
   FEAST_TIMER_KIND,
   type PushMessage,
   type PushReport,
 } from "../_shared/push.ts";
 
-/** One timer's end, as `feast_ring_claim()` returns it. */
+/** One timer's end, or one thing due to go in, as `feast_ring_claim()` returns it. */
 export interface Ring {
   household_id: string;
   feast_id: string;
@@ -32,6 +33,10 @@ export interface Ring {
   dish_title: string;
   next_label: string | null;
   feast_name: string;
+  /** `timer`: it ran its time. `start`: due to go in, and not said to be. */
+  kind: "timer" | "start";
+  /** What its button says: *It's out*, *It's in*, *Done*. */
+  does: string;
 }
 
 /** The injected collaborators: `live.ts`'s, fakes in tests. */
@@ -78,10 +83,32 @@ function plural(text: string): boolean {
 /**
  * What a timer done says: the timer or its dish in plain words, then the
  * dish's next job, what to do now (else the dish); the feast's name heads it
- * (`feast_name`).
+ * (`feast_name`). Its button (`does`) says what the step's own button does.
+ *
+ * Something due that nobody has said is in asks for it: the step in the
+ * plan's words, and the button that says it is.
  */
 export function ringMessage(ring: Ring): PushMessage {
   const timerId = feastTimerId(ring.feast_id, ring.task_id);
+  if (ring.kind === "start") {
+    // The key the app's own prompt goes under, so the two are never both up.
+    const key = `${timerId}:start`;
+    return {
+      householdId: ring.household_id,
+      kind: FEAST_START_KIND,
+      title: ring.label,
+      body: `${ring.dish_title} · tap “${ring.does}” once it is`,
+      data: {
+        feast_id: ring.feast_id,
+        task_id: ring.task_id,
+        route: `/feasts/${ring.feast_id}`,
+        feast_name: ring.feast_name,
+        does: ring.does,
+      },
+      collapseKey: key,
+      ttlSeconds: 300,
+    };
+  }
   return {
     householdId: ring.household_id,
     kind: FEAST_TIMER_KIND,
@@ -94,6 +121,7 @@ export function ringMessage(ring: Ring): PushMessage {
       ends_at: ring.ends_at.toISOString(),
       route: `/feasts/${ring.feast_id}`,
       feast_name: ring.feast_name,
+      does: ring.does,
     },
     collapseKey: timerId,
     ttlSeconds: 300,

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — do not edit. Regenerate with `make docs` (scripts/gen_docs.sh). -->
 # Database schema (generated)
 
-Parsed from `supabase/migrations/*.sql` (72 migrations, 46 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
+Parsed from `supabase/migrations/*.sql` (73 migrations, 48 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
 
 **Limitations (honest 90% parse):** indexes, RLS policy bodies, grants,
 functions, triggers, and seed data are not listed — read the migration for
@@ -884,3 +884,36 @@ introduced in `0070_push_devices.sql` · RLS enabled
 | `sent_at` | `timestamptz` | yes |  |
 
 Table constraints: `primary key (feast_id, task_id, plan_planned_at, ends_at)`
+
+## `feast_start`
+
+introduced in `0072_feast_starts_and_edits.sql` · RLS enabled · in the `powersync` publication
+
+| Column | Type | Nullable | Details |
+|---|---|---|---|
+| `id` | `uuid` | no | primary key default gen_random_uuid() |
+| `household_id` | `uuid` | no | not null references household(id) |
+| `feast_id` | `uuid` | no | not null references feast(id) |
+| `task_id` | `text` | no | not null constraint feast_start_task_nonblank check (btrim(task_id) <> '') |
+| `plan_planned_at` | `timestamptz` | no | not null |
+| `started_at` | `timestamptz` | no | not null |
+| `created_at` | `timestamptz` | no | not null default now() |
+| `updated_at` | `timestamptz` | no | not null default now() |
+| `deleted_at` | `timestamptz` | yes |  |
+
+## `feast_edit`
+
+introduced in `0072_feast_starts_and_edits.sql` · RLS enabled · in the `powersync` publication
+
+| Column | Type | Nullable | Details |
+|---|---|---|---|
+| `id` | `uuid` | no | primary key default gen_random_uuid() |
+| `household_id` | `uuid` | no | not null references household(id) |
+| `feast_id` | `uuid` | no | not null references feast(id) |
+| `plan_planned_at` | `timestamptz` | no | not null |
+| `changes` | `jsonb` | no | not null default '[]' constraint feast_edit_changes_is_array check (jsonb_typeof(changes) = 'array') |
+| `serve_at` | `smallint` | yes | constraint feast_edit_serve_at_range check (serve_at between 0 and 2879) |
+| `edited_at` | `timestamptz` | no | not null |
+| `created_at` | `timestamptz` | no | not null default now() |
+| `updated_at` | `timestamptz` | no | not null default now() |
+| `deleted_at` | `timestamptz` | yes |  |

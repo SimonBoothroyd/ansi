@@ -1,5 +1,5 @@
--- pgTAP: a feast being cooked, its ticks and its nudges (0068, exec plan
--- 0070).
+-- pgTAP: a feast being cooked: its ticks and its nudges (0068), its starts
+-- and its edits (0072, exec plan 0070).
 --
 -- Each is a small row of its own, never merged into `feast_plan`, so two
 -- phones and the tablet never overwrite each other. A tick's id is derived
@@ -10,7 +10,7 @@
 -- `rls_household_isolation.sql`. Run by `supabase test db`.
 
 begin;
-select plan(25);
+select plan(33);
 
 insert into auth.users (instance_id, id, aud, role, email) values
  ('00000000-0000-0000-0000-000000000000','fd111111-1111-1111-1111-111111111111','authenticated','authenticated','la@x.com'),
@@ -97,6 +97,26 @@ select throws_ok(
      values ('fdaaaaaa-0000-0000-0000-000000000001','fdaaaaaa-0000-0000-0000-0000000000f1',now(),5,'{}',now()) $$,
   '23514', null, 'kept that is not a list is refused');
 
+select fk_ok('feast_start', 'feast_id', 'feast', 'id', 'a start belongs to a feast');
+select fk_ok('feast_edit', 'feast_id', 'feast', 'id', 'an edit belongs to a feast');
+select ok(
+  (select count(*) from pg_publication_tables
+    where pubname = 'powersync' and tablename in ('feast_start', 'feast_edit')) = 2,
+  'starts and edits are in the powersync publication');
+select lives_ok(
+  $$ insert into feast_edit (household_id, feast_id, plan_planned_at, changes, serve_at, edited_at)
+     values ('fdaaaaaa-0000-0000-0000-000000000001','fdaaaaaa-0000-0000-0000-0000000000f1',
+             '2026-12-24 20:00Z','[{"id":"parsnips-peel","task":null}]',850,'2026-12-25 11:00Z') $$,
+  'a step taken out, and dinner ten minutes later');
+select throws_ok(
+  $$ insert into feast_edit (household_id, feast_id, plan_planned_at, changes, edited_at)
+     values ('fdaaaaaa-0000-0000-0000-000000000001','fdaaaaaa-0000-0000-0000-0000000000f1',now(),'{}',now()) $$,
+  '23514', null, 'changes that are not a list are refused');
+select throws_ok(
+  $$ insert into feast_start (household_id, feast_id, task_id, plan_planned_at, started_at)
+     values ('fdaaaaaa-0000-0000-0000-000000000001','fdaaaaaa-0000-0000-0000-0000000000f1',' ',now(),now()) $$,
+  '23514', null, 'a start naming no task is refused');
+
 -- ---------------------------------------------------------------------------
 -- 4 · Any home of the household; no other household.
 -- ---------------------------------------------------------------------------
@@ -106,6 +126,7 @@ set local request.jwt.claims = '{"sub":"fd111111-1111-1111-1111-111111111111","r
 
 select is((select count(*)::int from feast_tick), 1, 'Ann, in the Annex, reads House A''s tick');
 select is((select count(*)::int from feast_nudge), 2, 'and its nudges');
+select is((select count(*)::int from feast_edit), 1, 'and its edit');
 select lives_ok(
   $$ update feast_tick set deleted_at = now(), updated_at = now()
      where id = 'fdaaaaaa-0000-0000-0000-0000000000c1' $$,
@@ -121,6 +142,7 @@ select throws_ok(
 set local request.jwt.claims = '{"sub":"fd222222-2222-2222-2222-222222222222","role":"authenticated","household_id":"fdbbbbbb-0000-0000-0000-000000000001"}';
 select is((select count(*)::int from feast_tick), 0, 'Bo, in another household, reads no tick');
 select is((select count(*)::int from feast_nudge), 0, 'and no nudge');
+select is((select count(*)::int from feast_edit), 0, 'nor an edit');
 
 reset role;
 select isnt(

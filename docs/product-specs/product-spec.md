@@ -972,15 +972,22 @@ go. There is no re-chip — tokenization happens only inside the import call.
   that phone.
 - `feast_tick: id · household_id · feast_id · task_id · plan_planned_at ·
   ticked_at` and `feast_nudge: id · household_id · feast_id ·
-  plan_planned_at · minutes · kept[] · nudged_at` (migration 0068) — **a
-  feast being cooked.** A tick is a job done, one row per feast and task
-  (its id derived from both, so two phones write one row), undone by a
-  soft delete; anyone in the home ticks any job. A nudge is one row per
-  nudge, never edited: the minutes everything not yet started slid by, and
-  the tasks it kept where they were. Every phone replays the nudges over the
-  saved plan in order. Both name the plan they were made on by its
-  `planned_at`, so a plan made again starts clean. Neither merges into
-  `feast_plan`.
+  plan_planned_at · minutes · kept[] · nudged_at` (migration 0068), and
+  `feast_start: id · household_id · feast_id · task_id · plan_planned_at ·
+  started_at` (migration 0072) — **a feast being cooked.** A start is
+  something put in, on or begun, and its timer runs from it; a tick is a task
+  done. Each is one row per feast and task (its id derived from both, so two
+  phones write one row), undone by a soft delete; anyone in the home taps any
+  step. A nudge is what one tap cost dinner: the minutes everything not yet
+  started slid by, and the tasks it kept where they were, under an id derived
+  from that tap. Every phone replays them over the saved plan in order. All
+  name the plan they were made on by its `planned_at`, so a plan made again
+  starts clean. None merges into `feast_plan`.
+- `feast_edit: id · household_id · feast_id · plan_planned_at · changes ·
+  serve_at · edited_at` (migration 0072) — **the plan changed by hand.** One
+  row per change: the tasks as they now are (null: taken out) and, when it
+  moved, the time dinner is at. Replayed in order over the saved plan, before
+  the starts and nudges.
 - `feast_extension: id · household_id · feast_id · task_id · plan_planned_at
   · minutes · extended_at` (migration 0070) — **a feast timer given more
   time.** One row per *+1 min* (or −1 min), never edited: the minutes added
