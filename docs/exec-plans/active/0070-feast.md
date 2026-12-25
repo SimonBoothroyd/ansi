@@ -1509,9 +1509,15 @@ from Steps and Ingredients. What turned up, and where each stands:
 - **What a tick means on something cooking — open.** A timer starts itself at
   its planned time and a tick says the thing is done, so a tick as it goes in
   the oven stops its timer before it runs. The owner would rather tap as it goes in,
-  and have that start the timer.
+  and have that start the timer. First drawn as one row with
+  *Start* and *Done*; the owner asked for two, put in and take out, so the
+  countdown sits where the cook will be and nobody scrolls back. Drawn as *In
+  and out* on `feast.html`, awaiting the owner. It needs a synced row per start, and the server's rings
+  (`feast_rings_between`) reading a timer's end from its start, not the plan.
 - **Editing the plan, ahead and on the day — open.** Above all reordering the
-  jobs to suit the moment.
+  jobs to suit the moment. Drawn as *Editing the plan* on `feast.html`,
+  awaiting the owner; it stands on the starts above, which say what is
+  cooking and cannot move.
 - **One ingredient in two units — open, minor.** Breadcrumbs read 4 oz for one
   dish and 270 g for another, as their recipes do.
 
