@@ -297,7 +297,9 @@ void main() {
     // The lens's `Shared` became `Everyone` (D8); now there is no
     // mode to enter — `addMealOn` taps the day card's own add line (E5).
     await pumpUntilFound(tester, find.text('Everyone'));
-    await addMealOn(tester, 'Friday', 'Sausage Sliders');
+    // Sunday, which is never past in this week: a dish whose day went by
+    // unticked takes nothing from a jar (6e).
+    await addMealOn(tester, 'Sunday', 'Sausage Sliders');
 
     await tapTab(tester, FLucideIcons.cookingPot);
     await pumpUntilFound(
@@ -306,11 +308,11 @@ void main() {
     );
     await scrollTo(tester, find.text('Romesco Aioli · for Sausage Sliders'));
     // Ready BY the demanding parent's cook day, denominated in batches.
-    expect(find.text('Cook by Fri'), findsOneWidget);
+    expect(find.text('Cook by Sun'), findsOneWidget);
     expect(find.text('×¼ batch'), findsOneWidget);
     expect(
       find.text(
-        'covers Sausage Sliders · cook Fri · makes 1 cup, you need '
+        'covers Sausage Sliders · cook Sun · makes 1 cup, you need '
         '¼',
       ),
       findsOneWidget,
@@ -335,7 +337,7 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(
-      find.text('Romesco Aioli · for Sausage Sliders · cook Fri'),
+      find.text('Romesco Aioli · for Sausage Sliders · cook Sun'),
       findsWidgets,
       reason: 'the nested contribution names both levels',
     );
@@ -352,19 +354,19 @@ void main() {
     expect(
       find.descendant(
         of: oilRow,
-        matching: find.text('Romesco Aioli · for Sausage Sliders · cook Fri'),
+        matching: find.text('Romesco Aioli · for Sausage Sliders · cook Sun'),
       ),
       findsOneWidget,
     );
 
     // ------------------------------------------------------------------------
     // 6e · MADE AHEAD — a batch on Monday with nobody eating it answers
-    //      Friday's line; all gone, or taken off its day, Friday cooks for
+    //      Sunday's line; all gone, or taken off its day, Sunday cooks for
     //      itself again.
     // ------------------------------------------------------------------------
     await tapTab(tester, FLucideIcons.calendarDays);
-    // The Week is where it was left, on Friday, its lens scrolled away.
-    await pumpUntilFound(tester, find.text('Friday'));
+    // The Week is where it was left, on Sunday, its lens scrolled away.
+    await pumpUntilFound(tester, find.text('Sunday'));
     await pickOn(tester, 'Monday', 'Romesco Aioli');
     // It says no servings, so the batch leads.
     expect(find.text('no one, it’s made ahead'), findsOneWidget);
@@ -387,8 +389,8 @@ void main() {
     expect(batch['batches'], 1);
     expect(batch['gone_at'], isNull);
 
-    // All of it is left: Friday is still to come. Down to 2 tbsp of the cup,
-    // Friday's quarter cup is short, on Cook and on Shop.
+    // All of it is left: Sunday is still to come. Down to 2 tbsp of the cup,
+    // Sunday's quarter cup is short, on Cook and on Shop.
     await scrollTo(tester, find.text('about 1 cup left'));
     await tester.tap(find.text('about 1 cup left'));
     await pumpUntilFound(tester, find.text('What’s left'));
@@ -486,7 +488,7 @@ void main() {
     // unscaled, unconverted, quoted from the page (frame f).
     expect(
       find.text(
-        'covers Sausage Sliders · cook Fri · the line asks for '
+        'covers Sausage Sliders · cook Sun · the line asks for '
         '¼ cup',
       ),
       findsOneWidget,
@@ -506,7 +508,7 @@ void main() {
     await scrollTo(tester, find.text('1 component unresolved · see Cook'));
     expect(find.text('SAUSAGE SLIDERS'), findsOneWidget);
     expect(
-      find.text('Romesco Aioli · for Sausage Sliders · cook Fri'),
+      find.text('Romesco Aioli · for Sausage Sliders · cook Sun'),
       findsNothing,
       reason: 'an unresolved component contributes nothing — never a guess',
     );
