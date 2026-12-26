@@ -10,7 +10,7 @@ library;
 import '../../../core/result/result.dart';
 import '../../../core/units/measure.dart';
 import '../../../core/units/units.dart';
-import '../../cook_plan/domain/cook_plan.dart' show JarUse;
+import '../../cook_plan/domain/cook_plan.dart' show AheadBatch, JarUse;
 import '../../ingredients/domain/price.dart';
 import '../../recipes/domain/line_basis.dart';
 import '../../recipes/domain/recipe_cost.dart';
@@ -125,8 +125,7 @@ PlannedCost sumPlannedCost(
   Iterable<({String recipeId, double portions, Set<String> entryIds})>
       cookings =
       const [],
-  Iterable<({String recipeId, String title, double batches})> madeAhead =
-      const [],
+  Iterable<AheadBatch> madeAhead = const [],
   Map<String, ({double portions, List<JarUse> uses})> fromJars = const {},
 }) {
   final boughtHere = {for (final c in cookings) ...c.entryIds};
@@ -143,29 +142,39 @@ PlannedCost sumPlannedCost(
     if (what.isNotEmpty && !unpriced.contains(what)) unpriced.add(what);
   }
 
+  // Whether [summary] is short of a price only on lines a jar answers, and so
+  // is priced without them.
+  bool shortOnlyOf(List<JarUse> uses, RecipeCostSummary summary) {
+    final lines = {
+      for (final u in uses)
+        if (u.via == null) u.lineId,
+    };
+    return summary.unpriced.isNotEmpty &&
+        summary.unpriced.every((n) => lines.contains(n.lineId));
+  }
+
+  // [cents] less what [uses] paid for when their jars were made, shared over
+  // [parts].
+  double lessJars(double cents, List<JarUse> uses, double parts) {
+    var paid = 0.0;
+    for (final use in uses) {
+      final batch = costFor(use.recipeId)?.totalCents;
+      if (batch != null) paid += batch * (use.batches ?? 0);
+    }
+    final left = cents - paid / parts;
+    return left < 0 ? 0 : left;
+  }
+
   // What a serving of an entry's dish costs, less what came from a jar.
   double? servingCents(String entryId, RecipeCostSummary summary) {
     final jars = fromJars[entryId];
     if (jars == null || jars.portions <= 0) return summary.perServingCents;
-    final lines = {
-      for (final u in jars.uses)
-        if (u.via == null) u.lineId,
-    };
-    // Short of a price only on lines a jar answers, it is priced without them.
-    final cents = summary.incomplete
-        ? summary.unpriced.isNotEmpty &&
-                  summary.unpriced.every((n) => lines.contains(n.lineId))
-              ? summary.pricedPerServingCents
-              : null
-        : summary.perServingCents;
-    if (cents == null) return null;
-    var paid = 0.0;
-    for (final use in jars.uses) {
-      final batch = costFor(use.recipeId)?.totalCents;
-      if (batch != null) paid += batch * (use.batches ?? 0);
-    }
-    final left = cents - paid / jars.portions;
-    return left < 0 ? 0 : left;
+    final cents =
+        summary.perServingCents ??
+        (shortOnlyOf(jars.uses, summary)
+            ? summary.pricedPerServingCents
+            : null);
+    return cents == null ? null : lessJars(cents, jars.uses, jars.portions);
   }
 
   // The cost of a cooking's serving, by its first meal here.
@@ -274,9 +283,13 @@ PlannedCost sumPlannedCost(
     }
     for (final batch in madeAhead) {
       final summary = costFor(batch.recipeId);
-      final cents = summary?.totalCents;
+      final cents =
+          summary?.totalCents ??
+          (summary != null && shortOnlyOf(batch.uses, summary)
+              ? summary.pricedCents
+              : null);
       if (cents != null) {
-        total = (total ?? 0) + cents * batch.batches;
+        total = (total ?? 0) + lessJars(cents * batch.batches, batch.uses, 1);
         continue;
       }
       // Bought for, so what kept it out is named like a meal's.

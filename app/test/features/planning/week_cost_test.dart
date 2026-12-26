@@ -529,7 +529,7 @@ void main() {
     PlannedCost week(
       Map<String, RecipeCostSummary> costs, {
       List<PlanEntry>? meals,
-      List<({String recipeId, String title, double batches})> made = const [],
+      List<AheadBatch> made = const [],
       Map<String, ({double portions, List<JarUse> uses})> jars = const {},
       List<({String recipeId, double portions, Set<String> entryIds})>
           cookings =
@@ -546,12 +546,39 @@ void main() {
       lensMemberId: lens,
     );
 
-    const made = [(recipeId: 'spice', title: 'Garam Masala', batches: 2.0)];
+    const made = [
+      (
+        recipeId: 'spice',
+        title: 'Garam Masala',
+        batches: 2.0,
+        uses: <JarUse>[],
+      ),
+    ];
 
     test('cost their week once, whole, and are not a meal', () {
       final cost = week({'spice': recipe}, meals: const [], made: made);
       expect(cost.cents, 600);
       expect((cost.counted, cost.considered), (0, 0));
+    });
+
+    test('leave out what they take from a jar themselves', () {
+      final paste = [
+        (
+          recipeId: 'paste',
+          title: 'Curry Paste',
+          batches: 2.0,
+          uses: jar().uses,
+        ),
+      ];
+      // Two batches of paste at 500¢, and half a 300¢ batch of spice paid for.
+      expect(
+        week(
+          {'paste': const RecipeCostSummary(totalCents: 500), 'spice': recipe},
+          meals: const [],
+          made: paste,
+        ).cents,
+        850,
+      );
     });
 
     test('are nobody’s share', () {

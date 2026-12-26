@@ -403,6 +403,14 @@ abstract class JarUse with _$JarUse {
   }) = _JarUse;
 }
 
+/// A batch made ahead as the week's cost reads it.
+typedef AheadBatch = ({
+  String recipeId,
+  String title,
+  double batches,
+  List<JarUse> uses,
+});
+
 /// Who demanded a component the plan could not derive: the planned recipe at
 /// the top of the walk, its cook day, and what its line printed.
 ///
@@ -524,11 +532,17 @@ abstract class CookPlan with _$CookPlan {
           ),
   ];
 
-  /// The batches made ahead this week, each bought and costed here once.
-  List<({String recipeId, String title, double batches})> get madeAhead => [
+  /// The batches made ahead this week, each bought and costed here once, with
+  /// what they in turn take from a jar.
+  List<AheadBatch> get madeAhead => [
     for (final r in recipes)
       for (final s in r.madeAheadSessions)
-        (recipeId: r.recipeId, title: r.title, batches: s.scaleFactor),
+        (
+          recipeId: r.recipeId,
+          title: r.title,
+          batches: s.scaleFactor,
+          uses: s.fromJars,
+        ),
   ];
 
   /// What the week's meals take from a jar, by entry id, each with the
