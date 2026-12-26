@@ -363,7 +363,8 @@ void main() {
     //      itself again.
     // ------------------------------------------------------------------------
     await tapTab(tester, FLucideIcons.calendarDays);
-    await pumpUntilFound(tester, find.text('Everyone'));
+    // The Week is where it was left, on Friday, its lens scrolled away.
+    await pumpUntilFound(tester, find.text('Friday'));
     await pickOn(tester, 'Monday', 'Romesco Aioli');
     // It says no servings, so the batch leads.
     expect(find.text('no one, it’s made ahead'), findsOneWidget);
@@ -372,9 +373,9 @@ void main() {
 
     await tapTab(tester, FLucideIcons.cookingPot);
     final jarLine = find.textContaining('Romesco Aioli, ¼ cup, from the jar');
-    await pumpUntilFound(tester, jarLine);
+    await pumpUntilFound(tester, find.text('Make Mon'));
+    await scrollTo(tester, jarLine);
     expect(find.text('×¼ batch'), findsNothing);
-    expect(find.text('Make Mon'), findsOneWidget);
 
     // Accepted by the server, and still there once it has synced back.
     await stack.waitForSyncRoundTrip(tester);
@@ -391,13 +392,19 @@ void main() {
     await pumpUntilGone(tester, find.text('Made ahead'));
     await tester.tap(find.text('Undo'));
     await pumpUntilFound(tester, find.text('Made ahead'));
+    await pumpUntilGone(tester, find.text('Undo'));
 
     await tapTab(tester, FLucideIcons.calendarDays);
-    final remove = find.bySemanticsLabel('Remove the batch');
     await pumpUntilFound(tester, find.text('AHEAD'));
+    // Monday has nothing else to take off.
+    final remove = find.descendant(
+      of: dayCard('Monday'),
+      matching: find.byIcon(FLucideIcons.minus),
+    );
     await scrollTo(tester, remove);
     await tester.tap(remove);
     await pumpUntilGone(tester, find.text('AHEAD'));
+    await pumpUntilGone(tester, find.text('Undo'));
 
     // ------------------------------------------------------------------------
     // 6f · THE HONEST GAP — un-state the yield and the derived numbers go away

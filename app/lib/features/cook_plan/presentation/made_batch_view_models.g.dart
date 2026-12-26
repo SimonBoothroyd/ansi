@@ -114,7 +114,7 @@ final class MadeBatchesOnProvider
   }
 }
 
-String _$madeBatchesOnHash() => r'bb957c03eee30bbc11a45eea6e5f054de13a5710';
+String _$madeBatchesOnHash() => r'71a50cd9af1842830e2a60e55c87dbb652250a58';
 
 /// The batches made on [day], the ones since used up included: the day still
 /// cooked them.
@@ -185,4 +185,4 @@ final class BatchesOnHandProvider
   }
 }
 
-String _$batchesOnHandHash() => r'3130b43d162aaa086ca9e4f13ceddfea81967b76';
+String _$batchesOnHandHash() => r'74448c3b1daf42fa73a9847cdfef6878a145f76c';
