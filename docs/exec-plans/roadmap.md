@@ -77,8 +77,8 @@ The detail is in the plan; the landing dates are in the
 
 15. [Plan 0075](./active/0075-recipes-without-servings.md), *Recipes without
     servings*: Serves becomes optional, one rule for clearing it and MAKES,
-    then a batch made ahead on a day with nobody eating it. The first half
-    is built; the batch made ahead is designed.
+    then a batch made ahead on a day with nobody eating it. All of it is
+    built.
 
 The web app is served from GitHub Pages ([release.md §6.1](../release.md#61-the-host));
 one browser sign-in on it is still to be walked.

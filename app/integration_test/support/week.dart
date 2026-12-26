@@ -22,6 +22,14 @@ Finder dayCard(String day) =>
 /// Opens the recipe picker from [day]'s card and places [recipe] on it
 /// through the two-step flow, leaving the confirm sheet's defaults alone.
 Future<void> addMealOn(WidgetTester tester, String day, String recipe) async {
+  await pickOn(tester, day, recipe);
+  await tester.tap(find.text('Add to $day'));
+  await tester.pumpAndSettle();
+}
+
+/// Opens the recipe picker from [day]'s card and picks [recipe], leaving the
+/// sheet that asks about it open.
+Future<void> pickOn(WidgetTester tester, String day, String recipe) async {
   await scrollTo(tester, find.text(day));
   // E5: every day card carries the same add line, in one of two wordings —
   // `add a meal` once the day has meals, `nothing planned` while it has none.
@@ -39,7 +47,5 @@ Future<void> addMealOn(WidgetTester tester, String day, String recipe) async {
   // `.last`: the sheet renders after the week grid, whose rows can carry the
   // same title text (the tap must land on the overlay, not under it).
   await tester.tap(find.text(recipe).last);
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('Add to $day'));
   await tester.pumpAndSettle();
 }

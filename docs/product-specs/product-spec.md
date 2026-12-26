@@ -1139,6 +1139,29 @@ into **cook sessions** bounded by shelf life:
   right. An older *Binned* or *We ate it* answer was carried over as a
   change that takes its cooking to nothing.
 
+- **A batch made ahead** ([plan 0075](../exec-plans/active/0075-recipes-without-servings.md)): a spice
+  mix, a stock or a mincemeat is made on a day with **nobody eating it**:
+  `made_batch: id · household_id · recipe_id · batches (> 0) · made_on (a
+  date) · gone_at`. It belongs to the home, like the week.
+  - **Its week cooks it and buys for it**, whole and once: Cook has it as
+    `Make Sun · 1 batch · made ahead, nobody eating it · makes 80 g · till 12
+    Mar`, its own sub-recipes are cooked for it, and the week's cost counts
+    it in the household's figure (under one person's lens it is nobody's
+    share, and it is never a meal).
+  - **A recipe that uses it takes it from the jar** when there is one on the
+    day it is cooked: nothing more is cooked or bought for that line, and the
+    dish's cost leaves it out. Cook says so under the dish, `Garam Masala, 2
+    tsp, from the jar you made on 6 Sep. Nothing to cook or buy.` This holds
+    for a sub-recipe's own line too, and for a line whose amount could not
+    have been worked out.
+  - **It is there from its day until somebody taps All gone**, and is never
+    counted down: spoonfuls used outside the plan would make any count wrong.
+    So the app cannot say a jar is too low. Nobody has to say it was made; one
+    made and used on the same day counts as made first. A day before *All
+    gone* still reads as it was cooked.
+  - **Past its date it is still used, and says so** (`It’s past its date.`).
+    Of several, the oldest in date is taken, else the oldest.
+
 ### Recipe additions for the above
 - `keeps_for_days` (fridge shelf life) — **core**; drives clustering + freshness.
 - `freezable` (bool) · `freezer_days` (nullable) — core (step 5); merges a freezable dish's distant instances into one session.
@@ -1734,8 +1757,9 @@ source-tab slot, footer slot):
   bare food is planned through the same door and a cook never has to know
   before searching which of the two the thing they want is. With an empty query
   there is no such section — nobody opened *add a meal* to browse the
-  vocabulary. *Recent* leaves out a dish that says no servings until something
-  is typed: its name finds it, and its book lists it.
+  vocabulary. *Recent* offers a dish that says no servings when a week is being
+  planned, since it can be made ahead; as a feast's dish or a *Had instead* it
+  is left out until something is typed.
 - **Confirm & place:** picked card with the honest macro line, **Serves** when
   the dish says none (what is said is written on the recipe with the meal;
   left unsaid, *Add* still works and Cook shows the gap), a **slot**
@@ -1758,6 +1782,17 @@ source-tab slot, footer slot):
   its portions to what that cooking makes. So adding a dish again from the
   recipe list after cooking is a choice, never a silent new cook. Stepping
   the portions back to the eaters' own total clears the override.
+
+- **Make a batch** ([plan 0075](../exec-plans/active/0075-recipes-without-servings.md)) is the same door
+  with nobody eating: how many (in halves, `1 batch`, `makes 80 g`), what the
+  week's shop buys for it, what it is good till, and the recipe's optional
+  ingredients; **Make on Sunday**. It leads for a recipe that says no
+  servings, with *Eat it as a meal: set servings* under it; for any other
+  recipe the meal leads, with *Nobody eating it? Make a batch ahead* under
+  *Add*. On the Week it is a row under the day's meals, `AHEAD · Garam Masala
+  · 1 batch · −`: the title opens the recipe, the count opens the sheet to
+  change it, and `−` takes it off the day with an Undo, as if never made. The
+  wide agenda reads `Garam Masala, made ahead`.
 
 **The Week screen (week v3, design board "Week · v3"):** one screen, one
 state. v2 split it into a presentation mode and an edit mode because "the mode
@@ -1877,6 +1912,13 @@ one tap away, and in Cook — clarity was bought by moving it rather than by
 repeating it seven times. Nothing is draggable, because the week still has no
 **move**. The refusals are the phone's, in the phone's words, on both sides. A
 narrower window gets the phone's list, unchanged.
+
+**Made ahead** ([plan 0075](../exec-plans/active/0075-recipes-without-servings.md)) is Cook's last
+section, phone and wide, whatever week is on screen: what was made ahead and
+is still there today, soonest out of date first, `made 6 Sep · till 5 Mar`, or
+in amber `made 1 Sep · past its date, 4 Sep`. A tap on the name opens the
+recipe; **All gone** takes it off with an Undo, and from that day recipes cook
+and buy for it again. The section is absent while there is nothing in it.
 
 **Leftovers** ([plan 0060](../exec-plans/active/0060-leftovers-fridge-and-freezer.md),
 [plan 0062](../exec-plans/active/0062-leftovers-remembered.md),
@@ -2126,7 +2168,9 @@ the list*.
   *I had something else* says what **they** had instead (plan 0054): the
   plan is left as it is, the card reads *Simon had Pizza (eaten out)
   instead*, and Confirm writes it as the Week's own *Something else*
-  does. Ansi never says it for another member. An ingredient meal
+  does. *Make a batch of garam masala on Sunday* is a row nobody eats (*Sun 25
+  Oct · Ahead · Garam Masala · 1 batch*), and *we're out of garam masala* says
+  the jar is all gone. Ansi never says it for another member. An ingredient meal
   or a top-up carries the amount said, else the ingredient's usual one — the
   same the Week's and the Shop's sheets open on — and the card says which
   (*1 pot (150 g) each · as last time*); with neither, Ansi asks how much. Ansi does not edit recipes or ingredients or tick off the list,

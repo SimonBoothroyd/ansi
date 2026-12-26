@@ -38,6 +38,8 @@ planning/
                               first; a pot not cooked yet `cooks Sat`), then
                               recipes using spare food; LeftoverTag (a
                               snowflake on the freezer's blue)
+    make_batch_sheet.dart     Make a batch, and changing one
+    made_batch_rows.dart      a day's AHEAD rows
     whats_left_sheet.dart     the spare food and the ranking's cut
     use_up_view_models.dart   useUp: last week's spare, scored and offered
     confirm_meal_sheet.dart   slot, eaters, portions; macros fold for a meal
@@ -97,7 +99,8 @@ planning/
 transaction — what an Ask Ansi card writes on Confirm. Every change to an
 existing meal carries the meal as the card drew it, and the transaction
 re-reads each one; a meal edited, moved or removed meanwhile throws
-`PlanChangedError` and nothing is written. A move is a remove and an add of
+`PlanChangedError` and nothing is written, as does a batch made ahead that is
+already gone. A move is a remove and an add of
 the same row, as on the Week.
 
 ## This week's variant
@@ -163,6 +166,10 @@ variant is per **(week, recipe)**, stored as `week_recipe_line_override` rows
    leftovers · Cook fresh** with neither picked, wherever it was found, and
    *Add* waits for one; From leftovers links the meal to that pot.
 
+   A recipe that says no servings opens **`showMakeBatchSheet`** instead, a
+   batch made ahead with nobody eating it (`cook_plan/README.md`). Each sheet
+   offers the other, and the flow swaps between them until one is done.
+
 Both sheets open on `defaultMealSlot`, the day's first unfilled default slot.
 Recipe rows show shelf-life chips and a "same batch" hint
 (`batchHintFor`); snacks and meals out do not.
@@ -191,6 +198,9 @@ Recipe rows show shelf-life chips and a "same batch" hint
 
 - A recipe with an unpriced line drops out whole, and the band reads
   `at least $71 to cook · 3 lines unpriced`, naming the distinct lines.
+- A batch made ahead costs its week whole, once, in the household's figure
+  only; it is nobody's share and no meal. A dish that uses a jar has that
+  line taken off its cost (`madeAhead`, `fromJars`).
 - An ingredient meal is costed from its own row (`ingredientPortionCost`); a
   meal out is passed over.
 - The **spent** line (`$84.12 spent · 1 receipt · TJ's, Sun`) reads the week's

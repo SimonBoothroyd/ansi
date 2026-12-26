@@ -358,7 +358,49 @@ void main() {
     );
 
     // ------------------------------------------------------------------------
-    // 6e · THE HONEST GAP — un-state the yield and the derived numbers go away
+    // 6e · MADE AHEAD — a batch on Monday with nobody eating it answers
+    //      Friday's line; all gone, or taken off its day, Friday cooks for
+    //      itself again.
+    // ------------------------------------------------------------------------
+    await tapTab(tester, FLucideIcons.calendarDays);
+    await pumpUntilFound(tester, find.text('Everyone'));
+    await pickOn(tester, 'Monday', 'Romesco Aioli');
+    // It says no servings, so the batch leads.
+    expect(find.text('no one, it’s made ahead'), findsOneWidget);
+    await tester.tap(find.text('Make on Monday'));
+    await pumpUntilFound(tester, find.text('AHEAD'));
+
+    await tapTab(tester, FLucideIcons.cookingPot);
+    final jarLine = find.textContaining('Romesco Aioli, ¼ cup, from the jar');
+    await pumpUntilFound(tester, jarLine);
+    expect(find.text('×¼ batch'), findsNothing);
+    expect(find.text('Make Mon'), findsOneWidget);
+
+    // Accepted by the server, and still there once it has synced back.
+    await stack.waitForSyncRoundTrip(tester);
+    final batch = await db.get(
+      'SELECT batches, gone_at FROM made_batch WHERE recipe_id = ? '
+      'AND deleted_at IS NULL',
+      [aioli['id']],
+    );
+    expect(batch['batches'], 1);
+    expect(batch['gone_at'], isNull);
+
+    await scrollTo(tester, find.text('All gone'));
+    await tester.tap(find.text('All gone'));
+    await pumpUntilGone(tester, find.text('Made ahead'));
+    await tester.tap(find.text('Undo'));
+    await pumpUntilFound(tester, find.text('Made ahead'));
+
+    await tapTab(tester, FLucideIcons.calendarDays);
+    final remove = find.bySemanticsLabel('Remove the batch');
+    await pumpUntilFound(tester, find.text('AHEAD'));
+    await scrollTo(tester, remove);
+    await tester.tap(remove);
+    await pumpUntilGone(tester, find.text('AHEAD'));
+
+    // ------------------------------------------------------------------------
+    // 6f · THE HONEST GAP — un-state the yield and the derived numbers go away
     //      rather than turning into a ×1 (D2 · D3 · D4).
     // ------------------------------------------------------------------------
     await tapTab(tester, FLucideIcons.library);

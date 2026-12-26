@@ -20,6 +20,8 @@ import '../../../core/units/units.dart';
 import '../../../core/week_shape.dart';
 import '../../cook_plan/data/cook_plan_repository_impl.dart'
     show loadComponentGraph, loadPlannedWeek;
+import '../../cook_plan/data/made_batch_repository_impl.dart'
+    show loadMadeBatches;
 import '../../cook_plan/domain/cook_plan.dart';
 import '../../ingredients/domain/default_amount.dart';
 import '../../planning/data/planning_repository_impl.dart' show loadMembers;
@@ -76,7 +78,7 @@ class SqliteShoppingRepository implements ShoppingRepository {
     return _db
         .watch(
           'SELECT wp.id, pe.id, r.keeps_for_days, g.id, li.id, se.id, sc.id, '
-          'i.id, im.id, hm.id, wro.id, rm.id, c.id, cc.id '
+          'i.id, im.id, hm.id, wro.id, rm.id, c.id, cc.id, mb.id '
           'FROM week_plan wp '
           'LEFT JOIN plan_entry pe '
           'ON pe.week_plan_id = wp.id AND pe.deleted_at IS NULL '
@@ -97,6 +99,9 @@ class SqliteShoppingRepository implements ShoppingRepository {
           'LEFT JOIN ingredient_measure im ON 1 = 1 '
           'LEFT JOIN recipe_measure rm ON 1 = 1 '
           'LEFT JOIN household_member hm ON 1 = 1 '
+          // A batch made ahead is bought for in its day's week, and nothing
+          // is bought for a dish that uses it.
+          'LEFT JOIN made_batch mb ON 1 = 1 '
           'WHERE wp.week_start_date = ? AND wp.deleted_at IS NULL LIMIT 1',
           parameters: [key],
         )
@@ -252,7 +257,9 @@ class SqliteShoppingRepository implements ShoppingRepository {
     // here. Bare-ingredient meals go through [_derivePlannedIngredients]; a
     // meal out buys nothing.
     final planned = await loadPlannedWeek(_db, weekKey, leaveOut: leaveOut);
-    if (planned.recipes.isEmpty) {
+    final jars = await loadMadeBatches(_db);
+    // A week with no meals still buys for a batch made ahead in it.
+    if (planned.recipes.isEmpty && jars.isEmpty) {
       return (
         const <CookContributionInput>[],
         const <UnscaledMealNote>[],
@@ -268,6 +275,8 @@ class SqliteShoppingRepository implements ShoppingRepository {
       // The same week-filtered graph the Cook tab derives from, so a sub-recipe
       // this week does not cook buys nothing either.
       components: componentGraphForWeek(graph, weekOverrides),
+      jars: jars,
+      weekStart: DateTime.parse(weekKey),
     );
 
     // Line items per recipe, read once, for every recipe the plan cooks,

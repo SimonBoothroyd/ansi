@@ -11,6 +11,7 @@ import 'package:ansi/features/account/data/household_providers.dart';
 import 'package:ansi/features/account/domain/claude_key_repository.dart';
 import 'package:ansi/features/ask/data/ask_providers.dart';
 import 'package:ansi/features/ask/data/ask_voice.dart';
+import 'package:ansi/features/cook_plan/data/cook_plan_providers.dart';
 import 'package:ansi/features/ingredients/data/ingredient_providers.dart';
 import 'package:ansi/features/planning/data/planning_providers.dart';
 import 'package:ansi/features/planning/domain/plan_change.dart';
@@ -29,6 +30,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../helpers/fake_ask.dart';
 import '../../helpers/fake_ingredient_repository.dart';
+import '../../helpers/fake_made_batch_repository.dart';
 import '../../helpers/fake_planning_repository.dart';
 import '../../helpers/fake_recipe_repository.dart';
 import '../../helpers/fake_timer_platform.dart';
@@ -89,6 +91,9 @@ void main() {
         askRepositoryProvider.overrideWithValue(ScriptedAskRepository(script)),
         askVoiceProvider.overrideWithValue(voice),
         planningRepositoryProvider.overrideWithValue(planning),
+        madeBatchRepositoryProvider.overrideWithValue(
+          FakeMadeBatchRepository(),
+        ),
         ingredientRepositoryProvider.overrideWithValue(
           const ReadOnlyIngredientRepo(),
         ),

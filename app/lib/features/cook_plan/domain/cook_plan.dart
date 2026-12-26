@@ -10,7 +10,8 @@
 /// recipe's component lines derive batch-denominated sessions of their own,
 /// read through the `effectiveLines` seam for the week
 /// ([componentGraphForWeek]); an unresolvable component is a [ComponentGap],
-/// never an assumed `1×`.
+/// never an assumed `1×`. A batch made ahead ([MadeBatch]) is a session on its
+/// own day, and from then on answers other recipes' lines for it.
 library;
 
 // Freezed needs each class's private `._` constructor before the factory (for
@@ -27,6 +28,7 @@ import '../../recipes/domain/component_math.dart';
 import '../../recipes/domain/effective_lines.dart';
 import '../../recipes/domain/line_override.dart';
 import '../../recipes/domain/recipe.dart';
+import 'made_batch.dart';
 
 part 'cook_plan.freezed.dart';
 
@@ -136,9 +138,10 @@ abstract class ComponentDemand with _$ComponentDemand {
 ///
 /// A meal session covers planned meals and scales in portions
 /// ([totalPortions]); a component session answers other recipes' component
-/// lines and scales in batches ([batchesToCook]). The two are never merged,
-/// even for one recipe on one day, because their denominations cannot be
-/// summed.
+/// lines and scales in batches ([batchesToCook]); a batch made ahead covers
+/// nothing and scales in batches too ([isMadeAhead]). The kinds are never
+/// merged, even for one recipe on one day, because their denominations cannot
+/// be summed.
 @freezed
 abstract class CookSession with _$CookSession {
   const CookSession._();
@@ -174,16 +177,34 @@ abstract class CookSession with _$CookSession {
     /// Whether the cook chose the whole batch: [totalPortions] rounds up to
     /// whole batches, and the spare is made, bought and left over.
     @Default(false) bool wholeBatch,
+
+    /// The batch made ahead this session is (`made_batch.id`), and how many
+    /// batches it makes; both null for every other session.
+    String? madeBatchId,
+    double? aheadBatches,
+
+    /// The lines of this batch, and of its sub-recipes, taken from a jar
+    /// already made: nothing to cook or buy.
+    @Default(<JarUse>[]) List<JarUse> fromJars,
   }) = _CookSession;
 
   /// Whether this session feeds another recipe's component line rather than a
   /// planned meal.
   bool get isComponent => demands.isNotEmpty;
 
-  /// Batches to cook, or null for a meal session. The sum of every demand this
-  /// session answers.
-  double? get batchesToCook =>
-      isComponent ? demands.fold<double>(0, (s, d) => s + d.batches) : null;
+  /// Whether this session is made ahead, with nobody eating it.
+  bool get isMadeAhead => madeBatchId != null;
+
+  /// Whether this session is cooked for planned meals.
+  bool get isMeal => !isComponent && !isMadeAhead;
+
+  /// Batches to cook, or null for a meal session: what a made-ahead batch
+  /// makes, or the sum of every demand a component one answers.
+  double? get batchesToCook => isMadeAhead
+      ? aheadBatches ?? 1
+      : isComponent
+      ? demands.fold<double>(0, (s, d) => s + d.batches)
+      : null;
 
   /// The distinct titles of the recipes demanding this component batch, in
   /// first-seen order.
@@ -295,7 +316,13 @@ abstract class RecipeCookPlan with _$RecipeCookPlan {
   /// The sessions cooked for planned meals (portion-denominated).
   List<CookSession> get mealSessions => [
     for (final s in sessions)
-      if (!s.isComponent) s,
+      if (s.isMeal) s,
+  ];
+
+  /// The batches made ahead, with nobody eating them (batch-denominated).
+  List<CookSession> get madeAheadSessions => [
+    for (final s in sessions)
+      if (s.isMadeAhead) s,
   ];
 
   /// The sessions cooked because another recipe lists this one as a component
@@ -343,6 +370,37 @@ abstract class RecipeCookPlan with _$RecipeCookPlan {
 
   /// Any session leans on the freezer.
   bool get usesFreezer => sessions.any((s) => s.hasFreezerRescue);
+}
+
+/// One line of a batch taken from a jar made ahead: the sub-recipe [recipeId]
+/// is on the shelf, so it is neither cooked nor bought for this batch.
+@freezed
+abstract class JarUse with _$JarUse {
+  const factory JarUse({
+    required String recipeId,
+    required String title,
+    required DateTime madeOn,
+
+    /// The `recipe_line_item` that names the sub-recipe.
+    required String lineId,
+
+    /// Whether the jar is past its date on the day it is used.
+    @Default(false) bool pastDate,
+
+    /// The amount the batch takes, scaled to it; null on a numberless line.
+    double? quantity,
+    Unit? unit,
+
+    /// The sub-recipe's own word the line was said in, when it still has it.
+    RecipeMeasure? measure,
+
+    /// The same amount in batches of the sub-recipe, null when the line's
+    /// words cannot say it. Only the week's cost reads it.
+    double? batches,
+
+    /// The title of the sub-recipe whose line this is, null at depth one.
+    String? via,
+  }) = _JarUse;
 }
 
 /// Who demanded a component the plan could not derive: the planned recipe at
@@ -465,6 +523,24 @@ abstract class CookPlan with _$CookPlan {
             },
           ),
   ];
+
+  /// The batches made ahead this week, each bought and costed here once.
+  List<({String recipeId, String title, double batches})> get madeAhead => [
+    for (final r in recipes)
+      for (final s in r.madeAheadSessions)
+        (recipeId: r.recipeId, title: r.title, batches: s.scaleFactor),
+  ];
+
+  /// What the week's meals take from a jar, by entry id, each with the
+  /// portions its batch makes: paid for when the jar was made.
+  Map<String, ({double portions, List<JarUse> uses})> get fromJars => {
+    for (final r in recipes)
+      for (final s in r.mealSessions)
+        if (s.fromJars.isNotEmpty)
+          for (final m in s.covers)
+            if (m.entryId case final id?)
+              id: (portions: s.totalPortions, uses: s.fromJars),
+  };
 
   /// How many components each planned recipe is short by, keyed by its id.
   Map<String, int> get unresolvedComponentsByParent {
@@ -626,7 +702,7 @@ typedef WholeBatchNudge = ({
 /// batch is chosen ([CookSession.wholeBatch]), which the shop and the
 /// leftovers then follow.
 WholeBatchNudge? wholeBatchNudgeFor(CookSession session) {
-  if (session.isComponent) return null;
+  if (!session.isMeal) return null;
   final raw = session.exactScaleFactor;
   final base = session.servingsBase;
   if (base == null || base <= 0 || raw <= 0) return null;
@@ -824,11 +900,18 @@ Map<String, ComponentRecipe> componentGraphForWeek(
 ///
 /// [eatenFromEarlier] is this week's meals of cookings bought in an earlier
 /// week, carried onto the plan for the readers that pass over them.
+///
+/// [jars] are the home's batches made ahead, read against the week beginning
+/// [weekStart]: one made in the week is a session of its own, and one on hand
+/// on a dish's cook day answers that dish's line for it.
 CookPlan buildCookPlan(
   List<PlannedRecipe> recipes, {
   Map<String, ComponentRecipe> components = const {},
   Map<String, CookSession> eatenFromEarlier = const {},
+  List<MadeBatch> jars = const [],
+  DateTime? weekStart,
 }) {
+  assert(jars.isEmpty || weekStart != null, 'jars are read against a week');
   final plans = <RecipeCookPlan>[];
   final mealGaps = <MealGap>[];
   for (final r in recipes) {
@@ -852,7 +935,93 @@ CookPlan buildCookPlan(
     );
   }
 
-  final (demands, gaps) = expandComponentDemands(plans, components);
+  // A sub-recipe or a batch made ahead that is also on the week keeps one plan
+  // holding every kind of session.
+  void addSessions(
+    String recipeId,
+    ComponentRecipe recipe,
+    List<CookSession> sessions,
+  ) {
+    if (sessions.isEmpty) return;
+    final existing = plans.indexWhere((p) => p.recipeId == recipeId);
+    if (existing >= 0) {
+      plans[existing] = plans[existing].copyWith(
+        sessions: [...plans[existing].sessions, ...sessions],
+      );
+      return;
+    }
+    plans.add(
+      RecipeCookPlan(
+        recipeId: recipeId,
+        title: recipe.title,
+        servingsBase: recipe.servingsBase,
+        keepsForDays: recipe.keepsForDays,
+        freezable: recipe.freezable,
+        freezerDays: recipe.freezerDays,
+        sessions: sessions,
+      ),
+    );
+  }
+
+  // Before the expansion: what a batch made ahead calls for is cooked too.
+  final made =
+      weekStart == null
+            ? <(int, MadeBatch)>[]
+            : [
+                for (final jar in jars)
+                  if (_daysFrom(weekStart, jar.madeOn) case final day
+                      when day >= 0 && day <= 6)
+                    (day, jar),
+              ]
+        ..sort((a, b) {
+          final d = a.$1.compareTo(b.$1);
+          return d != 0 ? d : a.$2.id.compareTo(b.$2.id);
+        });
+  for (final (day, jar) in made) {
+    final recipe = components[jar.recipeId];
+    // A deleted recipe has nothing left to cook or buy.
+    if (recipe == null) continue;
+    addSessions(jar.recipeId, recipe, [
+      CookSession(
+        recipeId: jar.recipeId,
+        recipeTitle: recipe.title,
+        servingsBase: recipe.servingsBase,
+        cookDay: day,
+        keepsForDays: _clampWindow(recipe.keepsForDays),
+        freezable: recipe.freezable,
+        freezerDays: _clampWindow(recipe.freezerDays),
+        madeBatchId: jar.id,
+        aheadBatches: jar.batches,
+      ),
+    ]);
+  }
+
+  final (demands, gaps, taken) = expandComponentDemands(
+    plans,
+    components,
+    jarOn: weekStart == null
+        ? null
+        : (id, offset) {
+            final day = DateTime(
+              weekStart.year,
+              weekStart.month,
+              weekStart.day + offset,
+            );
+            final jar = jarFor(jars, id, day);
+            return jar == null
+                ? null
+                : (madeOn: jar.madeOn, pastDate: jar.pastDateOn(day));
+          },
+  );
+  for (final (i, plan) in plans.indexed) {
+    if (!plan.sessions.any(taken.containsKey)) continue;
+    plans[i] = plan.copyWith(
+      sessions: [
+        for (final s in plan.sessions)
+          s.copyWith(fromJars: taken[s] ?? const []),
+      ],
+    );
+  }
   for (final entry in demands.entries) {
     final recipe = components[entry.key];
     if (recipe == null) continue;
@@ -865,27 +1034,7 @@ CookPlan buildCookPlan(
       freezerDays: recipe.freezerDays,
       demands: entry.value,
     );
-    if (sessions.isEmpty) continue;
-    // A sub-recipe that is also on the week keeps one card holding both kinds
-    // of session.
-    final existing = plans.indexWhere((p) => p.recipeId == entry.key);
-    if (existing >= 0) {
-      plans[existing] = plans[existing].copyWith(
-        sessions: [...plans[existing].sessions, ...sessions],
-      );
-    } else {
-      plans.add(
-        RecipeCookPlan(
-          recipeId: entry.key,
-          title: recipe.title,
-          servingsBase: recipe.servingsBase,
-          keepsForDays: recipe.keepsForDays,
-          freezable: recipe.freezable,
-          freezerDays: recipe.freezerDays,
-          sessions: sessions,
-        ),
-      );
-    }
+    addSessions(entry.key, recipe, sessions);
   }
 
   plans.sort((a, b) {
@@ -922,21 +1071,41 @@ MealGap _mealGapOf(PlannedRecipe recipe) => MealGap(
   ]..sort((a, b) => a.dayOfWeek.compareTo(b.dayOfWeek)),
 );
 
+/// Whole days from [from] to [to], by the calendar.
+int _daysFrom(DateTime from, DateTime to) => DateTime.utc(
+  to.year,
+  to.month,
+  to.day,
+).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+
 /// The planned recipe a walk descends from, fixed for the whole branch.
 typedef _PlannedRoot = ({String recipeId, String title, int cookDay});
 
-/// Walks every planned session's component lines depth-first, returning the
-/// [ComponentDemand]s per sub-recipe and the [ComponentGap]s.
+/// Walks the component lines of every session cooked for a meal or made ahead,
+/// depth-first, returning the [ComponentDemand]s per sub-recipe, the
+/// [ComponentGap]s, and what each session takes from a jar.
+///
+/// A line whose sub-recipe has a jar on hand on the session's cook day
+/// ([jarOn]) demands nothing and is not walked, however its amount is said:
+/// there is a jar.
 ///
 /// A parent demanding `f` batches of a sub-recipe that asks `b` batches of a
 /// third demands `f × b` of it. A visited set stops at a cycle (two racing
 /// devices can outrun the server trigger) and raises a [ComponentCycle] gap
 /// instead of looping.
-(Map<String, List<ComponentDemand>>, List<ComponentGap>) expandComponentDemands(
+(
+  Map<String, List<ComponentDemand>>,
+  List<ComponentGap>,
+  Map<CookSession, List<JarUse>>,
+)
+expandComponentDemands(
   List<RecipeCookPlan> plans,
-  Map<String, ComponentRecipe> components,
-) {
+  Map<String, ComponentRecipe> components, {
+  ({DateTime madeOn, bool pastDate})? Function(String recipeId, int day)? jarOn,
+}) {
   final demands = <String, List<ComponentDemand>>{};
+  // By identity: two sessions can hold the same words.
+  final taken = Map<CookSession, List<JarUse>>.identity();
   // Keyed so the same recipe failing the same way for two parents is ONE gap
   // with two demanding sources, not two cards saying the same thing.
   final gaps = <String, ComponentGap>{};
@@ -945,6 +1114,7 @@ typedef _PlannedRoot = ({String recipeId, String title, int cookDay});
     required String recipeId,
     required double factor,
     required _PlannedRoot root,
+    required CookSession session,
     required String? via,
     required Set<String> visited,
   }) {
@@ -1005,6 +1175,26 @@ typedef _PlannedRoot = ({String recipeId, String title, int cookDay});
         recipeMeasureId: line.recipeMeasureId,
         measures: target.measures,
       );
+      if (jarOn?.call(line.subRecipeId, root.cookDay) case final jar?) {
+        final quantity = line.quantity;
+        (taken[session] ??= []).add(
+          JarUse(
+            recipeId: line.subRecipeId,
+            title: target.title,
+            madeOn: jar.madeOn,
+            lineId: line.id,
+            pastDate: jar.pastDate,
+            quantity: quantity == null ? null : quantity * factor,
+            unit: line.unit,
+            measure: said,
+            batches: amount is ResolvedComponentAmount
+                ? factor * amount.batches
+                : null,
+            via: via,
+          ),
+        );
+        continue;
+      }
       if (amount is! ResolvedComponentAmount) {
         raise(amount as UnresolvedComponentAmount);
         continue;
@@ -1025,6 +1215,7 @@ typedef _PlannedRoot = ({String recipeId, String title, int cookDay});
         recipeId: line.subRecipeId,
         factor: batches,
         root: root,
+        session: session,
         via: target.title,
         visited: {...visited, line.subRecipeId},
       );
@@ -1032,7 +1223,8 @@ typedef _PlannedRoot = ({String recipeId, String title, int cookDay});
   }
 
   for (final plan in plans) {
-    for (final session in plan.mealSessions) {
+    for (final session in plan.sessions) {
+      if (session.isComponent) continue;
       walk(
         recipeId: plan.recipeId,
         factor: session.scaleFactor,
@@ -1041,10 +1233,11 @@ typedef _PlannedRoot = ({String recipeId, String title, int cookDay});
           title: plan.title,
           cookDay: session.cookDay,
         ),
+        session: session,
         via: null,
         visited: {plan.recipeId},
       );
     }
   }
-  return (demands, gaps.values.toList());
+  return (demands, gaps.values.toList(), taken);
 }

@@ -15,6 +15,8 @@ import '../../../core/units/number_format.dart';
 import '../../../core/units/units.dart';
 import '../../../core/week_shape.dart';
 import '../../../core/words.dart';
+import '../../cook_plan/domain/made_batch.dart';
+import '../../cook_plan/presentation/made_batch_format.dart';
 import '../../ingredients/domain/allowed_units.dart';
 import '../../ingredients/domain/default_amount.dart';
 import '../../ingredients/domain/ingredient.dart';
@@ -132,6 +134,7 @@ class AskPlanContext {
     required this.members,
     required this.recipeTitles,
     required this.ingredients,
+    this.madeBatches = const [],
     this.me,
     this.today,
   });
@@ -155,6 +158,9 @@ class AskPlanContext {
   /// Every ingredient a change names, with its measures and the amount its
   /// last meal used ([AskIngredientFacts]).
   final Map<String, AskIngredientFacts> ingredients;
+
+  /// The home's batches made ahead, which `finish_batch` names by id.
+  final List<MadeBatch> madeBatches;
 }
 
 /// An ingredient as an amount is checked against: the row, its live
@@ -214,6 +220,9 @@ AskAmount? amountOrNull(AskIngredientFacts facts) {
   }
   return (amount: amount, from: facts.usual!.source.said);
 }
+
+/// Where a batch made ahead sorts within its day: after every meal.
+const kAheadRank = 1 << 20;
 
 /// One change as the model sent it, every key present (strict tools).
 typedef AskRawChange = Map<String, Object?>;
@@ -522,13 +531,72 @@ AskPlanProposal buildPlanProposal(
             ].join(' · '),
           ),
         ));
+      case 'make_batch':
+        final recipeId = c['recipe_id'];
+        final title = context.recipeTitles[recipeId];
+        if (recipeId is! String || title == null) {
+          throw AskToolError(
+            'make_batch names a recipe_id, and there is no recipe with the '
+            'id `$recipeId`',
+          );
+        }
+        if (c['date'] == null) throw const AskToolError('`date` is missing');
+        final date = parseAskDate(c['date']);
+        final said = c['batches'] ?? 1;
+        if (said is! num || !said.isFinite || said <= 0) {
+          throw const AskToolError('`batches` must be a positive number');
+        }
+        changes.add(
+          PlanMakeBatch(
+            recipeId: recipeId,
+            madeOn: date,
+            batches: said.toDouble(),
+          ),
+        );
+        rows.add((
+          date: date,
+          rank: kAheadRank,
+          row: AskProposalRow(
+            when: '${askDayLabel(shape, date)} · Ahead',
+            what: title,
+            note: '${batchCountText(said.toDouble())}, nobody eating it',
+          ),
+        ));
+      case 'finish_batch':
+        final id = c['batch_id'];
+        final batch = context.madeBatches
+            .where((b) => b.id == id && b.goneOn == null)
+            .firstOrNull;
+        if (batch == null) {
+          throw AskToolError(
+            'nothing made ahead has the id `$id`; read `cook_sessions` and '
+            'use the ids under made_ahead',
+          );
+        }
+        if (!touched.add(batch.id)) {
+          throw AskToolError('the batch `$id` is changed twice');
+        }
+        changes.add(PlanFinishBatch(batch));
+        rows.add((
+          date: DateTime.utc(
+            batch.madeOn.year,
+            batch.madeOn.month,
+            batch.madeOn.day,
+          ),
+          rank: kAheadRank,
+          row: AskProposalRow(
+            when: 'made ${askDayLabel(shape, batch.madeOn)}',
+            what: batch.title,
+            note: 'all gone',
+          ),
+        ));
       case 'add':
         // Read in a second pass, once every remove is known.
         break;
       default:
         throw AskToolError(
-          '`${c['op']}` is not a change; use add, remove, move, set_eaters or '
-          'had_instead',
+          '`${c['op']}` is not a change; use add, remove, move, set_eaters, '
+          'had_instead, make_batch or finish_batch',
         );
     }
   }

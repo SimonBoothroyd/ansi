@@ -122,6 +122,8 @@ AskToolRunner askToolRunner(
           .read(cookPlanRepositoryProvider)
           .watchCookPlan(weekStart)
           .first,
+      madeBatches: () =>
+          container.read(madeBatchRepositoryProvider).watchMadeBatches().first,
       shoppingList: (weekStart) => container
           .read(shoppingRepositoryProvider)
           .watchShoppingList(weekStart)

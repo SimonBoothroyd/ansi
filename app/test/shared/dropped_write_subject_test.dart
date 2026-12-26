@@ -96,6 +96,19 @@ void main() {
     });
   });
 
+  test('a batch made ahead is its recipe, on Cook', () async {
+    await insert('recipe', {'id': 'r1', 'title': 'Garam Masala'});
+    await insert('made_batch', {'id': 'b1', 'recipe_id': 'r1'});
+    expect(
+      await describe('made_batch', 'b1'),
+      const DroppedWriteSubject(
+        name: 'Garam Masala',
+        kind: 'batch made ahead',
+        route: '/cook',
+      ),
+    );
+  });
+
   group('a meal', () {
     setUp(() async {
       await insert('recipe', {'id': 'r1', 'title': 'Weeknight Chicken Curry'});

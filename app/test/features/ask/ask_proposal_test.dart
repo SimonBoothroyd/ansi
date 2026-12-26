@@ -4,6 +4,7 @@ import 'package:ansi/core/units/units.dart';
 import 'package:ansi/core/week_shape.dart';
 import 'package:ansi/features/ask/domain/ask_proposal.dart';
 import 'package:ansi/features/ask/domain/ask_tools.dart';
+import 'package:ansi/features/cook_plan/domain/made_batch.dart';
 import 'package:ansi/features/ingredients/domain/default_amount.dart';
 import 'package:ansi/features/ingredients/domain/ingredient.dart';
 import 'package:ansi/features/planning/domain/plan_change.dart';
@@ -54,7 +55,9 @@ AskPlanContext _context({
   String? me = 'm1',
   DateTime? today,
   List<Member> members = const [_simon, _emma],
+  List<MadeBatch> madeBatches = const [],
 }) => AskPlanContext(
+  madeBatches: madeBatches,
   shape: WeekShape.monday,
   weeks: weeks,
   members: members,
@@ -144,6 +147,90 @@ void main() {
     expect(proposal.rows.first.note, 'new');
     expect(adds.last.eaterIds, ['m1', 'm2']);
     expect(proposal.rows.last.note, contains('for '));
+  });
+
+  group('batches made ahead', () {
+    final jar = MadeBatch(
+      id: 'b1',
+      recipeId: 'r-curry',
+      title: 'Garam Masala',
+      batches: 1,
+      madeOn: DateTime(2026, 10, 18),
+    );
+
+    test('"make a double batch on Sunday" is a row nobody eats, after that '
+        'day’s meals', () {
+      final proposal = buildPlanProposal([
+        {
+          'op': 'make_batch',
+          'recipe_id': 'r-curry',
+          'date': '2026-10-25',
+          'batches': 2,
+        },
+        _change(
+          op: 'add',
+          date: '2026-10-25',
+          slot: 'Dinner',
+          recipeId: 'r-hh',
+        ),
+      ], _context());
+      expect(
+        [for (final r in proposal.rows) '${r.when} | ${r.what} | ${r.note}'],
+        [
+          'Sun 25 Oct · Dinner | Hamburger Helper | new',
+          'Sun 25 Oct · Ahead | Curry | 2 batches, nobody eating it',
+        ],
+      );
+      final make = proposal.changes.whereType<PlanMakeBatch>().single;
+      expect(
+        (make.recipeId, make.batches, make.madeOn),
+        ('r-curry', 2.0, DateTime.utc(2026, 10, 25)),
+      );
+    });
+
+    test('one batch unless said; no batch of nothing, or of no recipe', () {
+      Map<String, Object?> make([Map<String, Object?> more = const {}]) => {
+        'op': 'make_batch',
+        'recipe_id': 'r-curry',
+        'date': '2026-10-25',
+        ...more,
+      };
+      final one = buildPlanProposal([make()], _context());
+      expect((one.changes.single as PlanMakeBatch).batches, 1);
+      for (final bad in [
+        make({'batches': 0}),
+        make({'batches': 'two'}),
+        make({'recipe_id': 'r-nope'}),
+        make({'date': null}),
+      ]) {
+        expect(
+          () => buildPlanProposal([bad], _context()),
+          throwsA(isA<AskToolError>()),
+        );
+      }
+    });
+
+    test('"we’re out of garam masala" says it is all gone, once', () {
+      const finish = {'op': 'finish_batch', 'batch_id': 'b1'};
+      final proposal = buildPlanProposal([
+        finish,
+      ], _context(madeBatches: [jar]));
+      final row = proposal.rows.single;
+      expect(
+        (row.when, row.what, row.note),
+        ('made Sun 18 Oct', 'Garam Masala', 'all gone'),
+      );
+      expect((proposal.changes.single as PlanFinishBatch).batch, jar);
+      for (final (changes, there) in [
+        ([finish, finish], [jar]),
+        ([finish], <MadeBatch>[]),
+      ]) {
+        expect(
+          () => buildPlanProposal(changes, _context(madeBatches: there)),
+          throwsA(isA<AskToolError>()),
+        );
+      }
+    });
   });
 
   test('"move Tuesday\'s curry to Thursday" is one row', () {

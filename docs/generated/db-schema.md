@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — do not edit. Regenerate with `make docs` (scripts/gen_docs.sh). -->
 # Database schema (generated)
 
-Parsed from `supabase/migrations/*.sql` (74 migrations, 48 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
+Parsed from `supabase/migrations/*.sql` (75 migrations, 49 tables). Per table: columns from `create table` plus later `alter table add column`s, whether RLS is enabled, whether the table is in the `powersync` publication, and the migration that introduced it.
 
 **Limitations (honest 90% parse):** indexes, RLS policy bodies, grants,
 functions, triggers, and seed data are not listed — read the migration for
@@ -914,6 +914,22 @@ introduced in `0072_feast_starts_and_edits.sql` · RLS enabled · in the `powers
 | `changes` | `jsonb` | no | not null default '[]' constraint feast_edit_changes_is_array check (jsonb_typeof(changes) = 'array') |
 | `serve_at` | `smallint` | yes | constraint feast_edit_serve_at_range check (serve_at between 0 and 2879) |
 | `edited_at` | `timestamptz` | no | not null |
+| `created_at` | `timestamptz` | no | not null default now() |
+| `updated_at` | `timestamptz` | no | not null default now() |
+| `deleted_at` | `timestamptz` | yes |  |
+
+## `made_batch`
+
+introduced in `0074_made_batch.sql` · RLS enabled · in the `powersync` publication
+
+| Column | Type | Nullable | Details |
+|---|---|---|---|
+| `id` | `uuid` | no | primary key default gen_random_uuid() |
+| `household_id` | `uuid` | no | not null references household(id) |
+| `recipe_id` | `uuid` | no | not null references recipe(id) |
+| `batches` | `numeric` | no | not null constraint made_batch_batches_positive check (batches > 0) |
+| `made_on` | `date` | no | not null |
+| `gone_at` | `timestamptz` | yes |  |
 | `created_at` | `timestamptz` | no | not null default now() |
 | `updated_at` | `timestamptz` | no | not null default now() |
 | `deleted_at` | `timestamptz` | yes |  |

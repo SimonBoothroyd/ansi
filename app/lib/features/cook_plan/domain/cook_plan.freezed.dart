@@ -1170,7 +1170,11 @@ mixin _$CookSession {
 /// live sum of [covers].
  double? get made;/// Whether the cook chose the whole batch: [totalPortions] rounds up to
 /// whole batches, and the spare is made, bought and left over.
- bool get wholeBatch;
+ bool get wholeBatch;/// The batch made ahead this session is (`made_batch.id`), and how many
+/// batches it makes; both null for every other session.
+ String? get madeBatchId; double? get aheadBatches;/// The lines of this batch, and of its sub-recipes, taken from a jar
+/// already made: nothing to cook or buy.
+ List<JarUse> get fromJars;
 /// Create a copy of CookSession
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1181,16 +1185,16 @@ $CookSessionCopyWith<CookSession> get copyWith => _$CookSessionCopyWithImpl<Cook
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CookSession&&(identical(other.recipeId, recipeId) || other.recipeId == recipeId)&&(identical(other.recipeTitle, recipeTitle) || other.recipeTitle == recipeTitle)&&(identical(other.servingsBase, servingsBase) || other.servingsBase == servingsBase)&&(identical(other.cookDay, cookDay) || other.cookDay == cookDay)&&(identical(other.keepsForDays, keepsForDays) || other.keepsForDays == keepsForDays)&&(identical(other.freezable, freezable) || other.freezable == freezable)&&(identical(other.freezerDays, freezerDays) || other.freezerDays == freezerDays)&&const DeepCollectionEquality().equals(other.covers, covers)&&const DeepCollectionEquality().equals(other.demands, demands)&&(identical(other.cookingId, cookingId) || other.cookingId == cookingId)&&(identical(other.made, made) || other.made == made)&&(identical(other.wholeBatch, wholeBatch) || other.wholeBatch == wholeBatch));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CookSession&&(identical(other.recipeId, recipeId) || other.recipeId == recipeId)&&(identical(other.recipeTitle, recipeTitle) || other.recipeTitle == recipeTitle)&&(identical(other.servingsBase, servingsBase) || other.servingsBase == servingsBase)&&(identical(other.cookDay, cookDay) || other.cookDay == cookDay)&&(identical(other.keepsForDays, keepsForDays) || other.keepsForDays == keepsForDays)&&(identical(other.freezable, freezable) || other.freezable == freezable)&&(identical(other.freezerDays, freezerDays) || other.freezerDays == freezerDays)&&const DeepCollectionEquality().equals(other.covers, covers)&&const DeepCollectionEquality().equals(other.demands, demands)&&(identical(other.cookingId, cookingId) || other.cookingId == cookingId)&&(identical(other.made, made) || other.made == made)&&(identical(other.wholeBatch, wholeBatch) || other.wholeBatch == wholeBatch)&&(identical(other.madeBatchId, madeBatchId) || other.madeBatchId == madeBatchId)&&(identical(other.aheadBatches, aheadBatches) || other.aheadBatches == aheadBatches)&&const DeepCollectionEquality().equals(other.fromJars, fromJars));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,recipeId,recipeTitle,servingsBase,cookDay,keepsForDays,freezable,freezerDays,const DeepCollectionEquality().hash(covers),const DeepCollectionEquality().hash(demands),cookingId,made,wholeBatch);
+int get hashCode => Object.hash(runtimeType,recipeId,recipeTitle,servingsBase,cookDay,keepsForDays,freezable,freezerDays,const DeepCollectionEquality().hash(covers),const DeepCollectionEquality().hash(demands),cookingId,made,wholeBatch,madeBatchId,aheadBatches,const DeepCollectionEquality().hash(fromJars));
 
 @override
 String toString() {
-  return 'CookSession(recipeId: $recipeId, recipeTitle: $recipeTitle, servingsBase: $servingsBase, cookDay: $cookDay, keepsForDays: $keepsForDays, freezable: $freezable, freezerDays: $freezerDays, covers: $covers, demands: $demands, cookingId: $cookingId, made: $made, wholeBatch: $wholeBatch)';
+  return 'CookSession(recipeId: $recipeId, recipeTitle: $recipeTitle, servingsBase: $servingsBase, cookDay: $cookDay, keepsForDays: $keepsForDays, freezable: $freezable, freezerDays: $freezerDays, covers: $covers, demands: $demands, cookingId: $cookingId, made: $made, wholeBatch: $wholeBatch, madeBatchId: $madeBatchId, aheadBatches: $aheadBatches, fromJars: $fromJars)';
 }
 
 
@@ -1201,7 +1205,7 @@ abstract mixin class $CookSessionCopyWith<$Res>  {
   factory $CookSessionCopyWith(CookSession value, $Res Function(CookSession) _then) = _$CookSessionCopyWithImpl;
 @useResult
 $Res call({
- String recipeId, String recipeTitle, double? servingsBase, int cookDay, int? keepsForDays, bool freezable, int? freezerDays, List<CoveredMeal> covers, List<ComponentDemand> demands, String? cookingId, double? made, bool wholeBatch
+ String recipeId, String recipeTitle, double? servingsBase, int cookDay, int? keepsForDays, bool freezable, int? freezerDays, List<CoveredMeal> covers, List<ComponentDemand> demands, String? cookingId, double? made, bool wholeBatch, String? madeBatchId, double? aheadBatches, List<JarUse> fromJars
 });
 
 
@@ -1218,7 +1222,7 @@ class _$CookSessionCopyWithImpl<$Res>
 
 /// Create a copy of CookSession
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? recipeId = null,Object? recipeTitle = null,Object? servingsBase = freezed,Object? cookDay = null,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? covers = null,Object? demands = null,Object? cookingId = freezed,Object? made = freezed,Object? wholeBatch = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? recipeId = null,Object? recipeTitle = null,Object? servingsBase = freezed,Object? cookDay = null,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? covers = null,Object? demands = null,Object? cookingId = freezed,Object? made = freezed,Object? wholeBatch = null,Object? madeBatchId = freezed,Object? aheadBatches = freezed,Object? fromJars = null,}) {
   return _then(_self.copyWith(
 recipeId: null == recipeId ? _self.recipeId : recipeId // ignore: cast_nullable_to_non_nullable
 as String,recipeTitle: null == recipeTitle ? _self.recipeTitle : recipeTitle // ignore: cast_nullable_to_non_nullable
@@ -1232,7 +1236,10 @@ as List<CoveredMeal>,demands: null == demands ? _self.demands : demands // ignor
 as List<ComponentDemand>,cookingId: freezed == cookingId ? _self.cookingId : cookingId // ignore: cast_nullable_to_non_nullable
 as String?,made: freezed == made ? _self.made : made // ignore: cast_nullable_to_non_nullable
 as double?,wholeBatch: null == wholeBatch ? _self.wholeBatch : wholeBatch // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,madeBatchId: freezed == madeBatchId ? _self.madeBatchId : madeBatchId // ignore: cast_nullable_to_non_nullable
+as String?,aheadBatches: freezed == aheadBatches ? _self.aheadBatches : aheadBatches // ignore: cast_nullable_to_non_nullable
+as double?,fromJars: null == fromJars ? _self.fromJars : fromJars // ignore: cast_nullable_to_non_nullable
+as List<JarUse>,
   ));
 }
 
@@ -1317,10 +1324,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String recipeId,  String recipeTitle,  double? servingsBase,  int cookDay,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CoveredMeal> covers,  List<ComponentDemand> demands,  String? cookingId,  double? made,  bool wholeBatch)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String recipeId,  String recipeTitle,  double? servingsBase,  int cookDay,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CoveredMeal> covers,  List<ComponentDemand> demands,  String? cookingId,  double? made,  bool wholeBatch,  String? madeBatchId,  double? aheadBatches,  List<JarUse> fromJars)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CookSession() when $default != null:
-return $default(_that.recipeId,_that.recipeTitle,_that.servingsBase,_that.cookDay,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.covers,_that.demands,_that.cookingId,_that.made,_that.wholeBatch);case _:
+return $default(_that.recipeId,_that.recipeTitle,_that.servingsBase,_that.cookDay,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.covers,_that.demands,_that.cookingId,_that.made,_that.wholeBatch,_that.madeBatchId,_that.aheadBatches,_that.fromJars);case _:
   return orElse();
 
 }
@@ -1338,10 +1345,10 @@ return $default(_that.recipeId,_that.recipeTitle,_that.servingsBase,_that.cookDa
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String recipeId,  String recipeTitle,  double? servingsBase,  int cookDay,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CoveredMeal> covers,  List<ComponentDemand> demands,  String? cookingId,  double? made,  bool wholeBatch)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String recipeId,  String recipeTitle,  double? servingsBase,  int cookDay,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CoveredMeal> covers,  List<ComponentDemand> demands,  String? cookingId,  double? made,  bool wholeBatch,  String? madeBatchId,  double? aheadBatches,  List<JarUse> fromJars)  $default,) {final _that = this;
 switch (_that) {
 case _CookSession():
-return $default(_that.recipeId,_that.recipeTitle,_that.servingsBase,_that.cookDay,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.covers,_that.demands,_that.cookingId,_that.made,_that.wholeBatch);case _:
+return $default(_that.recipeId,_that.recipeTitle,_that.servingsBase,_that.cookDay,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.covers,_that.demands,_that.cookingId,_that.made,_that.wholeBatch,_that.madeBatchId,_that.aheadBatches,_that.fromJars);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1358,10 +1365,10 @@ return $default(_that.recipeId,_that.recipeTitle,_that.servingsBase,_that.cookDa
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String recipeId,  String recipeTitle,  double? servingsBase,  int cookDay,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CoveredMeal> covers,  List<ComponentDemand> demands,  String? cookingId,  double? made,  bool wholeBatch)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String recipeId,  String recipeTitle,  double? servingsBase,  int cookDay,  int? keepsForDays,  bool freezable,  int? freezerDays,  List<CoveredMeal> covers,  List<ComponentDemand> demands,  String? cookingId,  double? made,  bool wholeBatch,  String? madeBatchId,  double? aheadBatches,  List<JarUse> fromJars)?  $default,) {final _that = this;
 switch (_that) {
 case _CookSession() when $default != null:
-return $default(_that.recipeId,_that.recipeTitle,_that.servingsBase,_that.cookDay,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.covers,_that.demands,_that.cookingId,_that.made,_that.wholeBatch);case _:
+return $default(_that.recipeId,_that.recipeTitle,_that.servingsBase,_that.cookDay,_that.keepsForDays,_that.freezable,_that.freezerDays,_that.covers,_that.demands,_that.cookingId,_that.made,_that.wholeBatch,_that.madeBatchId,_that.aheadBatches,_that.fromJars);case _:
   return null;
 
 }
@@ -1373,7 +1380,7 @@ return $default(_that.recipeId,_that.recipeTitle,_that.servingsBase,_that.cookDa
 
 
 class _CookSession extends CookSession {
-  const _CookSession({required this.recipeId, required this.recipeTitle, required this.servingsBase, required this.cookDay, this.keepsForDays, this.freezable = false, this.freezerDays, final  List<CoveredMeal> covers = const <CoveredMeal>[], final  List<ComponentDemand> demands = const <ComponentDemand>[], this.cookingId, this.made, this.wholeBatch = false}): _covers = covers,_demands = demands,super._();
+  const _CookSession({required this.recipeId, required this.recipeTitle, required this.servingsBase, required this.cookDay, this.keepsForDays, this.freezable = false, this.freezerDays, final  List<CoveredMeal> covers = const <CoveredMeal>[], final  List<ComponentDemand> demands = const <ComponentDemand>[], this.cookingId, this.made, this.wholeBatch = false, this.madeBatchId, this.aheadBatches, final  List<JarUse> fromJars = const <JarUse>[]}): _covers = covers,_demands = demands,_fromJars = fromJars,super._();
   
 
 @override final  String recipeId;
@@ -1416,6 +1423,21 @@ class _CookSession extends CookSession {
 /// Whether the cook chose the whole batch: [totalPortions] rounds up to
 /// whole batches, and the spare is made, bought and left over.
 @override@JsonKey() final  bool wholeBatch;
+/// The batch made ahead this session is (`made_batch.id`), and how many
+/// batches it makes; both null for every other session.
+@override final  String? madeBatchId;
+@override final  double? aheadBatches;
+/// The lines of this batch, and of its sub-recipes, taken from a jar
+/// already made: nothing to cook or buy.
+ final  List<JarUse> _fromJars;
+/// The lines of this batch, and of its sub-recipes, taken from a jar
+/// already made: nothing to cook or buy.
+@override@JsonKey() List<JarUse> get fromJars {
+  if (_fromJars is EqualUnmodifiableListView) return _fromJars;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_fromJars);
+}
+
 
 /// Create a copy of CookSession
 /// with the given fields replaced by the non-null parameter values.
@@ -1427,16 +1449,16 @@ _$CookSessionCopyWith<_CookSession> get copyWith => __$CookSessionCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CookSession&&(identical(other.recipeId, recipeId) || other.recipeId == recipeId)&&(identical(other.recipeTitle, recipeTitle) || other.recipeTitle == recipeTitle)&&(identical(other.servingsBase, servingsBase) || other.servingsBase == servingsBase)&&(identical(other.cookDay, cookDay) || other.cookDay == cookDay)&&(identical(other.keepsForDays, keepsForDays) || other.keepsForDays == keepsForDays)&&(identical(other.freezable, freezable) || other.freezable == freezable)&&(identical(other.freezerDays, freezerDays) || other.freezerDays == freezerDays)&&const DeepCollectionEquality().equals(other._covers, _covers)&&const DeepCollectionEquality().equals(other._demands, _demands)&&(identical(other.cookingId, cookingId) || other.cookingId == cookingId)&&(identical(other.made, made) || other.made == made)&&(identical(other.wholeBatch, wholeBatch) || other.wholeBatch == wholeBatch));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CookSession&&(identical(other.recipeId, recipeId) || other.recipeId == recipeId)&&(identical(other.recipeTitle, recipeTitle) || other.recipeTitle == recipeTitle)&&(identical(other.servingsBase, servingsBase) || other.servingsBase == servingsBase)&&(identical(other.cookDay, cookDay) || other.cookDay == cookDay)&&(identical(other.keepsForDays, keepsForDays) || other.keepsForDays == keepsForDays)&&(identical(other.freezable, freezable) || other.freezable == freezable)&&(identical(other.freezerDays, freezerDays) || other.freezerDays == freezerDays)&&const DeepCollectionEquality().equals(other._covers, _covers)&&const DeepCollectionEquality().equals(other._demands, _demands)&&(identical(other.cookingId, cookingId) || other.cookingId == cookingId)&&(identical(other.made, made) || other.made == made)&&(identical(other.wholeBatch, wholeBatch) || other.wholeBatch == wholeBatch)&&(identical(other.madeBatchId, madeBatchId) || other.madeBatchId == madeBatchId)&&(identical(other.aheadBatches, aheadBatches) || other.aheadBatches == aheadBatches)&&const DeepCollectionEquality().equals(other._fromJars, _fromJars));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,recipeId,recipeTitle,servingsBase,cookDay,keepsForDays,freezable,freezerDays,const DeepCollectionEquality().hash(_covers),const DeepCollectionEquality().hash(_demands),cookingId,made,wholeBatch);
+int get hashCode => Object.hash(runtimeType,recipeId,recipeTitle,servingsBase,cookDay,keepsForDays,freezable,freezerDays,const DeepCollectionEquality().hash(_covers),const DeepCollectionEquality().hash(_demands),cookingId,made,wholeBatch,madeBatchId,aheadBatches,const DeepCollectionEquality().hash(_fromJars));
 
 @override
 String toString() {
-  return 'CookSession(recipeId: $recipeId, recipeTitle: $recipeTitle, servingsBase: $servingsBase, cookDay: $cookDay, keepsForDays: $keepsForDays, freezable: $freezable, freezerDays: $freezerDays, covers: $covers, demands: $demands, cookingId: $cookingId, made: $made, wholeBatch: $wholeBatch)';
+  return 'CookSession(recipeId: $recipeId, recipeTitle: $recipeTitle, servingsBase: $servingsBase, cookDay: $cookDay, keepsForDays: $keepsForDays, freezable: $freezable, freezerDays: $freezerDays, covers: $covers, demands: $demands, cookingId: $cookingId, made: $made, wholeBatch: $wholeBatch, madeBatchId: $madeBatchId, aheadBatches: $aheadBatches, fromJars: $fromJars)';
 }
 
 
@@ -1447,7 +1469,7 @@ abstract mixin class _$CookSessionCopyWith<$Res> implements $CookSessionCopyWith
   factory _$CookSessionCopyWith(_CookSession value, $Res Function(_CookSession) _then) = __$CookSessionCopyWithImpl;
 @override @useResult
 $Res call({
- String recipeId, String recipeTitle, double? servingsBase, int cookDay, int? keepsForDays, bool freezable, int? freezerDays, List<CoveredMeal> covers, List<ComponentDemand> demands, String? cookingId, double? made, bool wholeBatch
+ String recipeId, String recipeTitle, double? servingsBase, int cookDay, int? keepsForDays, bool freezable, int? freezerDays, List<CoveredMeal> covers, List<ComponentDemand> demands, String? cookingId, double? made, bool wholeBatch, String? madeBatchId, double? aheadBatches, List<JarUse> fromJars
 });
 
 
@@ -1464,7 +1486,7 @@ class __$CookSessionCopyWithImpl<$Res>
 
 /// Create a copy of CookSession
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? recipeId = null,Object? recipeTitle = null,Object? servingsBase = freezed,Object? cookDay = null,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? covers = null,Object? demands = null,Object? cookingId = freezed,Object? made = freezed,Object? wholeBatch = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? recipeId = null,Object? recipeTitle = null,Object? servingsBase = freezed,Object? cookDay = null,Object? keepsForDays = freezed,Object? freezable = null,Object? freezerDays = freezed,Object? covers = null,Object? demands = null,Object? cookingId = freezed,Object? made = freezed,Object? wholeBatch = null,Object? madeBatchId = freezed,Object? aheadBatches = freezed,Object? fromJars = null,}) {
   return _then(_CookSession(
 recipeId: null == recipeId ? _self.recipeId : recipeId // ignore: cast_nullable_to_non_nullable
 as String,recipeTitle: null == recipeTitle ? _self.recipeTitle : recipeTitle // ignore: cast_nullable_to_non_nullable
@@ -1478,7 +1500,10 @@ as List<CoveredMeal>,demands: null == demands ? _self._demands : demands // igno
 as List<ComponentDemand>,cookingId: freezed == cookingId ? _self.cookingId : cookingId // ignore: cast_nullable_to_non_nullable
 as String?,made: freezed == made ? _self.made : made // ignore: cast_nullable_to_non_nullable
 as double?,wholeBatch: null == wholeBatch ? _self.wholeBatch : wholeBatch // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,madeBatchId: freezed == madeBatchId ? _self.madeBatchId : madeBatchId // ignore: cast_nullable_to_non_nullable
+as String?,aheadBatches: freezed == aheadBatches ? _self.aheadBatches : aheadBatches // ignore: cast_nullable_to_non_nullable
+as double?,fromJars: null == fromJars ? _self._fromJars : fromJars // ignore: cast_nullable_to_non_nullable
+as List<JarUse>,
   ));
 }
 
@@ -1760,6 +1785,304 @@ as int?,freezable: null == freezable ? _self.freezable : freezable // ignore: ca
 as bool,freezerDays: freezed == freezerDays ? _self.freezerDays : freezerDays // ignore: cast_nullable_to_non_nullable
 as int?,sessions: null == sessions ? _self._sessions : sessions // ignore: cast_nullable_to_non_nullable
 as List<CookSession>,
+  ));
+}
+
+
+}
+
+/// @nodoc
+mixin _$JarUse {
+
+ String get recipeId; String get title; DateTime get madeOn;/// The `recipe_line_item` that names the sub-recipe.
+ String get lineId;/// Whether the jar is past its date on the day it is used.
+ bool get pastDate;/// The amount the batch takes, scaled to it; null on a numberless line.
+ double? get quantity; Unit? get unit;/// The sub-recipe's own word the line was said in, when it still has it.
+ RecipeMeasure? get measure;/// The same amount in batches of the sub-recipe, null when the line's
+/// words cannot say it. Only the week's cost reads it.
+ double? get batches;/// The title of the sub-recipe whose line this is, null at depth one.
+ String? get via;
+/// Create a copy of JarUse
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$JarUseCopyWith<JarUse> get copyWith => _$JarUseCopyWithImpl<JarUse>(this as JarUse, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is JarUse&&(identical(other.recipeId, recipeId) || other.recipeId == recipeId)&&(identical(other.title, title) || other.title == title)&&(identical(other.madeOn, madeOn) || other.madeOn == madeOn)&&(identical(other.lineId, lineId) || other.lineId == lineId)&&(identical(other.pastDate, pastDate) || other.pastDate == pastDate)&&(identical(other.quantity, quantity) || other.quantity == quantity)&&(identical(other.unit, unit) || other.unit == unit)&&(identical(other.measure, measure) || other.measure == measure)&&(identical(other.batches, batches) || other.batches == batches)&&(identical(other.via, via) || other.via == via));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,recipeId,title,madeOn,lineId,pastDate,quantity,unit,measure,batches,via);
+
+@override
+String toString() {
+  return 'JarUse(recipeId: $recipeId, title: $title, madeOn: $madeOn, lineId: $lineId, pastDate: $pastDate, quantity: $quantity, unit: $unit, measure: $measure, batches: $batches, via: $via)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $JarUseCopyWith<$Res>  {
+  factory $JarUseCopyWith(JarUse value, $Res Function(JarUse) _then) = _$JarUseCopyWithImpl;
+@useResult
+$Res call({
+ String recipeId, String title, DateTime madeOn, String lineId, bool pastDate, double? quantity, Unit? unit, RecipeMeasure? measure, double? batches, String? via
+});
+
+
+
+
+}
+/// @nodoc
+class _$JarUseCopyWithImpl<$Res>
+    implements $JarUseCopyWith<$Res> {
+  _$JarUseCopyWithImpl(this._self, this._then);
+
+  final JarUse _self;
+  final $Res Function(JarUse) _then;
+
+/// Create a copy of JarUse
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? recipeId = null,Object? title = null,Object? madeOn = null,Object? lineId = null,Object? pastDate = null,Object? quantity = freezed,Object? unit = freezed,Object? measure = freezed,Object? batches = freezed,Object? via = freezed,}) {
+  return _then(_self.copyWith(
+recipeId: null == recipeId ? _self.recipeId : recipeId // ignore: cast_nullable_to_non_nullable
+as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
+as String,madeOn: null == madeOn ? _self.madeOn : madeOn // ignore: cast_nullable_to_non_nullable
+as DateTime,lineId: null == lineId ? _self.lineId : lineId // ignore: cast_nullable_to_non_nullable
+as String,pastDate: null == pastDate ? _self.pastDate : pastDate // ignore: cast_nullable_to_non_nullable
+as bool,quantity: freezed == quantity ? _self.quantity : quantity // ignore: cast_nullable_to_non_nullable
+as double?,unit: freezed == unit ? _self.unit : unit // ignore: cast_nullable_to_non_nullable
+as Unit?,measure: freezed == measure ? _self.measure : measure // ignore: cast_nullable_to_non_nullable
+as RecipeMeasure?,batches: freezed == batches ? _self.batches : batches // ignore: cast_nullable_to_non_nullable
+as double?,via: freezed == via ? _self.via : via // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [JarUse].
+extension JarUsePatterns on JarUse {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _JarUse value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _JarUse() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _JarUse value)  $default,){
+final _that = this;
+switch (_that) {
+case _JarUse():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _JarUse value)?  $default,){
+final _that = this;
+switch (_that) {
+case _JarUse() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String recipeId,  String title,  DateTime madeOn,  String lineId,  bool pastDate,  double? quantity,  Unit? unit,  RecipeMeasure? measure,  double? batches,  String? via)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _JarUse() when $default != null:
+return $default(_that.recipeId,_that.title,_that.madeOn,_that.lineId,_that.pastDate,_that.quantity,_that.unit,_that.measure,_that.batches,_that.via);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String recipeId,  String title,  DateTime madeOn,  String lineId,  bool pastDate,  double? quantity,  Unit? unit,  RecipeMeasure? measure,  double? batches,  String? via)  $default,) {final _that = this;
+switch (_that) {
+case _JarUse():
+return $default(_that.recipeId,_that.title,_that.madeOn,_that.lineId,_that.pastDate,_that.quantity,_that.unit,_that.measure,_that.batches,_that.via);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String recipeId,  String title,  DateTime madeOn,  String lineId,  bool pastDate,  double? quantity,  Unit? unit,  RecipeMeasure? measure,  double? batches,  String? via)?  $default,) {final _that = this;
+switch (_that) {
+case _JarUse() when $default != null:
+return $default(_that.recipeId,_that.title,_that.madeOn,_that.lineId,_that.pastDate,_that.quantity,_that.unit,_that.measure,_that.batches,_that.via);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class _JarUse implements JarUse {
+  const _JarUse({required this.recipeId, required this.title, required this.madeOn, required this.lineId, this.pastDate = false, this.quantity, this.unit, this.measure, this.batches, this.via});
+  
+
+@override final  String recipeId;
+@override final  String title;
+@override final  DateTime madeOn;
+/// The `recipe_line_item` that names the sub-recipe.
+@override final  String lineId;
+/// Whether the jar is past its date on the day it is used.
+@override@JsonKey() final  bool pastDate;
+/// The amount the batch takes, scaled to it; null on a numberless line.
+@override final  double? quantity;
+@override final  Unit? unit;
+/// The sub-recipe's own word the line was said in, when it still has it.
+@override final  RecipeMeasure? measure;
+/// The same amount in batches of the sub-recipe, null when the line's
+/// words cannot say it. Only the week's cost reads it.
+@override final  double? batches;
+/// The title of the sub-recipe whose line this is, null at depth one.
+@override final  String? via;
+
+/// Create a copy of JarUse
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$JarUseCopyWith<_JarUse> get copyWith => __$JarUseCopyWithImpl<_JarUse>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _JarUse&&(identical(other.recipeId, recipeId) || other.recipeId == recipeId)&&(identical(other.title, title) || other.title == title)&&(identical(other.madeOn, madeOn) || other.madeOn == madeOn)&&(identical(other.lineId, lineId) || other.lineId == lineId)&&(identical(other.pastDate, pastDate) || other.pastDate == pastDate)&&(identical(other.quantity, quantity) || other.quantity == quantity)&&(identical(other.unit, unit) || other.unit == unit)&&(identical(other.measure, measure) || other.measure == measure)&&(identical(other.batches, batches) || other.batches == batches)&&(identical(other.via, via) || other.via == via));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,recipeId,title,madeOn,lineId,pastDate,quantity,unit,measure,batches,via);
+
+@override
+String toString() {
+  return 'JarUse(recipeId: $recipeId, title: $title, madeOn: $madeOn, lineId: $lineId, pastDate: $pastDate, quantity: $quantity, unit: $unit, measure: $measure, batches: $batches, via: $via)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$JarUseCopyWith<$Res> implements $JarUseCopyWith<$Res> {
+  factory _$JarUseCopyWith(_JarUse value, $Res Function(_JarUse) _then) = __$JarUseCopyWithImpl;
+@override @useResult
+$Res call({
+ String recipeId, String title, DateTime madeOn, String lineId, bool pastDate, double? quantity, Unit? unit, RecipeMeasure? measure, double? batches, String? via
+});
+
+
+
+
+}
+/// @nodoc
+class __$JarUseCopyWithImpl<$Res>
+    implements _$JarUseCopyWith<$Res> {
+  __$JarUseCopyWithImpl(this._self, this._then);
+
+  final _JarUse _self;
+  final $Res Function(_JarUse) _then;
+
+/// Create a copy of JarUse
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? recipeId = null,Object? title = null,Object? madeOn = null,Object? lineId = null,Object? pastDate = null,Object? quantity = freezed,Object? unit = freezed,Object? measure = freezed,Object? batches = freezed,Object? via = freezed,}) {
+  return _then(_JarUse(
+recipeId: null == recipeId ? _self.recipeId : recipeId // ignore: cast_nullable_to_non_nullable
+as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
+as String,madeOn: null == madeOn ? _self.madeOn : madeOn // ignore: cast_nullable_to_non_nullable
+as DateTime,lineId: null == lineId ? _self.lineId : lineId // ignore: cast_nullable_to_non_nullable
+as String,pastDate: null == pastDate ? _self.pastDate : pastDate // ignore: cast_nullable_to_non_nullable
+as bool,quantity: freezed == quantity ? _self.quantity : quantity // ignore: cast_nullable_to_non_nullable
+as double?,unit: freezed == unit ? _self.unit : unit // ignore: cast_nullable_to_non_nullable
+as Unit?,measure: freezed == measure ? _self.measure : measure // ignore: cast_nullable_to_non_nullable
+as RecipeMeasure?,batches: freezed == batches ? _self.batches : batches // ignore: cast_nullable_to_non_nullable
+as double?,via: freezed == via ? _self.via : via // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

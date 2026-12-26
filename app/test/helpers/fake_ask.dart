@@ -5,6 +5,7 @@ import 'package:ansi/features/ask/domain/ask_proposal.dart';
 import 'package:ansi/features/ask/domain/ask_repository.dart';
 import 'package:ansi/features/ask/domain/ask_tool_runner.dart';
 import 'package:ansi/features/cook_plan/domain/cook_plan.dart';
+import 'package:ansi/features/cook_plan/domain/made_batch.dart';
 import 'package:ansi/features/ingredients/domain/ingredient.dart';
 import 'package:ansi/features/planning/domain/planning.dart';
 import 'package:ansi/features/shopping/domain/shopping.dart';
@@ -101,6 +102,7 @@ class FakeAskHousehold {
     this.ingredients = const [],
     this.me,
     this.cookPlan = const CookPlan(),
+    this.madeBatches = const [],
     this.shoppingList = const ShoppingList(),
     this.previous,
     DateTime? today,
@@ -112,6 +114,7 @@ class FakeAskHousehold {
   final List<Ingredient> ingredients;
   final String? me;
   final CookPlan cookPlan;
+  final List<MadeBatch> madeBatches;
   final ShoppingList shoppingList;
   final WeekPlan? previous;
   final DateTime today;
@@ -128,6 +131,7 @@ class FakeAskHousehold {
     previousWeek: (_) async => previous,
     members: () async => members,
     me: (_) => me,
+    madeBatches: () async => madeBatches,
     cookPlan: (_) async => cookPlan,
     shoppingList: (_) async => shoppingList,
     shopTotal: (item) => item.totals.isEmpty ? '—' : 'some',

@@ -22,6 +22,7 @@ import '../../../core/week_shape.dart';
 import '../../../shared/ansi_micro_label.dart';
 import '../../../shared/ansi_modals.dart';
 import '../../../shared/ansi_sheet_shell.dart';
+import '../../../shared/ansi_tap.dart';
 import '../../../shared/write.dart';
 import '../../account/data/household_providers.dart';
 import '../../cook_plan/domain/cook_plan.dart';
@@ -131,13 +132,15 @@ Future<SnackMeal?> askSnackAmount(
 }
 
 /// Opens the confirm sheet for [target] on [dayOfWeek], pre-selecting [slot].
-Future<void> showConfirmMealSheet(
+/// Resolves to true when the cook would rather make a batch of it ahead,
+/// which the caller then asks about.
+Future<bool> showConfirmMealSheet(
   BuildContext context, {
   required DateTime weekStart,
   required int dayOfWeek,
   required String slot,
   required MealTarget target,
-}) {
+}) async {
   if (target case RecipeMeal(:final recipe)) {
     // Each Add starts from the week's answer. Picks a closed sheet left are
     // never this one's: cleared here, before the first frame can draw them,
@@ -147,15 +150,16 @@ Future<void> showConfirmMealSheet(
       listen: false,
     ).invalidate(optionalPicksProvider(isoDateOf(weekStart), recipe.id));
   }
-  return showAnsiSheet<void>(
-    context: context,
-    builder: (_) => _ConfirmMealSheet(
-      weekStart: weekStart,
-      dayOfWeek: dayOfWeek,
-      slot: slot,
-      target: target,
-    ),
-  );
+  return await showAnsiSheet<bool>(
+        context: context,
+        builder: (_) => _ConfirmMealSheet(
+          weekStart: weekStart,
+          dayOfWeek: dayOfWeek,
+          slot: slot,
+          target: target,
+        ),
+      ) ??
+      false;
 }
 
 class _ConfirmMealSheet extends HookConsumerWidget {
@@ -383,7 +387,7 @@ class _ConfirmMealSheet extends HookConsumerWidget {
         saving.value = false;
         return;
       }
-      popIfCurrent<void>(context);
+      popIfCurrent<bool>(context, false);
     }
 
     return AnsiSheetShell(
@@ -522,6 +526,20 @@ class _ConfirmMealSheet extends HookConsumerWidget {
               : add,
           child: Text('Add to ${shape.labelFull(dayOfWeek)}'),
         ),
+        // Under the meal: for a dish that serves people, a batch is the
+        // rarer thing to want.
+        if (target is RecipeMeal && fromPot == null)
+          Center(
+            child: AnsiTap(
+              onTap: () => popIfCurrent<bool>(context, true),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              child: Text(
+                'Nobody eating it? Make a batch ahead',
+                textAlign: TextAlign.center,
+                style: ansiSans(size: 13, color: AnsiColors.herbDeep),
+              ),
+            ),
+          ),
       ],
     );
   }

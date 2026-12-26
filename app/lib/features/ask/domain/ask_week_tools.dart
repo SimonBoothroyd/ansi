@@ -14,6 +14,7 @@ import '../../../core/units/number_format.dart';
 import '../../../core/units/portions.dart';
 import '../../../core/week_shape.dart';
 import '../../cook_plan/domain/cook_plan.dart';
+import '../../cook_plan/domain/made_batch.dart';
 import '../../ingredients/domain/allowed_units.dart';
 import '../../ingredients/domain/ingredient.dart';
 import '../../planning/domain/planning.dart';
@@ -123,13 +124,20 @@ String weekResult(
 }
 
 /// `cook_sessions`: the derived batches of the week beginning [weekStart],
-/// on their cook days; [day] narrows to the batches cooked that date.
+/// on their cook days; [day] narrows to the batches cooked that date. What a
+/// batch takes from a jar is named under it, and every jar of [made] on hand
+/// [today] is listed whatever the week.
 String cookSessionsResult(
   CookPlan plan, {
   required DateTime weekStart,
   required WeekShape shape,
   DateTime? day,
+  List<MadeBatch> made = const [],
+  DateTime? today,
 }) {
+  final onShelf = today == null
+      ? const <MadeBatch>[]
+      : onHand(made, DateTime(today.year, today.month, today.day));
   String dated(int offset) =>
       askDayLabel(shape, shape.dateFor(weekStart, offset));
   final sessions = [
@@ -145,11 +153,13 @@ String cookSessionsResult(
             'cook_on': dated(s.cookDay),
             'recipe': s.recipeTitle,
             'recipe_id': s.recipeId,
-            if (s.isComponent)
+            if (!s.isMeal)
               'batches': formatFraction(s.batchesToCook!)
             else
               'portions': formatPortions(s.totalPortions),
-            if (s.isComponent)
+            if (s.isMadeAhead)
+              'for': 'nobody: made ahead, to use later'
+            else if (s.isComponent)
               'for': s.demandedBy
             else
               'eaten': [
@@ -157,8 +167,24 @@ String cookSessionsResult(
               ],
             if (s.hasFreezerRescue)
               'frozen_for': [for (final d in s.frozenDays) dated(d)],
+            if (s.fromJars.isNotEmpty)
+              'already_made': [for (final j in s.fromJars) j.title],
           },
     ],
+    if (onShelf.isNotEmpty)
+      'made_ahead': [
+        for (final b in onShelf)
+          {
+            'batch_id': b.id,
+            'recipe': b.title,
+            'recipe_id': b.recipeId,
+            'made_on': askDayLabel(shape, b.madeOn),
+            if (b.goodTill case final till?)
+              'good_till': askDayLabel(shape, till),
+            if (b.pastDateOn(DateTime(today!.year, today.month, today.day)))
+              'past_its_date': true,
+          },
+      ],
     if (plan.gaps.isNotEmpty)
       'cannot_work_out': [for (final g in plan.gaps) g.title],
     if (plan.mealGaps.isNotEmpty)

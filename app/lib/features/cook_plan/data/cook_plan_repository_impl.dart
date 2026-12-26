@@ -23,6 +23,7 @@ import '../domain/cook_plan.dart';
 import '../domain/cook_plan_repository.dart';
 import '../domain/leftovers.dart' show dateOfDay;
 import 'cooking_store.dart';
+import 'made_batch_repository_impl.dart' show loadMadeBatches;
 
 class SqliteCookPlanRepository implements CookPlanRepository {
   const SqliteCookPlanRepository(this._db);
@@ -41,7 +42,7 @@ class SqliteCookPlanRepository implements CookPlanRepository {
     return _db
         .watch(
           'SELECT wp.id, pe.id, r.keeps_for_days, g.id, li.id, hm.id, '
-          'wro.id, rm.id, me.id, c.id, cc.id '
+          'wro.id, rm.id, me.id, c.id, cc.id, mb.id '
           'FROM week_plan wp '
           'LEFT JOIN plan_entry pe '
           'ON pe.week_plan_id = wp.id AND pe.deleted_at IS NULL '
@@ -61,6 +62,9 @@ class SqliteCookPlanRepository implements CookPlanRepository {
           // Not tied to the week, so cross-joined purely to be watched.
           'LEFT JOIN recipe_measure rm ON 1 = 1 '
           'LEFT JOIN household_member hm ON 1 = 1 '
+          // A batch made ahead is dated, not tied to the week's row: a week
+          // with no meals can still cook one.
+          'LEFT JOIN made_batch mb ON 1 = 1 '
           'WHERE wp.week_start_date = ? AND wp.deleted_at IS NULL LIMIT 1',
           parameters: [key],
         )
@@ -90,6 +94,8 @@ Future<CookPlan> loadCookPlan(
           )
         : const {},
     eatenFromEarlier: planned.eatenFromEarlier,
+    jars: components ? await loadMadeBatches(db) : const [],
+    weekStart: DateTime.parse(weekKey),
   );
 }
 

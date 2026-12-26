@@ -17,6 +17,7 @@ import '../../recipes/presentation/recipe_editor_landing.dart';
 import '../domain/cook_plan.dart';
 import '../domain/leftovers.dart';
 import 'leftover_format.dart' show leftoverWarningWords;
+import 'made_batch_format.dart';
 
 /// The batch multiplier, e.g. `×1`, `×1.5`, `×0.75`.
 String formatScale(double factor) => '×${formatAmount(factor)}';
@@ -94,6 +95,7 @@ String recipeSummaryLine(RecipeCookPlan recipe, {bool editedThisWeek = false}) {
 /// "covers Mon dinner · 2¼ portions spare".
 String coversLine(CookSession session, WeekShape shape, {double? spare}) {
   // A component session covers no meals, so the line names the plans it serves.
+  if (session.isMadeAhead) return madeAheadLine(session);
   if (session.isComponent) return 'covers ${session.demandedBy.join(' + ')}';
 
   return _coversMeals(
@@ -583,8 +585,9 @@ class SessionSpeech {
     final nudge = wholeBatchNudgeFor(session);
     final whole = nudge != null && session.wholeBatch;
     final component = session.isComponent;
-    final cooked = !component && wasCooked(session);
-    final byTicks = weekStart == null || today == null || component
+    final ahead = session.isMadeAhead;
+    final cooked = session.isMeal && wasCooked(session);
+    final byTicks = weekStart == null || today == null || !session.isMeal
         ? null
         : cookDayOf(session, weekStart, today);
     final cookDay = byTicks ?? session.cookDay;
@@ -596,7 +599,9 @@ class SessionSpeech {
     final factor = whole ? nudge.factor.toDouble() : session.exactScaleFactor;
     final portions = whole ? nudge.batchPortions : session.plannedPortions;
     return SessionSpeech(
-      when: component
+      when: ahead
+          ? 'Make $day'
+          : component
           // A component batch has to be ready BY its parents' cook day, not on
           // one of its own.
           ? componentWhenLabel(session.demands.map((d) => d.cookDay), shape)
@@ -605,14 +610,22 @@ class SessionSpeech {
           : 'Cook $day',
       cooked: cooked && byTicks != null,
       // A batch of one recipe goes without saying.
-      scaleShown: component || (factor - 1).abs() >= 1e-9,
-      scale: component
+      scaleShown: component || ahead || (factor - 1).abs() >= 1e-9,
+      scale: ahead
+          ? batchCountText(factor)
+          : component
           ? componentScaleLabel(session)
           : batchSize(factor, portions),
-      trackScale: component
+      trackScale: component || ahead
           ? formatScale(session.batchesToCook ?? 0)
           : batchTick(factor, portions),
-      covers: component
+      covers: ahead
+          ? madeAheadLine(
+              session,
+              denomination: denomination,
+              weekStart: weekStart,
+            )
+          : component
           ? componentCoversLine(session, shape, denomination: denomination)
           : coversLine(
               session,

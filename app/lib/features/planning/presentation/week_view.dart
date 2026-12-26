@@ -30,6 +30,7 @@ import '../../ask/presentation/ask_door.dart';
 import '../../cook_plan/domain/cook_plan.dart';
 import '../../cook_plan/presentation/cook_view_models.dart';
 import '../../cook_plan/presentation/leftovers_view.dart' show LeftoversDoor;
+import '../../cook_plan/presentation/made_batch_view_models.dart';
 import '../../feast/presentation/feast_form_sheet.dart';
 import '../../feast/presentation/feast_week_row.dart';
 import '../../receipts/data/receipt_providers.dart';
@@ -37,6 +38,8 @@ import '../../recipes/domain/line_override.dart';
 import '../domain/planning.dart';
 import 'confirm_meal_sheet.dart';
 import 'copy_last_week.dart';
+import 'made_batch_rows.dart';
+import 'make_batch_sheet.dart';
 import 'recipe_picker_sheet.dart';
 import 'week_format.dart';
 import 'week_header.dart';
@@ -49,6 +52,7 @@ import 'week_widgets.dart';
 /// The add flow: pick a recipe, ingredient or meal out, then confirm slot,
 /// eaters and portions. The slot starts on the day's first unfilled default
 /// ([defaultMealSlot]). A bare ingredient stops at the quantity sheet first.
+/// A recipe can be made ahead instead, with nobody eating it.
 Future<void> _addMealFlow(
   BuildContext context,
   WidgetRef ref, {
@@ -86,15 +90,31 @@ Future<void> _addMealFlow(
       target = OutMeal(label);
   }
 
-  await showConfirmMealSheet(
-    // The host outlives the row — see [hostContextOf].
-    // ignore: use_build_context_synchronously
-    host.context,
-    weekStart: weekStart,
-    dayOfWeek: dayOfWeek,
-    slot: slot,
-    target: target,
-  );
+  // A recipe that says no servings is no meal as it stands: a batch leads, and
+  // each sheet offers the other.
+  var ahead = target is RecipeMeal && target.recipe.servingsBase == null;
+  while (true) {
+    final other = ahead && target is RecipeMeal
+        ? await showMakeBatchSheet(
+            // The host outlives the row — see [hostContextOf].
+            // ignore: use_build_context_synchronously
+            host.context,
+            weekStart: weekStart,
+            dayOfWeek: dayOfWeek,
+            recipe: target.recipe,
+          )
+        : await showConfirmMealSheet(
+            // The host outlives the row here too.
+            // ignore: use_build_context_synchronously
+            host.context,
+            weekStart: weekStart,
+            dayOfWeek: dayOfWeek,
+            slot: slot,
+            target: target,
+          );
+    if (!other) return;
+    ahead = !ahead;
+  }
 }
 
 class WeekView extends HookConsumerWidget {
@@ -393,10 +413,15 @@ class _DayCard extends ConsumerWidget {
             cookPlan: cookPlan,
             todayDayOfWeek: todayDayOfWeek,
           ),
+        MadeBatchRows(weekStart: weekStart, dayOfWeek: dayOfWeek),
         // The one add door, always the card's last row; on an empty day it says
         // `nothing planned`.
         AddMealLine(
-          empty: visible.isEmpty,
+          empty:
+              visible.isEmpty &&
+              ref
+                  .watch(madeBatchesOnProvider(dayDate(weekStart, dayOfWeek)))
+                  .isEmpty,
           // The tour's one `week.add`: today's card, or the first day's when
           // today is not in the week on screen.
           anchor: dayOfWeek == (todayDayOfWeek ?? 0),

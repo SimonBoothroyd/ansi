@@ -17,6 +17,8 @@ import '../../../core/units/units.dart';
 import '../../../core/week_shape.dart';
 import '../../cook_plan/data/cooking_store.dart'
     show cookingForPick, ensureCookingFor, joinUncookedCooking, loadBuyWeeks;
+import '../../cook_plan/data/made_batch_repository_impl.dart'
+    show finishMadeBatch, insertMadeBatch;
 import '../../ingredients/domain/default_amount.dart';
 import '../domain/plan_change.dart';
 import '../domain/planning.dart';
@@ -954,6 +956,18 @@ class SqlitePlanningRepository implements PlanningRepository {
           );
         case PlanHadInstead(:final expected, :final memberId, :final meal):
           await _setInsteadIn(tx, expected.id, memberId, meal, now);
+        case PlanMakeBatch(:final recipeId, :final madeOn, :final batches):
+          await insertMadeBatch(
+            tx,
+            householdId: _householdId,
+            recipeId: recipeId,
+            batches: batches,
+            madeOn: madeOn,
+          );
+        case PlanFinishBatch(:final batch):
+          if (!await finishMadeBatch(tx, batch.id)) {
+            throw PlanChangedError(batch.id);
+          }
       }
     }
   });

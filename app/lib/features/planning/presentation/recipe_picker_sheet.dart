@@ -319,12 +319,14 @@ class _RecipePickerSheet extends HookConsumerWidget {
       ),
       _ => _RecentList(
         recipes: _recentOrder(
-          // Unasked, only what can be a meal as it stands: one that says no
-          // servings is found by its name, or in its book.
+          // One that says no servings can be made ahead on a day. A feast's
+          // dish and what was had instead are eaten, so there it is found
+          // only by its name, or in its book.
           recipes
               .where(
-                (r) =>
-                    typed.isEmpty ? r.servingsBase != null : matches(r.title),
+                (r) => typed.isEmpty
+                    ? weekStart != null || r.servingsBase != null
+                    : matches(r.title),
               )
               .toList(),
           lastPlanned,

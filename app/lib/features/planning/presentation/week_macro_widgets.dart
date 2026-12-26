@@ -474,6 +474,8 @@ class WeekMacroBand extends StatelessWidget {
                   'no meals yet',
                   style: ansiMono(size: 11.5, color: AnsiColors.muted),
                 ),
+                // A batch made ahead costs its week with nobody eating it.
+                _CostLine(cost: cost),
                 _SpentLine(spent: spent, shape: shape),
               ],
             )

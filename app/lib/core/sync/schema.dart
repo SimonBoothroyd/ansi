@@ -340,6 +340,16 @@ const schema = Schema([
     Column.real('freezer'),
     ..._audit,
   ]),
+  // One recipe made ahead on a day with nobody eating it: other recipes' lines
+  // for it use this until `gone_at`. Never counted down.
+  Table('made_batch', [
+    Column.text('household_id'),
+    Column.text('recipe_id'), // → recipe.id
+    Column.real('batches'),
+    Column.text('made_on'), // 'YYYY-MM-DD'
+    Column.text('gone_at'),
+    ..._audit,
+  ]),
   // One delta against a recipe line for one planned week, keyed on
   // (week_plan, recipe). Amounts are absolute.
   Table('week_recipe_line_override', [

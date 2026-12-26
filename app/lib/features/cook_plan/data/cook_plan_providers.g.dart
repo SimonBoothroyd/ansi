@@ -105,6 +105,54 @@ final class LeftoverRepositoryProvider
 String _$leftoverRepositoryHash() =>
     r'817606c5d00814fa7d2cb8fa900aa53ab3e6cfd5';
 
+@ProviderFor(madeBatchRepository)
+const madeBatchRepositoryProvider = MadeBatchRepositoryProvider._();
+
+final class MadeBatchRepositoryProvider
+    extends
+        $FunctionalProvider<
+          MadeBatchRepository,
+          MadeBatchRepository,
+          MadeBatchRepository
+        >
+    with $Provider<MadeBatchRepository> {
+  const MadeBatchRepositoryProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'madeBatchRepositoryProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$madeBatchRepositoryHash();
+
+  @$internal
+  @override
+  $ProviderElement<MadeBatchRepository> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  MadeBatchRepository create(Ref ref) {
+    return madeBatchRepository(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(MadeBatchRepository value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<MadeBatchRepository>(value),
+    );
+  }
+}
+
+String _$madeBatchRepositoryHash() =>
+    r'e72a5502c5793eb8699d80af3c2e3a71d3fe91a7';
+
 /// The carry-over from the last release's fridge rows and answers
 /// ([carryOverCookings]): once a session is ready, after this launch's first
 /// download has finished, so the cookings the server converted are here

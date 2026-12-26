@@ -166,7 +166,8 @@ WeekRecipePlacement weekRecipePlacement(
   final days = cooksIt
       ? cookedDaysOf(meals, recipeId)
       // A week cooks a sub-recipe through the dishes that call for it, and
-      // that page is then the only place its own optional lines are picked.
+      // that page is then the only place its own optional lines are picked. A
+      // batch made ahead has no meal either.
       : _componentDaysOf(
           ref.watch(cookPlanForProvider(weekKey)).asData?.value,
           recipeId,
@@ -177,12 +178,14 @@ WeekRecipePlacement weekRecipePlacement(
   return (days: days, edited: edited);
 }
 
-/// The days [plan] cooks [recipeId] as another dish's sub-recipe.
+/// The days [plan] cooks [recipeId] as another dish's sub-recipe, or makes
+/// it ahead.
 List<int> _componentDaysOf(CookPlan? plan, String recipeId) => <int>{
   for (final recipe in plan?.recipes ?? const <RecipeCookPlan>[])
     if (recipe.recipeId == recipeId)
-      for (final session in recipe.componentSessions)
-        if (session.cookDay >= 0 && session.cookDay < 7) session.cookDay,
+      for (final session in recipe.sessions)
+        if (!session.isMeal && session.cookDay >= 0 && session.cookDay < 7)
+          session.cookDay,
 }.toList()..sort();
 
 /// The cook plan of the week [weekKey] names.
@@ -277,6 +280,8 @@ PlannedCost weekCost(Ref ref, String? lens) {
     lensMemberId: lens,
     membersById: ref.watch(membersByIdProvider),
     cookings: cooked?.cookings ?? const [],
+    madeAhead: cooked?.madeAhead ?? const [],
+    fromJars: cooked?.fromJars ?? const {},
   );
 }
 

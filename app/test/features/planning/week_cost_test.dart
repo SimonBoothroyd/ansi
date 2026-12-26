@@ -1,6 +1,7 @@
 import 'package:ansi/core/units/macros.dart';
 import 'package:ansi/core/units/measure.dart';
 import 'package:ansi/core/units/units.dart';
+import 'package:ansi/features/cook_plan/domain/cook_plan.dart';
 import 'package:ansi/features/ingredients/domain/price.dart';
 import 'package:ansi/features/planning/domain/planning.dart';
 import 'package:ansi/features/planning/domain/week_cost.dart';
@@ -502,6 +503,128 @@ void main() {
         membersById: _members,
       );
       expect(cost.cents, 100);
+    });
+  });
+
+  group('batches made ahead', () {
+    const recipe = RecipeCostSummary(totalCents: 300);
+    ({double portions, List<JarUse> uses}) jar({
+      double? batches = 0.5,
+      String lineId = 'li-spice',
+      String? via,
+    }) => (
+      portions: 4,
+      uses: [
+        JarUse(
+          recipeId: 'spice',
+          title: 'Garam Masala',
+          madeOn: DateTime(2026, 9, 6),
+          lineId: lineId,
+          batches: batches,
+          via: via,
+        ),
+      ],
+    );
+
+    PlannedCost week(
+      Map<String, RecipeCostSummary> costs, {
+      List<PlanEntry>? meals,
+      List<({String recipeId, String title, double batches})> made = const [],
+      Map<String, ({double portions, List<JarUse> uses})> jars = const {},
+      List<({String recipeId, double portions, Set<String> entryIds})>
+          cookings =
+          const [],
+      String? lens,
+    }) => sumPlannedCost(
+      meals ?? [_meal('e1')],
+      costFor: (id) => costs[id],
+      priceFor: _noPrice,
+      membersById: _members,
+      madeAhead: made,
+      fromJars: jars,
+      cookings: cookings,
+      lensMemberId: lens,
+    );
+
+    const made = [(recipeId: 'spice', title: 'Garam Masala', batches: 2.0)];
+
+    test('cost their week once, whole, and are not a meal', () {
+      final cost = week({'spice': recipe}, meals: const [], made: made);
+      expect(cost.cents, 600);
+      expect((cost.counted, cost.considered), (0, 0));
+    });
+
+    test('are nobody’s share', () {
+      final cost = week(
+        {'spice': recipe},
+        meals: const [],
+        made: made,
+        lens: 'm1',
+      );
+      expect(cost.cents, isNull);
+    });
+
+    test('that nothing can price are named', () {
+      expect(week(const {}, meals: const [], made: made).unpriced, [
+        'Garam Masala',
+      ]);
+      expect(week({'spice': _unpriced}, meals: const [], made: made).unpriced, [
+        'Chopped tomatoes',
+      ]);
+    });
+
+    test('a dish using one is not charged for it again', () {
+      final without = week({'r1': _cost(254), 'spice': recipe});
+      final withJar = week(
+        {'r1': _cost(254), 'spice': recipe},
+        jars: {'e1': jar()},
+      );
+      // Half a 300¢ batch over the four portions it was cooked for.
+      final portions = without.cents! / 254;
+      expect(
+        without.cents! - withJar.cents!,
+        closeTo(300 * 0.5 / 4 * portions, 1e-9),
+      );
+    });
+
+    test('nor is a cooking bought this week', () {
+      final cost = week(
+        {'r1': _cost(254), 'spice': recipe},
+        meals: [_meal('e1').copyWith(cooking: 'c1')],
+        cookings: [
+          (recipeId: 'r1', portions: 4, entryIds: {'e1'}),
+        ],
+        jars: {'e1': jar()},
+      );
+      expect(cost.cents, closeTo(254 * 4 - 150, 1e-9));
+    });
+
+    test('a dish short of a price only on the jar’s line is priced', () {
+      const short = RecipeCostSummary(
+        pricedCents: 800,
+        pricedPerServingCents: 200,
+        unpriced: [
+          (
+            lineId: 'li-spice',
+            name: 'Garam Masala',
+            reason: CostLineReason.subRecipeUnpriced,
+            unit: null,
+          ),
+        ],
+      );
+      final cost = week(
+        {'r1': short, 'spice': _unpriced},
+        jars: {'e1': jar(batches: null)},
+      );
+      expect(cost.cents, isNotNull);
+      expect(cost.unpriced, isEmpty);
+      expect(cost.counted, 1);
+      // Any other line still keeps it out.
+      final other = week(
+        {'r1': short, 'spice': _unpriced},
+        jars: {'e1': jar(lineId: 'li-2')},
+      );
+      expect(other.cents, isNull);
     });
   });
 

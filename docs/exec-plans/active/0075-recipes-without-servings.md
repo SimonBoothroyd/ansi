@@ -1,6 +1,6 @@
 # Exec plan: Recipes without servings, and making a batch ahead
 
-- **Status:** phases 0 to 2 built (search fields clear; a recipe with no servings is read and written); phases 3–4, the batch made ahead, unbuilt
+- **Status:** built, every phase; stays active until it has been used on the phones
 - **Owner:** Simon (rulings), agents in lanes
 - **Roadmap step:** — (owner's ask: a spice mix or a mincemeat is an ingredient, not a meal)
 - **Created:** 2026-12-25
@@ -107,9 +107,10 @@ servings.
 - The Save questions (ruling 3): Serves when the recipe is planned today or
   later; MAKES when another recipe's line needs it.
 - Picking a recipe with no servings for a meal asks for them on the confirm
-  sheet. Search still finds it; *Use up* and *Recent* do not suggest it.
+  sheet. Search still finds it; *Use up* and *Recent* do not suggest it
+  (*Recent* does again from phase 4, when planning a week).
 
-### Phase 3 — read a batch made ahead
+### Phase 3 — read a batch made ahead (built)
 
 - A new synced table, `made_batch`: `recipe_id`, `batches` (> 0), `made_on`
   (a date), `gone_at`, and the usual household, timestamps and soft delete.
@@ -124,13 +125,14 @@ servings.
 - **Using it**: in `expandComponentDemands`, a line whose sub-recipe has a jar
   on hand on the parent's cook day raises no demand and is not walked. The
   parent's card says *Garam Masala, 2 tsp, from the jar you made on 6 Sep*.
-  On hand means `made_on` is that day or before and `gone_at` is null. An
+  On hand means `made_on` is that day or before and it was not gone by then,
+  so a past week still reads as it was cooked. An
   amount that could not be resolved is no longer a gap: there is a jar.
 - **A jar past its shelf life is still on hand** and reads *past its date*,
   as a leftover does: nothing clears itself.
 - Several jars of one recipe: the oldest in-date one is named.
 
-### Phase 4 — write one
+### Phase 4 — write one (built)
 
 - *Add to a day* for a recipe offers **Make a batch**: how many, what the shop
   gets, and what it is good till. It leads for a recipe with no servings, and
@@ -161,11 +163,11 @@ Defaults a lane may build; the owner can overrule them at the board pass.
 - [x] Serves and each MAKES amount clear in one tap on the phone, the wide
       header and the import review
 - [x] A planned meal of a recipe with no servings is a gap, never `×1`
-- [ ] A made batch is cooked and bought once, and a later recipe using it adds
+- [x] A made batch is cooked and bought once, and a later recipe using it adds
       nothing to Cook or Shop until **All gone**
-- [ ] pgTAP: a null `servings_base` is accepted, zero refused; `made_batch` is
+- [x] pgTAP: a null `servings_base` is accepted, zero refused; `made_batch` is
       household-isolated
-- [ ] The spec, the board's recipe page, editor, picker, Week and Cook views,
+- [x] The spec, the board's recipe page, editor, picker, Week and Cook views,
       and the generated schema are updated in the phase that changes them
 
 ## Decision log
@@ -182,3 +184,8 @@ Defaults a lane may build; the owner can overrule them at the board pass.
   its place, and only the ✕ closes the pair up. The plan sheet's Serves is a
   narrow write of its own (`saveServings`), before the meal is added. *Recent*
   hides a dish with no servings until something is typed.
+- 2026-12-26 — phases 3 and 4 built together, after `v0.52.0` went out without
+  them. A jar line's cost comes off the dish that uses it, or the week would
+  pay for the spice twice. *Recent* offers a recipe with no servings when a
+  week is being planned: it is how a batch is found. A phone on an older
+  release does not know jars, so it cooks and buys for them as before.

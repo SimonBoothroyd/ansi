@@ -1294,7 +1294,7 @@ final class WeekCostProvider
   }
 }
 
-String _$weekCostHash() => r'6288246fd04f7c9c397d19da765b028a04424ecb';
+String _$weekCostHash() => r'0b0b208f568e63ba9e0169c5ff0a253789873c8f';
 
 /// What the viewed week costs to cook under [lens], over the same entries and
 /// portions as [weekMacros]. Recipes are priced from their summaries, bare

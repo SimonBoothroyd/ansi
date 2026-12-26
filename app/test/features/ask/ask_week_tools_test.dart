@@ -8,6 +8,7 @@ import 'package:ansi/features/ask/domain/ask_thread.dart';
 import 'package:ansi/features/ask/domain/ask_tool_runner.dart';
 import 'package:ansi/features/ask/domain/ask_week_tools.dart';
 import 'package:ansi/features/cook_plan/domain/cook_plan.dart';
+import 'package:ansi/features/cook_plan/domain/made_batch.dart';
 import 'package:ansi/features/planning/domain/plan_change.dart';
 import 'package:ansi/features/planning/domain/planning.dart';
 import 'package:ansi/features/recipes/domain/line_override.dart';
@@ -173,6 +174,92 @@ void main() {
     expect(s['cook_on'], 'Sun 25 Oct');
     expect(s['portions'], '2 portions');
     expect(s['eaten'], ['Sun 25 Oct Dinner']);
+  });
+
+  test('`cook_sessions` says what is made ahead, what comes from a jar, and '
+      'the jars on hand by id', () {
+    MadeBatch jar(String id, DateTime madeOn, {DateTime? goneOn}) => MadeBatch(
+      id: id,
+      recipeId: 'spice',
+      title: 'Garam Masala',
+      batches: 1,
+      madeOn: madeOn,
+      keepsForDays: 180,
+      goneOn: goneOn,
+    );
+    final jars = [
+      jar('old', DateTime(2026, 10, 11)),
+      jar('new', DateTime(2026, 10, 25)),
+      jar('gone', DateTime(2026, 10), goneOn: DateTime(2026, 10, 5)),
+    ];
+    final plan = buildCookPlan(
+      const [
+        PlannedRecipe(
+          recipeId: 'curry',
+          title: 'Curry',
+          servingsBase: 2,
+          meals: [CoveredMeal(dayOfWeek: 1, mealSlot: 'Dinner', portions: 2)],
+        ),
+      ],
+      components: {
+        'curry': (
+          title: 'Curry',
+          servingsBase: 2,
+          keepsForDays: null,
+          freezable: false,
+          freezerDays: null,
+          measures: const [],
+          yields: const [],
+          components: [
+            (
+              id: 'li',
+              subRecipeId: 'spice',
+              quantity: null,
+              unit: null,
+              recipeMeasureId: null,
+              optional: false,
+            ),
+          ],
+        ),
+        'spice': (
+          title: 'Garam Masala',
+          servingsBase: null,
+          keepsForDays: 180,
+          freezable: false,
+          freezerDays: null,
+          measures: const [],
+          yields: const [],
+          components: const [],
+        ),
+      },
+      jars: jars,
+      weekStart: _thisWeek,
+    );
+    final json = _json(
+      cookSessionsResult(
+        plan,
+        weekStart: _thisWeek,
+        shape: WeekShape.monday,
+        made: jars,
+        today: DateTime.utc(2026, 10, 21),
+      ),
+    );
+    final sessions = (json['sessions']! as List).cast<Map<String, Object?>>();
+    final curry = sessions.firstWhere((s) => s['recipe'] == 'Curry');
+    expect(curry['already_made'], ['Garam Masala']);
+    final spice = sessions.firstWhere((s) => s['recipe'] == 'Garam Masala');
+    expect(spice['cook_on'], 'Sun 25 Oct');
+    expect(spice['batches'], '1');
+    expect(spice['for'], 'nobody: made ahead, to use later');
+    expect(json['made_ahead'], [
+      {
+        'batch_id': 'old',
+        'recipe': 'Garam Masala',
+        'recipe_id': 'spice',
+        'made_on': 'Sun 11 Oct',
+        'good_till': 'Fri 9 Apr',
+      },
+    ]);
   });
 
   group('`shopping`', () {

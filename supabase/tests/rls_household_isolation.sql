@@ -10,11 +10,11 @@
 -- `supabase test db`.
 
 begin;
--- 34 tables x (select isolation + cross-household insert rejection)
+-- 35 tables x (select isolation + cross-household insert rejection)
 -- + current_household_id + 4 recipe.favorite checks + 2 usda_food checks
 -- + 2 household column-grant checks + 4 usda_search_* denials
 -- + 9 two-homes checks + 3 feast planning functions.
-select plan(93);
+select plan(95);
 
 -- Two households, one member each, and one row per household in every
 -- household-scoped table (A-side ids aaaaaaaa-…, B-side bbbbbbbb-…).
@@ -78,6 +78,9 @@ insert into cooking (id, household_id, recipe_id) values
 insert into cooking_change (id, household_id, cooking_id, fridge) values
  ('aaaaaaaa-0000-0000-0000-00000000001b','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','aaaaaaaa-0000-0000-0000-00000000001a',-1),
  ('bbbbbbbb-0000-0000-0000-00000000001b','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-00000000001a',-1);
+insert into made_batch (id, household_id, recipe_id, batches, made_on) values
+ ('aaaaaaaa-0000-0000-0000-000000000031','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','aaaaaaaa-0000-0000-0000-000000000004',1,'2026-01-05'),
+ ('bbbbbbbb-0000-0000-0000-000000000031','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-000000000004',1,'2026-01-05');
 insert into feast_breakdown (id, household_id, key, recipe_id, servings, schema_version, model, breakdown) values
  ('aaaaaaaa-0000-0000-0000-00000000001c','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',repeat('a',64),'aaaaaaaa-0000-0000-0000-000000000004',4,1,'claude-opus-5-5','{"dish":"bread-a","tasks":[]}'),
  ('bbbbbbbb-0000-0000-0000-00000000001c','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',repeat('b',64),'bbbbbbbb-0000-0000-0000-000000000004',4,1,'claude-opus-5-5','{"dish":"bread-b","tasks":[]}');
@@ -271,7 +274,11 @@ insert into iso_case values
  (34, 'feast_edit',
       $$ insert into feast_edit (household_id, feast_id, plan_planned_at, edited_at)
          values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-00000000001d',now(),now()) $$,
-      'new row violates row-level security policy for table "feast_edit"');
+      'new row violates row-level security policy for table "feast_edit"'),
+ (35, 'made_batch',
+      $$ insert into made_batch (household_id, recipe_id, batches, made_on)
+         values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-000000000004',1,'2026-01-06') $$,
+      'new row violates row-level security policy for table "made_batch"');
 grant select on iso_case to authenticated;
 
 -- Row-count helper. Invoker rights, so when called as `authenticated` the

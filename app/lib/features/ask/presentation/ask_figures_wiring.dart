@@ -194,6 +194,9 @@ Future<String> askCost(ProviderContainer c, AskFigureScope scope) async {
           lensMemberId: scope.memberId,
           membersById: await _membersById(c),
           cookings: cooked.cookings,
+          // A batch made ahead is the whole week's, not one day's.
+          madeAhead: scope.date == null ? cooked.madeAhead : const [],
+          fromJars: cooked.fromJars,
         ),
         scope: _scopeLabel(shape, scope),
         forWhom: scope.forWhom,

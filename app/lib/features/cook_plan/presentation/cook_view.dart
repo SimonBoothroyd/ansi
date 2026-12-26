@@ -35,6 +35,7 @@ import 'cook_format.dart';
 import 'cook_sheet.dart';
 import 'cook_view_models.dart';
 import 'leftovers_view_models.dart';
+import 'made_ahead_section.dart';
 import 'whole_batch_switch.dart';
 
 class CookView extends ConsumerWidget {
@@ -111,6 +112,7 @@ class CookView extends ConsumerWidget {
               else if (!data.isEmpty)
                 CookSheet(plan: data),
               _EarlierMealLines(plan: data),
+              const MadeAheadSection(indent: 0),
             ],
           ),
         ),
@@ -124,11 +126,13 @@ class CookView extends ConsumerWidget {
         if (data.isEmpty && data.eatenFromEarlier.isEmpty)
           const _NothingToCookLine(),
         for (final recipe in data.recipes) ...[
-          // A recipe both planned and demanded as a component shows two cards,
-          // never summed.
+          // A recipe planned, demanded as a component and made ahead shows a
+          // card for each, never summed.
           if (recipe.mealSessions.isNotEmpty) _RecipeCard(recipe: recipe),
           if (recipe.componentSessions.isNotEmpty)
-            _ComponentCard(recipe: recipe),
+            _BatchCard(recipe: recipe, sessions: recipe.componentSessions),
+          if (recipe.madeAheadSessions.isNotEmpty)
+            _BatchCard(recipe: recipe, sessions: recipe.madeAheadSessions),
         ],
         // What the plan could not scale: a named gap, never a ×1.
         for (final gap in data.mealGaps)
@@ -136,6 +140,7 @@ class CookView extends ConsumerWidget {
         for (final gap in data.gaps)
           _GapCard(speech: (shape) => componentGapSpeech(gap, shape)),
         _EarlierMealLines(plan: data),
+        const MadeAheadSection(),
       ],
     );
   }
@@ -246,12 +251,13 @@ class _RecipeCard extends ConsumerWidget {
   }
 }
 
-/// A sub-recipe's derived batches: the session card's anatomy, denominated in
-/// batches and titled by the plans it answers.
-class _ComponentCard extends ConsumerWidget {
-  const _ComponentCard({required this.recipe});
+/// [sessions] of a recipe cooked in batches rather than for a meal: a
+/// sub-recipe's, titled by the plans it answers, or the ones made ahead.
+class _BatchCard extends ConsumerWidget {
+  const _BatchCard({required this.recipe, required this.sessions});
 
   final RecipeCookPlan recipe;
+  final List<CookSession> sessions;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -263,7 +269,6 @@ class _ComponentCard extends ConsumerWidget {
         .firstOrNull
         ?.yields
         .firstOrNull;
-    final sessions = recipe.componentSessions;
     final parents = {for (final s in sessions) ...s.demandedBy}.toList();
 
     return _Card(
@@ -580,8 +585,9 @@ class _SessionTile extends ConsumerWidget {
             shape: shape,
             size: WeekStripSize.compact,
           ),
-          if (!session.isComponent && !speech.cooked)
+          if (session.isMeal && !speech.cooked)
             BatchLeftoverLine(session: session),
+          FromJarLines(session: session),
         ],
       ),
     );

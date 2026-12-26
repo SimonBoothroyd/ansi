@@ -120,6 +120,38 @@ const kNoteOnTheTour = 'on the tour';
 /// Every release note, newest first. The first entry is the one a phone that
 /// has not seen it shows.
 const releaseNotes = <ReleaseNote>[
+  // The jar's own row is on Cook only once there is one, so only the way in
+  // has a stop.
+  ReleaseNote(
+    id: 'v0.53.0',
+    title: 'Made ahead',
+    bullets: [
+      NoteBullet(
+        title: 'Make a batch',
+        line:
+            'For spice mixes, stock or mincemeat: pick it on a day, then '
+            '‘Nobody eating it? Make a batch ahead’. That week’s shop buys '
+            'for it.',
+        mark: NoteMark.chefHat,
+        anchor: 'week.add',
+        route: '/week',
+      ),
+      NoteBullet(
+        title: 'Recipes use the jar',
+        line:
+            'While you have some, a recipe that needs it takes it from the '
+            'jar. Nothing more to cook or buy.',
+        mark: NoteMark.utensils,
+      ),
+      NoteBullet(
+        title: 'Say when it’s all gone',
+        line:
+            'What you have is at the bottom of Cook. Tap ‘All gone’ when it '
+            'runs out.',
+        mark: NoteMark.listChecks,
+      ),
+    ],
+  ),
   // A plan's page needs a feast's id, which a note cannot hold, so it is read
   // on the sheet and has no stop.
   ReleaseNote(

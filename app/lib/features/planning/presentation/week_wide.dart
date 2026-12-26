@@ -24,6 +24,7 @@ import '../../../shared/ansi_tap.dart';
 import '../../../shared/guarded_navigation.dart';
 import '../../account/data/household_providers.dart';
 import '../../cook_plan/domain/cook_plan.dart';
+import '../../cook_plan/presentation/made_batch_view_models.dart';
 import '../../feast/presentation/feast_form_sheet.dart';
 import '../../feast/presentation/feast_view_models.dart';
 import '../../feast/presentation/feast_week_row.dart';
@@ -31,6 +32,7 @@ import '../../ingredients/presentation/macro_line_text.dart';
 import '../../recipes/domain/line_override.dart';
 import '../domain/planning.dart';
 import 'copy_last_week.dart';
+import 'made_batch_rows.dart';
 import 'week_format.dart';
 import 'week_macro_widgets.dart';
 import 'week_view_models.dart';
@@ -281,6 +283,9 @@ class _DayPane extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isToday = todayDayOfWeek == dayOfWeek;
+    final ahead = ref.watch(
+      madeBatchesOnProvider(dayDate(weekStart, dayOfWeek)),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(30, 22, 34, 20),
       child: Column(
@@ -372,12 +377,17 @@ class _DayPane extends ConsumerWidget {
                             cookPlan: cookPlan,
                             todayDayOfWeek: todayDayOfWeek,
                           ),
+                    MadeBatchRows(
+                      weekStart: weekStart,
+                      dayOfWeek: dayOfWeek,
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                    ),
                     // The wide Week's one add door; it says `nothing planned`
                     // on an empty day.
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
                       child: AddMealLine(
-                        empty: entries.isEmpty,
+                        empty: entries.isEmpty && ahead.isEmpty,
                         onTap: onAddMeal,
                         onFeast: () => unawaited(
                           showNewFeastSheet(
@@ -714,7 +724,10 @@ class _AgendaDay extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final shape = ref.watch(weekShapeProvider);
     final macros = ref.watch(dayMacrosProvider(dayOfWeek, lens));
-    final empty = entries.isEmpty;
+    final ahead = ref.watch(
+      madeBatchesOnProvider(dayDate(weekStart, dayOfWeek)),
+    );
+    final empty = entries.isEmpty && ahead.isEmpty;
     final feastNames = <String, String>{
       for (final id in {
         for (final e in entries)
@@ -803,6 +816,8 @@ class _AgendaDay extends ConsumerWidget {
                         color: _runQuiet,
                       ).copyWith(fontStyle: FontStyle.italic, height: 1.55),
                     )
+                  : entries.isEmpty
+                  ? null
                   : Text.rich(
                       TextSpan(
                         children: mealRunSpans(
@@ -815,6 +830,11 @@ class _AgendaDay extends ConsumerWidget {
                       style: const TextStyle(height: 1.55),
                     ),
             ),
+            for (final batch in ahead)
+              Text(
+                '${batch.title}, made ahead',
+                style: ansiMono(size: 10.5, color: AnsiColors.muted),
+              ),
             if (macros.isRefused)
               // A day that resolved nothing draws no strip; [DayEnergyLine]
               // names the refusal.

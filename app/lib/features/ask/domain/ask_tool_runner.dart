@@ -16,6 +16,7 @@ import 'dart:convert';
 import '../../../core/units/number_format.dart';
 import '../../../core/week_shape.dart';
 import '../../cook_plan/domain/cook_plan.dart';
+import '../../cook_plan/domain/made_batch.dart';
 import '../../ingredients/domain/ingredient.dart';
 import '../../planning/domain/planning.dart';
 import '../../recipes/domain/line_override.dart';
@@ -77,6 +78,7 @@ class AskHousehold {
     required this.members,
     required this.me,
     required this.cookPlan,
+    required this.madeBatches,
     required this.shoppingList,
     required this.shopTotal,
     required this.searchIngredients,
@@ -99,6 +101,9 @@ class AskHousehold {
   /// The member this phone is signed in as, when it can be told (`askMe`).
   final String? Function(List<Member> members) me;
   final Future<CookPlan> Function(DateTime weekStart) cookPlan;
+
+  /// The home's batches made ahead, the used-up ones included.
+  final Future<List<MadeBatch>> Function() madeBatches;
   final Future<ShoppingList> Function(DateTime weekStart) shoppingList;
 
   /// A list row's total as the Shop screen prints it.
@@ -328,6 +333,8 @@ class AskToolRunner {
             weekStart: weekStart,
             shape: household.shape(),
             day: day,
+            made: await household.madeBatches(),
+            today: household.today(),
           ),
         );
 
@@ -386,6 +393,7 @@ class AskToolRunner {
               for (final c in changes)
                 if (c['ingredient_id'] case final String id) id,
             }, forMeal: true),
+            madeBatches: await household.madeBatches(),
           ),
         );
         return _decided(proposal);

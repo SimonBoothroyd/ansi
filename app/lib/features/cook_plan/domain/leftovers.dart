@@ -60,13 +60,14 @@ int? cookDayOf(CookSession session, DateTime weekStart, DateTime today) {
 
 /// [session] cooked on its day by the ticks ([cookDayOf]) rather than its
 /// planned one: what the week strip, the meal's sheet and Cook draw. Its
-/// planned day when it was never cooked, and for a component batch.
+/// planned day when it was never cooked, and for a component batch or one made
+/// ahead.
 CookSession sessionByTicks(
   CookSession session,
   DateTime weekStart,
   DateTime today,
 ) {
-  if (session.isComponent) return session;
+  if (!session.isMeal) return session;
   final day = cookDayOf(session, weekStart, today);
   return day == null || day == session.cookDay
       ? session
@@ -102,7 +103,7 @@ FreezeShare? freezeShareOf(
   DateTime weekStart,
   DateTime today,
 ) {
-  if (!session.freezable || session.isComponent) return null;
+  if (!session.freezable || !session.isMeal) return null;
   final until = useByOf(session, weekStart, today);
   if (until == null) return null;
   var portions = 0.0;

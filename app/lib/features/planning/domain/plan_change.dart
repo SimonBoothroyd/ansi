@@ -11,6 +11,7 @@ library;
 import 'package:meta/meta.dart';
 
 import '../../../core/units/units.dart';
+import '../../cook_plan/domain/made_batch.dart';
 import 'planning.dart';
 
 /// What a new meal is: exactly one of the three plan-entry kinds.
@@ -54,7 +55,7 @@ sealed class PlanChange {
   const PlanChange();
 
   /// The meal this change acts on, as it stood when the change was drawn;
-  /// null for an add.
+  /// null for an add, and for a batch made ahead, which is no meal.
   PlanEntry? get expected;
 }
 
@@ -127,6 +128,32 @@ final class PlanHadInstead extends PlanChange {
   final PlanEntry expected;
   final String memberId;
   final InsteadMeal meal;
+}
+
+/// [batches] of a recipe made ahead on [madeOn], with nobody eating it.
+final class PlanMakeBatch extends PlanChange {
+  const PlanMakeBatch({
+    required this.recipeId,
+    required this.madeOn,
+    required this.batches,
+  });
+
+  final String recipeId;
+  final DateTime madeOn;
+  final double batches;
+
+  @override
+  PlanEntry? get expected => null;
+}
+
+/// The jar [batch] said to be all gone.
+final class PlanFinishBatch extends PlanChange {
+  const PlanFinishBatch(this.batch);
+
+  final MadeBatch batch;
+
+  @override
+  PlanEntry? get expected => null;
 }
 
 /// A meal a change set touches was edited, moved or removed after the set

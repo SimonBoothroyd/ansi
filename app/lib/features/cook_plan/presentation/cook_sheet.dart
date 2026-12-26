@@ -22,6 +22,7 @@ import '../domain/leftovers.dart';
 import 'batch_leftover_line.dart';
 import 'cook_format.dart';
 import 'cook_view_models.dart';
+import 'made_ahead_section.dart';
 import 'whole_batch_switch.dart';
 
 /// The sheet's maximum width: the recipe column, seven days at 66 px and the
@@ -58,10 +59,13 @@ class CookSheet extends ConsumerWidget {
 
     final rows = <Widget>[
       for (final recipe in plan.recipes) ...[
-        // A recipe both planned and demanded as a component gets two rows,
-        // never summed.
+        // A recipe planned, demanded as a component and made ahead gets a row
+        // for each, never summed.
         if (recipe.mealSessions.isNotEmpty) _MealRow(recipe: recipe),
-        if (recipe.componentSessions.isNotEmpty) _ComponentRow(recipe: recipe),
+        if (recipe.componentSessions.isNotEmpty)
+          _BatchRow(recipe: recipe, sessions: recipe.componentSessions),
+        if (recipe.madeAheadSessions.isNotEmpty)
+          _BatchRow(recipe: recipe, sessions: recipe.madeAheadSessions),
       ],
       // What the plan could not scale: a named gap, never a ×1.
       for (final gap in plan.mealGaps) _GapRow(gap: mealGapSpeech(gap, shape)),
@@ -281,6 +285,7 @@ class _MealRow extends ConsumerWidget {
             ),
             // What the batch will freeze, as on the phone.
             if (!speeches[i].cooked) BatchLeftoverLine(session: session),
+            FromJarLines(session: session),
           ],
         ],
       ),
@@ -288,17 +293,17 @@ class _MealRow extends ConsumerWidget {
   }
 }
 
-/// A sub-recipe's derived batches: the same row, denominated in batches and
-/// titled by the plans it answers.
-class _ComponentRow extends ConsumerWidget {
-  const _ComponentRow({required this.recipe});
+/// [sessions] of a recipe cooked in batches rather than for a meal: the same
+/// row, denominated in batches, titled by the plans it answers, if any.
+class _BatchRow extends ConsumerWidget {
+  const _BatchRow({required this.recipe, required this.sessions});
 
   final RecipeCookPlan recipe;
+  final List<CookSession> sessions;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final shape = ref.watch(weekShapeProvider);
-    final sessions = recipe.componentSessions;
     final parents = {for (final s in sessions) ...s.demandedBy}.toList();
     // The yield the batch math already used, off the recipe list that carries
     // it — stating the fact the arithmetic ran on, not fetching a new one.
@@ -312,7 +317,13 @@ class _ComponentRow extends ConsumerWidget {
         .firstOrNull;
     final speeches = [
       for (final session in sessions)
-        SessionSpeech.of(session, shape, denomination: denomination),
+        SessionSpeech.of(
+          session,
+          shape,
+          denomination: denomination,
+          weekStart: ref.watch(viewedWeekStartProvider),
+          today: ref.watch(todayProvider),
+        ),
     ];
 
     return _SheetRow(
@@ -329,7 +340,9 @@ class _ComponentRow extends ConsumerWidget {
         ),
       ),
       track: CookTrack(
-        rowKey: '${recipe.recipeId}-component',
+        rowKey: sessions.first.isMadeAhead
+            ? '${recipe.recipeId}-ahead'
+            : '${recipe.recipeId}-component',
         days: cookTrackDays([
           for (final (i, session) in sessions.indexed)
             (session, speeches[i].trackScale),
@@ -341,6 +354,7 @@ class _ComponentRow extends ConsumerWidget {
           for (final (i, speech) in speeches.indexed) ...[
             if (i > 0) const SizedBox(height: 13),
             _Says(speech: speech),
+            FromJarLines(session: sessions[i]),
           ],
         ],
       ),

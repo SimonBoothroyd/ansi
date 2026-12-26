@@ -522,7 +522,7 @@ class MealPortionsStepper extends StatelessWidget {
             ],
           ),
         ),
-        _StepButton(
+        MealStepButton(
           icon: FLucideIcons.minus,
           onTap: () => onChanged(_overrideFor(demand.ceil() - 1, usual)),
         ),
@@ -534,7 +534,7 @@ class MealPortionsStepper extends StatelessWidget {
             style: ansiMono(size: 16, weight: FontWeight.w600),
           ),
         ),
-        _StepButton(
+        MealStepButton(
           icon: FLucideIcons.plus,
           onTap: () => onChanged(_overrideFor(demand.floor() + 1, usual)),
         ),
@@ -550,16 +550,24 @@ int? _overrideFor(int next, double usual) {
   return (value - usual).abs() < 1e-9 ? null : value;
 }
 
-class _StepButton extends StatelessWidget {
-  const _StepButton({required this.icon, required this.onTap});
+/// One end of a stepper.
+class MealStepButton extends StatelessWidget {
+  const MealStepButton({
+    required this.icon,
+    required this.onTap,
+    this.semanticsLabel,
+    super.key,
+  });
 
   final IconData icon;
   final VoidCallback onTap;
+  final String? semanticsLabel;
 
   @override
   Widget build(BuildContext context) {
     return AnsiTap(
       onTap: onTap,
+      semanticsLabel: semanticsLabel,
       color: AnsiColors.herb,
       child: Container(
         width: 40,

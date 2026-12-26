@@ -42,20 +42,25 @@ cook_plan/
                                 LeftoverShelves, readCooking + readCookings,
                                 plannedPots (pots not born yet),
                                 leftoverOfferOn
+    made_batch.dart             MadeBatch: on hand, past its date, jarFor
     cook_plan_repository.dart   the plan (read only)
+    made_batch_repository.dart  the batches made ahead, and every write
     leftover_repository.dart    the shelves, and every write to them
   data/           SqliteCookPlanRepository (watch → buildCookPlan, and
                   loadCookPlan, read once; loadPlannedWeek, the week's
                   recipe meals and the cookings it buys, which the shop
                   reads too); SqliteLeftoverRepository; cooking_store.dart
                   (the flat cooking read, the unborn meals' read, the
-                  tick's birth, the pick's, and the carry-over); providers
+                  tick's birth, the pick's, and the carry-over);
+                  SqliteMadeBatchRepository; providers
   presentation/   CookView (each session draws the compact week strip,
                   shared/week_strip.dart; a meal eaten from an earlier
                   cooking is one line) + CookSheet; cook_format.dart (copy
                   + strip geometry, pure Dart); cook_view_models.dart (the plan,
                   and chooseWholeBatch);
                   batch_leftover_line.dart (a batch card's one line);
+                  made_ahead_section.dart (the jars, All gone, and the
+                  line under a dish that takes one);
                   leftovers_view.dart (the page, its rows, Add a leftover,
                   and LeftoversDoor); leftovers_view_models.dart;
                   leftover_format.dart (`2 left`, `till Mon`, `for Sun`,
@@ -327,6 +332,27 @@ when it says **neither** a unit nor a word, because a measured line dropped ther
 is a whole sauce gone from the plan and the shop in silence. A word the target no
 longer has is a named `ComponentMeasureMissing` gap whose demanding source keeps
 the number and says `saysAMeasure` — never re-read as a count of the yield.
+
+## Batches made ahead
+
+A `made_batch` row is a batch of a recipe on a day with nobody eating it.
+`buildCookPlan(jars:, weekStart:)` reads the home's rows twice:
+
+- **One whose day is in the week** is a session of its own
+  (`CookSession.madeBatchId`, `isMadeAhead`): scaled in batches, covering no
+  meal, its sub-recipes walked like any session's. `isMeal` is what a session
+  is when it is neither this nor a component's.
+- **One on hand on a session's cook day** (`jarFor`) answers that session's
+  line for its recipe: `expandComponentDemands` raises no demand, walks no
+  further, and records a `JarUse` on the root session, whatever the depth.
+  The cycle check comes first; an amount nothing can resolve is no gap.
+
+On hand is `made_on` that day or before, and not gone, or a day before the one
+it went (`gone_at`, in local time): a past week reads as it was cooked. Rows
+are few and small, so both watches join the whole table (`ON 1 = 1`).
+
+`CookPlan.madeAhead` and `CookPlan.fromJars` (by entry id) are what the week's
+cost reads.
 
 ## Deferred
 

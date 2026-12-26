@@ -290,6 +290,22 @@ void main() {
     expect(find.text('Garam Masala'), findsOneWidget);
   });
 
+  testWidgets('planning a week, Recent has it: it can be made ahead', (
+    tester,
+  ) async {
+    const spice = RecipeSummary(
+      id: 'r4',
+      title: 'Garam Masala',
+      servingsBase: null,
+    );
+    await tester.pumpWidget(
+      _host(recipes: const [spice], weekStart: DateTime.utc(2026, 11, 2)),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Garam Masala'), findsOneWidget);
+  });
+
   testWidgets('with nothing but such dishes, Recent says why it is empty', (
     tester,
   ) async {

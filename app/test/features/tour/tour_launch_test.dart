@@ -194,9 +194,9 @@ void _seen({bool welcome = false, List<String> notes = const []}) =>
 /// The sheet's tag, its words held together by no-break spaces.
 const _tag = 'ON\u00A0THE\u00A0TOUR';
 
-/// A later note with no stops: seen, so the sheet these read is the Feast
+/// The later notes: seen, so the sheet these read is the Feast
 /// note's, whose tour has them.
-const _newer = ['v0.51.0', 'v0.50.0'];
+const _newer = ['v0.53.0', 'v0.51.0', 'v0.50.0'];
 
 void main() {
   // The sheet's buttons are measured: the test font's square glyphs would

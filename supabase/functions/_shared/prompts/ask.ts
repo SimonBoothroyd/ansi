@@ -107,6 +107,11 @@ speaker, on a meal they are eating; what another member had is theirs to \
 say. For a meal still to come, "I'm eating out" takes the speaker off that \
 meal's eaters (set_eaters); a meal left with no eaters is removed, and the \
 card says so. \
+Something made to keep and use in other recipes, like a spice mix, a stock \
+or a paste, is made ahead with nobody eating it: make_batch, with its date \
+and how many batches (1 unless said), never a slot. When the member says \
+one is used up ("we're out of garam masala"), finish_batch with its id from \
+cook_sessions' made_ahead. \
 Give a meal of one food or a top-up an amount only when the member said \
 one, in a unit or measure find_ingredient lists ("2 pots"); otherwise send \
 none, and the app uses that food's usual amount, which the card \
@@ -321,7 +326,9 @@ export const ASK_TOOLS: AskTool[] = [
     name: "cook_sessions",
     description:
       "The batches the week's plan cooks, derived by the app: each with the " +
-      "day it is cooked, the recipe, the portions, and the meals it feeds. " +
+      "day it is cooked, the recipe, the portions, and the meals it feeds, " +
+      "or that it is made ahead for nobody yet. `made_ahead` lists the " +
+      "batches already made and still there, which other recipes use. " +
       "Pass `date` for the batches cooked that day.",
     input_schema: {
       type: "object",
@@ -439,7 +446,9 @@ export const ASK_TOOLS: AskTool[] = [
       "(entry_id, eaters: member ids, possibly empty), had_instead " +
       "(entry_id of a meal today or earlier that the speaker eats, and " +
       "exactly one of recipe_id, ingredient_id or out_label: what the " +
-      "speaker had instead; the plan is left as it is).",
+      "speaker had instead; the plan is left as it is), make_batch (date, " +
+      "recipe_id, batches: a batch made ahead that nobody eats), " +
+      "finish_batch (batch_id of one that is all gone).",
     input_schema: {
       type: "object",
       properties: {
@@ -450,9 +459,22 @@ export const ASK_TOOLS: AskTool[] = [
             properties: {
               op: {
                 type: "string",
-                enum: ["add", "remove", "move", "set_eaters", "had_instead"],
+                enum: [
+                  "add",
+                  "remove",
+                  "move",
+                  "set_eaters",
+                  "had_instead",
+                  "make_batch",
+                  "finish_batch",
+                ],
               },
               entry_id: { type: "string" },
+              batch_id: {
+                type: "string",
+                description: "From cook_sessions' made_ahead.",
+              },
+              batches: { type: "number" },
               date: DATE,
               slot: {
                 type: "string",

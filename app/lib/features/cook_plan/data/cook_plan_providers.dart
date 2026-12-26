@@ -9,9 +9,11 @@ import '../../../core/sync/database.dart';
 import '../../../core/sync/session.dart';
 import '../domain/cook_plan_repository.dart';
 import '../domain/leftover_repository.dart';
+import '../domain/made_batch_repository.dart';
 import 'cook_plan_repository_impl.dart';
 import 'cooking_store.dart';
 import 'leftover_repository_impl.dart';
+import 'made_batch_repository_impl.dart';
 
 part 'cook_plan_providers.g.dart';
 
@@ -21,6 +23,12 @@ CookPlanRepository cookPlanRepository(Ref ref) =>
 
 @Riverpod(keepAlive: true)
 LeftoverRepository leftoverRepository(Ref ref) => SqliteLeftoverRepository(
+  ref.watch(databaseProvider),
+  householdId: ref.watch(currentHouseholdIdProvider),
+);
+
+@Riverpod(keepAlive: true)
+MadeBatchRepository madeBatchRepository(Ref ref) => SqliteMadeBatchRepository(
   ref.watch(databaseProvider),
   householdId: ref.watch(currentHouseholdIdProvider),
 );
