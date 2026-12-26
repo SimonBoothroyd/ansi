@@ -146,6 +146,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(fieldIn(find.byType(FDialog)), 'Weeknight');
     await tester.tap(find.text('Add'));
+    // The dialog goes first and the section arrives with the write.
+    await pumpUntilGone(tester, find.byType(FDialog));
+    await pumpUntilFound(tester, find.text('Weeknight'));
     await tester.pumpAndSettle();
     expect(find.text('Weeknight'), findsOneWidget);
 
