@@ -10,6 +10,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/theme/ansi_theme.dart';
 import '../../../core/theme/ansi_tokens.dart';
+import '../../../core/week_shape.dart';
 import '../../../shared/ansi_tap.dart';
 import '../../../shared/guarded_navigation.dart';
 import '../../account/data/household_providers.dart';
@@ -102,7 +103,14 @@ class _BatchRow extends ConsumerWidget {
         Expanded(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => context.pushOnce(recipePageRoute(batch.recipeId)),
+            onTap: () => context.pushOnce(
+              // At what is being made, with the week's own optional lines.
+              recipePageRoute(
+                batch.recipeId,
+                weekKey: isoDateOf(weekStart),
+                batches: batch.batches,
+              ),
+            ),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
               child: Text(

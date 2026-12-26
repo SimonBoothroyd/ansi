@@ -813,7 +813,7 @@ void main() {
 
   group('cookTitleServings', () {
     CookSession session({
-      double servingsBase = 2,
+      double? servingsBase = 2,
       List<CoveredMeal> covers = const [],
       bool wholeBatch = false,
       List<ComponentDemand> demands = const [],
@@ -869,6 +869,19 @@ void main() {
         ]),
         6,
       );
+      // One that says no servings is opened at the batches themselves.
+      final spice = [
+        session(servingsBase: null, demands: [demand]),
+      ];
+      expect(cookTitleServings(spice), isNull);
+      expect(cookTitleBatches(spice), 1.5);
+      expect(
+        cookTitleBatches([
+          session(servingsBase: 4, demands: [demand]),
+        ]),
+        isNull,
+      );
+      expect(cookTitleBatches(const []), isNull);
     });
   });
 }

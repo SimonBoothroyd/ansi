@@ -55,24 +55,29 @@ Future<List<RecipeUse>> recipeUsedIn(Ref ref, String id) {
 
 /// The recipe page's location: `?week=` when opened from a week that plans
 /// it ([weekKey]), `?servings=` when opened at a cooking's amount
-/// ([servings]; dropped unless it is a positive number), `?choose=` when
-/// opened from *Add to plan* to pick optional ingredients for the day
+/// ([servings]; dropped unless it is a positive number), `?batches=` when that
+/// amount is said in batches of the recipe ([batches], likewise), `?choose=`
+/// when opened from *Add to plan* to pick optional ingredients for the day
 /// [choosingDay], `?step=` to open on a method step ([step], from 0).
 String recipePageRoute(
   String recipeId, {
   String? weekKey,
   double? servings,
+  double? batches,
   int? choosingDay,
   int? step,
 }) {
+  String? positive(double? n) => n == null || !n.isFinite || n <= 0
+      ? null
+      : n == n.truncateToDouble()
+      ? '${n.toInt()}'
+      : '$n';
   final query = {
     if (weekKey != null) 'week': weekKey,
     if (choosingDay != null) 'choose': '$choosingDay',
     if (step != null) 'step': '$step',
-    if (servings != null && servings.isFinite && servings > 0)
-      'servings': servings == servings.truncateToDouble()
-          ? '${servings.toInt()}'
-          : '$servings',
+    'servings': ?positive(servings),
+    'batches': ?positive(batches),
   };
   return Uri(
     path: '/recipes/$recipeId',
@@ -80,9 +85,9 @@ String recipePageRoute(
   ).toString();
 }
 
-/// The servings a recipe page's `?servings=` asks it to open at, or null when
-/// the parameter is absent or is not a positive number. A recipe that says no
-/// servings ignores it.
+/// The servings a recipe page's `?servings=` asks it to open at (or the batches
+/// its `?batches=` does), or null when the parameter is absent or is not a
+/// positive number. A recipe that says no servings ignores `?servings=`.
 double? servingsFromQuery(String? raw) {
   final value = raw == null ? null : double.tryParse(raw);
   return value != null && value.isFinite && value > 0 ? value : null;

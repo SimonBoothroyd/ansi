@@ -132,6 +132,13 @@ void main() {
         "state.uri.queryParameters['servings'],)",
       ),
     );
+    expect(
+      route.replaceAll(RegExp(r'\s'), ''),
+      contains(
+        'arrivalBatches:servingsFromQuery('
+        "state.uri.queryParameters['batches'],)",
+      ),
+    );
   });
 
   group('recipePageRoute', () {
@@ -150,6 +157,11 @@ void main() {
         '/recipes/r1?servings=1.75',
       );
       expect(recipePageRoute('r1', servings: 0), '/recipes/r1');
+      expect(
+        recipePageRoute('r1', weekKey: _weekKey, batches: 2),
+        '/recipes/r1?week=$_weekKey&batches=2',
+      );
+      expect(recipePageRoute('r1', batches: 0), '/recipes/r1');
     });
 
     test('and the page reads back only a positive number', () {

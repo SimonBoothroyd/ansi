@@ -61,16 +61,24 @@ bool _isWhole(double factor) => (factor - factor.round()).abs() < 1e-9;
 /// the first of [sessions] not cooked yet, else the last — as servings of the
 /// recipe. [CookSession.scaleFactor] times its servings, so a whole batch
 /// opens whole and a component batch at its batches. Null with no sessions, and
-/// for a recipe with no servings to say it in.
+/// for a recipe with no servings to say it in ([cookTitleBatches]).
 double? cookTitleServings(List<CookSession> sessions) {
-  if (sessions.isEmpty) return null;
-  final session = sessions.firstWhere(
-    (s) => !wasCooked(s),
-    orElse: () => sessions.last,
-  );
-  final base = session.servingsBase;
-  return base == null ? null : session.scaleFactor * base;
+  final session = _titleSession(sessions);
+  final base = session?.servingsBase;
+  return base == null ? null : session!.scaleFactor * base;
 }
+
+/// The batches a Cook title opens its recipe page at, for a recipe that says no
+/// servings. Null for one that does ([cookTitleServings]).
+double? cookTitleBatches(List<CookSession> sessions) {
+  final session = _titleSession(sessions);
+  return session == null || session.servingsBase != null
+      ? null
+      : session.scaleFactor;
+}
+
+CookSession? _titleSession(List<CookSession> sessions) =>
+    sessions.where((s) => !wasCooked(s)).firstOrNull ?? sessions.lastOrNull;
 
 /// The recipe card's summary line: the portions the week's own meals plan,
 /// plus shelf life ("4 portions across the week · keeps 4 d"). A pot's

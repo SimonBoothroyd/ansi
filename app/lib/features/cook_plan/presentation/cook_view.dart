@@ -280,6 +280,7 @@ class _BatchCard extends ConsumerWidget {
           // A sub-recipe's own optional lines are picked on its page.
           weekKey: isoDateOf(ref.read(viewedWeekStartProvider)),
           servings: cookTitleServings(sessions),
+          batches: cookTitleBatches(sessions),
         ),
       ),
       children: [

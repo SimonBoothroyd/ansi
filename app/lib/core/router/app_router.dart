@@ -422,6 +422,9 @@ GoRouter router(Ref ref) {
               arrivalServings: servingsFromQuery(
                 state.uri.queryParameters['servings'],
               ),
+              arrivalBatches: servingsFromQuery(
+                state.uri.queryParameters['batches'],
+              ),
             ),
           ),
           // `?week=YYYY-MM-DD` opens the editor in week mode: Save writes a

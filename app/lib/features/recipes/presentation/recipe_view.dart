@@ -81,6 +81,7 @@ class RecipeView extends ConsumerWidget {
     this.weekKey,
     this.step,
     this.arrivalServings,
+    this.arrivalBatches,
     this.choosingDay,
     super.key,
   });
@@ -91,6 +92,11 @@ class RecipeView extends ConsumerWidget {
   /// page was opened from. Null from anywhere else, which opens at the
   /// recipe's own servings.
   final double? arrivalServings;
+
+  /// The batches to open at (`?batches=N`), for a cooking counted in batches:
+  /// one made ahead, or of a recipe that says no servings. It wins over
+  /// [arrivalServings].
+  final double? arrivalBatches;
 
   /// The day a meal is being added on (`?choose=N`): the page was opened from
   /// *Add to plan* to pick optional ingredients, before that meal exists.
@@ -133,6 +139,7 @@ class RecipeView extends ConsumerWidget {
               weekKey: weekKey,
               step: step,
               arrivalServings: arrivalServings,
+              arrivalBatches: arrivalBatches,
               choosingDay: choosingDay,
             ),
     );
@@ -145,6 +152,7 @@ class _RecipeBody extends HookConsumerWidget {
     this.weekKey,
     this.step,
     this.arrivalServings,
+    this.arrivalBatches,
     this.choosingDay,
   });
 
@@ -162,6 +170,9 @@ class _RecipeBody extends HookConsumerWidget {
   /// See [RecipeView.arrivalServings].
   final double? arrivalServings;
 
+  /// See [RecipeView.arrivalBatches].
+  final double? arrivalBatches;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // Held in a provider rather than the page so Ansi can read the servings
@@ -169,7 +180,12 @@ class _RecipeBody extends HookConsumerWidget {
     // arrival at a cooking's amount seeds it.
     // Batches, for a recipe that does not say what it serves; servings asked
     // for on arrival mean nothing to one.
-    final arrival = recipe.servingsBase == null ? null : arrivalServings;
+    final batches = arrivalBatches;
+    final arrival = batches != null
+        ? batches * writtenCountOf(recipe)
+        : recipe.servingsBase == null
+        ? null
+        : arrivalServings;
     final servings =
         ref.watch(recipeServingsProvider(recipe.id)) ??
         arrival ??

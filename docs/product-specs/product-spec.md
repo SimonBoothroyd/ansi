@@ -604,7 +604,8 @@ its steps.
   spice mix or a mincemeat is an ingredient, not a meal. Nothing reads the
   null as 1. Its scaler counts batches (`1 batch`, `2 batches`) and also takes
   an amount of what it makes (`160 g` of one that makes 80 g is 2 batches);
-  `?servings=` is ignored. Its rows say `makes 80 g` where others say `serves
+  `?servings=` is ignored, and `?batches=` opens it at a cooking's batches. Its
+  rows say `makes 80 g` where others say `serves
   4`, and nothing when it says neither. Its macros and cost are stated **per
   100 g** when it makes a stated weight, else per 100 ml, or per one of the
   spoon, cup or piece it makes, else for the **whole batch**. As a sub-recipe
@@ -641,7 +642,9 @@ its steps.
   Cook, the batch the title names — the first not cooked yet, else the last —
   as Cook cooks it, so *×1 whole batch* opens whole and a component at its
   batches; from a Week meal, the whole pot of the batch it belongs to, or the
-  meal's own portions while no batch covers it. The amount is set once on
+  meal's own portions while no batch covers it. A batch made ahead, and any
+  cooking of a recipe that says no servings, opens at its batches
+  (`?batches=`), from Cook and from its Week row. The amount is set once on
   arrival; the stepper and Ansi move it as ever. Opened any other way (the
   Library, search, a back-link) the page opens at `servings_base`.
 - **Optional lines (plan 0025, D6a/D6b).** `optional` is a stored fact about

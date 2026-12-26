@@ -187,7 +187,7 @@ Future<FakePlanningRepository> _pump(
         ),
         '/cook': (_, _) => const CookView(),
         '/recipes/:id': (_, state) =>
-            Text('recipe ${state.pathParameters['id']}'),
+            Text('recipe ${state.pathParameters['id']} ${state.uri.query}'),
       },
       overrides: [
         clockProvider.overrideWithValue(() => _now),
@@ -321,6 +321,29 @@ void main() {
       expect(find.text('AHEAD'), findsOneWidget);
     },
   );
+
+  for (final (name, at, width) in [
+    ('Week', '/week', 402.0),
+    ('Cook on a phone', '/cook', 402.0),
+    ('Cook on a wide window', '/cook', 1440.0),
+  ]) {
+    testWidgets('$name opens the recipe at the batches being made', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        made: FakeMadeBatchRepository([_jar(batches: 2)]),
+        at: at,
+        curry: false,
+        width: width,
+      );
+      await _tap(tester, find.text('Garam Masala'));
+      expect(
+        find.text('recipe spice week=2026-09-07&batches=2'),
+        findsOneWidget,
+      );
+    });
+  }
 
   testWidgets('the sheet takes it off its day too', (tester) async {
     final made = FakeMadeBatchRepository([_jar()]);

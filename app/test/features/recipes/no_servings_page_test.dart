@@ -40,20 +40,28 @@ const _spice = Recipe(
   ],
 );
 
-Future<void> _pump(WidgetTester tester, {double? arrival}) async {
+Future<void> _pump(
+  WidgetTester tester, {
+  double? arrival,
+  double? batches,
+  Recipe recipe = _spice,
+}) async {
   filterForuiSemanticsAssertions();
   await tester.pumpWidget(
     routedHost(
       initial: '/recipes/r1',
       overrides: [
         recipeRepositoryProvider.overrideWithValue(
-          FakeRecipeRepository(recipe: _spice),
+          FakeRecipeRepository(recipe: recipe),
         ),
       ],
       expose: (_) {},
       routes: {
-        '/recipes/:id': (_, _) =>
-            RecipeView(recipeId: 'r1', arrivalServings: arrival),
+        '/recipes/:id': (_, _) => RecipeView(
+          recipeId: 'r1',
+          arrivalServings: arrival,
+          arrivalBatches: batches,
+        ),
       },
     ),
   );
@@ -90,6 +98,20 @@ void main() {
     await _pump(tester, arrival: 6);
     expect(find.text('1 batch'), findsOneWidget);
     expect(_held(tester), isNull);
+  });
+
+  testWidgets('opens at the batches being made', (tester) async {
+    await _pump(tester, batches: 2);
+    expect(find.text('2 batches'), findsOneWidget);
+    expect(_held(tester), 2);
+    expect(find.textContaining('60'), findsWidgets);
+  });
+
+  testWidgets('and a dish with servings made ahead opens at those batches', (
+    tester,
+  ) async {
+    await _pump(tester, batches: 2, recipe: _spice.copyWith(servingsBase: 4));
+    expect(find.text('8 servings'), findsOneWidget);
   });
 
   testWidgets('takes an amount of what a batch makes', (tester) async {
