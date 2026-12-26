@@ -82,6 +82,9 @@ hands them with the overlay to `buildShoppingList` (pure).
   the list buys that share of the sub-recipe's ingredients. A measure the
   target no longer has buys nothing and is named in the `unresolvedComponents`
   echo row.
+- **A jar made ahead that a dish finds too little in** is a note too
+  (`shortJars`): the list buys nothing for the rest until the jar is *All
+  gone* (`cook_plan/README.md`).
 - **The Shop never says optional.** A picked optional line is an ordinary
   line, with no week note in its provenance, and an unpicked one is absent:
   the choice is made in the recipe. A line this week left out is a note under
@@ -113,9 +116,9 @@ hands them with the overlay to `buildShoppingList` (pure).
   and `N notes from the plan`, each a 44 px line with the same chevron pair,
   opening from anywhere on the line. Opened, a basket row unticks only from
   its box, and an *At home* row goes back to its aisle only from its house
-  (a 44 × 44 target, `shopHomeTargetKey`). The notes line holds the three echo rows below; it
+  (a 44 × 44 target, `shopHomeTargetKey`). The notes line holds the echo rows; it
   reads amber with a flag while any note is a defect (an unresolved
-  component, a retired ingredient), and muted when every one is a line left
+  component, a jar made ahead with too little left, a retired ingredient), and muted when every one is a line left
   out. The list draws no caption.
 - **The last tick.** `completesTheList` decides, on the list as it stands
   before the write, whether this tick finishes a list of more than one item. A

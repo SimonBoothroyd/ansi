@@ -16,6 +16,7 @@ import 'dart:convert';
 import '../../../core/units/number_format.dart';
 import '../../../core/week_shape.dart';
 import '../../cook_plan/domain/cook_plan.dart';
+import '../../cook_plan/domain/jar_count.dart';
 import '../../cook_plan/domain/made_batch.dart';
 import '../../ingredients/domain/ingredient.dart';
 import '../../planning/domain/planning.dart';
@@ -79,6 +80,7 @@ class AskHousehold {
     required this.me,
     required this.cookPlan,
     required this.madeBatches,
+    required this.jarCounts,
     required this.shoppingList,
     required this.shopTotal,
     required this.searchIngredients,
@@ -104,6 +106,9 @@ class AskHousehold {
 
   /// The home's batches made ahead, the used-up ones included.
   final Future<List<MadeBatch>> Function() madeBatches;
+
+  /// What is left in each of them today.
+  final Future<List<JarCount>> Function() jarCounts;
   final Future<ShoppingList> Function(DateTime weekStart) shoppingList;
 
   /// A list row's total as the Shop screen prints it.
@@ -333,7 +338,7 @@ class AskToolRunner {
             weekStart: weekStart,
             shape: household.shape(),
             day: day,
-            made: await household.madeBatches(),
+            made: await household.jarCounts(),
             today: household.today(),
           ),
         );

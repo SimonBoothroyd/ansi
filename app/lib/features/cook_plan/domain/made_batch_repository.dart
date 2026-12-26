@@ -1,12 +1,20 @@
 /// The contract for batches made ahead ([MadeBatch]). Pure Dart.
 library;
 
+import 'jar_count.dart';
 import 'made_batch.dart';
 
 abstract interface class MadeBatchRepository {
   /// Every batch the home has made or plans to make, the ones said to be all
   /// gone included: a past week still reads as it was cooked.
   Stream<List<MadeBatch>> watchMadeBatches();
+
+  /// What is left in every jar on [today], live ([countJars]).
+  Stream<List<JarCount>> watchJarCounts({required DateTime today});
+
+  /// Says [batches] are left in [id]: one correction with the difference from
+  /// the count. Every dish cooked after it still takes from it.
+  Future<void> setLeft(String id, double batches);
 
   /// Puts [batches] of a recipe on [madeOn]. Returns the new batch's id.
   Future<String> makeBatch({

@@ -1,88 +1,32 @@
-/// [MadeBatchRepository] over the local PowerSync SQLite, and the read the
-/// cook plan and the shop share ([loadMadeBatches]).
+/// [MadeBatchRepository] over the local PowerSync SQLite.
 ///
-/// The watch query selects a column from every table it joins: SQLite drops a
+/// A watch query selects a column from every table it joins: SQLite drops a
 /// LEFT JOIN with no selected column, and that table then never re-fires the
 /// watch.
 library;
 
 import 'package:sqlite_async/sqlite_async.dart';
-import 'package:uuid/uuid.dart';
 
-import '../../../core/week_shape.dart';
+import '../domain/jar_count.dart';
 import '../domain/made_batch.dart';
 import '../domain/made_batch_repository.dart';
-
-/// Every live batch made ahead, oldest first. A recipe deleted since still
-/// gives its batch a title: the jar is on the shelf whatever became of it.
-Future<List<MadeBatch>> loadMadeBatches(SqliteReadContext db) async => [
-  for (final row in await db.getAll(
-    'SELECT mb.id, mb.recipe_id, mb.batches, mb.made_on, mb.gone_at, '
-    'r.title, r.keeps_for_days FROM made_batch mb '
-    'JOIN recipe r ON r.id = mb.recipe_id '
-    'WHERE mb.deleted_at IS NULL ORDER BY mb.made_on, mb.id',
-  ))
-    if (DateTime.tryParse(row['made_on'] as String? ?? '') case final madeOn?)
-      MadeBatch(
-        id: row['id'] as String,
-        recipeId: row['recipe_id'] as String,
-        title: row['title'] as String,
-        batches: (row['batches'] as num?)?.toDouble() ?? 1,
-        madeOn: DateTime(madeOn.year, madeOn.month, madeOn.day),
-        keepsForDays: row['keeps_for_days'] as int?,
-        goneOn: _localDay(row['gone_at'] as String?),
-      ),
-];
-
-/// The household's day of a stored instant.
-DateTime? _localDay(String? instant) {
-  final at = instant == null ? null : DateTime.tryParse(instant)?.toLocal();
-  return at == null ? null : DateTime(at.year, at.month, at.day);
-}
-
-/// Inserts one batch through [db], a transaction or the database, and returns
-/// its id.
-Future<String> insertMadeBatch(
-  SqliteWriteContext db, {
-  required String householdId,
-  required String recipeId,
-  required double batches,
-  required DateTime madeOn,
-}) async {
-  if (!(batches > 0)) throw ArgumentError.value(batches, 'batches');
-  final id = const Uuid().v4();
-  final now = DateTime.now().toUtc().toIso8601String();
-  await db.execute(
-    'INSERT INTO made_batch (id, household_id, recipe_id, batches, made_on, '
-    'created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    [id, householdId, recipeId, batches, isoDateOf(madeOn), now, now],
-  );
-  return id;
-}
-
-/// Says [id] is all gone through [db]; false, writing nothing, when it is
-/// already gone or was taken off its day.
-Future<bool> finishMadeBatch(SqliteWriteContext db, String id) async {
-  final there = await db.getOptional(
-    'SELECT id FROM made_batch '
-    'WHERE id = ? AND deleted_at IS NULL AND gone_at IS NULL',
-    [id],
-  );
-  if (there == null) return false;
-  final now = DateTime.now().toUtc().toIso8601String();
-  await db.execute(
-    'UPDATE made_batch SET gone_at = ?, updated_at = ? WHERE id = ?',
-    [now, now, id],
-  );
-  return true;
-}
+import 'cook_plan_repository_impl.dart' show loadJarCounts;
+import 'made_batch_store.dart';
 
 class SqliteMadeBatchRepository implements MadeBatchRepository {
-  const SqliteMadeBatchRepository(this._db, {required String householdId})
-    : _householdId = householdId;
+  const SqliteMadeBatchRepository(
+    this._db, {
+    required String householdId,
+    DateTime Function() clock = DateTime.now,
+  }) : _householdId = householdId,
+       _clock = clock;
 
   final SqliteConnection _db;
   final String _householdId;
+
+  /// The wall clock: which dishes were cooked when a correction measures
+  /// what is left, and the day it is said.
+  final DateTime Function() _clock;
 
   static String _now() => DateTime.now().toUtc().toIso8601String();
 
@@ -93,6 +37,49 @@ class SqliteMadeBatchRepository implements MadeBatchRepository {
         'LEFT JOIN recipe r ON r.id = mb.recipe_id LIMIT 1',
       )
       .asyncMap((_) => loadMadeBatches(_db));
+
+  @override
+  Stream<List<JarCount>> watchJarCounts({required DateTime today}) => _db
+      .watch(
+        // What moves a count: the jars and their corrections, the dishes that
+        // use them and who ate those, the cookings they are in, and the
+        // recipes, words and portion factors their amounts are read with.
+        'SELECT mb.id, mbc.id, r.id, g.id, li.id, rm.id, wp.id, pe.id, me.id, '
+        'c.id, cc.id, wro.id, hm.id FROM made_batch mb '
+        'LEFT JOIN made_batch_change mbc ON mbc.made_batch_id = mb.id '
+        'LEFT JOIN recipe r ON r.id = mb.recipe_id '
+        'LEFT JOIN ingredient_group g ON g.recipe_id = r.id '
+        'LEFT JOIN recipe_line_item li ON li.group_id = g.id '
+        'LEFT JOIN recipe_measure rm ON 1 = 1 '
+        'LEFT JOIN week_plan wp ON 1 = 1 '
+        'LEFT JOIN plan_entry pe ON 1 = 1 '
+        'LEFT JOIN meal_eaten me ON me.plan_entry_id = pe.id '
+        'LEFT JOIN cooking c ON c.id = pe.cooking '
+        'LEFT JOIN cooking_change cc ON cc.cooking_id = c.id '
+        'LEFT JOIN week_recipe_line_override wro ON 1 = 1 '
+        'LEFT JOIN household_member hm ON 1 = 1 LIMIT 1',
+      )
+      .asyncMap((_) async {
+        final counted = await loadJarCounts(_db, today: today);
+        return counted.counts.values.toList();
+      });
+
+  @override
+  Future<void> setLeft(String id, double batches) async {
+    if (!(batches >= 0)) throw ArgumentError.value(batches, 'batches');
+    final now = _clock();
+    // Measured against what the jar holds now, not what the page drew.
+    final counted = await loadJarCounts(_db, today: now);
+    final box = counted.counts[id]?.box;
+    if (box == null || (batches - box).abs() < 1e-9) return;
+    await insertJarChange(
+      _db,
+      householdId: _householdId,
+      id: id,
+      batches: batches - box,
+      at: now,
+    );
+  }
 
   @override
   Future<String> makeBatch({

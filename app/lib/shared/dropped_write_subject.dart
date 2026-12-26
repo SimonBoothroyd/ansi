@@ -71,7 +71,7 @@ String droppedWriteKind(String table) => switch (table) {
   'leftover' ||
   'cooking' ||
   'cooking_change' => 'leftovers',
-  'made_batch' => 'batch made ahead',
+  'made_batch' || 'made_batch_change' => 'batch made ahead',
   'week_plan' => 'week change',
   'shopping_list_entry' ||
   'shopping_list_contribution' => 'shopping list change',
@@ -99,7 +99,7 @@ String _unfoundName(String table) => switch (table) {
   'week_recipe_line_override' => 'A recipe',
   'plan_entry' || 'meal_eaten' || 'batch_leftover' => 'A meal',
   'leftover' || 'cooking' || 'cooking_change' => 'A leftover',
-  'made_batch' => 'A batch',
+  'made_batch' || 'made_batch_change' => 'A batch',
   'week_plan' => 'A week',
   'shopping_list_entry' || 'shopping_list_contribution' => 'A shopping item',
   'receipt' || 'receipt_line' => 'A receipt',
@@ -179,12 +179,14 @@ Future<DroppedWriteSubject> describeDroppedWrite(
             : await _parent(db, write.table, 'cooking_id', id),
         route: '/leftovers',
       ),
-      'made_batch' => await _named(
+      'made_batch' || 'made_batch_change' => await _named(
         db,
         kind,
         'SELECT r.title AS name FROM made_batch mb '
         'JOIN recipe r ON r.id = mb.recipe_id WHERE mb.id = ?',
-        id,
+        write.table == 'made_batch'
+            ? id
+            : await _parent(db, write.table, 'made_batch_id', id),
         route: '/cook',
       ),
       'week_plan' => await _week(db, kind, id),

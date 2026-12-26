@@ -124,6 +124,13 @@ AskToolRunner askToolRunner(
           .first,
       madeBatches: () =>
           container.read(madeBatchRepositoryProvider).watchMadeBatches().first,
+      jarCounts: () {
+        final now = container.read(askClockProvider)();
+        return container
+            .read(madeBatchRepositoryProvider)
+            .watchJarCounts(today: DateTime(now.year, now.month, now.day))
+            .first;
+      },
       shoppingList: (weekStart) => container
           .read(shoppingRepositoryProvider)
           .watchShoppingList(weekStart)

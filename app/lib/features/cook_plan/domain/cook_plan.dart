@@ -384,6 +384,9 @@ abstract class JarUse with _$JarUse {
     /// The `recipe_line_item` that names the sub-recipe.
     required String lineId,
 
+    /// The other jars it takes from, when the first has not enough.
+    @Default(<DateTime>[]) List<DateTime> alsoMadeOn,
+
     /// Whether the jar is past its date on the day it is used.
     @Default(false) bool pastDate,
 
@@ -395,8 +398,14 @@ abstract class JarUse with _$JarUse {
     RecipeMeasure? measure,
 
     /// The same amount in batches of the sub-recipe, null when the line's
-    /// words cannot say it. Only the week's cost reads it.
+    /// words cannot say it.
     double? batches,
+
+    /// The batches in the jars when a dish still to come gets to them, and
+    /// how many too few that is (`countJars`). Null and none for a dish
+    /// already cooked, and where nothing counted the jars.
+    double? left,
+    @Default(0) double short,
 
     /// The title of the sub-recipe whose line this is, null at depth one.
     String? via,
@@ -1015,13 +1024,18 @@ CookPlan buildCookPlan(
     components,
     jarOn: weekStart == null
         ? null
-        : (id, offset) {
+        : (id, session) {
             final day = DateTime(
               weekStart.year,
               weekStart.month,
-              weekStart.day + offset,
+              weekStart.day + session.cookDay,
             );
-            final jar = jarFor(jars, id, day);
+            final jar = jarsFor(
+              jars,
+              id,
+              day,
+              cooked: session.covers.any((m) => m.eatenPortions > 1e-9),
+            ).firstOrNull;
             return jar == null
                 ? null
                 : (madeOn: jar.madeOn, pastDate: jar.pastDateOn(day));
@@ -1115,7 +1129,11 @@ typedef _PlannedRoot = ({String recipeId, String title, int cookDay});
 expandComponentDemands(
   List<RecipeCookPlan> plans,
   Map<String, ComponentRecipe> components, {
-  ({DateTime madeOn, bool pastDate})? Function(String recipeId, int day)? jarOn,
+  ({DateTime madeOn, bool pastDate})? Function(
+    String recipeId,
+    CookSession session,
+  )?
+  jarOn,
 }) {
   final demands = <String, List<ComponentDemand>>{};
   // By identity: two sessions can hold the same words.
@@ -1189,7 +1207,7 @@ expandComponentDemands(
         recipeMeasureId: line.recipeMeasureId,
         measures: target.measures,
       );
-      if (jarOn?.call(line.subRecipeId, root.cookDay) case final jar?) {
+      if (jarOn?.call(line.subRecipeId, session) case final jar?) {
         final quantity = line.quantity;
         (taken[session] ??= []).add(
           JarUse(

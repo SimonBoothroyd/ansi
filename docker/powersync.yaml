@@ -75,6 +75,7 @@ sync_rules:
           - select * from cooking           where household_id = bucket.household_id
           - select * from cooking_change    where household_id = bucket.household_id
           - select * from made_batch        where household_id = bucket.household_id
+          - select * from made_batch_change where household_id = bucket.household_id
           - select * from week_recipe_line_override where household_id = bucket.household_id
           - select * from feast             where household_id = bucket.household_id
           - select * from feast_plan        where household_id = bucket.household_id

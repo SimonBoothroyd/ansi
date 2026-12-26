@@ -3,6 +3,8 @@
 library;
 
 import 'package:ansi/core/theme/ansi_theme.dart';
+import 'package:ansi/core/units/units.dart';
+import 'package:ansi/features/cook_plan/domain/cook_plan.dart';
 import 'package:ansi/features/recipes/domain/effective_lines.dart';
 import 'package:ansi/features/shopping/domain/shopping.dart';
 import 'package:ansi/features/shopping/presentation/shopping_view.dart';
@@ -108,6 +110,32 @@ void main() {
           width: width,
           textScale: scale,
         );
+        expect(_drawn(tester, 'see Cook'), isTrue);
+      });
+
+      testWidgets('a jar with too little left says how much', (tester) async {
+        await _pump(
+          tester,
+          ShortJarEcho(
+            note: (
+              recipeTitle: 'Weeknight Chicken Curry',
+              use: JarUse(
+                recipeId: 'r',
+                title: 'Garam Masala',
+                madeOn: DateTime(2026, 9, 6),
+                lineId: 'l',
+                quantity: 8,
+                unit: g,
+                batches: 0.1,
+                left: 0.025,
+                short: 0.075,
+              ),
+            ),
+          ),
+          width: width,
+          textScale: scale,
+        );
+        expect(_drawn(tester, 'about 6 g short of Garam Masala'), isTrue);
         expect(_drawn(tester, 'see Cook'), isTrue);
       });
 

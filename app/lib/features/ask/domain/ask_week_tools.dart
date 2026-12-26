@@ -14,7 +14,9 @@ import '../../../core/units/number_format.dart';
 import '../../../core/units/portions.dart';
 import '../../../core/week_shape.dart';
 import '../../cook_plan/domain/cook_plan.dart';
+import '../../cook_plan/domain/jar_count.dart';
 import '../../cook_plan/domain/made_batch.dart';
+import '../../cook_plan/presentation/made_batch_format.dart';
 import '../../ingredients/domain/allowed_units.dart';
 import '../../ingredients/domain/ingredient.dart';
 import '../../planning/domain/planning.dart';
@@ -132,12 +134,15 @@ String cookSessionsResult(
   required DateTime weekStart,
   required WeekShape shape,
   DateTime? day,
-  List<MadeBatch> made = const [],
+  List<JarCount> made = const [],
   DateTime? today,
 }) {
   final onShelf = today == null
       ? const <MadeBatch>[]
-      : onHand(made, DateTime(today.year, today.month, today.day));
+      : onHand([
+          for (final c in made) c.jar,
+        ], DateTime(today.year, today.month, today.day));
+  final counts = {for (final c in made) c.jar.id: c};
   String dated(int offset) =>
       askDayLabel(shape, shape.dateFor(weekStart, offset));
   final sessions = [
@@ -169,6 +174,11 @@ String cookSessionsResult(
               'frozen_for': [for (final d in s.frozenDays) dated(d)],
             if (s.fromJars.isNotEmpty)
               'already_made': [for (final j in s.fromJars) j.title],
+            if (s.fromJars.any((j) => j.short > 0))
+              'not_enough_left': [
+                for (final j in s.fromJars)
+                  if (j.short > 0) shortJarWords(j),
+              ],
           },
     ],
     if (onShelf.isNotEmpty)
@@ -179,6 +189,7 @@ String cookSessionsResult(
             'recipe': b.title,
             'recipe_id': b.recipeId,
             'made_on': askDayLabel(shape, b.madeOn),
+            'left': jarLeftWords(counts[b.id]!),
             if (b.goodTill case final till?)
               'good_till': askDayLabel(shape, till),
             if (b.pastDateOn(DateTime(today!.year, today.month, today.day)))

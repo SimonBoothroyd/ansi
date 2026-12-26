@@ -42,7 +42,8 @@ cook_plan/
                                 LeftoverShelves, readCooking + readCookings,
                                 plannedPots (pots not born yet),
                                 leftoverOfferOn
-    made_batch.dart             MadeBatch: on hand, past its date, jarFor
+    made_batch.dart             MadeBatch: on hand, past its date, jarsFor
+    jar_count.dart              JarCount, countJars: what is left in each
     cook_plan_repository.dart   the plan (read only)
     made_batch_repository.dart  the batches made ahead, and every write
     leftover_repository.dart    the shelves, and every write to them
@@ -52,15 +53,20 @@ cook_plan/
                   reads too); SqliteLeftoverRepository; cooking_store.dart
                   (the flat cooking read, the unborn meals' read, the
                   tick's birth, the pick's, and the carry-over);
-                  SqliteMadeBatchRepository; providers
+                  SqliteMadeBatchRepository; made_batch_store.dart (the
+                  jar rows and their corrections, read and written);
+                  loadJarCounts, the count over every week it needs;
+                  providers
   presentation/   CookView (each session draws the compact week strip,
                   shared/week_strip.dart; a meal eaten from an earlier
                   cooking is one line) + CookSheet; cook_format.dart (copy
                   + strip geometry, pure Dart); cook_view_models.dart (the plan,
                   and chooseWholeBatch);
                   batch_leftover_line.dart (a batch card's one line);
-                  made_ahead_section.dart (the jars, All gone, and the
-                  line under a dish that takes one);
+                  made_ahead_section.dart (the jars, what is left in
+                  each, All gone, and the line under a dish that takes
+                  one); jar_left_sheet.dart (putting a count right);
+                  made_batch_format.dart (their words, pure Dart);
                   leftovers_view.dart (the page, its rows, Add a leftover,
                   and LeftoversDoor); leftovers_view_models.dart;
                   leftover_format.dart (`2 left`, `till Mon`, `for Sun`,
@@ -342,14 +348,24 @@ A `made_batch` row is a batch of a recipe on a day with nobody eating it.
   (`CookSession.madeBatchId`, `isMadeAhead`): scaled in batches, covering no
   meal, its sub-recipes walked like any session's. `isMeal` is what a session
   is when it is neither this nor a component's.
-- **One on hand on a session's cook day** (`jarFor`) answers that session's
+- **One on hand on a session's cook day** (`jarsFor`) answers that session's
   line for its recipe: `expandComponentDemands` raises no demand, walks no
   further, and records a `JarUse` on the root session, whatever the depth.
   The cycle check comes first; an amount nothing can resolve is no gap.
 
 On hand is `made_on` that day or before, and not gone, or a day before the one
-it went (`gone_at`, in local time): a past week reads as it was cooked. Rows
+it went (`gone_at`, in local time), or that day itself for a dish already
+ticked: a past week reads as it was cooked. Rows
 are few and small, so both watches join the whole table (`ON 1 = 1`).
+
+**What is left** is derived on read, never stored: `countJars` walks the plans
+of every week from the oldest jar still on hand (`countFrom`) in day order.
+What was made, plus the `made_batch_change` rows, less each `JarUse` of a dish
+somebody ticked; then the dishes still to come share out the rest, and a
+`JarUse` that finds too little gets its `left` and `short`. The box can go
+below nothing, so a correction or an untick after it lands right; the screen
+says *none left*. A correction applies after the dishes of its own day.
+`loadCookPlan` counts only for a week that takes from a jar.
 
 `CookPlan.madeAhead` and `CookPlan.fromJars` (by entry id) are what the week's
 cost reads.

@@ -19,9 +19,8 @@ import '../../../core/units/measure.dart';
 import '../../../core/units/units.dart';
 import '../../../core/week_shape.dart';
 import '../../cook_plan/data/cook_plan_repository_impl.dart'
-    show loadComponentGraph, loadPlannedWeek;
-import '../../cook_plan/data/made_batch_repository_impl.dart'
-    show loadMadeBatches;
+    show loadComponentGraph, loadCookPlan, loadPlannedWeek;
+import '../../cook_plan/data/made_batch_store.dart' show loadMadeBatches;
 import '../../cook_plan/domain/cook_plan.dart';
 import '../../ingredients/domain/default_amount.dart';
 import '../../planning/data/planning_repository_impl.dart' show loadMembers;
@@ -55,8 +54,10 @@ class SqliteShoppingRepository implements ShoppingRepository {
     this._db, {
     required String householdId,
     WeekShape weekShape = WeekShape.monday,
+    DateTime Function() clock = DateTime.now,
   }) : _householdId = householdId,
-       _weekShape = weekShape;
+       _weekShape = weekShape,
+       _clock = clock;
 
   final SqliteConnection _db;
 
@@ -66,6 +67,9 @@ class SqliteShoppingRepository implements ShoppingRepository {
 
   /// The household's week, for naming a breakdown line's day.
   final WeekShape _weekShape;
+
+  /// The wall clock: which dishes have already taken from a jar.
+  final DateTime Function() _clock;
 
   String _weekKey(DateTime weekStart) => isoDateOf(weekStart);
 
@@ -78,7 +82,8 @@ class SqliteShoppingRepository implements ShoppingRepository {
     return _db
         .watch(
           'SELECT wp.id, pe.id, r.keeps_for_days, g.id, li.id, se.id, sc.id, '
-          'i.id, im.id, hm.id, wro.id, rm.id, c.id, cc.id, mb.id '
+          'i.id, im.id, hm.id, wro.id, rm.id, c.id, cc.id, mb.id, '
+          'mbc.id, me.id '
           'FROM week_plan wp '
           'LEFT JOIN plan_entry pe '
           'ON pe.week_plan_id = wp.id AND pe.deleted_at IS NULL '
@@ -102,6 +107,10 @@ class SqliteShoppingRepository implements ShoppingRepository {
           // A batch made ahead is bought for in its day's week, and nothing
           // is bought for a dish that uses it.
           'LEFT JOIN made_batch mb ON 1 = 1 '
+          // What is left in its jar moves with a correction and with every
+          // dish cooked.
+          'LEFT JOIN made_batch_change mbc ON 1 = 1 '
+          'LEFT JOIN meal_eaten me ON me.plan_entry_id = pe.id '
           'WHERE wp.week_start_date = ? AND wp.deleted_at IS NULL LIMIT 1',
           parameters: [key],
         )
@@ -120,7 +129,7 @@ class SqliteShoppingRepository implements ShoppingRepository {
     String weekKey, {
     Set<String> leaveOut = const {},
   }) async {
-    final (cook, unscaled, unresolved, optional, retiredLines) =
+    final (cook, unscaled, unresolved, shortJars, optional, retiredLines) =
         await _deriveCookContributions(weekKey, leaveOut: leaveOut);
     // The week's own entries, not only its cook sessions.
     final (planned, retiredPlanned) = await _derivePlannedIngredients(weekKey);
@@ -140,6 +149,7 @@ class SqliteShoppingRepository implements ShoppingRepository {
       atHome: atHome,
       unscaledMeals: unscaled,
       unresolvedComponents: unresolved,
+      shortJars: shortJars,
       optionalLines: optional,
       // Both walks can meet a retired row; the shopper reads one sorted list.
       retiredIngredients: [...retiredLines, ...retiredPlanned]
@@ -236,13 +246,14 @@ class SqliteShoppingRepository implements ShoppingRepository {
   /// provenance segment naming the plan they serve; a component line itself
   /// never becomes an item. Lines pass through [effectiveLines] first. Returns
   /// the contributions, the meals nothing scales, the unresolved-component
-  /// echoes, the optional-lines-not-listed echoes, and the lines whose
-  /// ingredient is retired.
+  /// echoes, the jars with too little left, the optional-lines-not-listed
+  /// echoes, and the lines whose ingredient is retired.
   Future<
     (
       List<CookContributionInput>,
       List<UnscaledMealNote>,
       List<UnresolvedComponentNote>,
+      List<ShortJarNote>,
       List<OptionalLinesNote>,
       List<RetiredIngredientNote>,
     )
@@ -264,20 +275,24 @@ class SqliteShoppingRepository implements ShoppingRepository {
         const <CookContributionInput>[],
         const <UnscaledMealNote>[],
         const <UnresolvedComponentNote>[],
+        const <ShortJarNote>[],
         const <OptionalLinesNote>[],
         const <RetiredIngredientNote>[],
       );
     }
     final weekOverrides = await loadWeekOverrides(_db, weekKey);
     final graph = await loadComponentGraph(_db);
-    final plan = buildCookPlan(
-      planned.recipes,
-      // The same week-filtered graph the Cook tab derives from, so a sub-recipe
-      // this week does not cook buys nothing either.
-      components: componentGraphForWeek(graph, weekOverrides),
-      jars: jars,
-      weekStart: DateTime.parse(weekKey),
-    );
+    final plan = leaveOut.isEmpty
+        // Cook's own plan, so both say the same jar is short.
+        ? await loadCookPlan(_db, weekKey, today: _clock())
+        : buildCookPlan(
+            planned.recipes,
+            // The same week-filtered graph the Cook tab derives from, so a
+            // sub-recipe this week does not cook buys nothing either.
+            components: componentGraphForWeek(graph, weekOverrides),
+            jars: jars,
+            weekStart: DateTime.parse(weekKey),
+          );
 
     // Line items per recipe, read once, for every recipe the plan cooks,
     // including derived component sessions.
@@ -398,7 +413,20 @@ class SqliteShoppingRepository implements ShoppingRepository {
       for (final gap in plan.mealGaps)
         (recipeId: gap.recipeId, recipeTitle: gap.title),
     ];
-    return (contributions, unscaled, unresolved, optionalNotes, retiredNotes);
+    final shortJars = <ShortJarNote>[
+      for (final r in plan.recipes)
+        for (final s in r.sessions)
+          for (final use in s.fromJars)
+            if (use.short > 0) (recipeTitle: r.title, use: use),
+    ];
+    return (
+      contributions,
+      unscaled,
+      unresolved,
+      shortJars,
+      optionalNotes,
+      retiredNotes,
+    );
   }
 
   /// The seam's answer in this file's row shape. An untouched line keeps the

@@ -21,14 +21,22 @@ import '../../recipes/data/recipe_measure_repository_impl.dart'
 import '../../recipes/domain/component_math.dart';
 import '../domain/cook_plan.dart';
 import '../domain/cook_plan_repository.dart';
+import '../domain/jar_count.dart';
 import '../domain/leftovers.dart' show dateOfDay;
+import '../domain/made_batch.dart';
 import 'cooking_store.dart';
-import 'made_batch_repository_impl.dart' show loadMadeBatches;
+import 'made_batch_store.dart';
 
 class SqliteCookPlanRepository implements CookPlanRepository {
-  const SqliteCookPlanRepository(this._db);
+  const SqliteCookPlanRepository(
+    this._db, {
+    DateTime Function() clock = DateTime.now,
+  }) : _clock = clock;
 
   final SqliteConnection _db;
+
+  /// The wall clock: which dishes have already taken from a jar.
+  final DateTime Function() _clock;
 
   @override
   Stream<CookPlan> watchCookPlan(DateTime weekStart) {
@@ -42,7 +50,7 @@ class SqliteCookPlanRepository implements CookPlanRepository {
     return _db
         .watch(
           'SELECT wp.id, pe.id, r.keeps_for_days, g.id, li.id, hm.id, '
-          'wro.id, rm.id, me.id, c.id, cc.id, mb.id '
+          'wro.id, rm.id, me.id, c.id, cc.id, mb.id, mbc.id '
           'FROM week_plan wp '
           'LEFT JOIN plan_entry pe '
           'ON pe.week_plan_id = wp.id AND pe.deleted_at IS NULL '
@@ -65,38 +73,192 @@ class SqliteCookPlanRepository implements CookPlanRepository {
           // A batch made ahead is dated, not tied to the week's row: a week
           // with no meals can still cook one.
           'LEFT JOIN made_batch mb ON 1 = 1 '
+          'LEFT JOIN made_batch_change mbc ON 1 = 1 '
           'WHERE wp.week_start_date = ? AND wp.deleted_at IS NULL LIMIT 1',
           parameters: [key],
         )
         .asyncMap((_) => _load(key));
   }
 
-  Future<CookPlan> _load(String weekKey) => loadCookPlan(_db, weekKey);
+  Future<CookPlan> _load(String weekKey) =>
+      loadCookPlan(_db, weekKey, today: _clock());
 }
 
 /// The derived cook plan of the week keyed [weekKey], read once. Without
 /// [components] the sub-recipes' sessions are left out: the leftovers read
-/// only the meal batches.
+/// only the meal batches. With [today], a dish that takes from a jar says how
+/// much was left for it ([countJars]).
 Future<CookPlan> loadCookPlan(
   SqliteConnection db,
   String weekKey, {
   bool components = true,
+  DateTime? today,
 }) async {
+  if (!components) return _weekPlan(db, weekKey, const {}, const []);
+  final jars = await loadMadeBatches(db);
+  final graph = await loadComponentGraph(db);
+  if (today != null && countFrom(jars) != null) {
+    final counted = await loadJarCounts(
+      db,
+      today: today,
+      weekKey: weekKey,
+      jars: jars,
+      graph: graph,
+    );
+    return counted.week!;
+  }
+  return _weekPlan(db, weekKey, graph, jars);
+}
+
+/// The plan of the week keyed [weekKey] as that week cooks [graph]: an
+/// optional sub-recipe opens a session only where the week ticked it in, and
+/// one the week left out opens none.
+Future<CookPlan> _weekPlan(
+  SqliteConnection db,
+  String weekKey,
+  Map<String, ComponentRecipe> graph,
+  List<MadeBatch> jars,
+) async {
   final planned = await loadPlannedWeek(db, weekKey);
-  // The graph as THIS week cooks it: an optional sub-recipe opens a session
-  // only where the week ticked it in, and one the week left out opens none.
   return buildCookPlan(
     planned.recipes,
-    components: components
-        ? componentGraphForWeek(
-            await loadComponentGraph(db),
-            await loadWeekOverrides(db, weekKey),
-          )
-        : const {},
+    components: graph.isEmpty
+        ? const {}
+        : componentGraphForWeek(graph, await loadWeekOverrides(db, weekKey)),
     eatenFromEarlier: planned.eatenFromEarlier,
-    jars: components ? await loadMadeBatches(db) : const [],
+    jars: jars,
     weekStart: DateTime.parse(weekKey),
   );
+}
+
+/// What is left in every jar on [today] ([countJars]), and the plan of the
+/// week keyed [weekKey], when one is asked for, with what each of its dishes
+/// finds there.
+///
+/// It walks the weeks a jar still there can have been used in: from
+/// [countFrom] on, those that plan a dish made with one, at any depth. A home
+/// with nothing on the shelf reads no week but [weekKey].
+Future<({Map<String, JarCount> counts, CookPlan? week})> loadJarCounts(
+  SqliteConnection db, {
+  required DateTime today,
+  String? weekKey,
+  List<MadeBatch>? jars,
+  Map<String, ComponentRecipe>? graph,
+}) async {
+  final all = jars ?? await loadMadeBatches(db);
+  final from = countFrom(all);
+  if (from == null && weekKey == null) {
+    return (counts: const <String, JarCount>{}, week: null);
+  }
+  final recipes = graph ?? await loadComponentGraph(db);
+  final keys = <String>{?weekKey};
+  final orphans = <MadeBatch>[];
+  if (from != null) {
+    // A week that begins up to six days before still holds the day.
+    final since = isoDateOf(DateTime(from.year, from.month, from.day - 6));
+    final users = _usersOf({for (final j in all) j.recipeId}, recipes);
+    for (final row in await db.getAll(
+      'SELECT DISTINCT wp.week_start_date, pe.recipe_id FROM plan_entry pe '
+      'JOIN week_plan wp ON wp.id = pe.week_plan_id AND wp.deleted_at IS NULL '
+      'WHERE pe.deleted_at IS NULL AND pe.recipe_id IS NOT NULL '
+      'AND wp.week_start_date >= ?',
+      [since],
+    )) {
+      if (users.contains(row['recipe_id'])) {
+        keys.add(row['week_start_date'] as String);
+      }
+    }
+    // A batch made ahead can use a jar too, in a week that plans no meal.
+    for (final jar in all) {
+      if (!users.contains(jar.recipeId) || jar.madeOn.isBefore(from)) continue;
+      final inWeek = keys.any((key) {
+        final day = _daysBetween(DateTime.parse(key), jar.madeOn);
+        return day >= 0 && day < 7;
+      });
+      if (!inWeek) orphans.add(jar);
+    }
+  }
+  final ordered = keys.toList()..sort();
+  final weeks = [
+    for (final key in ordered)
+      (
+        weekStart: DateTime.parse(key),
+        plan: await _weekPlan(db, key, recipes, all),
+      ),
+    for (final jar in orphans)
+      (
+        weekStart: jar.madeOn,
+        plan: _onlyBatch(
+          jar.id,
+          buildCookPlan(
+            const [],
+            components: componentGraphForWeek(
+              recipes,
+              await loadWeekOverrides(
+                db,
+                await _plannedWeekOf(db, jar.madeOn) ?? isoDateOf(jar.madeOn),
+              ),
+            ),
+            jars: all,
+            weekStart: jar.madeOn,
+          ),
+        ),
+      ),
+  ];
+  final counted = countJars(
+    weeks: weeks,
+    jars: all,
+    changes: await loadJarChanges(db),
+    today: today,
+  );
+  return (
+    counts: counted.counts,
+    week: weekKey == null ? null : counted.plans[ordered.indexOf(weekKey)],
+  );
+}
+
+/// The recipes of [graph] made with one of [targets], at any depth.
+Set<String> _usersOf(Set<String> targets, Map<String, ComponentRecipe> graph) {
+  final users = <String>{};
+  for (var more = true; more;) {
+    more = false;
+    for (final MapEntry(key: id, value: recipe) in graph.entries) {
+      if (users.contains(id)) continue;
+      if (recipe.components.any(
+        (line) =>
+            targets.contains(line.subRecipeId) ||
+            users.contains(line.subRecipeId),
+      )) {
+        users.add(id);
+        more = true;
+      }
+    }
+  }
+  return users;
+}
+
+/// [plan] with the session of the batch [id] and no other.
+CookPlan _onlyBatch(String id, CookPlan plan) => CookPlan(
+  recipes: [
+    for (final recipe in plan.recipes)
+      if ([
+            for (final s in recipe.sessions)
+              if (s.madeBatchId == id) s,
+          ]
+          case final sessions when sessions.isNotEmpty)
+        recipe.copyWith(sessions: sessions),
+  ],
+);
+
+/// The key of the household's week [day] is in, when it has one.
+Future<String?> _plannedWeekOf(SqliteConnection db, DateTime day) async {
+  final row = await db.getOptional(
+    'SELECT week_start_date FROM week_plan WHERE deleted_at IS NULL '
+    'AND week_start_date <= ? AND week_start_date >= ? '
+    'ORDER BY week_start_date DESC LIMIT 1',
+    [isoDateOf(day), isoDateOf(DateTime(day.year, day.month, day.day - 6))],
+  );
+  return row?['week_start_date'] as String?;
 }
 
 /// The week keyed [weekKey]'s recipe meals as they are cooked: the one read

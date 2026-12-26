@@ -14,7 +14,7 @@ begin;
 -- + current_household_id + 4 recipe.favorite checks + 2 usda_food checks
 -- + 2 household column-grant checks + 4 usda_search_* denials
 -- + 9 two-homes checks + 3 feast planning functions.
-select plan(95);
+select plan(97);
 
 -- Two households, one member each, and one row per household in every
 -- household-scoped table (A-side ids aaaaaaaa-…, B-side bbbbbbbb-…).
@@ -81,6 +81,9 @@ insert into cooking_change (id, household_id, cooking_id, fridge) values
 insert into made_batch (id, household_id, recipe_id, batches, made_on) values
  ('aaaaaaaa-0000-0000-0000-000000000031','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','aaaaaaaa-0000-0000-0000-000000000004',1,'2026-01-05'),
  ('bbbbbbbb-0000-0000-0000-000000000031','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-000000000004',1,'2026-01-05');
+insert into made_batch_change (id, household_id, made_batch_id, batches) values
+ ('aaaaaaaa-0000-0000-0000-000000000032','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','aaaaaaaa-0000-0000-0000-000000000031',-0.5),
+ ('bbbbbbbb-0000-0000-0000-000000000032','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-000000000031',-0.5);
 insert into feast_breakdown (id, household_id, key, recipe_id, servings, schema_version, model, breakdown) values
  ('aaaaaaaa-0000-0000-0000-00000000001c','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',repeat('a',64),'aaaaaaaa-0000-0000-0000-000000000004',4,1,'claude-opus-5-5','{"dish":"bread-a","tasks":[]}'),
  ('bbbbbbbb-0000-0000-0000-00000000001c','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',repeat('b',64),'bbbbbbbb-0000-0000-0000-000000000004',4,1,'claude-opus-5-5','{"dish":"bread-b","tasks":[]}');
@@ -278,7 +281,11 @@ insert into iso_case values
  (35, 'made_batch',
       $$ insert into made_batch (household_id, recipe_id, batches, made_on)
          values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-000000000004',1,'2026-01-06') $$,
-      'new row violates row-level security policy for table "made_batch"');
+      'new row violates row-level security policy for table "made_batch"'),
+ (36, 'made_batch_change',
+      $$ insert into made_batch_change (household_id, made_batch_id, batches)
+         values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-000000000031',1) $$,
+      'new row violates row-level security policy for table "made_batch_change"');
 grant select on iso_case to authenticated;
 
 -- Row-count helper. Invoker rights, so when called as `authenticated` the

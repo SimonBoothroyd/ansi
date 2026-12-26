@@ -10,7 +10,8 @@
 A garam masala can be saved without saying how many it serves, and nothing
 in the app then makes a serving up. It can be made as a batch on a day with
 nobody eating it, and later recipes use that jar until it is said to be gone,
-with nothing to cook or buy for it.
+with nothing to cook or buy for it. What is left in it is counted, as a
+leftover is.
 
 ## What is wrong today
 
@@ -45,9 +46,11 @@ which is the source for the board frames.
    MAKES edit that orphans a measure is today (ADR-0018 rule 4).
 4. **A batch can be made on a day with no eaters** (option E). *Round up in
    Cook* (option D) is not built: E covers it.
-5. **A jar is not counted down.** It is there until somebody taps **All
-   gone**; spoonfuls used outside the plan would make any count wrong. The
-   cost, accepted: the app cannot say a jar is too low for a recipe.
+5. **A jar is counted down, the way a leftover is** (owner, 2026-12-26). A
+   dish somebody ticks takes its share; what was used outside the plan is put
+   right by hand. The count is an estimate and says *about*. It warns when a
+   dish needs more than is left, and never takes the jar off the shelf:
+   **All gone** stays a tap.
 6. **Every search field clears in one tap.**
 
 ## Approach
@@ -130,15 +133,21 @@ servings.
   amount that could not be resolved is no longer a gap: there is a jar.
 - **A jar past its shelf life is still on hand** and reads *past its date*,
   as a leftover does: nothing clears itself.
-- Several jars of one recipe: the oldest in-date one is named.
+- Several jars of one recipe: the oldest in-date one is used first, and the
+  next makes up the rest.
+- **What is left** is derived: `batches`, plus a second synced table's rows
+  (`made_batch_change`, one difference per correction, as `cooking_change`),
+  less what the ticked dishes took. A dish still to come that finds too little
+  says so on Cook and in the Shop's notes; neither makes nor buys the rest.
 
 ### Phase 4 — write one (built)
 
 - *Add to a day* for a recipe offers **Make a batch**: how many, what the shop
   gets, and what it is good till. It leads for a recipe with no servings, and
   sits under the meal for one that has them.
-- Cook's **Made ahead** section lists what is on hand, each with **All gone**
-  and the `Done · Undo` toast.
+- Cook's **Made ahead** section lists what is on hand, each with about how
+  much is left (a tap puts it right), what is planned from it, and **All
+  gone** with the `Done · Undo` toast.
 - Ask's plan tools can make and finish a batch.
 - A tour stop on *Make a batch*, and its release note.
 
@@ -165,15 +174,17 @@ Defaults a lane may build; the owner can overrule them at the board pass.
 - [x] A planned meal of a recipe with no servings is a gap, never `×1`
 - [x] A made batch is cooked and bought once, and a later recipe using it adds
       nothing to Cook or Shop until **All gone**
-- [x] pgTAP: a null `servings_base` is accepted, zero refused; `made_batch` is
-      household-isolated
+- [x] What is left goes down as dishes are ticked, is put right by hand on
+      either phone, and warns on Cook and Shop when a dish needs more
+- [x] pgTAP: a null `servings_base` is accepted, zero refused; `made_batch` and
+      `made_batch_change` are household-isolated
 - [x] The spec, the board's recipe page, editor, picker, Week and Cook views,
       and the generated schema are updated in the phase that changes them
 
 ## Decision log
 
 - 2026-12-25 — the rulings above. Rejected: a recipe type, servings as a
-  MAKES denomination, and a jar that counts itself down.
+  MAKES denomination.
 - 2026-12-25 — phase 0 landed on its own: it depends on nothing here.
 - 2026-12-25 — phase 1 built. A planned recipe with no servings is its own
   `MealGap` beside the component gaps, not a session with a null scale, so no
@@ -189,3 +200,8 @@ Defaults a lane may build; the owner can overrule them at the board pass.
   pay for the spice twice. *Recent* offers a recipe with no servings when a
   week is being planned: it is how a batch is found. A phone on an older
   release does not know jars, so it cooks and buys for them as before.
+- 2026-12-26 — the count added. The first build left it out: that was the
+  agent's call, not a ruling, and the owner asked for it as the extension of
+  leftovers it is. It relies on the ticks, so a household that does not tick
+  meals sees a full jar. Correcting it is not one of Ansi's changes, because
+  correcting a leftover is not either.

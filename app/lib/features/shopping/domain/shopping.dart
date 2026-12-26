@@ -18,6 +18,7 @@ import '../../../core/result/result.dart';
 import '../../../core/units/macros.dart';
 import '../../../core/units/measure.dart';
 import '../../../core/units/units.dart';
+import '../../cook_plan/domain/cook_plan.dart' show JarUse;
 import '../../recipes/domain/effective_lines.dart';
 import 'at_home.dart';
 
@@ -80,6 +81,10 @@ typedef UnresolvedComponentNote = ({
 /// A planned recipe that does not say what it serves: nothing scales its meals,
 /// so none of it is on the list, and the list says so.
 typedef UnscaledMealNote = ({String recipeId, String recipeTitle});
+
+/// A dish still to come that needs more of a batch made ahead than is left in
+/// its jars. Nothing is bought for what is missing, so the list says so.
+typedef ShortJarNote = ({String recipeTitle, JarUse use});
 
 /// One planned recipe's "N lines not listed" echo. `reason` is the recipe's own
 /// `optional` rule or this week's variant; the row reads muted because it is a
@@ -270,7 +275,7 @@ abstract class ShoppingGroup with _$ShoppingGroup {
 }
 
 /// The whole list grouped by aisle, plus its echoes of what it leaves out:
-/// [unscaledMeals], [unresolvedComponents], [optionalLines] and
+/// [unscaledMeals], [unresolvedComponents], [shortJars], [optionalLines] and
 /// [retiredIngredients].
 @freezed
 abstract class ShoppingList with _$ShoppingList {
@@ -281,6 +286,7 @@ abstract class ShoppingList with _$ShoppingList {
     @Default(<UnscaledMealNote>[]) List<UnscaledMealNote> unscaledMeals,
     @Default(<UnresolvedComponentNote>[])
     List<UnresolvedComponentNote> unresolvedComponents,
+    @Default(<ShortJarNote>[]) List<ShortJarNote> shortJars,
     @Default(<OptionalLinesNote>[]) List<OptionalLinesNote> optionalLines,
     @Default(<RetiredIngredientNote>[])
     List<RetiredIngredientNote> retiredIngredients,
@@ -675,7 +681,8 @@ PieceTotal? _pieceTotal({
 /// checked is any-checked, the oldest row is canonical, and the newest amount
 /// at home wins. [atHome] is keyed by entry id; its amount is taken off the
 /// summed need by [leftToBuy]. [unscaledMeals], [unresolvedComponents],
-/// [optionalLines] and [retiredIngredients] pass through untouched.
+/// [shortJars], [optionalLines] and [retiredIngredients] pass through
+/// untouched.
 ShoppingList buildShoppingList({
   required List<CookContributionInput> cook,
   required List<ShoppingEntryInput> entries,
@@ -686,6 +693,7 @@ ShoppingList buildShoppingList({
   List<PlanIngredientInput> planned = const [],
   List<UnscaledMealNote> unscaledMeals = const [],
   List<UnresolvedComponentNote> unresolvedComponents = const [],
+  List<ShortJarNote> shortJars = const [],
   List<OptionalLinesNote> optionalLines = const [],
   List<RetiredIngredientNote> retiredIngredients = const [],
 }) {
@@ -985,6 +993,7 @@ ShoppingList buildShoppingList({
     groups: groups,
     unscaledMeals: unscaledMeals,
     unresolvedComponents: unresolvedComponents,
+    shortJars: shortJars,
     optionalLines: optionalLines,
     retiredIngredients: retiredIngredients,
   );

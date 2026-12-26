@@ -107,6 +107,9 @@ void main() {
         route: '/cook',
       ),
     );
+    // Putting right what is left of it is the same one.
+    await insert('made_batch_change', {'id': 'c1', 'made_batch_id': 'b1'});
+    expect((await describe('made_batch_change', 'c1')).name, 'Garam Masala');
   });
 
   group('a meal', () {

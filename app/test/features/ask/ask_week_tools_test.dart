@@ -8,6 +8,7 @@ import 'package:ansi/features/ask/domain/ask_thread.dart';
 import 'package:ansi/features/ask/domain/ask_tool_runner.dart';
 import 'package:ansi/features/ask/domain/ask_week_tools.dart';
 import 'package:ansi/features/cook_plan/domain/cook_plan.dart';
+import 'package:ansi/features/cook_plan/domain/jar_count.dart';
 import 'package:ansi/features/cook_plan/domain/made_batch.dart';
 import 'package:ansi/features/planning/domain/plan_change.dart';
 import 'package:ansi/features/planning/domain/planning.dart';
@@ -240,7 +241,10 @@ void main() {
         plan,
         weekStart: _thisWeek,
         shape: WeekShape.monday,
-        made: jars,
+        made: [
+          for (final jar in jars)
+            JarCount(jar: jar, box: jar.id == 'old' ? 0.5 : 1),
+        ],
         today: DateTime.utc(2026, 10, 21),
       ),
     );
@@ -257,6 +261,7 @@ void main() {
         'recipe': 'Garam Masala',
         'recipe_id': 'spice',
         'made_on': 'Sun 11 Oct',
+        'left': 'about ½ batch left',
         'good_till': 'Fri 9 Apr',
       },
     ]);

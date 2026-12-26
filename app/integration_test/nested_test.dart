@@ -387,6 +387,34 @@ void main() {
     expect(batch['batches'], 1);
     expect(batch['gone_at'], isNull);
 
+    // All of it is left: Friday is still to come. Down to 2 tbsp of the cup,
+    // Friday's quarter cup is short, on Cook and on Shop.
+    await scrollTo(tester, find.text('about 1 cup left'));
+    await tester.tap(find.text('about 1 cup left'));
+    await pumpUntilFound(tester, find.text('What’s left'));
+    await tester.enterText(find.byKey(const ValueKey('jar-left')), '1/8');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await pumpUntilFound(tester, find.text('about ⅛ cup left'));
+    await scrollTo(tester, find.textContaining('Only about ⅛ cup left.'));
+    await stack.waitForSyncRoundTrip(tester);
+    final change = await db.get(
+      'SELECT batches FROM made_batch_change WHERE deleted_at IS NULL',
+    );
+    expect(change['batches'], closeTo(-0.875, 1e-9));
+    await tapTab(tester, FLucideIcons.shoppingBasket);
+    final fold = find.byKey(shopFoldKey(ShopFold.notes));
+    await pumpUntilFound(tester, find.byKey(ShoppingView.rootKey));
+    await scrollTo(tester, fold);
+    final short = find.textContaining('about ⅛ cup short of Romesco Aioli');
+    await tester.tap(fold);
+    await pumpUntilFound(tester, short);
+    // Folded again: the visit remembers it, and what follows opens it.
+    await scrollTo(tester, fold);
+    await tester.tap(fold);
+    await pumpUntilGone(tester, short);
+    await tapTab(tester, FLucideIcons.cookingPot);
+
     await scrollTo(tester, find.text('All gone'));
     await tester.tap(find.text('All gone'));
     await pumpUntilGone(tester, find.text('Made ahead'));

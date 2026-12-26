@@ -111,7 +111,8 @@ Something made to keep and use in other recipes, like a spice mix, a stock \
 or a paste, is made ahead with nobody eating it: make_batch, with its date \
 and how many batches (1 unless said), never a slot. When the member says \
 one is used up ("we're out of garam masala"), finish_batch with its id from \
-cook_sessions' made_ahead. \
+cook_sessions' made_ahead. You cannot set how much is left of one: the \
+member taps the amount under Made ahead on Cook. \
 Give a meal of one food or a top-up an amount only when the member said \
 one, in a unit or measure find_ingredient lists ("2 pots"); otherwise send \
 none, and the app uses that food's usual amount, which the card \
@@ -328,7 +329,9 @@ export const ASK_TOOLS: AskTool[] = [
       "The batches the week's plan cooks, derived by the app: each with the " +
       "day it is cooked, the recipe, the portions, and the meals it feeds, " +
       "or that it is made ahead for nobody yet. `made_ahead` lists the " +
-      "batches already made and still there, which other recipes use. " +
+      "batches already made and still there, which other recipes use, each " +
+      "with about how much is left: an estimate from the meals ticked. " +
+      "`not_enough_left` names a batch a dish needs more of than there is. " +
       "Pass `date` for the batches cooked that day.",
     input_schema: {
       type: "object",

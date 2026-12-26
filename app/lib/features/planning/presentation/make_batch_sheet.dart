@@ -222,9 +222,9 @@ class _MakeBatchSheet extends HookConsumerWidget {
         Text(
           batch == null
               ? 'Recipes that use it take it from the jar, until you say it’s '
-                    'all gone.'
+                    'all gone. Cook counts what’s left.'
               : 'Recipes take it from the jar until you say it’s all gone, on '
-                    'Cook.',
+                    'Cook, which counts what’s left.',
           style: ansiMono(size: 11, color: AnsiColors.muted),
         ),
         const SizedBox(height: 16),
@@ -276,7 +276,7 @@ class _MakeBatchSheet extends HookConsumerWidget {
     final subs = {
       for (final line in lines)
         if (line.subRecipeId case final id?
-            when jarFor(jars, id, madeOn) == null)
+            when jarsFor(jars, id, madeOn).isEmpty)
           line.subRecipe?.title ?? line.ingredientName,
     };
     final parts = [

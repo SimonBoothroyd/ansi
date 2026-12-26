@@ -140,49 +140,87 @@ final class MadeBatchesOnFamily extends $Family
   String toString() => r'madeBatchesOnProvider';
 }
 
-/// What is on the shelf today, soonest out of date first.
+@ProviderFor(jarCounts)
+const jarCountsProvider = JarCountsProvider._();
 
-@ProviderFor(batchesOnHand)
-const batchesOnHandProvider = BatchesOnHandProvider._();
-
-/// What is on the shelf today, soonest out of date first.
-
-final class BatchesOnHandProvider
+final class JarCountsProvider
     extends
-        $FunctionalProvider<List<MadeBatch>, List<MadeBatch>, List<MadeBatch>>
-    with $Provider<List<MadeBatch>> {
-  /// What is on the shelf today, soonest out of date first.
-  const BatchesOnHandProvider._()
+        $FunctionalProvider<
+          AsyncValue<List<JarCount>>,
+          List<JarCount>,
+          Stream<List<JarCount>>
+        >
+    with $FutureModifier<List<JarCount>>, $StreamProvider<List<JarCount>> {
+  const JarCountsProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'batchesOnHandProvider',
+        name: r'jarCountsProvider',
         isAutoDispose: true,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$batchesOnHandHash();
+  String debugGetCreateSourceHash() => _$jarCountsHash();
 
   @$internal
   @override
-  $ProviderElement<List<MadeBatch>> $createElement($ProviderPointer pointer) =>
+  $StreamProviderElement<List<JarCount>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<List<JarCount>> create(Ref ref) {
+    return jarCounts(ref);
+  }
+}
+
+String _$jarCountsHash() => r'0f8cc9ca589a35e80c0dd010f926f2936e260806';
+
+/// What is on the shelf today and how much of it, soonest out of date first.
+
+@ProviderFor(jarsOnHand)
+const jarsOnHandProvider = JarsOnHandProvider._();
+
+/// What is on the shelf today and how much of it, soonest out of date first.
+
+final class JarsOnHandProvider
+    extends $FunctionalProvider<List<JarCount>, List<JarCount>, List<JarCount>>
+    with $Provider<List<JarCount>> {
+  /// What is on the shelf today and how much of it, soonest out of date first.
+  const JarsOnHandProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'jarsOnHandProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$jarsOnHandHash();
+
+  @$internal
+  @override
+  $ProviderElement<List<JarCount>> $createElement($ProviderPointer pointer) =>
       $ProviderElement(pointer);
 
   @override
-  List<MadeBatch> create(Ref ref) {
-    return batchesOnHand(ref);
+  List<JarCount> create(Ref ref) {
+    return jarsOnHand(ref);
   }
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(List<MadeBatch> value) {
+  Override overrideWithValue(List<JarCount> value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<List<MadeBatch>>(value),
+      providerOverride: $SyncValueProvider<List<JarCount>>(value),
     );
   }
 }
 
-String _$batchesOnHandHash() => r'74448c3b1daf42fa73a9847cdfef6878a145f76c';
+String _$jarsOnHandHash() => r'd44563ac85fdfb5af6567c293c12e4cde350127d';

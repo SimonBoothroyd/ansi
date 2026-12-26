@@ -2,12 +2,14 @@
 /// Pure Dart.
 ///
 /// Its day's week cooks it and buys for it. From that day until somebody says
-/// it is all gone, another recipe's line for the same recipe is taken from it
-/// ([jarFor]), with nothing to cook or buy. It is never counted down, and
-/// nothing has to confirm that it was made.
+/// it is all gone, another recipe's line for the same recipe is taken from it,
+/// with nothing to cook or buy. What is left in it is an estimate
+/// (`jar_count.dart`), and nothing has to confirm that it was made.
 library;
 
 import 'package:meta/meta.dart';
+
+import '../../recipes/domain/component_math.dart' show YieldDenomination;
 
 /// One batch made ahead, as the household keeps it.
 @immutable
@@ -20,6 +22,7 @@ class MadeBatch {
     required this.madeOn,
     this.keepsForDays,
     this.goneOn,
+    this.yields = const [],
   });
 
   final String id;
@@ -38,14 +41,20 @@ class MadeBatch {
   /// The day it was said to be all gone, null while it is there.
   final DateTime? goneOn;
 
+  /// What one batch of the recipe makes, each way it is said.
+  final List<YieldDenomination> yields;
+
   /// The last day it is in date, null when the recipe does not say how long
   /// it keeps.
   DateTime? get goodTill => goodTillOf(madeOn, keepsForDays);
 
-  /// Whether it can be used on [day]: made by then, and not yet gone.
-  bool onHandOn(DateTime day) {
+  /// Whether it can be used on [day]: made by then, and not yet gone. A dish
+  /// [cooked] on the day it went was the one that finished it.
+  bool onHandOn(DateTime day, {bool cooked = false}) {
     final on = _dateOnly(day);
-    return !madeOn.isAfter(on) && (goneOn == null || on.isBefore(goneOn!));
+    final gone = goneOn;
+    return !madeOn.isAfter(on) &&
+        (gone == null || on.isBefore(gone) || (cooked && on == gone));
   }
 
   /// Whether [day] is after its date. It is still on hand.
@@ -60,11 +69,21 @@ class MadeBatch {
       other.batches == batches &&
       other.madeOn == madeOn &&
       other.keepsForDays == keepsForDays &&
-      other.goneOn == goneOn;
+      other.goneOn == goneOn &&
+      other.yields.length == yields.length &&
+      other.yields.indexed.every((y) => y.$2 == yields[y.$1]);
 
   @override
-  int get hashCode =>
-      Object.hash(id, recipeId, title, batches, madeOn, keepsForDays, goneOn);
+  int get hashCode => Object.hash(
+    id,
+    recipeId,
+    title,
+    batches,
+    madeOn,
+    keepsForDays,
+    goneOn,
+    Object.hashAll(yields),
+  );
 }
 
 /// [at]'s calendar day at local midnight, which every date here is.
@@ -80,28 +99,25 @@ DateTime? goodTillOf(DateTime madeOn, int? keepsForDays) => keepsForDays == null
         madeOn.day + (keepsForDays < 0 ? 0 : keepsForDays),
       );
 
-/// The jar of [recipeId] a dish cooked on [day] is made with, or null when
-/// none is on hand: the oldest still in date, else the oldest.
-MadeBatch? jarFor(Iterable<MadeBatch> jars, String recipeId, DateTime day) {
-  MadeBatch? best;
-  for (final jar in jars) {
-    if (jar.recipeId != recipeId || !jar.onHandOn(day)) continue;
-    if (best == null) {
-      best = jar;
-      continue;
-    }
-    final past = jar.pastDateOn(day);
-    final bestPast = best.pastDateOn(day);
-    if (past != bestPast) {
-      if (bestPast) best = jar;
-      continue;
-    }
-    final age = jar.madeOn.compareTo(best.madeOn);
-    // The id settles two made the same day, so every phone names one jar.
-    if (age < 0 || (age == 0 && jar.id.compareTo(best.id) < 0)) best = jar;
-  }
-  return best;
-}
+/// The jars a dish cooked on [day] is made with, in the order they are used:
+/// in date before past it, then the oldest. [cooked] as in
+/// [MadeBatch.onHandOn].
+List<MadeBatch> jarsFor(
+  Iterable<MadeBatch> jars,
+  String recipeId,
+  DateTime day, {
+  bool cooked = false,
+}) =>
+    [
+      for (final jar in jars)
+        if (jar.recipeId == recipeId && jar.onHandOn(day, cooked: cooked)) jar,
+    ]..sort((a, b) {
+      final past = a.pastDateOn(day);
+      if (past != b.pastDateOn(day)) return past ? 1 : -1;
+      final age = a.madeOn.compareTo(b.madeOn);
+      // The id settles two made the same day, so every phone names one jar.
+      return age != 0 ? age : a.id.compareTo(b.id);
+    });
 
 /// The jars on hand on [today], soonest out of date first, the undated last.
 List<MadeBatch> onHand(Iterable<MadeBatch> jars, DateTime today) =>

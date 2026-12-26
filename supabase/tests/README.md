@@ -242,8 +242,9 @@ assertions in `begin … rollback` so runs leave no residue.
   be set and cleared again.
 - `made_batch.sql` — a batch made ahead (0074, exec plan 0075): of a recipe
   and in a home, more than none of it, on a day, there until `gone_at` says
-  otherwise, and published to PowerSync. Its isolation between homes is a case
-  of `rls_household_isolation.sql`.
+  otherwise; a correction (`made_batch_change`) is of a batch and says how
+  much; both published to PowerSync. Their isolation between homes is a case
+  each of `rls_household_isolation.sql`.
 - `portion_factor.sql` — `household_member.portion_factor` (0026, exec plan
   0027 front P): defaults to 1 so every pre-existing member is the one-portion
   eater the head-count always meant (P-D6); the range check refuses below ¼

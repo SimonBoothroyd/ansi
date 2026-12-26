@@ -386,7 +386,7 @@ class _LeftoverRow extends ConsumerWidget {
               if (open)
                 _PortionStepper(left: left)
               else
-                _CountChip(portions: left.inBox, onTap: onToggle),
+                LeftChip(words: leftCount(left.inBox), onTap: onToggle),
               // A meal planned from it that wants more than is there.
               if (short != null)
                 Text(
@@ -436,17 +436,17 @@ class _LeftoverRow extends ConsumerWidget {
 }
 
 /// `2 left`: a row's count as a small chip, drawn at 26 inside a 44 target;
-/// a tap opens the stepper.
-class _CountChip extends StatelessWidget {
-  const _CountChip({required this.portions, required this.onTap});
+/// a tap changes it. Cook's *Made ahead* draws its jars' with it too.
+class LeftChip extends StatelessWidget {
+  const LeftChip({required this.words, required this.onTap, super.key});
 
-  final double portions;
+  final String words;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    label: '${leftCount(portions)}, change',
+    label: '$words, change',
     child: ExcludeSemantics(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -462,7 +462,7 @@ class _CountChip extends StatelessWidget {
               borderRadius: BorderRadius.circular(7),
             ),
             child: Text(
-              leftCount(portions),
+              words,
               style: ansiMono(size: 10.5, color: AnsiColors.herbDeep),
             ),
           ),

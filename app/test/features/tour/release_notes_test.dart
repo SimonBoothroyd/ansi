@@ -74,7 +74,7 @@ void main() {
     expect(note.bullets.map((b) => b.title), [
       'Make a batch',
       'Recipes use the jar',
-      'Say when it’s all gone',
+      'See what’s left',
     ]);
     expect(note.stops.single.anchor, 'week.add');
     expect(note.stops.single.route, '/week');

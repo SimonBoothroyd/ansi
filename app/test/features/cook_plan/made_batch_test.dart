@@ -112,6 +112,9 @@ void main() {
       expect(jar.onHandOn(DateTime.utc(2026, 9, 6)), isTrue);
       expect(jar.onHandOn(DateTime(2026, 9, 8)), isTrue);
       expect(jar.onHandOn(DateTime(2026, 9, 9)), isFalse);
+      // A dish cooked the day it went is the one that finished it.
+      expect(jar.onHandOn(DateTime(2026, 9, 9), cooked: true), isTrue);
+      expect(jar.onHandOn(DateTime(2026, 9, 10), cooked: true), isFalse);
     });
 
     test(
@@ -132,10 +135,14 @@ void main() {
       final past = _jar('past', DateTime(2026, 9), keeps: 2);
       final older = _jar('older', DateTime(2026, 9, 2));
       final newer = _jar('newer', DateTime(2026, 9, 5));
-      expect(jarFor([newer, past, older], 'spice', day)?.id, 'older');
-      expect(jarFor([past], 'spice', day)?.id, 'past');
-      expect(jarFor([older], 'paste', day), isNull);
-      expect(jarFor([older], 'spice', DateTime(2026, 9)), isNull);
+      expect(
+        [
+          for (final j in jarsFor([newer, past, older], 'spice', day)) j.id,
+        ],
+        ['older', 'newer', 'past'],
+      );
+      expect(jarsFor([older], 'paste', day), isEmpty);
+      expect(jarsFor([older], 'spice', DateTime(2026, 9)), isEmpty);
     });
 
     test('on hand reads soonest out of date first, the undated last', () {

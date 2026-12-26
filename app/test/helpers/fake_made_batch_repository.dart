@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 
+import 'package:ansi/features/cook_plan/domain/jar_count.dart';
 import 'package:ansi/features/cook_plan/domain/made_batch.dart';
 import 'package:ansi/features/cook_plan/domain/made_batch_repository.dart';
 
@@ -14,10 +15,42 @@ class FakeMadeBatchRepository implements MadeBatchRepository {
   final _removed = <String, MadeBatch>{};
   final _changes = StreamController<void>.broadcast();
 
+  /// What is left in a jar and what is planned from it, by its id: all of it,
+  /// and nothing, where unsaid.
+  Map<String, JarCount Function(MadeBatch jar)> counts = {};
+
+  /// Every correction said, in batches.
+  final said = <(String, double)>[];
+
   @override
   Stream<List<MadeBatch>> watchMadeBatches() async* {
     yield [...batches];
     yield* _changes.stream.map((_) => [...batches]);
+  }
+
+  @override
+  Stream<List<JarCount>> watchJarCounts({required DateTime today}) =>
+      watchMadeBatches().map(
+        (jars) => [
+          for (final jar in jars)
+            counts[jar.id]?.call(jar) ?? JarCount(jar: jar, box: jar.batches),
+        ],
+      );
+
+  @override
+  Future<void> setLeft(String id, double batches) async {
+    said.add((id, batches));
+    final was = counts[id];
+    counts[id] = (jar) {
+      final count = was?.call(jar);
+      return JarCount(
+        jar: jar,
+        box: batches,
+        uncounted: count?.uncounted ?? 0,
+        coming: count?.coming ?? const [],
+      );
+    };
+    _changes.add(null);
   }
 
   @override
@@ -81,6 +114,7 @@ class FakeMadeBatchRepository implements MadeBatchRepository {
             madeOn: b.madeOn,
             keepsForDays: b.keepsForDays,
             goneOn: goneOn,
+            yields: b.yields,
           ),
     ];
     _changes.add(null);

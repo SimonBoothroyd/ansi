@@ -1157,11 +1157,24 @@ into **cook sessions** bounded by shelf life:
     tsp, from the jar you made on 6 Sep. Nothing to cook or buy.` This holds
     for a sub-recipe's own line too, and for a line whose amount could not
     have been worked out.
-  - **It is there from its day until somebody taps All gone**, and is never
-    counted down: spoonfuls used outside the plan would make any count wrong.
-    So the app cannot say a jar is too low. Nobody has to say it was made; one
-    made and used on the same day counts as made first. A day before *All
-    gone* still reads as it was cooked.
+  - **It is there from its day until somebody taps All gone.** Nobody has to
+    say it was made; one made and used on the same day counts as made first. A
+    day before *All gone* still reads as it was cooked, and so does a dish
+    ticked on that day.
+  - **What is left is counted, as a leftover's is**: what was made, less what
+    each dish somebody ticked took, whichever week it was in. A dish whose day
+    went by unticked took nothing. It is an estimate, always said with
+    *about*, and either of us can put it right on Cook
+    (`made_batch_change: made_batch_id · batches`, one difference per
+    correction, so two phones offline both apply). A dish whose amount cannot
+    be worked out is *not counted*, and the row says how many. The count never
+    takes a jar off the shelf.
+  - **The dishes still to come share what is left out in order**, across the
+    jars, oldest in date first. One that finds too little says so under the
+    dish, `Garam Masala, 8 g, from the jar you made on 6 Sep. Only about 2 g
+    left.`, and Shop notes it, `Chicken Curry · about 6 g short of Garam
+    Masala · see Cook`. Neither cooks nor buys the difference: make another
+    batch, or tap *All gone* and the dishes cook their own.
   - **Past its date it is still used, and says so** (`It’s past its date.`).
     Of several, the oldest in date is taken, else the oldest.
 
@@ -1188,7 +1201,7 @@ stored ([ADR-0007](../decisions/0007-shopping-list-thin-overlay.md)):
   an unusable measure exactly as a cook line does, and sums into the same line
   as any recipe that also uses the ingredient, so it is bought once.
 - Display groups by ingredient, sums derived + manual contributions in canonical base (density-converted; measure-quantified lines fold into the mass subtotal via their gram weights), and keeps the breakdown behind each row's chevron: *"Flour — 500g · Curry batch (cook Mon) 300g · Cookies 150g · +50g manual."* **On a phone the breakdown is folded**, so a row is one line or two. A row acts from two places only: its check box ticks it (a 44 × 44 target), and the chevron after its amount opens and folds the breakdown in place (a 48 × 48 target reaching the row's right edge), a single-source one included, with the manual top-up as its own full-size row that opens its edit sheet. The name, the amount, the sub-line and the gaps do nothing on a tap; the basket's rows untick from their box and *At home*'s go back from their house. The chevron after the amount says what is — right while closed, down once open — and a free-text item has none. What is open is this phone's and lasts the visit; ticking a row folds it. From 1024 the breakdown is the pane beside the walk instead.
-- **Folded sections.** Under the aisles, the basket, *At home* and the plan's notes (unresolved components, retired ingredients, lines left out) are one counted line each — `IN THE BASKET · 12`, `AT HOME · 3`, `3 notes from the plan` — with the same chevron pair, opening in place. The notes line is amber with ⚑ while any note is a defect, and muted when every note is a line left out.
+- **Folded sections.** Under the aisles, the basket, *At home* and the plan's notes (unresolved components, jars with too little left, retired ingredients, lines left out) are one counted line each — `IN THE BASKET · 12`, `AT HOME · 3`, `3 notes from the plan` — with the same chevron pair, opening in place. The notes line is amber with ⚑ while any note is a defect, and muted when every note is a line left out.
 - **Shopped in the measure it was asked for:** when *every* contribution to a line was quantified in the same measure, the line's total is a count of that measure — "1 can (400 g), drained" — with the mass it weighs beside it as the secondary. You buy cans, not 8.47 oz. The moment a plain mass/volume line or a second measure joins the sum there is no single countable answer, so the canonical family sum prints as it always did; each provenance line keeps its own words either way. The ingredient's default unit biases only a sum that real mass/volume lines stated — never a measure-only one, which stays in the basis the measure folded into.
 - **Whole-unit hint (step 7.6):** a fractional single total that is *not* already counted in a measure is bought whole: a plain count of 2¼ reads `3 piece`, and a mass total read through the ingredient's primary measure reads `3 potato, large` over `need ≈ 2¼ · 600 g`. The weight is still on the row, never replaced (invariant 3).
 - **A row that rounds leads with what you buy** ([ADR-0016](../decisions/0016-a-measure-that-weighs-a-piece-is-its-word.md) point 4): a fractional measure or piece count prints the whole count bought, `3 lime, whole`, and its sub-line opens with the need, `need 2½ · 167.5 g`. The `≈` of a count read from a weight stays on the need, because what you buy is a whole number. A row that does not round prints its total as summed. The sub-line reads at home, need, weight, price, each only when it applies, and beside an amount at home the need is what is left: `1 at home · need 2½ more`; the at-home pass keeps the need, unrounded, on its amount chip.
@@ -1920,8 +1933,13 @@ narrower window gets the phone's list, unchanged.
 section, phone and wide, whatever week is on screen: what was made ahead and
 is still there today, soonest out of date first, `made 6 Sep · till 5 Mar`, or
 in amber `made 1 Sep · past its date, 4 Sep`. A tap on the name opens the
-recipe; **All gone** takes it off with an Undo, and from that day recipes cook
-and buy for it again. The section is absent while there is nothing in it.
+recipe. A chip says `about 40 g left`, in the first way the recipe says what it
+makes (`about ½ batch left` when it says none), and opens **What's left**: an
+amount, in either of the recipe's units, and *Save*; none is *All gone*. Under
+it is what is planned from the jar, `Fri needs 8 g · for Tue`, the short days
+first and in amber, then `1 dish not counted`. **All gone** takes it off with
+an Undo, and from that day recipes cook and buy for it again. The section is
+absent while there is nothing in it.
 
 **Leftovers** ([plan 0060](../exec-plans/active/0060-leftovers-fridge-and-freezer.md),
 [plan 0062](../exec-plans/active/0062-leftovers-remembered.md),
@@ -2173,7 +2191,8 @@ the list*.
   instead*, and Confirm writes it as the Week's own *Something else*
   does. *Make a batch of garam masala on Sunday* is a row nobody eats (*Sun 25
   Oct · Ahead · Garam Masala · 1 batch*), and *we're out of garam masala* says
-  the jar is all gone. Ansi never says it for another member. An ingredient meal
+  the jar is all gone. Ansi can say about how much is left in one; putting that
+  right is Cook's. Ansi never says it for another member. An ingredient meal
   or a top-up carries the amount said, else the ingredient's usual one — the
   same the Week's and the Shop's sheets open on — and the card says which
   (*1 pot (150 g) each · as last time*); with neither, Ansi asks how much. Ansi does not edit recipes or ingredients or tick off the list,

@@ -12,6 +12,7 @@ import 'package:ansi/features/books/domain/book.dart';
 import 'package:ansi/features/cook_plan/data/cook_plan_providers.dart';
 import 'package:ansi/features/cook_plan/domain/cook_plan.dart';
 import 'package:ansi/features/cook_plan/domain/cook_plan_repository.dart';
+import 'package:ansi/features/cook_plan/domain/jar_count.dart';
 import 'package:ansi/features/cook_plan/domain/made_batch.dart';
 import 'package:ansi/features/cook_plan/presentation/cook_view.dart';
 import 'package:ansi/features/ingredients/data/ingredient_providers.dart';
@@ -22,6 +23,7 @@ import 'package:ansi/features/planning/domain/use_up_repository.dart';
 import 'package:ansi/features/planning/presentation/week_view.dart';
 import 'package:ansi/features/planning/presentation/week_view_models.dart';
 import 'package:ansi/features/recipes/data/recipe_providers.dart';
+import 'package:ansi/features/recipes/domain/component_math.dart';
 import 'package:ansi/features/recipes/domain/recipe.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -410,6 +412,112 @@ void main() {
       expect(find.text(line), findsOneWidget);
     });
   }
+
+  group('what is left', () {
+    // Friday's curry wants more than there is.
+    JarCount low(MadeBatch jar) => JarCount(
+      jar: jar,
+      box: 0.05,
+      uncounted: 1,
+      coming: [
+        JarMeal(
+          day: DateTime(2026, 9, 8),
+          title: 'Chicken Curry',
+          batches: 0.025,
+        ),
+        JarMeal(
+          day: DateTime(2026, 9, 11),
+          title: 'Chicken Curry',
+          batches: 0.1,
+          short: 0.075,
+        ),
+      ],
+    );
+
+    MadeBatch jar({
+      List<YieldDenomination> yields = const [
+        (qty: 80, unit: g),
+        (qty: 16, unit: tbsp),
+      ],
+    }) => MadeBatch(
+      id: 'jar',
+      recipeId: 'spice',
+      title: 'Garam Masala',
+      batches: 1,
+      madeOn: DateTime(2026, 9, 6),
+      keepsForDays: 180,
+      yields: yields,
+    );
+
+    testWidgets('the row says it, what it is for, and what it is short for', (
+      tester,
+    ) async {
+      final made = FakeMadeBatchRepository([jar()])..counts['jar'] = low;
+      await _pump(tester, made: made, at: '/cook');
+      for (final words in [
+        'about 4 g left',
+        'Fri needs 8 g · for Tue · 1 dish not counted',
+      ]) {
+        expect(find.text(words), findsOneWidget, reason: words);
+      }
+    });
+
+    testWidgets('a tap puts it right, said either way', (tester) async {
+      final made = FakeMadeBatchRepository([jar()]);
+      await _pump(tester, made: made, at: '/cook');
+      await _tap(tester, find.text('about 80 g left'));
+      expect(find.text('What’s left'), findsOneWidget);
+      await tester.enterText(find.byType(EditableText), '20');
+      await tester.pumpAndSettle();
+      // The same food in tablespoons.
+      await _tap(tester, find.text('tbsp'));
+      expect(find.widgetWithText(FTextField, '4'), findsOneWidget);
+      await tester.enterText(find.byType(EditableText), '1/2');
+      await tester.pumpAndSettle();
+      await _tap(tester, find.widgetWithText(FButton, 'Save'));
+      expect(made.said, [('jar', 1 / 32)]);
+      expect(find.text('about 2.5 g left'), findsOneWidget);
+    });
+
+    testWidgets('nothing that is no amount can be saved', (tester) async {
+      final made = FakeMadeBatchRepository([jar()]);
+      await _pump(tester, made: made, at: '/cook');
+      await _tap(tester, find.text('about 80 g left'));
+      for (final text in ['', 'some', '-3']) {
+        await tester.enterText(find.byType(EditableText), text);
+        await tester.pumpAndSettle();
+        await _tap(tester, find.widgetWithText(FButton, 'Save'));
+      }
+      expect(made.said, isEmpty);
+      expect(find.text('What’s left'), findsOneWidget);
+    });
+
+    testWidgets('none left is all gone, with its Undo', (tester) async {
+      final made = FakeMadeBatchRepository([jar()]);
+      await _pump(tester, made: made, at: '/cook');
+      await _tap(tester, find.text('about 80 g left'));
+      await tester.enterText(find.byType(EditableText), '0');
+      await tester.pumpAndSettle();
+      await _tap(tester, find.widgetWithText(FButton, 'All gone'));
+      expect(made.said, isEmpty);
+      expect(find.text('Made ahead'), findsNothing);
+      await _undo(tester);
+      expect(find.text('about 80 g left'), findsOneWidget);
+    });
+
+    testWidgets('a recipe that does not say what it makes counts in batches', (
+      tester,
+    ) async {
+      final made = FakeMadeBatchRepository([jar(yields: const [])]);
+      await _pump(tester, made: made, at: '/cook');
+      await _tap(tester, find.text('about 1 batch left'));
+      expect(find.text('batches'), findsOneWidget);
+      await tester.enterText(find.byType(EditableText), '½');
+      await tester.pumpAndSettle();
+      await _tap(tester, find.widgetWithText(FButton, 'Save'));
+      expect(made.said, [('jar', 0.5)]);
+    });
+  });
 
   testWidgets('a jar past its date stays, and says so', (tester) async {
     await _pump(

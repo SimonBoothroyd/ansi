@@ -17,7 +17,7 @@ import '../../../core/units/units.dart';
 import '../../../core/week_shape.dart';
 import '../../cook_plan/data/cooking_store.dart'
     show cookingForPick, ensureCookingFor, joinUncookedCooking, loadBuyWeeks;
-import '../../cook_plan/data/made_batch_repository_impl.dart'
+import '../../cook_plan/data/made_batch_store.dart'
     show finishMadeBatch, insertMadeBatch;
 import '../../ingredients/domain/default_amount.dart';
 import '../domain/plan_change.dart';

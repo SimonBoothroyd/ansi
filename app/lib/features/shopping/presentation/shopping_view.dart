@@ -27,6 +27,7 @@ import '../../../shared/write.dart';
 import '../../ask/domain/ask_screen.dart';
 import '../../ask/presentation/ask_door.dart';
 import '../../cook_plan/presentation/cook_view_models.dart';
+import '../../cook_plan/presentation/made_batch_format.dart';
 import '../../planning/presentation/week_header.dart';
 import '../../planning/presentation/week_in_the_location.dart';
 import '../../planning/presentation/week_view_models.dart';
@@ -641,19 +642,21 @@ List<OptionalLinesNote> _leftOutNotes(ShoppingList list) => [
 ];
 
 /// How many notes the plan left: the meals nothing scales, the unresolved
-/// components, the retired ingredients and the lines this week left out.
+/// components, the jars with too little left, the retired ingredients and the
+/// lines this week left out.
 int _noteCount(ShoppingList list) =>
     list.unscaledMeals.length +
     list.unresolvedComponents.length +
+    list.shortJars.length +
     list.retiredIngredients.length +
     _leftOutNotes(list).length;
 
 /// The plan's notes, folded behind one line: `3 notes from the plan`, amber
 /// with a flag while any of them is a defect (a meal nothing scales, an
-/// unresolved component, a retired ingredient), muted when every one is a line
-/// left out this week. An optional line nobody picked is no note and no row:
-/// the choice is the recipe's, and the Shop lists what was picked as any other
-/// line.
+/// unresolved component, a jar with too little left, a retired ingredient),
+/// muted when every one is a line left out this week. An optional line nobody
+/// picked is no note and no row: the choice is the recipe's, and the Shop lists
+/// what was picked as any other line.
 class _PlanNotes extends ConsumerWidget {
   const _PlanNotes({required this.list});
 
@@ -665,6 +668,7 @@ class _PlanNotes extends ConsumerWidget {
     final defect =
         list.unscaledMeals.isNotEmpty ||
         list.unresolvedComponents.isNotEmpty ||
+        list.shortJars.isNotEmpty ||
         list.retiredIngredients.isNotEmpty;
     final open = ref.watch(
       shopOpenProvider.select((o) => o.contains(ShopFold.notes)),
@@ -685,6 +689,9 @@ class _PlanNotes extends ConsumerWidget {
           // says so and points at the Cook tab.
           for (final note in list.unresolvedComponents)
             UnresolvedEcho(note: note),
+          // A dish that finds too little in its jar: what is missing is not on
+          // the list.
+          for (final note in list.shortJars) ShortJarEcho(note: note),
           // A line or planned meal whose vocab row was retired. Amber: it is
           // fixable.
           for (final note in list.retiredIngredients)
@@ -750,6 +757,24 @@ class UnresolvedEcho extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A dish that needs more of a batch made ahead than is left: "about 200 g
+/// short of Mincemeat · see Cook".
+class ShortJarEcho extends StatelessWidget {
+  const ShortJarEcho({required this.note, super.key});
+
+  final ShortJarNote note;
+
+  @override
+  Widget build(BuildContext context) => _EchoRow(
+    heading: note.recipeTitle,
+    flagged: true,
+    sentence: Text(
+      '${shortJarWords(note.use)} · see Cook',
+      style: ansiMono(size: 10.5, color: AnsiColors.cautionInk),
+    ),
+  );
 }
 
 /// A line at a retired row: "SAUERKRAUT · ingredient removed · pick again in

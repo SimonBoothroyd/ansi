@@ -144,10 +144,11 @@ const releaseNotes = <ReleaseNote>[
         mark: NoteMark.utensils,
       ),
       NoteBullet(
-        title: 'Say when it’s all gone',
+        title: 'See what’s left',
         line:
-            'What you have is at the bottom of Cook. Tap ‘All gone’ when it '
-            'runs out.',
+            'The bottom of Cook says about how much is in each jar, from the '
+            'meals you tick, and warns when a dish needs more. Tap the amount '
+            'to put it right, or ‘All gone’ when it runs out.',
         mark: NoteMark.listChecks,
       ),
     ],
